@@ -1,0 +1,161 @@
+name: Verify Portable Wheel Compatibility
+
+on:
+  workflow_dispatch:
+    # Manual trigger only — no push/pull_request triggers.
+
+jobs:
+  verify-wheel:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # ----- Architecture verification -----
+      - name: Verify x86_64 architecture
+        run: |
+          ARCHITECTURE="$(uname -m)"
+          echo "ARCHITECTURE=$ARCHITECTURE" >> "$GITHUB_ENV"
+          if [ "$ARCHITECTURE" != "x86_64" ]; then
+            echo "::error ::This runner is $ARCHITECTURE, not x86_64. Stopping."
+            exit 1
+          fi
+
+      # ----- Environment setup -----
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Create and activate virtual environment
+        run: |
+          python -m venv .venv
+          source .venv/bin/activate
+
+      # ----- System information -----
+      - name: Record system information
+        run: |
+          echo "PYTHON_VERSION=$(python3 --version)" >> "$GITHUB_ENV"
+          echo "GLIBC_VERSION=$(getconf GNU_LIBC_VERSION 2>/dev/null || echo 'unknown')" >> "$GITHUB_ENV"
+          echo "CPU_MODEL=$(lscpu | grep -m1 'Model name' | cut -d: -f2- | xargs)" >> "$GITHUB_ENV"
+          echo "CPU_FLAGS=$(grep -m1 '^flags' /proc/cpuinfo | cut -d: -f2- | sed 's/^ //')" >> "$GITHUB_ENV"
+          echo "DISK_AVAILABLE=$(df -h . | tail -1)" >> "$GITHUB_ENV"
+          echo "MEMORY_AVAILABLE=$(free -m | grep 'MemAvailable:' | awk '{print $2}')" >> "$GITHUB_ENV"
+
+      # ----- Download the exact existing wheel -----
+      - name: Download portable wheel
+        env:
+          WHEEL_URL: "https://github.com/resheeruu/AshenAI/releases/download/llama-wheel-v0.3.38-portable1/llama_cpp_python-0.3.38-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+          EXPECTED_SHA: "b7cc70d64d4757e99a0ffaad878a7b542c34d638ca50698b5c4c32749c5cb929"
+        run: |
+          curl -fL "$WHEEL_URL" -o llama_cpp_python.whl
+          echo "$EXPECTED_SHA  llama_cpp_python.whl" | sha256sum -c -
+          if [ $? -ne 0 ]; then
+            echo "::error ::SHA-256 verification failed. Stopping."
+            exit 1
+          fi
+
+      # ----- Wheel metadata inspection -----
+      - name: Inspect wheel metadata
+        run: |
+          python -m zipfile -l llama_cpp_python.whl
+          mkdir -p wheel-inspect
+          python -m zipfile -e llama_cpp_python.whl wheel-inspect
+          find wheel-inspect -type f -exec file {} \;
+
+      - name: Inspect ELF architectures
+        run: |
+          LIBS=$(find wheel-inspect -type f \( -name '*.so*' -o -name '*.so' \))
+          if [ -z "$LIBS" ]; then
+            echo "::error ::No shared libraries discovered in wheel-inspect. Cannot verify ELF architecture."
+            exit 1
+          fi
+          echo "$LIBS" | while read -r lib; do
+            READELF=$(readelf -h "$lib" 2>/dev/null) || {
+              echo "::error ::readelf failed on $lib"
+              exit 1
+            }
+            CLASS_LINE=$(echo "$READELF" | grep -E "Class:" || true)
+            MACHINE_LINE=$(echo "$READELF" | grep -E "Machine:" || true)
+            if [ -n "$CLASS_LINE" ]; then
+              CLASS_VALUE=$(echo "$CLASS_LINE" | awk '{print $2}')
+              if [ "$CLASS_VALUE" != "ELF64" ]; then
+                echo "::error ::$lib is not ELF64 (class: $CLASS_VALUE). Stopping."
+                exit 1
+              fi
+            else
+              echo "::error ::Could not determine ELF class for $lib. Stopping."
+              exit 1
+            fi
+            if [ -n "$MACHINE_LINE" ]; then
+              MACHINE_VALUE=$(echo "$MACHINE_LINE" | awk '{print $2}')
+              if [ "$MACHINE_VALUE" != "Advanced Micro Devices X86-64" ] && [ "$MACHINE_VALUE" != "x86-64" ]; then
+                echo "::error ::$lib is not x86-64 machine (machine: $MACHINE_VALUE). Stopping."
+                exit 1
+              fi
+            else
+              echo "::error ::Could not determine machine for $lib. Stopping."
+              exit 1
+            fi
+            echo "Verified $lib: ELF64, $MACHINE_VALUE"
+          done
+
+      - name: Inspect shared-library dependencies
+        run: |
+          LIBS=$(find wheel-inspect -type f \( -name '*.so*' -o -name '*.so' \))
+          if [ -z "$LIBS" ]; then
+            echo "::error ::No shared libraries discovered in wheel-inspect. Cannot inspect dependencies."
+            exit 1
+          fi
+          echo "$LIBS" | while read -r lib; do
+            echo "=== $lib ==="
+            readelf -d "$lib" 2>/dev/null | grep -E 'NEEDED|RPATH|RUNPATH' || {
+              echo "::error ::readelf deps failed on $lib"
+              exit 1
+            }
+            ldd "$lib" 2>/dev/null || {
+              echo "::error ::ldd failed on $lib"
+              exit 1
+            }
+          done
+
+      # ----- Install the exact wheel -----
+      - name: Install wheel via pip
+        env:
+          VENV_PATH: .venv
+        run: |
+          source "$VENV_PATH/bin/activate"
+          python -m pip install --no-deps --only-binary=:all: ./llama_cpp_python.whl
+
+      # ----- Python import verification -----
+      - name: Verify llama_cpp import
+        env:
+          VENV_PATH: .venv
+        run: |
+          source "$VENV_PATH/bin/activate"
+          python -c "
+          import sys
+          import llama_cpp
+          print('Version:', llama_cpp.__version__)
+          print('Package:', llama_cpp.__file__)
+          print('Python:', sys.version)
+          print('Architecture:', __import__('platform').machine())
+          print('Virtual environment active:', 'venv' in sys.executable.lower())
+          "
+
+      # ----- Final summary -----
+      - name: Compatibility summary
+        run: |
+          echo "========================================="
+          echo "ARCHITECTURE: $ARCHITECTURE"
+          echo "PYTHON: $PYTHON_VERSION"
+          echo "GLIBC: $GLIBC_VERSION"
+          echo "CPU_MODEL: $CPU_MODEL"
+          echo "CPU_FLAGS: $CPU_FLAGS"
+          echo "WHEEL SHA: VERIFIED"
+          echo "INSTALLATION: SUCCESS"
+          echo "IMPORT: SUCCESS"
+          echo "========================================="
