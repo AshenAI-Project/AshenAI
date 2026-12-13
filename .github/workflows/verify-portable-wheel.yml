@@ -51,8 +51,8 @@ jobs:
           WHEEL_URL: "https://github.com/resheeruu/AshenAI/releases/download/llama-wheel-v0.3.38-portable1/llama_cpp_python-0.3.38-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
           EXPECTED_SHA: "b7cc70d64d4757e99a0ffaad878a7b542c34d638ca50698b5c4c32749c5cb929"
         run: |
-          curl -fL "$WHEEL_URL" -o llama_cpp_python.whl
-          echo "$EXPECTED_SHA  llama_cpp_python.whl" | sha256sum -c -
+          curl -fL "$WHEEL_URL" -o llama_cpp_python-0.3.38-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+          echo "$EXPECTED_SHA  llama_cpp_python-0.3.38-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl" | sha256sum -c -
           if [ $? -ne 0 ]; then
             echo "::error ::SHA-256 verification failed. Stopping."
             exit 1
@@ -61,9 +61,9 @@ jobs:
       # ----- Wheel metadata inspection -----
       - name: Inspect wheel metadata
         run: |
-          python -m zipfile -l llama_cpp_python.whl
+          python -m zipfile -l llama_cpp_python-0.3.38-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
           mkdir -p wheel-inspect
-          python -m zipfile -e llama_cpp_python.whl wheel-inspect
+          python -m zipfile -e llama_cpp_python-0.3.38-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl wheel-inspect
           find wheel-inspect -type f -exec file {} \;
 
       - name: Inspect ELF architectures
@@ -128,7 +128,7 @@ jobs:
           VENV_PATH: .venv
         run: |
           source "$VENV_PATH/bin/activate"
-          python -m pip install --no-deps --only-binary=:all: ./llama_cpp_python.whl
+          python -m pip install --no-deps --only-binary=:all: ./llama_cpp_python-0.3.38-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
 
       # ----- Python import verification -----
       - name: Verify llama_cpp import
