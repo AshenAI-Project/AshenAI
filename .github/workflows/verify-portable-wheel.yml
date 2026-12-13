@@ -91,7 +91,7 @@ jobs:
               exit 1
             fi
             if [ -n "$MACHINE_LINE" ]; then
-              MACHINE_VALUE=$(echo "$MACHINE_LINE" | awk '{print $2}')
+              MACHINE_VALUE=$(echo "$MACHINE_LINE" | sed -n 's/^[[:space:]]*Machine:[[:space:]]*//p')
               if [ "$MACHINE_VALUE" != "Advanced Micro Devices X86-64" ] && [ "$MACHINE_VALUE" != "x86-64" ]; then
                 echo "::error ::$lib is not x86-64 machine (machine: $MACHINE_VALUE). Stopping."
                 exit 1
