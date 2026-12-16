@@ -44,7 +44,7 @@ Register this exact callback URL under Application > OAuth2 > Redirects:
 
 https://ashenai-website.pages.dev/auth/discord/callback
 
-The OAuth scope required by this flow is identify. The existing Discord client
+The OAuth scopes required by this flow are identify and guilds. The dashboard stores the short-lived OAuth access token encrypted with the user's master-key-bound vault context so it can refresh the server list and re-check permissions on each request. The token is never returned to the browser. Users must re-authorize once after this scope change. The existing Discord client
 ID and client secret are already configured in Wispbyte; no new client is
 required.
 
@@ -59,7 +59,10 @@ required.
   daily and seven-day usage aggregates, and safe key metadata.
 - GET /api/v1/dashboard/keys returns saved-key metadata only; secret values are
   never returned.
+- GET /api/v1/servers fetches the current Discord guild list and returns only guilds where the user has Manage Server/Administrator and AshenAI is installed.
 - POST /api/v1/logout requires the CSRF token and revokes the session.
+- POST /api/v1/dashboard/keys tests the submitted personal key before encrypting and saving it; DELETE revokes the saved connection.
+- Dashboard provider requests use the separate dashboard runtime and never fall back to the global Discord key.
 - CORS is credentialed and restricted to configured dashboard origins.
 
 ## Preview-only controls
