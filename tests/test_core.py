@@ -334,6 +334,10 @@ class StreamWiringTests(unittest.IsolatedAsyncioTestCase):
         def __init__(self, content=None):
             self.content = content
             self.view = None
+            self.deleted = False
+
+        async def delete(self):
+            self.deleted = True
 
         async def edit(self, content=None, view=None, **kw):
             if content is not None:
@@ -587,7 +591,7 @@ class RatingTests(unittest.IsolatedAsyncioTestCase):
 
 
 class StreamStopTests(unittest.IsolatedAsyncioTestCase):
-    """A9: the Stop button keeps the partial text and closes the HTTP stream."""
+    """A9: the Stop button removes in-progress output and closes the HTTP stream."""
 
     class FakeMsg:
         def __init__(self, content=None):
@@ -601,14 +605,14 @@ class StreamStopTests(unittest.IsolatedAsyncioTestCase):
                 self.view = view
             return self
 
-    async def test_stop_keeps_partial_and_closes_stream(self):
+    async def test_stop_deletes_placeholder_and_closes_stream(self):
         from bot import chat as chat_mod
         stop = asyncio.Event()
         closed = {"done": False}
 
         async def agen():
             try:
-                yield "delta", "First part. "
+                yield "delta", "Partial answer must be removed."
                 stop.set()
                 yield "delta", "never shown"
                 yield "usage", (1, 2)
@@ -623,12 +627,15 @@ class StreamStopTests(unittest.IsolatedAsyncioTestCase):
             return m
 
         first = self.FakeMsg("Thinking...")
-        out, usage, cur = await chat_mod.stream_to_discord(first, send, agen(), "\n-# f", None, stop)
-        self.assertEqual(out, "First part. ")          # partial text kept for history
-        self.assertIsNone(usage)                       # stream cut before usage arrived
-        self.assertTrue(closed["done"])                # the HTTP request was closed
-        self.assertIn("*(stopped)*", cur.content)
-        self.assertIn("First part.", cur.content)
+        out, usage, cur = await chat_mod.stream_to_discord(
+            first, send, agen(), "\\n-# f", None, stop
+        )
+        self.assertEqual(out, "")
+        self.assertIsNone(usage)
+        self.assertIsNone(cur)
+        self.assertTrue(closed["done"])
+        self.assertTrue(first.deleted)
+        self.assertNotIn("*(stopped)*", first.content)
 
     async def test_no_stop_marker_when_not_stopped(self):
         from bot import chat as chat_mod
