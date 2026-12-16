@@ -941,6 +941,51 @@ class AshenCog(commands.Cog):
         )
         return False
 
+    # ----- about -----
+
+    @app_commands.command(name="about", description="Show AshenAI bot statistics and runtime information")
+    async def about_cmd(self, interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=False, thinking=True)
+        guild_count = len(self.bot.guilds)
+        user_count = 0
+        try:
+            row = await db.fetchone(
+                "SELECT COUNT(DISTINCT user_id) AS total FROM users"
+            )
+            user_count = int(row["total"] or 0) if row else 0
+        except Exception as exc:  # noqa: BLE001 - stats must not break /about
+            log.warning("about user count unavailable: %s", type(exc).__name__)
+
+        # Discord exposes approximate user-install counts only on supported
+        # application metadata responses. Never substitute guild count or guess.
+        user_installs = None
+        try:
+            app_info = await self.bot.application_info()
+            value = getattr(app_info, "approximate_user_install_count", None)
+            if value is not None:
+                user_installs = int(value)
+        except (discord.HTTPException, AttributeError, TypeError, ValueError):
+            pass
+
+        shard_count = int(getattr(self.bot, "shard_count", None) or 1)
+        uptime_seconds = max(0, int(time.time() - getattr(self.bot, "started_at", time.time())))
+        hours, remainder = divmod(uptime_seconds, 3600)
+        minutes, seconds = divmod(remainder, 60)
+        uptime = f"{hours}h {minutes}m {seconds}s"
+        ping_ms = max(0, round(float(getattr(self.bot, "latency", 0.0) or 0.0) * 1000))
+
+        installs_text = f"**{user_installs:,}**" if user_installs is not None else "**Unavailable**"
+        message = (
+            "<:signal:1536386668720947300> **About AshenAI**\\n"
+            f"Servers: **{guild_count:,}**\\n"
+            f"Users: **{user_count:,}**\\n"
+            f"User installs: {installs_text}\\n"
+            f"Shards: **{shard_count:,}**\\n"
+            f"Uptime: **{uptime}**\\n"
+            f"Ping: **{ping_ms}ms**"
+        )
+        await interaction.followup.send(message, allowed_mentions=discord.AllowedMentions.none())
+
     # ----- setup & account -----
 
     @app_commands.command(
