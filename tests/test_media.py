@@ -58,6 +58,11 @@ class FakeSession:
         return self.response
 
 
+def fake_mp3():
+    # ID3v2 header followed by a syntactically valid MPEG-1 Layer III frame header.
+    return b"ID3\\x04\\x00\\x00\\x00\\x00\\x00\\x00" + b"\\xff\\xfb\\x90\\x64" + b"\\x00" * 600
+
+
 class MediaPayloadTests(unittest.TestCase):
     def test_decodes_cloudflare_base64_image(self):
         png = b"\x89PNG\r\n\x1a\n" + b"image-data"
@@ -78,7 +83,7 @@ class MediaPayloadTests(unittest.TestCase):
             decode_image_response(b"\x89PNG\r\n\x1a\n" + b"x" * (8 * 1024 * 1024))
 
     def test_audio_must_be_nonempty_and_bounded(self):
-        self.assertEqual(validate_audio(b"ID3" + b"mp3-data"), b"ID3" + b"mp3-data")
+        self.assertEqual(validate_audio(fake_mp3()), fake_mp3())
         with self.assertRaises(MediaError):
             validate_audio(b"")
         with self.assertRaises(MediaError):
@@ -115,7 +120,7 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
             await generate_image(timeout, "prompt", "account", "token")
 
     async def test_speech_provider_returns_mp3_and_uses_fixed_voice(self):
-        mp3 = b"ID3" + b"audio-data"
+        mp3 = fake_mp3()
         session = FakeSession(FakeResponse(mp3, content_type="audio/mpeg"))
         result = await synthesize_speech(session, "Hello there", "deepgram-key")
         self.assertEqual(result, mp3)
@@ -133,7 +138,7 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
             await generate_image(image_session, "prompt", "account", "token")
         self.assertEqual(image_response.content.requested, [])
 
-        oversized_mp3 = b"ID3" + b"x" * MAX_AUDIO_BYTES
+        oversized_mp3 = fake_mp3() + b"x" * MAX_AUDIO_BYTES
         audio_response = FakeResponse(oversized_mp3, content_type="audio/mpeg")
         audio_session = FakeSession(audio_response)
         with self.assertRaisesRegex(MediaError, "too large"):
@@ -146,7 +151,7 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
             await synthesize_speech(http_error, "Hello", "key")
 
         invalid = FakeSession(FakeResponse(b"<html>error</html>", content_type="audio/mpeg"))
-        with self.assertRaisesRegex(MediaError, "unsupported audio"):
+        with self.assertRaisesRegex(MediaError, "incomplete audio|playable speech"):
             await synthesize_speech(invalid, "Hello", "key")
 
         timeout = FakeSession(error=asyncio.TimeoutError())
