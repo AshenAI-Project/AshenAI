@@ -787,8 +787,9 @@ class FeedbackModal(discord.ui.Modal):
 class AboutView(discord.ui.View):
     """Two-page About drawer with project and website links."""
 
-    def __init__(self):
+    def __init__(self, overview_description: str):
         super().__init__(timeout=300)
+        self.overview_description = overview_description
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         return True
@@ -797,10 +798,7 @@ class AboutView(discord.ui.View):
     async def overview(self, interaction: discord.Interaction, button: discord.ui.Button):
         embed = interaction.message.embeds[0] if interaction.message.embeds else discord.Embed(color=EMBER)
         embed.title = "<:signal:1536386668720947300> About AshenAI"
-        embed.description = (
-            "AshenAI is an AI companion for Discord, bringing chat, creative tools, "
-            "image generation, and Great Sage voice features together in one place."
-        )
+        embed.description = self.overview_description
         embed.set_thumbnail(
             url="https://ashenai-website.pages.dev/brand/ashenai-icon-on-dark-512.png"
         )
@@ -1041,7 +1039,7 @@ class AshenCog(commands.Cog):
         embed.set_footer(text="AshenAI • Your Ultimate AI Companion")
         await interaction.followup.send(
             embed=embed,
-            view=AboutView(),
+            view=AboutView(embed.description or ""),
             allowed_mentions=discord.AllowedMentions.none(),
         )
 
