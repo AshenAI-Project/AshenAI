@@ -860,7 +860,7 @@ class AshenCog(commands.Cog):
             title="AshenAI • Setup",
             description=(
                 "Configure your AI providers and personal media APIs.\n"
-                "Choose an AI provider below, or open the Image Generation and Great Sage Voice drawers to connect free-only media providers.\n\n"
+                "Choose a provider below, or open the Image Generation and Great Sage Voice drawers to connect free-only media providers.\n\n"
                 "🔒 **Private by default:** personal API keys are encrypted and only used for your account.\n"
                 "🎁 **Shared-key allowance:** 10 image generations and 10 Great Sage voice generations per user each UTC day. Personal keys use your own provider quota."
             ),
