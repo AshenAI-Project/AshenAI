@@ -7,7 +7,7 @@ from collections.abc import Awaitable, Callable
 
 from aiohttp import web
 
-from bot import dashboard_auth, provider_api, template_api
+from bot import dashboard_auth, provider_api, server_api, template_api
 
 log = logging.getLogger("ashen.api")
 DEFAULT_ALLOWED_ORIGINS = {"https://ashenai-website.pages.dev", "https://resheeruu.github.io"}
@@ -93,6 +93,8 @@ def create_app(bot: object) -> web.Application:
         web.post("/api/v1/dashboard/playground", provider_api.playground),
         web.get("/api/v1/dashboard/settings", dashboard_auth.dashboard_settings),
         web.get("/api/v1/servers", dashboard_auth.dashboard_guilds),
+        web.get("/api/v1/servers/{guild_id}/settings", server_api.get_settings),
+        web.put("/api/v1/servers/{guild_id}/settings", server_api.update_settings),
         web.get("/api/v1/templates", template_api.list_templates),
         web.post("/api/v1/templates", template_api.create_template),
         web.get("/api/v1/templates/{template_id}", template_api.get_template),
