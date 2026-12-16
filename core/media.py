@@ -350,3 +350,83 @@ async def synthesize_gemini_tts(session, text: str, api_key: str) -> bytes:
     except Exception as exc:
         log.warning("Gemini TTS request failed error_type=%s", type(exc).__name__)
         raise MediaError("Google free TTS is temporarily unavailable.") from exc
+
+
+async def generate_ai_horde_image(session, prompt: str, api_key: str = "0000000000") -> bytes:
+    """Generate through AI Horde's free volunteer-run image service."""
+    import asyncio
+    headers = {
+        "apikey": api_key or "0000000000",
+        "Client-Agent": "AshenAI:1.0:free-media",
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "prompt": prompt,
+        "params": {
+            "width": 512,
+            "height": 512,
+            "steps": 20,
+            "n": 1,
+            "cfg_scale": 7.0,
+            "sampler_name": "k_euler",
+        },
+        "nsfw": False,
+        "censor_nsfw": True,
+    }
+    try:
+        async with session.post(
+            "https://aihorde.net/api/v2/generate/async",
+            headers=headers,
+            json=payload,
+            timeout=45,
+        ) as response:
+            body = await _read_bounded(response, 1024 * 1024)
+            if response.status >= 400:
+                raise MediaError(f"AI Horde free image request failed (HTTP {response.status}).")
+            try:
+                job_id = json.loads(body)["id"]
+            except (ValueError, KeyError, TypeError) as exc:
+                raise MediaError("AI Horde returned an unexpected job response.") from exc
+
+        # The Horde is volunteer-powered; wait for an available worker, but
+        # bound the total wait so Discord interactions do not hang indefinitely.
+        for _ in range(60):
+            await asyncio.sleep(4)
+            async with session.get(
+                f"https://aihorde.net/api/v2/generate/check/{job_id}",
+                headers=headers,
+                timeout=20,
+            ) as response:
+                body = await _read_bounded(response, 256 * 1024)
+                if response.status >= 400:
+                    raise MediaError(f"AI Horde status check failed (HTTP {response.status}).")
+                status = json.loads(body)
+            if status.get("faulted"):
+                raise MediaError("AI Horde could not find a compatible free worker for this request.")
+            if status.get("done"):
+                break
+        else:
+            raise MediaError("AI Horde's free worker queue is busy. Please retry later.")
+
+        async with session.get(
+            f"https://aihorde.net/api/v2/generate/status/{job_id}",
+            headers=headers,
+            timeout=30,
+        ) as response:
+            body = await _read_bounded(response, 1024 * 1024)
+            if response.status >= 400:
+                raise MediaError(f"AI Horde result lookup failed (HTTP {response.status}).")
+            result = json.loads(body)
+        generations = result.get("generations") or []
+        image_url = generations[0].get("img") if generations else None
+        if not image_url or not image_url.startswith("https://"):
+            raise MediaError("AI Horde finished without returning a valid image.")
+        async with session.get(image_url, timeout=45) as response:
+            if response.status >= 400:
+                raise MediaError(f"AI Horde image download failed (HTTP {response.status}).")
+            return decode_image_response(await _read_bounded(response, MAX_IMAGE_BYTES))
+    except MediaError:
+        raise
+    except Exception as exc:
+        log.warning("AI Horde image request failed error_type=%s", type(exc).__name__)
+        raise MediaError("AI Horde's free community image service is temporarily unavailable.") from exc
