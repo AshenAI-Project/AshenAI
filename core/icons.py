@@ -1,14 +1,13 @@
-"""Custom emoji with caller-supplied fallbacks.
+"""Custom Discord emoji with strict non-Unicode fallbacks.
 
-Application emoji can be uploaded with `scripts/upload_emojis.py`. The `custom`,
-`custom_prefix`, and `emoji` helpers retain their Unicode fallbacks when no emoji
-map is present. Legacy `md`, `prefix`, and `spark` helpers keep ASCII fallbacks.
+Only uploaded AshenAI custom emoji markup is rendered as an emoji. When an
+asset is unavailable, helpers return plain ASCII text (or no decoration).
 """
-
 from __future__ import annotations
 
 import json
 import os
+import re
 from typing import Any
 
 MAP_PATH = os.getenv("EMOJI_MAP", "data/emoji_map.json")
@@ -20,12 +19,33 @@ ASCII = {
     "cursor": "|",
     "minus": "-",
 }
-SPARK_ASCII = "_.-:=+*#"  # eight levels, lowest to highest
+SPARK_ASCII = "_.-:=+*#"
 _map: dict[str, str] = {}
+
+# Emoji and pictograph ranges, including variation selectors, joiners and
+# regional indicators. This is deliberately conservative: fallback UI stays ASCII.
+_UNICODE_EMOJI = re.compile(
+    "["
+    "\\U0001F000-\\U0001FAFF"
+    "\\U0001FC00-\\U0001FFFF"
+    "\\U00002600-\\U000027BF"
+    "\\U00002300-\\U000023FF"
+    "\\U00002B00-\\U00002BFF"
+    "\\U0000FE0E-\\U0000FE0F"
+    "\\U0000200D"
+    "\\U000020E3"
+    "\\U0001F1E6-\\U0001F1FF"
+    "]+"
+)
+
+
+def _plain_fallback(value: str) -> str:
+    """Remove Unicode emoji and presentation controls from a fallback."""
+    return _UNICODE_EMOJI.sub("", str(value)).strip()
 
 
 def load(path=None) -> int:
-    """Read a name-to-emoji map. Returns the number of custom emoji loaded."""
+    """Read a name-to-custom-emoji-markup map. Returns loaded count."""
     global _map
     try:
         with open(path or MAP_PATH, encoding="utf8") as f:
@@ -35,7 +55,8 @@ def load(path=None) -> int:
         _map = {
             str(k): str(v)
             for k, v in data.items()
-            if isinstance(v, str) and v.startswith("<")
+            if isinstance(v, str)
+            and re.fullmatch(r"<a?:[A-Za-z0-9_]{2,32}:\\d+>", v)
         }
     except (OSError, ValueError, TypeError):
         _map = {}
@@ -43,58 +64,54 @@ def load(path=None) -> int:
 
 
 def md(name: str) -> str:
-    """Return custom emoji markup, an ASCII fallback, or an empty string."""
+    """Return uploaded custom emoji markup, an ASCII fallback, or empty text."""
     return _map.get(name) or ASCII.get(name, "")
 
 
 def custom(name: str, fallback: str = "") -> str:
-    """Return uploaded custom emoji markup, or `fallback` when unavailable."""
-    return _map.get(name) or fallback
+    """Return uploaded custom emoji markup, otherwise a Unicode-free fallback."""
+    return _map.get(name) or _plain_fallback(fallback)
 
 
 def emoji(name: str, fallback: str = ""):
-    """Return uploaded custom emoji, or `fallback`, for Discord components."""
-    return partial(name) or fallback or None
+    """Return uploaded custom emoji, otherwise a plain-text component label."""
+    return partial(name) or (_plain_fallback(fallback) or None)
 
 
 def has(name: str) -> bool:
-    """Return whether custom emoji `name` has been loaded from the emoji map."""
+    """Return whether a custom emoji is loaded."""
     return name in _map
 
 
 def custom_prefix(name: str, fallback: str = "") -> str:
-    """Return uploaded custom emoji or `fallback`, plus a trailing space."""
-    markup = custom(name, fallback)
-    return markup + " " if markup else ""
+    """Return custom emoji or a plain-text fallback with a trailing space."""
+    value = custom(name, fallback)
+    return value + " " if value else ""
 
 
 def prefix(name: str) -> str:
-    """Return `md(name)` plus a trailing space, or an empty string."""
-    markup = md(name)
-    return markup + " " if markup else ""
+    """Return ASCII/custom markup plus a trailing space."""
+    value = md(name)
+    return value + " " if value else ""
 
 
 def partial(name: str):
-    """Return a `discord.PartialEmoji`, or `None` when not uploaded."""
-    markup = _map.get(name)
-    if not markup:
+    """Return a Discord PartialEmoji only when the asset was uploaded."""
+    markup_value = _map.get(name)
+    if not markup_value:
         return None
     import discord
 
-    return discord.PartialEmoji.from_str(markup)
+    return discord.PartialEmoji.from_str(markup_value)
 
 
 def expression(name: str, fallback: str = ""):
-    """Return an uploaded animated expression emoji, or its Unicode fallback.
-
-    Expression names map to the curated ai_animated_<name> Discord assets.
-    """
-    key = f"animated_{str(name).lower()}"
-    return emoji(key, fallback)
+    """Return an uploaded animated expression asset or plain text."""
+    return emoji(f"animated_{str(name).lower()}", fallback)
 
 
 def spark(values) -> str:
-    """Render a small bar chart with custom emoji or ASCII levels."""
+    """Render a compact bar chart with uploaded custom assets or ASCII levels."""
     if not values:
         return ""
     hi = max(values)
@@ -104,7 +121,7 @@ def spark(values) -> str:
     return "".join(SPARK_ASCII[level] for level in levels)
 
 
-def markup(emoji: dict[str, Any]) -> str:
-    """Convert a Discord emoji object to `<:name:id>` or `<a:name:id>`."""
-    prefix = "a" if emoji.get("animated") else ""
-    return f"<{prefix}:{emoji['name']}:{emoji['id']}>"
+def markup(emoji_data: dict[str, Any]) -> str:
+    """Convert a Discord emoji object to custom markup."""
+    prefix_value = "a" if emoji_data.get("animated") else ""
+    return f"<{prefix_value}:{emoji_data['name']}:{emoji_data['id']}>"
