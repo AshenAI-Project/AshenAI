@@ -238,7 +238,7 @@ class SetupModelSelectView(discord.ui.View):
         return [
             discord.SelectOption(
                 label=model[:100], value=model[:100],
-                description="Free" if models.is_free_model(provider, model) else None,
+                description=models.model_description(provider, model)[:100],
                 default=model == default,
             )
             for model in ordered[:25]
@@ -1260,8 +1260,9 @@ class AshenCog(commands.Cog):
                 "Set up Cloudflare Aura or Google AI Studio TTS. The Great Sage identity stays consistent; "
                 "the selected provider supplies the speech engine.\n\n"
                 "**Security**\n"
-                "Credentials are entered privately, encrypted at rest, and saved only after a successful test. "
-                "Free allocations, quotas, and availability are controlled by each provider."
+                "API keys are entered in private (ephemeral) Discord forms and encrypted at rest. Other users cannot see your form or key. "
+                "AshenAI tests each connection before saving; failed tests do not replace your existing credential. "
+                "Provider free tiers, quotas, rate limits, queue times, and model availability can change without notice."
             ),
         )
         embed.set_thumbnail(url="https://ashenai-website.pages.dev/brand/ashenai-ember-mascot-on-dark-512.png")
