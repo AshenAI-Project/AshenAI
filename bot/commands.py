@@ -2037,7 +2037,7 @@ class ModelSelectorView(discord.ui.View):
         start = self.page * self.per_page
         page_models = all_models[start : start + self.per_page]
         options = []
-        for provider, m_id in all_models:
+        for provider, m_id in page_models:
             label = f"{provider} {m_id}"
             value = m_id
             options.append(
@@ -2113,16 +2113,22 @@ class ModelSelectorView(discord.ui.View):
     async def on_refresh(self, interaction):
         from core import gateway
 
-        self.catalog = await gateway.fetch_model_catalog()
+        await interaction.response.defer()
+        refreshed = await gateway.fetch_model_catalog(interaction.client.http_session)
+        if refreshed:
+            self.catalog = refreshed
+            description = "Live catalog refreshed."
+        else:
+            description = "Live catalog unavailable; the current list was kept."
         self.options = self._build_options()
         self.children[0].options = self.options
         embed = discord.Embed(
             title=icons.custom("doc", "📚") + " Model Catalog",
-            description="Live catalog refreshed",
+            description=description,
             color=EMBER,
         )
-        self.children[0].placeholder = "Select model"
-        await interaction.response.edit_message(embed=embed, view=self)
+        self.children[0].placeholder = f"Select model (page {self.page + 1})"
+        await interaction.edit_original_response(embed=embed, view=self)
 
     @discord.ui.button(
         label="Prev",
