@@ -489,21 +489,20 @@ class MediaProviderPicker(discord.ui.View):
             for key, spec in registry.items()
             if providers_list is None or key in providers_list
         ]
-        for key in registry:
-            if key in links:
-                label, url = links[key]
-                self.add_item(discord.ui.Button(label=label, style=discord.ButtonStyle.link, url=url))
         self.select = discord.ui.Select(
             placeholder="Choose an image provider" if service == "image" else "Choose a voice provider",
             options=options,
+            row=0,
         )
         self.select.callback = self.on_select
         self.add_item(self.select)
         search_button = discord.ui.Button(label="Search providers", style=discord.ButtonStyle.secondary, row=1)
         search_button.callback = self.on_search
         self.add_item(search_button)
-        for label, url in links:
-            self.add_item(discord.ui.Button(label=label, style=discord.ButtonStyle.link, url=url))
+        for key in registry:
+            if key in links:
+                label, url = links[key]
+                self.add_item(discord.ui.Button(label=label, style=discord.ButtonStyle.link, url=url, row=2))
 
     async def on_search(self, interaction: discord.Interaction):
         if interaction.user.id != self.owner_id:
