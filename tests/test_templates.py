@@ -2,6 +2,8 @@
 import unittest
 
 from core.templates import TemplateValidationError, validate_template, encode_template, discord_template_to_native
+from bot.template_api import _discord_template_code
+from aiohttp import web
 
 
 class TemplateSchemaTests(unittest.TestCase):
@@ -62,6 +64,18 @@ class TemplateSchemaTests(unittest.TestCase):
         self.assertTrue(any("unsupported Discord channel type 13" in warning for warning in warnings))
         self.assertEqual(native["ai"]["provider"], "")
         self.assertNotIn("apiKey", native["ai"])
+
+
+    def test_accepts_direct_discord_template_links_and_codes(self):
+        self.assertEqual(_discord_template_code("https://discord.new/AbC_123"), "AbC_123")
+        self.assertEqual(_discord_template_code("https://discord.com/template/AbC123"), "AbC123")
+        self.assertEqual(_discord_template_code("AbC123"), "AbC123")
+
+    def test_rejects_external_gallery_pages_and_non_https_urls(self):
+        for value in ("https://xenon.bot/templates/example", "http://discord.new/example", "https://discord.new.evil/example"):
+            with self.subTest(value=value):
+                with self.assertRaises(web.HTTPBadRequest):
+                    _discord_template_code(value)
 
     def test_encodes_only_validated_json(self):
         encoded = encode_template({"metadata": {"name": "Validated"}})
