@@ -141,7 +141,10 @@ async def oauth_callback(request: web.Request) -> web.Response:
            VALUES(?,?,?,?,?)""",
         (_digest(raw_session), user_id, secrets.token_urlsafe(32), now, now + SESSION_TTL),
     )
-    response = web.HTTPFound(_public_base().replace(_public_base(), os.getenv("DASHBOARD_WEB_ORIGIN", "https://ashenai-website.pages.dev").rstrip("/") + "/dashboard/"))
+    dashboard_origin = os.getenv("DASHBOARD_WEB_ORIGIN", "https://ashenai-website.pages.dev").strip().rstrip("/")
+    if not dashboard_origin.startswith("https://"):
+        raise web.HTTPServiceUnavailable(text="Dashboard web origin must use HTTPS.")
+    response = web.HTTPFound(f"{dashboard_origin}/dashboard/")
     response.set_cookie(COOKIE_NAME, raw_session, **_cookie_kwargs(SESSION_TTL))
     response.del_cookie(STATE_COOKIE, path="/")
     return response
@@ -167,7 +170,6 @@ async def me(request: web.Request) -> web.Response:
     session = await current_session(request)
     if not session:
         raise web.HTTPUnauthorized(text="Login required.")
-    timeout = aiohttp.ClientTimeout(total=10)
     # Only public profile data is returned; no OAuth tokens or provider keys.
     return web.json_response({
         "authenticated": True,
