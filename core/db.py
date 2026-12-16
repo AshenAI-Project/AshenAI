@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS dashboard_sessions(
   avatar_hash TEXT,
   oauth_access_ciphertext BLOB,
   oauth_access_nonce BLOB,
+  oauth_refresh_ciphertext BLOB,
+  oauth_refresh_nonce BLOB,
   oauth_expires_at INTEGER,
   created_at INTEGER NOT NULL,
   expires_at INTEGER NOT NULL
@@ -261,6 +263,8 @@ async def init() -> None:
     _add_column("dashboard_sessions", "avatar_hash", "TEXT")
     _add_column("dashboard_sessions", "oauth_access_ciphertext", "BLOB")
     _add_column("dashboard_sessions", "oauth_access_nonce", "BLOB")
+    _add_column("dashboard_sessions", "oauth_refresh_ciphertext", "BLOB")
+    _add_column("dashboard_sessions", "oauth_refresh_nonce", "BLOB")
     _add_column("dashboard_sessions", "oauth_expires_at", "INTEGER")
     _add_column("guild_settings", "auto_thread", "INTEGER NOT NULL DEFAULT 0")
     _add_column("guild_settings", "qotd_channel_id", "INTEGER")
