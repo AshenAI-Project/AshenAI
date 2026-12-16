@@ -122,8 +122,13 @@ class DashboardTunnel:
                             log.info("dashboard tunnel health check passed on attempt=%s", attempt)
                             return True
                     log.info("dashboard tunnel health check pending status=%s attempt=%s", response.status, attempt)
-            except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
-                log.info("dashboard tunnel DNS/upstream not ready attempt=%s", attempt)
+            except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as exc:
+                log.info(
+                    "dashboard tunnel DNS/upstream not ready attempt=%s error=%s detail=%s",
+                    attempt,
+                    type(exc).__name__,
+                    str(exc)[:180],
+                )
             await asyncio.sleep(5)
         return False
 
@@ -150,9 +155,13 @@ class DashboardTunnel:
     async def _run(self) -> None:
         try:
             binary = await asyncio.to_thread(_download_cloudflared)
+            api_port = _api_port()
         except Exception as exc:
-            log.error("dashboard tunnel unavailable: cloudflared setup failed (%s)", type(exc).__name__)
+            log.error("dashboard tunnel unavailable: setup failed (%s: %s)", type(exc).__name__, str(exc)[:180])
             return
+
+        upstream = f"http://127.0.0.1:{api_port}"
+        log.info("dashboard tunnel targeting local API upstream=%s", upstream)
 
         while True:
             try:
@@ -163,7 +172,7 @@ class DashboardTunnel:
                     "--protocol",
                     "http2",
                     "--url",
-                    "http://127.0.0.1:9002",
+                    upstream,
                     "--loglevel",
                     "info",
                     stdout=asyncio.subprocess.PIPE,
