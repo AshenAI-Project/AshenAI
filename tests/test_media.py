@@ -86,6 +86,13 @@ class ProviderModelRoutingTests(unittest.TestCase):
         self.assertIn("deepgram", VOICE_PROVIDERS)
         self.assertEqual(VOICE_PROVIDERS["deepgram"].models[0][0], "aura-2-zeus-en")
 
+    def test_model_family_logos_cover_hosted_image_models(self):
+        from core.provider_branding import model_logo_url
+        self.assertIn("/flux.png", model_logo_url("@cf/black-forest-labs/flux-1-schnell", "cloudflare"))
+        self.assertIn("/stability-color.png", model_logo_url("stable-diffusion", "aihorde"))
+        self.assertIn("/cogview-color.png", model_logo_url("cogview-3-flash", "zhipu"))
+        self.assertIn("deepgram", model_logo_url("aura-2-zeus-en", "deepgram"))
+
 
 class MediaPayloadTests(unittest.TestCase):
     def test_decodes_cloudflare_base64_image(self):
