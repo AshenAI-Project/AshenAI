@@ -2,7 +2,6 @@
 
 import asyncio
 import base64
-import json
 import sys
 import unittest
 from pathlib import Path
