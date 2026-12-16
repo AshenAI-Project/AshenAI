@@ -234,71 +234,134 @@ class SetupModelSelectView(discord.ui.View):
         )
 
 
-class MediaCredentialModal(discord.ui.Modal):
-    """Privately save a user's own image or speech provider credentials."""
+class FreeMediaCredentialModal(discord.ui.Modal):
+    """Store only credentials for explicitly free-tier media models."""
 
-    def __init__(self, service: str):
-        title = "Image API setup" if service == "image" else "Great Sage voice API setup"
-        super().__init__(title=title)
-        self.service = service
-        if service == "image":
+    def __init__(self, service: str, provider: str):
+        self.service, self.provider = service, provider
+        label = "Image" if service == "image" else "Great Sage Voice"
+        provider_name = {
+            "cloudflare": "Cloudflare Workers AI",
+            "zhipu": "Zhipu BigModel",
+            "google": "Google AI Studio",
+        }[provider]
+        super().__init__(title=f"{label}: {provider_name}"[:45])
+        if provider == "cloudflare":
             self.account_id = discord.ui.TextInput(
                 label="Cloudflare Account ID", min_length=8, max_length=80,
                 placeholder="Your Cloudflare account ID",
             )
-            self.api_token = discord.ui.TextInput(
+            self.api_key = discord.ui.TextInput(
                 label="Cloudflare API token", min_length=8, max_length=300,
-                placeholder="Token with Workers AI Run permission",
+                placeholder="Workers AI Run permission; use a Free-plan account",
             )
             self.add_item(self.account_id)
-            self.add_item(self.api_token)
+            self.add_item(self.api_key)
         else:
-            self.api_token = discord.ui.TextInput(
-                label="Deepgram API key", min_length=8, max_length=300,
-                placeholder="Paste your Deepgram API key",
+            provider_label = "Zhipu BigModel" if provider == "zhipu" else "Google AI Studio"
+            self.api_key = discord.ui.TextInput(
+                label=f"{provider_label} API key", min_length=8, max_length=300,
+                placeholder="Paste your free-tier API key",
             )
-            self.add_item(self.api_token)
+            self.add_item(self.api_key)
 
     async def on_submit(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True, thinking=True)
         uid = interaction.user.id
-        provider = "media_cloudflare" if self.service == "image" else "media_deepgram"
+        storage_provider = f"media_{self.service}_{self.provider}"
         secret = (
-            self.account_id.value.strip() + "|" + self.api_token.value.strip()
-            if self.service == "image" else self.api_token.value.strip()
+            self.account_id.value.strip() + "|" + self.api_key.value.strip()
+            if self.provider == "cloudflare" else self.api_key.value.strip()
         )
         try:
-            ciphertext, nonce = vault.encrypt(secret, uid, provider)
+            ciphertext, nonce = vault.encrypt(secret, uid, storage_provider)
             now = int(time.time())
             await db.execute(
                 "INSERT INTO user_keys(user_id, provider, ciphertext, nonce, key_version, created_at) "
                 "VALUES(?,?,?,?,?,?) ON CONFLICT(user_id, provider) DO UPDATE SET "
                 "ciphertext=excluded.ciphertext, nonce=excluded.nonce, "
                 "key_version=excluded.key_version, created_at=excluded.created_at",
-                (uid, provider, ciphertext, nonce, vault.KEY_VERSION, now),
+                (uid, storage_provider, ciphertext, nonce, vault.KEY_VERSION, now),
+            )
+            await db.execute(
+                "INSERT INTO meta(key, value) VALUES(?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (f"media_provider:{self.service}:{uid}", self.provider),
             )
         except Exception as exc:
-            log.exception("media credential save failed user=%s type=%s", uid, type(exc).__name__)
+            log.exception("free media credential save failed user=%s type=%s", uid, type(exc).__name__)
             await interaction.followup.send(
-                "Couldn't securely save that credential. Nothing was changed; please contact the bot owner.",
+                "Couldn't securely save that credential. Nothing was changed.",
                 ephemeral=True,
             )
             return
-        service_name = "Cloudflare image generation" if self.service == "image" else "Deepgram Great Sage voice"
         await interaction.followup.send(
-            f"Your **{service_name}** credentials were saved encrypted. They are now your personal default; "
-            "AshenAI uses the global provider credentials for you only when no personal key is saved. "
-            "Your key is never displayed again.",
+            f"Your **{self.provider.title()}** free-tier credentials were saved encrypted and selected for {self.service}. "
+            "AshenAI is configured to use only the listed free model; it will not switch to a paid model.",
             ephemeral=True,
         )
 
     async def on_error(self, interaction: discord.Interaction, error: Exception):
-        log.error("media credential modal failed type=%s", type(error).__name__)
+        log.error("free media credential modal failed type=%s", type(error).__name__)
         message = "Something went wrong. Your credentials were not saved."
         if interaction.response.is_done():
             await interaction.followup.send(message, ephemeral=True)
         else:
             await interaction.response.send_message(message, ephemeral=True)
+
+
+class MediaProviderPicker(discord.ui.View):
+    """Provider drawer for the free-only image and voice setup."""
+
+    def __init__(self, service: str):
+        super().__init__(timeout=180)
+        self.service = service
+        if service == "image":
+            options = [
+                discord.SelectOption(
+                    label="Cloudflare Workers AI",
+                    value="cloudflare",
+                    description="Free plan · FLUX.1 Schnell · 10,000 Neurons/day",
+                    emoji="☁️",
+                ),
+                discord.SelectOption(
+                    label="Zhipu BigModel",
+                    value="zhipu",
+                    description="Free model · CogView-3-Flash · account rate limits",
+                    emoji="🎨",
+                ),
+            ]
+            self.select = discord.ui.Select(
+                placeholder="Choose a free image provider",
+                options=options,
+            )
+        else:
+            options = [
+                discord.SelectOption(
+                    label="Cloudflare Workers AI",
+                    value="cloudflare",
+                    description="Free plan · Deepgram Aura-1 · male Zeus voice",
+                    emoji="☁️",
+                ),
+                discord.SelectOption(
+                    label="Google AI Studio",
+                    value="google",
+                    description="Free tier · Gemini 3.8 Flash TTS · Orus voice",
+                    emoji="🔊",
+                ),
+            ]
+            self.select = discord.ui.Select(
+                placeholder="Choose a free Great Sage voice provider",
+                options=options,
+            )
+        self.select.callback = self.on_select
+        self.add_item(self.select)
+
+    async def on_select(self, interaction: discord.Interaction):
+        provider = self.select.values[0]
+        await interaction.response.send_modal(
+            FreeMediaCredentialModal(self.service, provider)
+        )
 
 
 class ProviderPicker(discord.ui.View):
@@ -323,10 +386,10 @@ class ProviderPicker(discord.ui.View):
         self.add_item(voice_button)
 
     async def on_image_setup(self, interaction: discord.Interaction):
-        await interaction.response.send_modal(MediaCredentialModal("image"))
+        await interaction.response.send_message(\n            "Choose a **free-only image provider**. Paid models and paid fallbacks are disabled.",\n            view=MediaProviderPicker("image"), ephemeral=True,\n        )
 
     async def on_voice_setup(self, interaction: discord.Interaction):
-        await interaction.response.send_modal(MediaCredentialModal("voice"))
+        await interaction.response.send_message(\n            "Choose a **free-only Great Sage voice provider**. Paid models and paid fallbacks are disabled.",\n            view=MediaProviderPicker("voice"), ephemeral=True,\n        )
 
     async def on_error(
         self, interaction: discord.Interaction, error: Exception, item
