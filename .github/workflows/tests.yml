@@ -70,3 +70,14 @@ jobs:
 
       - name: Run the Worker test harness
         run: npm test
+
+  docker-build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build the production bot image
+        run: docker build --tag ashenai:ci .
