@@ -294,6 +294,18 @@ CREATE TABLE IF NOT EXISTS template_reports(
   UNIQUE(template_id, reporter_id)
 );
 CREATE INDEX IF NOT EXISTS idx_template_reports_status ON template_reports(status, created_at DESC);
+CREATE TABLE IF NOT EXISTS template_notifications(
+  notification_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  recipient_id INTEGER NOT NULL,
+  actor_id INTEGER NOT NULL,
+  template_id TEXT NOT NULL,
+  source_template_id TEXT,
+  notification_type TEXT NOT NULL,
+  message TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  read_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_template_notifications_user ON template_notifications(recipient_id, read_at, created_at DESC);
 """
 
 _conn: sqlite3.Connection | None = None
@@ -344,6 +356,7 @@ async def init() -> None:
     _add_column("guild_settings", "ai_owner_id", "INTEGER")
     _add_column("guild_settings", "allow_personal_fallback", "INTEGER NOT NULL DEFAULT 0")
     _add_column("guild_settings", "allow_global_free", "INTEGER NOT NULL DEFAULT 0")
+    _add_column("templates", "remixed_from", "TEXT")
     _add_column("usage", "guild_id", "INTEGER")
     _add_column("usage", "request_source", "TEXT NOT NULL DEFAULT 'personal'")
     _add_column("usage", "error_status", "INTEGER")
