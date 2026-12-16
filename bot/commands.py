@@ -475,14 +475,29 @@ class MediaProviderPicker(discord.ui.View):
             return
         provider = self.select.values[0]
         service_label = "Image Generation" if self.service == "image" else "Great Sage Voice"
+        provider_labels = {
+            "cloudflare": "Cloudflare Workers AI",
+            "zhipu": "Zhipu BigModel",
+            "aihorde": "AI Horde",
+            "google": "Google AI Studio",
+        }
+        provider_logos = {
+            "cloudflare": "https://cdn.simpleicons.org/cloudflare/F38020",
+            "zhipu": "https://cdn.simpleicons.org/zhipu/4B70F5",
+            "aihorde": "https://aihorde.net/favicon.ico",
+            "google": "https://cdn.simpleicons.org/google/4285F4",
+        }
         embed = _brand_embed(
-            f"{icons.custom('logo_flame', '🔥')} AshenAI • {service_label}",
+            f"AshenAI • {service_label}",
             (
-                f"**{provider.title()}**\n"
+                f"**{provider_labels.get(provider, provider.title())}**\n"
                 f"Choose the available free {self.service} model below. "
-                "You'll enter your key privately and AshenAI will test it before saving."
+                "You'll enter your key privately and AshenAI will test it before saving. "
+                "Credentials are encrypted and are not saved if the test fails."
             ),
         )
+        embed.set_thumbnail(url=provider_logos[provider])
+        embed.set_author(name="AshenAI Setup", icon_url=BRAND_ICON_URL)
         await interaction.response.send_message(
             embed=embed,
             view=MediaModelSelectView(self.service, provider, self.owner_id, self.bot),
