@@ -129,7 +129,7 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
     async def test_ai_horde_routes_selected_model_in_generation_payload(self):
         from core.media import generate_ai_horde_image
 
-        png = b"\\x89PNG\\r\\n\\x1a\\n" + b"image-data"
+        png = b"\x89PNG\r\n\x1a\n" + b"image-data"
         image_b64 = base64.b64encode(png).decode()
         class HordeSession:
             def __init__(self):
