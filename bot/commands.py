@@ -885,7 +885,7 @@ class AboutView(discord.ui.View):
             (
                 f"{icons.custom('logo_flame', '🔥')} **Development**\n"
                 "**Mr xYkel**\n"
-                "Founder & Main Maintainer"
+                "Founder & Lead Maintainer"
             ),
         )
         embed.set_footer(text="Developed and maintained by Mr xYkel")
