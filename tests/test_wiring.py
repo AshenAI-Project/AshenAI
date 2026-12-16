@@ -60,6 +60,7 @@ REQUIRED_COMMANDS = {
     "quiz",
     "remember",
     "build-personality",
+    "profile",
 }
 
 
@@ -104,6 +105,17 @@ class ExtensionTests(unittest.TestCase):
             problems, [], "extensions that failed to load:\n" + "\n".join(problems)
         )
         self.assertGreaterEqual(len(bot.tree.get_commands()), 40)
+
+    def test_profile_group_exposes_expected_subcommands(self):
+        async def run():
+            bot = commands.Bot(command_prefix="!", intents=discord.Intents.default())
+            for ext in EXTENSIONS:
+                await bot.load_extension(ext)
+            profile = next(c for c in bot.tree.get_commands() if c.name == "profile")
+            return {command.name for command in profile.commands}
+
+        names = asyncio.run(run())
+        self.assertEqual(names, {"list", "use", "create"})
 
     def test_required_commands_are_registered(self):
         async def run():
