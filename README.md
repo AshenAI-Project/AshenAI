@@ -28,7 +28,9 @@ A free Discord AI bot with personal BYOK and an optional capped global OpenRoute
 - **`/remember` `/notes`** — personal notes, optionally folded into your system prompt.
 - **`/arena` `/leaderboard` `/toolbox` `/qotd`** — side-by-side model battles the server votes on, points, one-shot fun prompts and a daily question.
 
-**Media** — `/imagine` creates an image from a prompt using the operator-configured Cloudflare Workers AI account. `/speak` turns text into an MP3 using one fixed masculine Great Sage-style voice (Deepgram Aura-2 Zeus); there are no voice-selection options, so the bot stays consistent. Both are optional and remain unavailable until the operator configures their credentials.\n\n**Code help** — `/explain-error`, `/review`, `/regex`, `/sql` open a modal and answer with the coder personality.
+**Media** — `/imagine` creates an image from a prompt using the operator-configured Cloudflare Workers AI account. `/speak` turns text into an MP3 using one fixed masculine Great Sage-style voice (Deepgram Aura-2 Zeus); there are no voice-selection options, so the bot stays consistent. Both are optional and remain unavailable until the operator configures their credentials.
+
+**Code help** — `/explain-error`, `/review`, `/regex`, `/sql` open a modal and answer with the coder personality.
 
 **Usage and money**
 
