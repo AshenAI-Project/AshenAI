@@ -4,9 +4,9 @@ This guide describes the current repository configuration. It does not deploy an
 
 ## Deployment safety
 
-- Pull requests and audit branches do not deploy the production Worker or Docker image.
-- Merging or pushing to `main` triggers the configured Cloudflare Worker and Docker Hub workflows.
-- Do not run `wrangler deploy`, merge this audit PR, or restart a production bot until the owner has approved a deployment window and verified the required secrets and persistent database backup.
+- Pull requests and normal pushes to `main` run verification and publish the Docker image, but do not deploy the OAuth Worker.
+- The OAuth Worker is deployed only by manually starting `.github/workflows/deploy-worker.yml` with the `production` environment approved. Configure required reviewers on that GitHub environment if human approval is required.
+- A Worker deployment replaces the live gateway. Before starting it, verify the required secrets, D1 migration state, callback URL, and rollback plan.
 
 ## 1. Discord bot environment
 
