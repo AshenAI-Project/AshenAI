@@ -126,7 +126,7 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
     async def test_provider_responses_are_bounded_before_full_read(self):
         from core.media import MAX_IMAGE_BYTES, MAX_AUDIO_BYTES
 
-        oversized_png = b"\\x89PNG\\r\\n\\x1a\\n" + b"x" * MAX_IMAGE_BYTES
+        oversized_png = b"x" * (MAX_IMAGE_BYTES + 1)
         image_response = FakeResponse(oversized_png)
         image_session = FakeSession(image_response)
         with self.assertRaisesRegex(MediaError, "too large"):
