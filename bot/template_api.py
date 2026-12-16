@@ -160,6 +160,7 @@ async def delete_template(request: web.Request) -> web.Response:
         "DELETE FROM template_submissions WHERE template_id=? AND submitted_by=?",
         (template_id, user_id),
     )
+    await db.execute("DELETE FROM template_versions WHERE template_id=?", (template_id,))
     await db.execute(
         "DELETE FROM templates WHERE template_id=? AND owner_id=? AND visibility='private'",
         (template_id, user_id),
