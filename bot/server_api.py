@@ -368,6 +368,16 @@ async def rollback_template_ai(request: web.Request) -> web.Response:
     if not row or row["rolled_back_at"] is not None:
         raise web.HTTPNotFound(text="Active template installation not found.")
     snapshot = json.loads(row["snapshot_json"])
+    # Remove only resources created by this installation, in reverse order.
+    # Discord deletion failures abort rollback rather than claiming success.
+    for channel_id in reversed(snapshot.get("createdChannelIds", [])):
+        channel = guild.get_channel(int(channel_id))
+        if channel is not None:
+            await channel.delete(reason=f"AshenAI template rollback {installation_id}")
+    for role_id in reversed(snapshot.get("createdRoleIds", [])):
+        role = guild.get_role(int(role_id))
+        if role is not None:
+            await role.delete(reason=f"AshenAI template rollback {installation_id}")
     old = snapshot.get("settings")
     await db.execute("INSERT OR IGNORE INTO guild_settings(guild_id) VALUES(?)", (guild.id,))
     if old:
