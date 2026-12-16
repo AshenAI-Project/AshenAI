@@ -8,6 +8,7 @@ from collections.abc import Awaitable, Callable
 from aiohttp import web
 
 from bot import dashboard_auth
+from bot import dashboard_proxy
 
 log = logging.getLogger("ashen.api")
 DEFAULT_ALLOWED_ORIGINS = {"https://ashenai-website.pages.dev", "https://resheeruu.github.io"}
@@ -79,6 +80,7 @@ def create_app(bot: object) -> web.Application:
     app["bot"] = bot
     app["allowed_origins"] = _allowed_origins()
     app.add_routes([
+        web.post("/__edge_proxy", dashboard_proxy.encrypted_dashboard_proxy),
         web.get("/healthz", healthz),
         web.get("/readyz", readyz),
         web.get("/api/v1", api_info),
