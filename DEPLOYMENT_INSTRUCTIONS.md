@@ -69,7 +69,7 @@ This is a remote database write. Run it only during an approved setup window, af
 
 ## 4. Deploying the Worker
 
-The GitHub Actions workflow `.github/workflows/deploy-worker.yml` deploys on pushes to `main`. It requires repository secrets:
+The GitHub Actions workflow `.github/workflows/deploy-worker.yml` is manual-only (`workflow_dispatch`) and targets the `production` GitHub Environment. It requires repository secrets:
 
 - `CLOUDFLARE_API_TOKEN`
 - `CLOUDFLARE_ACCOUNT_ID`
