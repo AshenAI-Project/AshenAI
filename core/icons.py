@@ -56,7 +56,7 @@ def load(path=None) -> int:
             str(k): str(v)
             for k, v in data.items()
             if isinstance(v, str)
-            and re.fullmatch(r"<a?:[A-Za-z0-9_]{2,32}:\\d+>", v)
+            and re.fullmatch(r"<a?:[A-Za-z0-9_]{2,32}:\d+>", v)
         }
     except (OSError, ValueError, TypeError):
         _map = {}
