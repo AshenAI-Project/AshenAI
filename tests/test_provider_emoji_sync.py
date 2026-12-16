@@ -122,6 +122,24 @@ class ProviderEmojiSyncTests(unittest.TestCase):
 
         self.assertEqual(session.calls, [])
 
+    def test_unbundled_optional_provider_does_not_break_cache(self):
+        session = FakeSession([{"name": "openai", "id": "old-id"}])
+        cog = self._cog(session)
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "provider_emojis.json"
+            with (
+                patch("bot.commands.gateway.PROVIDERS", ["openai", "future_provider"]),
+                patch("bot.commands.config.DISCORD_TOKEN", "test-token"),
+                patch("bot.commands._RUNTIME_EMOJI_FILE", output),
+                patch(
+                    "bot.commands._load_runtime_provider_emojis",
+                    return_value={"_version": _EMOJI_ASSET_VERSION, "openai": "old-id"},
+                ),
+            ):
+                asyncio.run(cog._sync_provider_emojis())
+
+        self.assertEqual(session.calls, [])
+
     def test_existing_application_emoji_list_shape_is_supported(self):
         session = FakeSession([])
         output_obj = session
