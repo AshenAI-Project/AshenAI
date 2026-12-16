@@ -184,7 +184,7 @@ for _handler in _logging.getLogger().handlers:
     _handler.addFilter(RedactFilter())
 
 
-from bot import api as backend_api, chat, dashboard_tunnel, games, reminders, webhooks
+from bot import api as backend_api, chat, dashboard_relay, games, reminders, webhooks
 from core import config, db, emoji_upload, history, icons, qotd, status_extras
 
 
@@ -260,7 +260,7 @@ class AshenBot(commands.Bot):
         await db.init()
         self.api_runner = await backend_api.start_api(self)
         self.http_session = aiohttp.ClientSession()
-        self.dashboard_tunnel = dashboard_tunnel.DashboardTunnel(self.http_session)
+        self.dashboard_tunnel = dashboard_relay.DashboardRelay(self.http_session)
         await self.dashboard_tunnel.start()
         # Prepare and upload the complete bundled emoji pack in the background.
         # Startup and command registration must not wait on Discord's upload rate limits.
