@@ -172,15 +172,16 @@ class DashboardTunnel:
             await asyncio.sleep(10)
 
     async def close(self) -> None:
+        process = self.process
         if self.task:
             self.task.cancel()
             await asyncio.gather(self.task, return_exceptions=True)
             self.task = None
-        if self.process and self.process.returncode is None:
-            self.process.terminate()
+        if process and process.returncode is None:
+            process.terminate()
             try:
-                await asyncio.wait_for(self.process.wait(), timeout=5)
+                await asyncio.wait_for(process.wait(), timeout=5)
             except asyncio.TimeoutError:
-                self.process.kill()
-                await self.process.wait()
-            self.process = None
+                process.kill()
+                await process.wait()
+        self.process = None
