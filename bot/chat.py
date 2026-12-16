@@ -572,11 +572,13 @@ async def build_system(bot, user_id: int, scope: str, setup: dict) -> tuple[str,
             chosen = True
     if not chosen:
         urow = await db.fetchone(
-            "SELECT personality_custom FROM users WHERE user_id=?", (user_id,)
+            "SELECT personality, custom_prompt FROM users WHERE user_id=?", (user_id,)
         )
-        if guild_id and not (urow and urow["personality_custom"]):
+        # A saved personal personality wins. Users without a profile inherit
+        # the server default; the users table has no personality_custom column.
+        if guild_id and not urow:
             grow = await db.fetchone(
-                "SELECT default_personality, system_prompt FROM guild_settings WHERE guild_id=?",
+                "SELECT default_personality FROM guild_settings WHERE guild_id=?",
                 (guild_id,),
             )
             if grow and grow["default_personality"]:
