@@ -215,6 +215,20 @@ CREATE TABLE IF NOT EXISTS meta(
   key TEXT PRIMARY KEY,
   value TEXT
 );
+CREATE TABLE IF NOT EXISTS templates(
+  template_id TEXT PRIMARY KEY,
+  owner_id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL DEFAULT 'custom',
+  visibility TEXT NOT NULL DEFAULT 'private' CHECK(visibility IN ('private','published')),
+  version INTEGER NOT NULL DEFAULT 1 CHECK(version > 0),
+  template_json TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_templates_owner_updated ON templates(owner_id, updated_at);
+CREATE INDEX IF NOT EXISTS idx_templates_public_category ON templates(visibility, category, updated_at);
 """
 
 _conn: sqlite3.Connection | None = None
