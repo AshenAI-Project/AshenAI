@@ -78,7 +78,8 @@ These are operational checks, not claims that the integrations have already been
 - [ ] Remix/duplicate attribution and creator-facing update notifications.
 - [x] Marketplace favorites, 1–5 star ratings, editable written reviews, and report submission with owner-only dismiss/hide moderation.
 - [x] AI template suggestions now expose changed top-level sections and let users select exactly which sections to apply; unselected sections and concurrent editor changes are preserved.
-- [ ] Complete My Servers controls for every supported bot feature and a more visual channel-persona editor.
+- [x] My Servers exposes all currently persisted server-wide controls: response-channel restriction, Key Guard, auto-thread, QOTD scheduling, server AI provider/model and fallback policy, personality, system instructions, lore and per-channel personas. The UI uses the existing scheduler's QOTD channel setting; no unsupported catch-up toggle is exposed.
+- [ ] Improve the channel-persona editor with richer visual affordances (per-channel preview and preset starters).
 - [ ] Full live Discord OAuth, guild permission, provider and Playground browser verification.
 - [ ] Production rollout after explicit owner approval.
 
