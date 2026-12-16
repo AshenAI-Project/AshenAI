@@ -976,12 +976,12 @@ class AshenCog(commands.Cog):
 
         installs_text = f"**{user_installs:,}**" if user_installs is not None else "**Unavailable**"
         message = (
-            "<:signal:1536386668720947300> **About AshenAI**\\n"
-            f"Servers: **{guild_count:,}**\\n"
-            f"Users: **{user_count:,}**\\n"
-            f"User installs: {installs_text}\\n"
-            f"Shards: **{shard_count:,}**\\n"
-            f"Uptime: **{uptime}**\\n"
+            "<:signal:1536386668720947300> **About AshenAI**\n"
+            f"Servers: **{guild_count:,}**\n"
+            f"Users: **{user_count:,}**\n"
+            f"User installs: {installs_text}\n"
+            f"Shards: **{shard_count:,}**\n"
+            f"Uptime: **{uptime}**\n"
             f"Ping: **{ping_ms}ms**"
         )
         await interaction.followup.send(message, allowed_mentions=discord.AllowedMentions.none())
