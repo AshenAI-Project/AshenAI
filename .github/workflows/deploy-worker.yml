@@ -1,9 +1,8 @@
 name: Deploy AshenAI OAuth Gateway
 
+# Production deployment is intentionally manual. A normal code push must not
+# silently replace the live OAuth gateway or its runtime configuration.
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
@@ -13,6 +12,7 @@ jobs:
   deploy:
     name: Deploy Worker
     runs-on: ubuntu-latest
+    environment: production
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -20,8 +20,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install Wrangler
-        run: npm install -g wrangler@latest
+      - name: Install pinned Wrangler
+        run: npm install --global wrangler@4.173.1
       - name: Deploy to Cloudflare Workers
         run: wrangler deploy
         env:
