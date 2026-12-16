@@ -172,8 +172,10 @@ class DashboardTunnel:
 
         upstream = f"http://127.0.0.1:{api_port}"
         log.info("dashboard tunnel targeting local API upstream=%s", upstream)
+        retry_delay = 30
 
         while True:
+            rate_limited = False
             try:
                 self.process = await asyncio.create_subprocess_exec(
                     binary,
@@ -206,17 +208,34 @@ class DashboardTunnel:
                                 log.error("dashboard origin is published but Worker health did not pass; keeping tunnel alive for diagnosis")
                         else:
                             log.warning("dashboard tunnel origin update is pending; keeping tunnel alive")
-                    if "error" in message.lower() or "failed" in message.lower():
+                    lowered = message.lower()
+                    if "429" in lowered or "too many requests" in lowered or "rate limit" in lowered:
+                        rate_limited = True
+                    if "error" in lowered or "failed" in lowered:
                         log.warning("cloudflared: %s", message[:240])
                 code = await self.process.wait()
-                log.warning("Cloudflare Quick Tunnel exited code=%s; reconnecting", code)
+                if rate_limited:
+                    retry_delay = 900
+                elif code == 0:
+                    retry_delay = 30
+                else:
+                    retry_delay = min(max(retry_delay * 2, 60), 900)
+                log.warning(
+                    "Cloudflare Quick Tunnel exited code=%s; retrying in %s seconds",
+                    code, retry_delay,
+                )
+                await asyncio.sleep(retry_delay)
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
-                log.warning("dashboard tunnel process failed type=%s", type(exc).__name__)
+                log.warning(
+                    "dashboard tunnel process failed type=%s; retrying in %s seconds",
+                    type(exc).__name__, retry_delay,
+                )
+                await asyncio.sleep(retry_delay)
+                retry_delay = min(max(retry_delay * 2, 60), 900)
             finally:
                 self.process = None
-            await asyncio.sleep(10)
 
     async def close(self) -> None:
         process = self.process
