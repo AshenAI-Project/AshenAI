@@ -91,7 +91,17 @@ def _openai_target(provider: str, model: str, api_key: str):
             },
         )
     if config.BIFROST_URL:
+        # Bifrost uses two independent credentials here:
+        # - x-bf-vk authenticates AshenAI to the gateway.
+        # - Authorization carries only this user's provider API key.
+        # Bifrost must have client.allow_direct_keys=true and inference
+        # virtual-key enforcement enabled for this mode.
+        if not config.BIFROST_VIRTUAL_KEY:
+            raise GatewayError(
+                "The Bifrost gateway is missing its virtual key. Ask the bot owner to configure BIFROST_VIRTUAL_KEY."
+            )
         headers["x-bf-direct-key"] = "true"
+        headers["x-bf-vk"] = config.BIFROST_VIRTUAL_KEY
         return (
             f"{config.BIFROST_URL}/v1/chat/completions",
             f"{provider}/{model}",
