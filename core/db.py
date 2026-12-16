@@ -280,6 +280,21 @@ async def init() -> None:
     _add_column("user_keys", "last_used", "INTEGER")
     _add_column("user_keys", "last_error", "TEXT")
     _conn.commit()
+    # Curated, read-only marketplace templates are inserted idempotently.
+    from .builtin_templates import BUILTIN_TEMPLATES
+    from .templates import encode_template
+    now = 0
+    for entry in BUILTIN_TEMPLATES:
+        normalized = encode_template(entry["template"])
+        metadata = entry["template"]["metadata"]
+        _conn.execute(
+            """INSERT OR IGNORE INTO templates(
+                   template_id, owner_id, name, description, category, visibility,
+                   version, template_json, created_at, updated_at
+               ) VALUES(?,0,?,?,?,'published',1,?,?,?)""",
+            (entry["id"], metadata["name"], metadata["description"], metadata["category"], normalized, now, now),
+        )
+    _conn.commit()
 
 
 def close() -> None:
