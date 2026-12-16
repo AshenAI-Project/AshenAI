@@ -193,6 +193,17 @@ class GifEmbedTests(unittest.TestCase):
         self.assertNotIn("Artist", str(embed.to_dict()))
         self.assertNotIn("Source", str(embed.to_dict()))
 
+    def test_attachment_url_is_used_for_full_media_rendering(self):
+        result = SimpleNamespace(url="https://nekos.best/wave.gif")
+        embed = build_gif_embed(
+            "wave",
+            "",
+            result,
+            message=self._message(),
+            image_url="attachment://ashenai-reaction.gif",
+        )
+        self.assertEqual(embed.image.url, "attachment://ashenai-reaction.gif")
+
     def test_missing_metadata_does_not_add_fields_or_footer(self):
         result = SimpleNamespace(url="https://nekos.best/wave.gif")
         embed = build_gif_embed("wave", "", result, message=self._message())
