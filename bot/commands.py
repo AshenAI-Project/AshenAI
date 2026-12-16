@@ -1629,7 +1629,7 @@ class AshenCog(commands.Cog):
         view = UnifiedSetupView(self.bot, interaction.user.id)
         await interaction.response.defer(ephemeral=True)
         await interaction.followup.send(
-            embeds=await view.build_embeds(),
+            embed=await view.build_embed(),
             view=view,
             ephemeral=True,
         )
