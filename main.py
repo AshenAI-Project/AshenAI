@@ -185,7 +185,7 @@ for _handler in _logging.getLogger().handlers:
 
 
 from bot import chat, games, reminders, webhooks
-from core import config, db, history, icons, qotd, status_extras
+from core import config, db, emoji_upload, history, icons, qotd, status_extras
 
 
 log = logging.getLogger("ashen")
@@ -247,6 +247,9 @@ class AshenBot(commands.Bot):
         config.master_key()  # fail fast with a clear message if MASTER_KEY is wrong
         await db.init()
         self.http_session = aiohttp.ClientSession()
+        # Upload bundled application emoji once when the persistent map is absent.
+        # Failure is cosmetic only; core.icons retains Unicode fallbacks.
+        await emoji_upload.sync(session=self.http_session, token=config.DISCORD_TOKEN)
         self.add_dynamic_items(
             chat.RegenBtn,
             chat.ShorterBtn,
