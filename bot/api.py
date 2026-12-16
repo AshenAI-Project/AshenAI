@@ -76,7 +76,7 @@ async def api_info(request: web.Request) -> web.Response:
 
 
 def create_app(bot: object) -> web.Application:
-    app = web.Application(middlewares=[_security_middleware], client_max_size=64 * 1024)
+    app = web.Application(middlewares=[_security_middleware], client_max_size=128 * 1024)
     app["bot"] = bot
     app["allowed_origins"] = _allowed_origins()
     app.add_routes([
