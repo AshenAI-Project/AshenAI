@@ -64,6 +64,10 @@ class UsageMigrationTests(unittest.TestCase):
                         "SELECT name FROM sqlite_master WHERE type='table' AND name='templates'"
                     ).fetchone()
                     self.assertIsNotNone(template_tables)
+                    submission_table = db._conn.execute(
+                        "SELECT name FROM sqlite_master WHERE type='table' AND name='template_submissions'"
+                    ).fetchone()
+                    self.assertIsNotNone(submission_table)
                     builtins = db._conn.execute(
                         "SELECT COUNT(*) FROM templates WHERE template_id LIKE 'builtin-%' AND visibility='published'"
                     ).fetchone()[0]
