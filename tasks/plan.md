@@ -47,3 +47,34 @@ These are operational checks, not claims that the integrations have already been
 - `README.md` — user-facing feature inventory and setup.
 - `DEPLOYMENT_INSTRUCTIONS.md` — environment, secrets, migration and release procedure.
 - `tasks/todo.md` — detailed historical implementation checklist and remaining owner approvals.
+
+
+## Community Builder implementation — active (2026-12-16)
+
+### Completed source slices
+- [x] Strict version-1 declarative template schema and validator; no executable fields or embedded provider credentials.
+- [x] Additive SQLite private-template storage and indexes.
+- [x] Authenticated private template list/create/read/update/delete endpoints with CSRF on mutations.
+- [x] Marketplace and Studio pages mirrored into the authoritative `ashenai-website` Pages repository.
+- [x] OAuth `guilds` scope and encrypted short-lived Discord access-token storage.
+- [x] Live guild discovery filtered by Manage Server/Administrator and AshenAI bot membership.
+- [x] Per-request Discord permission revalidation for existing server settings.
+- [x] Read/update existing allowed channel, Key Guard, auto-thread and server lore settings; no Discord resource creation/deletion.
+- [x] Personal provider add/test/save/delete endpoints using AES-GCM vault storage.
+- [x] Separate dashboard runtime. Direct mode uses only the supplied personal key; Bifrost mode requires `DASHBOARD_BIFROST_VIRTUAL_KEY` and does not reuse Discord's virtual key/global OpenRouter key.
+- [x] Personal-key-only Playground endpoint and Studio UI.
+- [x] Cloudflare Pages proxy allows PUT and DELETE for protected API mutations.
+- [x] Provider isolation and schema/API authorization tests added.
+
+### Not yet complete
+- [ ] Community template submission/review/publishing, favorites, ratings and reports.
+- [ ] Native Discord template URL import and documented Xenon/DiscordTemplates export adapters.
+- [ ] Template version snapshots, changelog, remix and restore.
+- [ ] AI structured suggestions with per-change approval/rejection.
+- [ ] Full My Servers feature controls and channel-persona editing.
+- [ ] Preview-first Discord structure reconciliation, explicit destructive confirmation, snapshots and rollback.
+- [ ] Full live Discord OAuth, guild permission, provider and Playground browser verification.
+- [ ] Production rollout after explicit owner approval.
+
+### Verification
+Latest observed GitHub Actions run at the server-settings API checkpoint: 406 Python tests executed; three failures remain in the existing provider-emoji sync tests (`test_cache_current_does_not_call_discord`, `test_unbundled_optional_provider_does_not_break_cache`, `test_version_change_recreates_application_emoji_with_new_image`). The newly added template, API-auth, migration and dashboard-runtime tests passed in that run. TypeScript Worker tests passed. Re-run CI after subsequent commits before release.
