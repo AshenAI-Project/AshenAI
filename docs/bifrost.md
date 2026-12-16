@@ -116,3 +116,9 @@ missing; they do not borrow `BIFROST_VIRTUAL_KEY`. Provider keys are sent per
 request through direct-key passthrough and are not added to Bifrost's shared
 provider-key pool. When Bifrost is disabled, dashboard provider tests call the
 selected provider directly with the user's supplied key.
+
+The dashboard's Anthropic BYOK probe uses Bifrost's native integration route
+`/anthropic/v1/messages` with the user's `x-api-key`, `anthropic-version`,
+`x-bf-direct-key: true`, and the dashboard-only `x-bf-vk`. OpenAI-compatible
+providers use `/v1/chat/completions` and the provider/model form
+`<provider>/<model>`. Regression tests cover both paths.
