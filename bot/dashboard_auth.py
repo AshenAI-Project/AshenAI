@@ -138,6 +138,16 @@ async def oauth_callback(request: web.Request) -> web.Response:
     if not user_id.isdigit():
         raise web.HTTPBadGateway(text="Discord returned an invalid account.")
     now = int(time.time())
+    try:
+        numeric_user_id = int(user_id)
+        if numeric_user_id <= 0 or numeric_user_id > 9_223_372_036_854_775_807:
+            raise ValueError
+    except ValueError:
+        raise web.HTTPBadGateway(text="Discord returned an unsupported account identifier.")
+    await db.execute(
+        "INSERT OR IGNORE INTO users(user_id, created_at) VALUES(?,?)",
+        (numeric_user_id, now),
+    )
     raw_session = secrets.token_urlsafe(48)
     await db.execute(
         """INSERT INTO dashboard_sessions(token_hash, discord_user_id, csrf_token, username, global_name, avatar_hash, created_at, expires_at)
@@ -210,3 +220,88 @@ async def logout(request: web.Request) -> web.Response:
         response = web.json_response({"ok": True})
     response.del_cookie(COOKIE_NAME, path="/")
     return response
+
+
+async def dashboard_overview(request: web.Request) -> web.Response:
+    session = await current_session(request)
+    if not session:
+        raise web.HTTPUnauthorized(text="Login required.")
+    user_id = int(session["discord_user_id"])
+    now = int(time.time())
+    today_start = now - (now % 86400)
+    seven_days = now - 7 * 86400
+    settings = await db.fetchone(
+        "SELECT provider, model, personality, retention_days, monthly_token_budget FROM users WHERE user_id=?",
+        (user_id,),
+    )
+    today = await db.fetchone(
+        """SELECT COUNT(*) AS requests,
+                  COALESCE(SUM(COALESCE(input_tokens,0)+COALESCE(output_tokens,0)),0) AS tokens,
+                  SUM(CASE WHEN status='success' THEN 1 ELSE 0 END) AS successes
+           FROM usage WHERE user_id=? AND created_at>=?""",
+        (user_id, today_start),
+    )
+    week = await db.fetchone(
+        """SELECT COUNT(*) AS requests,
+                  SUM(CASE WHEN status='success' THEN 1 ELSE 0 END) AS successes
+           FROM usage WHERE user_id=? AND created_at>=?""",
+        (user_id, seven_days),
+    )
+    keys = await db.fetchall(
+        "SELECT provider, created_at, last_used, last_error FROM user_keys WHERE user_id=? ORDER BY provider",
+        (user_id,),
+    )
+    total_week = int(week["requests"] or 0) if week else 0
+    successful_week = int(week["successes"] or 0) if week else 0
+    return web.json_response({
+        "account": {
+            "id": str(user_id),
+            "username": str(session["username"]),
+            "globalName": str(session["global_name"]),
+        },
+        "configuration": {
+            "provider": settings["provider"] if settings else None,
+            "model": settings["model"] if settings else None,
+            "personality": settings["personality"] if settings else "friendly",
+            "retentionDays": settings["retention_days"] if settings else 30,
+            "monthlyTokenBudget": settings["monthly_token_budget"] if settings else None,
+        },
+        "usage": {
+            "todayRequests": int(today["requests"] or 0) if today else 0,
+            "todayTokens": int(today["tokens"] or 0) if today else 0,
+            "sevenDayRequests": total_week,
+            "sevenDaySuccessRate": round(successful_week / total_week * 100, 1) if total_week else None,
+            "dailyRequestLimit": config.DAILY_REQUEST_CAP,
+            "dailyTokenLimit": config.DAILY_TOKEN_CAP,
+        },
+        "keys": [
+            {
+                "provider": str(row["provider"]),
+                "createdAt": int(row["created_at"] or 0),
+                "lastUsed": int(row["last_used"] or 0) if row["last_used"] else None,
+                "status": "error" if row["last_error"] else "saved",
+            }
+            for row in keys
+        ],
+    })
+
+
+async def dashboard_keys(request: web.Request) -> web.Response:
+    session = await current_session(request)
+    if not session:
+        raise web.HTTPUnauthorized(text="Login required.")
+    rows = await db.fetchall(
+        "SELECT provider, created_at, last_used, last_error FROM user_keys WHERE user_id=? ORDER BY provider",
+        (int(session["discord_user_id"]),),
+    )
+    return web.json_response({
+        "keys": [
+            {
+                "provider": str(row["provider"]),
+                "createdAt": int(row["created_at"] or 0),
+                "lastUsed": int(row["last_used"] or 0) if row["last_used"] else None,
+                "status": "error" if row["last_error"] else "saved",
+            }
+            for row in rows
+        ]
+    })
