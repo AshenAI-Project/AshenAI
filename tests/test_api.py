@@ -102,7 +102,7 @@ class BackendApiTests(unittest.IsolatedAsyncioTestCase):
     async def test_api_info_describes_partial_oauth_boundary(self):
         response = await self.client.get("/api/v1")
         payload = await response.json()
-        self.assertEqual(payload["status"], "oauth_backend_partial")
+        self.assertEqual(payload["status"], "dashboard_api_v1")
         self.assertEqual(payload["authentication"], "discord_oauth_pkce")
         self.assertEqual(payload["dashboard_data"], "account_profile_usage_keys_settings")
 
