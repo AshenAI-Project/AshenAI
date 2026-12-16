@@ -370,6 +370,9 @@ async def generate_ai_horde_image(session, prompt: str, api_key: str = "00000000
             "cfg_scale": 7.0,
             "sampler_name": "k_euler",
         },
+        # AI Horde's v2 GenerationInputStable selects allowed model names at
+        # the top level (not inside params). Keep this tied to /setup selection.
+        "models": [model] if model and model != "stable-diffusion" else [],
         "nsfw": False,
         "censor_nsfw": True,
     }
