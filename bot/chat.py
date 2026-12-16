@@ -329,14 +329,23 @@ async def load_setup(user_id: int) -> dict:
         if oauth_key:
             key = oauth_key
         elif model == "openrouter/free":
-            import os
+            # Prefer this Discord user's own saved OpenRouter BYOK key. Use the
+            # operator's global key only when the user has no personal key saved.
+            saved_key = await db.fetchone(
+                "SELECT 1 FROM user_keys WHERE user_id=? AND provider=?",
+                (user_id, "openrouter"),
+            )
+            if saved_key:
+                key = await load_key(user_id, "openrouter")
+            else:
+                import os
 
-            key = os.getenv("OPENROUTER_API_KEY", "")
-            if not key:
-                raise UserError(
-                    "Global free mode is configured but OPENROUTER_API_KEY is not set. "
-                    "Contact the bot owner to set the global API key."
-                )
+                key = os.getenv("OPENROUTER_API_KEY", config.OPENROUTER_API_KEY)
+                if not key:
+                    raise UserError(
+                        "Global free mode is configured but OPENROUTER_API_KEY is not set. "
+                        "Contact the bot owner to set the global API key."
+                    )
         else:
             key = await load_key(user_id, provider)
     else:
