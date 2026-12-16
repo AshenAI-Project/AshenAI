@@ -351,12 +351,30 @@ async def sync_discord_emoji(bot):
     from pathlib import Path
     from scripts.extract_discord_assets import extract
 
-    archive = Path(__file__).resolve().parent / "website" / "ashenai-assets.zip"
+    root = Path(__file__).resolve().parent
+    archive = root / "website" / "ashenai-assets.zip"
     asset_dir = emoji_upload.ASSETS
+    animated_dir = root / "bot" / "assets" / "discord-emoji-expressions-animated"
     try:
         if archive.is_file() and (not asset_dir.is_dir() or not any(asset_dir.iterdir())):
             prepared = await asyncio.to_thread(extract, archive, asset_dir)
             log.info("prepared %s Discord emoji assets from source archive", len(prepared))
+
+        # Publish the curated animated expression pack alongside the static UI
+        # emoji. Give these a distinct namespace so they never collide with
+        # existing ai_emoji_* names uploaded by earlier versions.
+        asset_dir.mkdir(parents=True, exist_ok=True)
+        animated_count = 0
+        if animated_dir.is_dir():
+            for source in sorted(animated_dir.glob("ai_emoji_*.gif")):
+                expression_name = source.stem.removeprefix("ai_emoji_")
+                target = asset_dir / f"ai_animated_{expression_name}.gif"
+                source_bytes = source.read_bytes()
+                if not target.is_file() or target.read_bytes() != source_bytes:
+                    target.write_bytes(source_bytes)
+                    animated_count += 1
+        log.info("prepared %s animated AshenAI expression emoji", animated_count)
+
         count = await emoji_upload.sync(
             session=bot.http_session,
             token=config.DISCORD_TOKEN,
