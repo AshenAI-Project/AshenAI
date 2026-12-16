@@ -949,12 +949,12 @@ class UnifiedSetupView(discord.ui.View):
         registry = self._registry()
         for key, spec in registry.items():
             choices = MEDIA_FREE_MODELS[self.category].get(key, [])
-            model_notes = "\\n".join(
+            model_notes = \n.join(
                 f"• **{model}** — {description}" for model, description in choices[:3]
             )
             card = discord.Embed(
                 title=spec.name,
-                description=f"{spec.description}\\n\\n{model_notes or 'Model options are listed in the provider selector.'}",
+                description=f"{spec.description}\n\n{model_notes or 'Model options are listed in the provider selector.'}",
                 color=EMBER,
             )
             card.set_thumbnail(url=spec.logo_url or provider_branding.logo_url(key) or BRAND_ICON_URL)
