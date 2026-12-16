@@ -176,7 +176,7 @@ class GifEmbedTests(unittest.TestCase):
         embed = build_gif_embed("hug", "@friend", result, message=message)
 
         self.assertEqual(embed.color.value, 0xE8590C)
-        self.assertEqual(EMBER_COLOR, 0x6D28D9)
+        self.assertEqual(EMBER_COLOR, 0xE8590C)
         self.assertEqual(embed.author.name, "Ember hugs friend!!")
         self.assertEqual(
             embed.author.icon_url,
@@ -387,7 +387,7 @@ class HandleAshMessageTests(unittest.TestCase):
         self.assertEqual(embed.fields, [])
         self.assertIsNone(embed.thumbnail.url)
         self.assertIsNone(embed.footer.text)
-        self.assertEqual(embed.color.value, 0x6D28D9)
+        self.assertEqual(embed.color.value, 0xE8590C)
         self.assertFalse(send.await_args.kwargs["allowed_mentions"].replied_user)
 
     def test_gif_retrieval_and_delivery_errors_are_gracefully_contained(self):
