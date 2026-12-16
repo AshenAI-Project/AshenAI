@@ -170,6 +170,24 @@ CREATE TABLE IF NOT EXISTS user_personalities(
   created_at INTEGER NOT NULL,
   PRIMARY KEY(user_id, name)
 );
+CREATE TABLE IF NOT EXISTS profiles(
+  user_id INTEGER NOT NULL,
+  name TEXT NOT NULL COLLATE NOCASE,
+  provider TEXT NOT NULL,
+  model TEXT NOT NULL,
+  personality TEXT NOT NULL DEFAULT 'friendly',
+  custom_prompt TEXT,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY(user_id, name)
+);
+CREATE TABLE IF NOT EXISTS reminders(
+  user_id INTEGER NOT NULL,
+  front TEXT NOT NULL,
+  back TEXT,
+  next_due INTEGER NOT NULL,
+  interval_days INTEGER NOT NULL DEFAULT 7,
+  PRIMARY KEY(user_id, front)
+);
 CREATE TABLE IF NOT EXISTS meta(
   key TEXT PRIMARY KEY,
   value TEXT
