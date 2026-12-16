@@ -524,12 +524,19 @@ async def build_system(bot, user_id: int, scope: str, setup: dict) -> tuple[str,
         )
         if guild_id and not (urow and urow["personality_custom"]):
             grow = await db.fetchone(
-                "SELECT default_personality FROM guild_settings WHERE guild_id=?",
+                "SELECT default_personality, system_prompt FROM guild_settings WHERE guild_id=?",
                 (guild_id,),
             )
             if grow and grow["default_personality"]:
                 default = grow["default_personality"].strip()
                 system = personalities.get(default, default)
+
+    if guild_id:
+        prompt_row = await db.fetchone(
+            "SELECT system_prompt FROM guild_settings WHERE guild_id=?", (guild_id,)
+        )
+        if prompt_row and prompt_row["system_prompt"] and prompt_row["system_prompt"].strip():
+            system = (system + "\\n\\nServer instructions (set by the server admins):\\n" + prompt_row["system_prompt"].strip()).strip()
 
     has_lore = False
     if guild_id:
