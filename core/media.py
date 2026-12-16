@@ -4,13 +4,15 @@ Image generation uses Cloudflare Workers AI. Speech uses one fixed masculine
 Deepgram Aura voice so AshenAI has a consistent voice identity. Both features
 are opt-in and never affect bot startup when credentials are absent.
 """
-
 from __future__ import annotations
 
 import base64
 import binascii
 import json
+import logging
 from typing import Any
+
+log = logging.getLogger("ashen.media")
 
 
 class MediaError(RuntimeError):
@@ -19,63 +21,70 @@ class MediaError(RuntimeError):
 
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 MAX_AUDIO_BYTES = 8 * 1024 * 1024
+MIN_AUDIO_BYTES = 512
+
 
 async def _read_bounded(response: Any, limit: int) -> bytes:
     """Read at most limit+1 bytes so an upstream response cannot exhaust RAM."""
     content_length = getattr(response, "content_length", None)
     if content_length is not None and content_length > limit:
         raise MediaError("The provider response is too large to send to Discord.")
-
     stream = getattr(response, "content", None)
     if stream is not None and hasattr(stream, "read"):
         data = await stream.read(limit + 1)
     else:
-        # Compatibility for lightweight test doubles; aiohttp responses use
-        # StreamReader above, which enforces the limit while reading.
         data = await response.read()
     if len(data) > limit:
         raise MediaError("The provider response is too large to send to Discord.")
     return data
 
 
+def _is_image(data: bytes) -> bool:
+    return (
+        data.startswith(b"\x89PNG\r\n\x1a\n")
+        or data.startswith(b"\xff\xd8\xff")
+        or (data.startswith(b"RIFF") and data[8:12] == b"WEBP")
+    )
+
 
 def decode_image_response(payload: Any) -> bytes:
-    """Accept Cloudflare's base64 JSON result or a raw image response."""
+    """Accept Workers AI raw image bytes or its base64 JSON result variants."""
     if isinstance(payload, bytes):
         data = payload
     elif isinstance(payload, str):
-        encoded = payload
+        encoded = payload.strip()
         if encoded.startswith("data:") and "," in encoded:
             encoded = encoded.split(",", 1)[1]
         try:
             data = base64.b64decode(encoded, validate=True)
         except (ValueError, binascii.Error) as exc:
-            raise MediaError("The image provider returned an invalid image.") from exc
+            raise MediaError("The image provider returned an invalid image payload.") from exc
     elif isinstance(payload, dict):
+        if payload.get("success") is False:
+            errors = payload.get("errors") or []
+            code = errors[0].get("code") if errors and isinstance(errors[0], dict) else None
+            log.warning("Workers AI image request rejected success=false error_code=%s", code)
+            raise MediaError("Cloudflare could not generate that image. Check the Workers AI token permissions and model availability.")
         image = payload.get("image")
         if image is None and isinstance(payload.get("result"), dict):
             image = payload["result"].get("image")
-        if not isinstance(image, str):
-            raise MediaError("The image provider returned no image.")
+        if image is None and isinstance(payload.get("result"), str):
+            image = payload["result"]
+        if image is None:
+            raise MediaError("Cloudflare's response did not contain a generated image.")
         return decode_image_response(image)
     else:
         raise MediaError("The image provider returned an unsupported response.")
-
     if not data:
         raise MediaError("The image provider returned an empty image.")
     if len(data) > MAX_IMAGE_BYTES:
         raise MediaError("The generated image is too large to send to Discord.")
-    if not (
-        data.startswith(b"\x89PNG\r\n\x1a\n")
-        or data.startswith(b"\xff\xd8\xff")
-        or (data.startswith(b"RIFF") and data[8:12] == b"WEBP")
-    ):
-        raise MediaError("The image provider returned an unsupported image format.")
+    if not _is_image(data):
+        raise MediaError("The image provider response was not a PNG, JPEG, or WebP image.")
     return data
 
 
 def image_extension(data: bytes) -> str:
-    """Return the file extension matching a validated image signature."""
     if data.startswith(b"\xff\xd8\xff"):
         return "jpg"
     if data.startswith(b"RIFF") and data[8:12] == b"WEBP":
@@ -83,21 +92,48 @@ def image_extension(data: bytes) -> str:
     return "png"
 
 
+def _has_mp3_frame(data: bytes) -> bool:
+    """Check for an MPEG audio frame, not merely an ID3 metadata header."""
+    offset = 0
+    if data.startswith(b"ID3") and len(data) >= 10:
+        size_bytes = data[6:10]
+        if any(byte & 0x80 for byte in size_bytes):
+            return False
+        tag_size = (
+            (size_bytes[0] << 21)
+            | (size_bytes[1] << 14)
+            | (size_bytes[2] << 7)
+            | size_bytes[3]
+        )
+        offset = 10 + tag_size
+        if data[5] & 0x10:
+            offset += 10
+    # Some encoders prepend small metadata blocks; scan a bounded prefix.
+    end = min(len(data) - 1, max(offset + 4096, 4096))
+    for i in range(offset, end):
+        if data[i] == 0xFF and (data[i + 1] & 0xE0) == 0xE0:
+            version = (data[i + 1] >> 3) & 0x03
+            layer = (data[i + 1] >> 1) & 0x03
+            bitrate_index = (data[i + 2] >> 4) & 0x0F if i + 2 < len(data) else 0
+            sample_index = (data[i + 2] >> 2) & 0x03 if i + 2 < len(data) else 3
+            if version != 1 and layer != 0 and bitrate_index not in (0, 15) and sample_index != 3:
+                return True
+    return False
+
+
 def validate_audio(data: bytes) -> bytes:
-    """Validate non-empty bounded audio bytes before creating a Discord file."""
+    """Reject empty, metadata-only, tiny, or non-MP3 responses."""
     if not data:
-        raise MediaError("The speech provider returned empty audio.")
+        raise MediaError("Deepgram returned an empty audio response.")
     if len(data) > MAX_AUDIO_BYTES:
         raise MediaError("The generated audio is too large to send to Discord.")
-    # Deepgram is requested to return MP3; reject HTML/JSON error bodies that
-    # happen to arrive with a successful HTTP status.
-    if not (data.startswith(b"ID3") or (len(data) >= 2 and data[0] == 0xFF and data[1] & 0xE0 == 0xE0)):
-        raise MediaError("The speech provider returned an unsupported audio format.")
+    if len(data) < MIN_AUDIO_BYTES or not _has_mp3_frame(data):
+        raise MediaError("Deepgram returned an incomplete audio file instead of playable speech. Please try again.")
     return data
 
 
 async def generate_image(session, prompt: str, account_id: str, api_token: str) -> bytes:
-    """Generate a single image through Cloudflare Workers AI."""
+    """Generate an image through Cloudflare Workers AI."""
     if not account_id or not api_token:
         raise MediaError("Image generation is not configured by the bot operator.")
     url = (
@@ -112,23 +148,28 @@ async def generate_image(session, prompt: str, account_id: str, api_token: str) 
             timeout=90,
         ) as response:
             body = await _read_bounded(response, MAX_IMAGE_BYTES)
+            content_type = response.headers.get("Content-Type", "").lower()
             if response.status >= 400:
-                raise MediaError(
-                    f"Image generation is temporarily unavailable (HTTP {response.status})."
-                )
-            if "json" in response.headers.get("Content-Type", "").lower():
+                log.warning("Workers AI image HTTP failure status=%s content_type=%s body_bytes=%s", response.status, content_type, len(body))
+                raise MediaError(f"Cloudflare image generation failed (HTTP {response.status}). Check the token's Workers AI permissions and account ID.")
+            # Workers AI may return raw image bytes or a JSON envelope. Some
+            # gateways mislabel a raw PNG as JSON, so inspect the magic bytes first.
+            if _is_image(body):
+                return decode_image_response(body)
+            if "json" in content_type or body.lstrip().startswith((b"{", b"[")):
                 try:
                     parsed = json.loads(body)
                 except (ValueError, UnicodeDecodeError) as exc:
-                    raise MediaError("The image provider returned invalid data.") from exc
-                if parsed.get("success") is False:
-                    raise MediaError("The image provider could not complete that prompt.")
-                return decode_image_response(parsed.get("result", parsed))
-            return decode_image_response(body)
+                    log.warning("Workers AI returned malformed JSON content_type=%s body_bytes=%s", content_type, len(body))
+                    raise MediaError("Cloudflare returned malformed image data. Check the Workers AI API token and model response.") from exc
+                return decode_image_response(parsed)
+            log.warning("Workers AI returned non-image response content_type=%s body_bytes=%s", content_type, len(body))
+            raise MediaError("Cloudflare returned data that was not an image. Check the Workers AI API token and model response.")
     except MediaError:
         raise
     except Exception as exc:
-        raise MediaError("Image generation is temporarily unavailable. Try again later.") from exc
+        log.warning("Workers AI image request failed error_type=%s", type(exc).__name__)
+        raise MediaError("Cloudflare image generation is temporarily unavailable. Try again later.") from exc
 
 
 async def synthesize_speech(session, text: str, api_key: str) -> bytes:
@@ -144,12 +185,20 @@ async def synthesize_speech(session, text: str, api_key: str) -> bytes:
             timeout=60,
         ) as response:
             body = await _read_bounded(response, MAX_AUDIO_BYTES)
+            content_type = response.headers.get("Content-Type", "").lower()
             if response.status >= 400:
-                raise MediaError(
-                    f"Text-to-speech is temporarily unavailable (HTTP {response.status})."
-                )
-            return validate_audio(body)
+                log.warning("Deepgram TTS HTTP failure status=%s content_type=%s body_bytes=%s", response.status, content_type, len(body))
+                raise MediaError(f"Deepgram speech generation failed (HTTP {response.status}). Check the API key and project access.")
+            if "json" in content_type or "text/" in content_type:
+                log.warning("Deepgram TTS returned non-audio content_type=%s body_bytes=%s", content_type, len(body))
+                raise MediaError("Deepgram returned an error response instead of speech audio.")
+            try:
+                return validate_audio(body)
+            except MediaError:
+                log.warning("Deepgram TTS returned invalid/incomplete MP3 content_type=%s body_bytes=%s", content_type, len(body))
+                raise
     except MediaError:
         raise
     except Exception as exc:
-        raise MediaError("Text-to-speech is temporarily unavailable. Try again later.") from exc
+        log.warning("Deepgram TTS request failed error_type=%s", type(exc).__name__)
+        raise MediaError("Deepgram speech generation is temporarily unavailable. Try again later.") from exc
