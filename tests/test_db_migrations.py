@@ -53,6 +53,13 @@ class UsageMigrationTests(unittest.TestCase):
                     self.assertIn("ai_owner_id", guild_cols)
                     self.assertIn("allow_personal_fallback", guild_cols)
                     self.assertIn("allow_global_free", guild_cols)
+                    user_key_cols = [r[1] for r in db._conn.execute("PRAGMA table_info(user_keys)").fetchall()]
+                    self.assertIn("last_error", user_key_cols)
+                    self.assertIn("last_used", user_key_cols)
+                    installation_table = db._conn.execute(
+                        "SELECT name FROM sqlite_master WHERE type='table' AND name='template_installations'"
+                    ).fetchone()
+                    self.assertIsNotNone(installation_table)
                     template_tables = db._conn.execute(
                         "SELECT name FROM sqlite_master WHERE type='table' AND name='templates'"
                     ).fetchone()
