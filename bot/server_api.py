@@ -97,10 +97,9 @@ async def update_settings(request: web.Request) -> web.Response:
     normalized_personas = None
     if "channelPersonas" in payload:
         normalized_personas = _validate_channel_personas(guild, payload["channelPersonas"])
-    await db.execute("INSERT OR IGNORE INTO guild_settings(guild_id) VALUES(?)", (guild.id,))
+    qotd_channel_id = None
     if "qotdChannelId" in payload:
         raw_qotd = payload["qotdChannelId"]
-        qotd_channel_id = None
         if raw_qotd not in (None, ""):
             if not isinstance(raw_qotd, str) or not raw_qotd.isdigit():
                 raise web.HTTPBadRequest(text="Invalid question-of-the-day channel ID.")
@@ -108,6 +107,8 @@ async def update_settings(request: web.Request) -> web.Response:
             if qotd_channel is None or not isinstance(qotd_channel, discord.TextChannel):
                 raise web.HTTPBadRequest(text="Choose a text channel in this server for the question of the day.")
             qotd_channel_id = qotd_channel.id
+    await db.execute("INSERT OR IGNORE INTO guild_settings(guild_id) VALUES(?)", (guild.id,))
+    if "qotdChannelId" in payload:
         await db.execute(
             "UPDATE guild_settings SET qotd_channel_id=? WHERE guild_id=?",
             (qotd_channel_id, guild.id),
