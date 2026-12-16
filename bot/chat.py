@@ -536,7 +536,7 @@ async def build_system(bot, user_id: int, scope: str, setup: dict) -> tuple[str,
             "SELECT system_prompt FROM guild_settings WHERE guild_id=?", (guild_id,)
         )
         if prompt_row and prompt_row["system_prompt"] and prompt_row["system_prompt"].strip():
-            system = (system + "\\n\\nServer instructions (set by the server admins):\\n" + prompt_row["system_prompt"].strip()).strip()
+            system = (system + "\n\nServer instructions (set by the server admins):\n" + prompt_row["system_prompt"].strip()).strip()
 
     has_lore = False
     if guild_id:
