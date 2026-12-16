@@ -794,11 +794,32 @@ class AshenCog(commands.Cog):
             await insights.record_event(interaction.user.id, "setup_started")
         except Exception as exc:  # noqa: BLE001 - analytics must not block setup
             log.warning("setup event record failed: %s", type(exc).__name__)
-        await interaction.followup.send(
-            "Choose your AI provider, or configure your own Cloudflare image and Deepgram voice APIs. API credentials are saved privately and encrypted.",
-            view=ProviderPicker(self.bot),
-            ephemeral=True,
+        logo_path = Path("assets/ashenai-logo.png")
+        embed = discord.Embed(
+            title="AshenAI • Setup",
+            description=(
+                "Configure your AI providers and personal media APIs.\\n"
+                "Choose a provider below, or set up your own Cloudflare Image and Deepgram Great Sage Voice keys.\\n\\n"
+                "🔒 **Private by default:** personal API keys are encrypted and only used for your account."
+            ),
+            color=0x38BDF8,
         )
+        embed.set_footer(text="AshenAI • Your Ultimate AI Companion")
+        if logo_path.is_file():
+            logo_file = discord.File(str(logo_path), filename="ashenai-logo.png")
+            embed.set_thumbnail(url="attachment://ashenai-logo.png")
+            await interaction.followup.send(
+                embed=embed,
+                view=ProviderPicker(self.bot),
+                file=logo_file,
+                ephemeral=True,
+            )
+        else:
+            await interaction.followup.send(
+                embed=embed,
+                view=ProviderPicker(self.bot),
+                ephemeral=True,
+            )
 
     @app_commands.command(
         name="provider", description="Switch to a provider you already added a key for"
