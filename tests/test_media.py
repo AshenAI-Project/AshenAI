@@ -18,13 +18,21 @@ from core.media import (
 
 
 class FakeContent:
-    def __init__(self, body):
+    def __init__(self, body, chunk_size=None):
         self.body = body
         self.requested = []
+        self.offset = 0
+        self.chunk_size = chunk_size
 
     async def read(self, size=-1):
         self.requested.append(size)
-        return self.body if size < 0 else self.body[:size]
+        if size < 0:
+            size = len(self.body) - self.offset
+        if self.chunk_size is not None:
+            size = min(size, self.chunk_size)
+        chunk = self.body[self.offset:self.offset + size]
+        self.offset += len(chunk)
+        return chunk
 
 
 class FakeResponse:
@@ -127,6 +135,23 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("aura-2-zeus-en", session.calls[0][0])
         self.assertEqual(session.calls[0][1]["json"], {"text": "Hello there"})
 
+
+    async def test_provider_streams_are_drained_across_partial_reads(self):
+        png = b"\\x89PNG\\r\\n\\x1a\\n" + b"x" * 200_000
+        image_response = FakeResponse(png)
+        image_response.content = FakeContent(png, chunk_size=137)
+        image_result = await generate_image(
+            FakeSession(image_response), "prompt", "account", "token"
+        )
+        self.assertEqual(image_result, png)
+
+        mp3 = fake_mp3() + bytes(200_000)
+        audio_response = FakeResponse(mp3, content_type="audio/mpeg")
+        audio_response.content = FakeContent(mp3, chunk_size=113)
+        audio_result = await synthesize_speech(
+            FakeSession(audio_response), "hello", "key"
+        )
+        self.assertEqual(audio_result, mp3)
 
     async def test_provider_responses_are_bounded_before_full_read(self):
         from core.media import MAX_IMAGE_BYTES, MAX_AUDIO_BYTES
