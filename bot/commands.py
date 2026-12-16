@@ -2009,13 +2009,18 @@ class ModelSelectorView(discord.ui.View):
         }
         return descs.get(f"{provider} {m_id}", f"{provider} model")[:40]
 
-    def _build_options(self):
+    def _all_models(self):
         all_models = []
         for provider, models in self.catalog.items():
             for m_id in models:
                 all_models.append((provider, m_id))
-        all_models.sort(key=lambda x: x[1])
-        all_models = all_models[: self.per_page]
+        # Provider is a tie-breaker so ordering remains deterministic.
+        return sorted(set(all_models), key=lambda x: (x[1].casefold(), x[0].casefold()))
+
+    def _build_options(self):
+        all_models = self._all_models()
+        start = self.page * self.per_page
+        page_models = all_models[start : start + self.per_page]
         options = []
         for provider, m_id in all_models:
             label = f"{provider} {m_id}"
@@ -2030,6 +2035,14 @@ class ModelSelectorView(discord.ui.View):
                 )
             )
         return options
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.user_id:
+            await interaction.response.send_message(
+                "This model selector belongs to another user.", ephemeral=True
+            )
+            return False
+        return True
 
     async def on_select(self, interaction):
         selected_value = self.children[0].values[0]
@@ -2066,8 +2079,8 @@ class ModelSelectorView(discord.ui.View):
         await interaction.response.edit_message(embed=embed, view=self)
 
     async def on_next(self, interaction):
-        total_models = sum(len(models) for models in self.catalog.values())
-        max_pages = max(1, (total_models // self.per_page) + 1)
+        total_models = len(self._all_models())
+        max_pages = max(1, (total_models + self.per_page - 1) // self.per_page)
         if self.page < max_pages - 1:
             self.page += 1
             self.options = self._build_options()
