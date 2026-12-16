@@ -7,7 +7,7 @@ import discord
 from aiohttp import web
 
 from bot import dashboard_auth
-from core import db
+from core import db, personalities
 
 
 async def _write_guild(request: web.Request):
@@ -39,6 +39,7 @@ async def get_settings(request: web.Request) -> web.Response:
             "autoThread": bool(settings["auto_thread"]) if settings else False,
             "lore": str(lore["text"]) if lore else "",
             "systemPrompt": str(settings["system_prompt"]) if settings and settings["system_prompt"] else "",
+            "defaultPersonality": str(settings["default_personality"]) if settings and settings["default_personality"] else "",
             "channelPersonas": [
                 {"channelId": str(row["channel_id"]), "text": str(row["text"])}
                 for row in channel_rows
@@ -59,7 +60,7 @@ async def update_settings(request: web.Request) -> web.Response:
         raise web.HTTPBadRequest(text="A valid JSON request is required.")
     if not isinstance(payload, dict) or not payload:
         raise web.HTTPBadRequest(text="At least one setting is required.")
-    allowed = {"allowedChannelId", "keyguard", "autoThread", "lore", "systemPrompt"}
+    allowed = {"allowedChannelId", "keyguard", "autoThread", "lore", "systemPrompt", "defaultPersonality"}
     if set(payload) - allowed:
         raise web.HTTPBadRequest(text="Unsupported server setting.")
     await db.execute("INSERT OR IGNORE INTO guild_settings(guild_id) VALUES(?)", (guild.id,))
@@ -79,6 +80,14 @@ async def update_settings(request: web.Request) -> web.Response:
             if not isinstance(payload[field], bool):
                 raise web.HTTPBadRequest(text=f"{field} must be true or false.")
             await db.execute(f"UPDATE guild_settings SET {column}=? WHERE guild_id=?", (int(payload[field]), guild.id))
+    if "defaultPersonality" in payload:
+        personality = payload["defaultPersonality"]
+        if not isinstance(personality, str) or personality not in personalities.PRESETS:
+            raise web.HTTPBadRequest(text="Choose a supported AshenAI personality preset.")
+        await db.execute(
+            "UPDATE guild_settings SET default_personality=? WHERE guild_id=?",
+            (personality, guild.id),
+        )
     if "systemPrompt" in payload:
         prompt = payload["systemPrompt"]
         if not isinstance(prompt, str) or len(prompt) > 6000:
