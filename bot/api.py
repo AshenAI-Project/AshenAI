@@ -90,6 +90,7 @@ def create_app(bot: object) -> web.Application:
         web.get("/api/v1/dashboard/keys", dashboard_auth.dashboard_keys),
         web.post("/api/v1/dashboard/keys", provider_api.save_key),
         web.delete("/api/v1/dashboard/keys/{provider}", provider_api.delete_key),
+        web.post("/api/v1/dashboard/playground", provider_api.playground),
         web.get("/api/v1/dashboard/settings", dashboard_auth.dashboard_settings),
         web.get("/api/v1/servers", dashboard_auth.dashboard_guilds),
         web.get("/api/v1/templates", template_api.list_templates),
