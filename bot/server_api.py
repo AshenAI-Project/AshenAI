@@ -1,13 +1,16 @@
 """Manageable guild configuration endpoints backed by existing AshenAI settings."""
 from __future__ import annotations
 
+import json
 import secrets
+import time
 
 import discord
 from aiohttp import web
 
 from bot import dashboard_auth
 from core import db, personalities
+from core.templates import TemplateValidationError, encode_template
 
 
 async def _write_guild(request: web.Request):
@@ -106,3 +109,155 @@ async def update_settings(request: web.Request) -> web.Response:
             (guild.id, lore),
         )
     return web.json_response({"ok": True, "serverId": str(guild.id)})
+
+
+async def _template_for_user(request: web.Request, user_id: int) -> tuple[str, dict]:
+    template_id = request.match_info.get("template_id", "")
+    row = await db.fetchone(
+        "SELECT owner_id, visibility, template_json FROM templates WHERE template_id=?",
+        (template_id,),
+    )
+    if not row or (row["visibility"] != "published" and int(row["owner_id"]) != user_id):
+        raise web.HTTPNotFound(text="Template not found.")
+    try:
+        config = json.loads(encode_template(json.loads(row["template_json"])))
+    except (ValueError, TypeError, TemplateValidationError):
+        raise web.HTTPBadRequest(text="This template is no longer valid.")
+    return template_id, config
+
+
+async def apply_template_ai(request: web.Request) -> web.Response:
+    session, guild = await _write_guild(request)
+    user_id = int(session["discord_user_id"])
+    try:
+        payload = await request.json()
+    except (ValueError, web.HTTPException):
+        raise web.HTTPBadRequest(text="A valid JSON request is required.")
+    if not isinstance(payload, dict) or payload.get("confirm") is not True:
+        raise web.HTTPBadRequest(text="Explicit confirmation is required before applying template settings.")
+    template_id, template = await _template_for_user(request, user_id)
+    ai = template["ai"]
+    personality = ai.get("personality", "friendly")
+    if personality not in personalities.PRESETS:
+        raise web.HTTPBadRequest(text="This template uses an unsupported personality preset.")
+    if not guild.me or not guild.me.guild_permissions.manage_guild:
+        raise web.HTTPForbidden(text="AshenAI needs Manage Server permission to apply AI settings.")
+    old_settings = await db.fetchone(
+        "SELECT allowed_channel_id, keyguard, auto_thread, default_personality, system_prompt FROM guild_settings WHERE guild_id=?",
+        (guild.id,),
+    )
+    old_lore = await db.fetchone("SELECT text FROM guild_lore WHERE guild_id=?", (guild.id,))
+    applicable_personas = {}
+    skipped_personas = 0
+    for channel_id, prompt in ai.get("channelPersonas", {}).items():
+        channel = guild.get_channel(int(channel_id))
+        if isinstance(channel, discord.TextChannel):
+            applicable_personas[int(channel_id)] = prompt
+        else:
+            skipped_personas += 1
+    old_personas = {}
+    if applicable_personas:
+        placeholders = ",".join("?" for _ in applicable_personas)
+        rows = await db.fetchall(
+            f"SELECT channel_id, text FROM channel_personas WHERE channel_id IN ({placeholders})",
+            tuple(applicable_personas),
+        )
+        old_personas = {str(row["channel_id"]): row["text"] for row in rows}
+    snapshot = {
+        "settingsExisted": old_settings is not None,
+        "settings": dict(old_settings) if old_settings else None,
+        "lore": old_lore["text"] if old_lore else None,
+        "personas": old_personas,
+        "personaChannelIds": [str(value) for value in applicable_personas],
+    }
+    installation_id = secrets.token_urlsafe(12)
+    now = int(time.time())
+    await db.execute(
+        """INSERT INTO template_installations(
+               installation_id, guild_id, installed_by, template_id, snapshot_json, created_at
+           ) VALUES(?,?,?,?,?,?)""",
+        (installation_id, guild.id, user_id, template_id, json.dumps(snapshot, separators=(",", ":")), now),
+    )
+    await db.execute("INSERT OR IGNORE INTO guild_settings(guild_id) VALUES(?)", (guild.id,))
+    await db.execute(
+        "UPDATE guild_settings SET default_personality=?, system_prompt=? WHERE guild_id=?",
+        (personality, ai.get("systemPrompt", ""), guild.id),
+    )
+    lore = ai.get("lore", "")
+    await db.execute(
+        """INSERT INTO guild_lore(guild_id, text) VALUES(?,?)
+           ON CONFLICT(guild_id) DO UPDATE SET text=excluded.text""",
+        (guild.id, lore),
+    )
+    for channel_id, prompt in applicable_personas.items():
+        await db.execute(
+            """INSERT INTO channel_personas(channel_id, text) VALUES(?,?)
+               ON CONFLICT(channel_id) DO UPDATE SET text=excluded.text""",
+            (channel_id, prompt),
+        )
+    warnings = []
+    if skipped_personas:
+        warnings.append(f"{skipped_personas} channel persona(s) were skipped because their source channel IDs do not exist in this server.")
+    if ai.get("features"):
+        warnings.append("Feature toggles were not changed; each feature must be configured through its supported AshenAI settings.")
+    if template["server"].get("roles") or template["server"].get("channels"):
+        warnings.append("Discord roles and channels were not created. This action applies AI settings only.")
+    if ai.get("provider") or ai.get("model"):
+        warnings.append("Provider/model preferences are template hints only; your personal provider credentials were not changed.")
+    return web.json_response({
+        "ok": True, "installationId": installation_id,
+        "applied": ["defaultPersonality", "systemPrompt", "lore"] + (["channelPersonas"] if applicable_personas else []),
+        "warnings": warnings,
+        "rollbackAvailable": True,
+    })
+
+
+async def rollback_template_ai(request: web.Request) -> web.Response:
+    session, guild = await _write_guild(request)
+    installation_id = request.match_info.get("installation_id", "")
+    row = await db.fetchone(
+        """SELECT snapshot_json, rolled_back_at FROM template_installations
+           WHERE installation_id=? AND guild_id=?""",
+        (installation_id, guild.id),
+    )
+    if not row or row["rolled_back_at"] is not None:
+        raise web.HTTPNotFound(text="Active template installation not found.")
+    snapshot = json.loads(row["snapshot_json"])
+    old = snapshot.get("settings")
+    await db.execute("INSERT OR IGNORE INTO guild_settings(guild_id) VALUES(?)", (guild.id,))
+    if old:
+        await db.execute(
+            """UPDATE guild_settings SET allowed_channel_id=?, keyguard=?, auto_thread=?,
+                   default_personality=?, system_prompt=? WHERE guild_id=?""",
+            (old.get("allowed_channel_id"), old.get("keyguard", 0), old.get("auto_thread", 0),
+             old.get("default_personality"), old.get("system_prompt"), guild.id),
+        )
+    else:
+        await db.execute(
+            """UPDATE guild_settings SET allowed_channel_id=NULL, keyguard=0, auto_thread=0,
+                   default_personality=NULL, system_prompt=NULL WHERE guild_id=?""",
+            (guild.id,),
+        )
+    if snapshot.get("lore") is None:
+        await db.execute("DELETE FROM guild_lore WHERE guild_id=?", (guild.id,))
+    else:
+        await db.execute(
+            """INSERT INTO guild_lore(guild_id, text) VALUES(?,?)
+               ON CONFLICT(guild_id) DO UPDATE SET text=excluded.text""",
+            (guild.id, snapshot["lore"]),
+        )
+    for channel_id in snapshot.get("personaChannelIds", []):
+        old_prompt = snapshot.get("personas", {}).get(str(channel_id))
+        if old_prompt is None:
+            await db.execute("DELETE FROM channel_personas WHERE channel_id=?", (int(channel_id),))
+        else:
+            await db.execute(
+                """INSERT INTO channel_personas(channel_id, text) VALUES(?,?)
+                   ON CONFLICT(channel_id) DO UPDATE SET text=excluded.text""",
+                (int(channel_id), old_prompt),
+            )
+    await db.execute(
+        "UPDATE template_installations SET rolled_back_at=? WHERE installation_id=? AND guild_id=?",
+        (int(time.time()), installation_id, guild.id),
+    )
+    return web.json_response({"ok": True, "rolledBack": True})
