@@ -1529,7 +1529,8 @@ class AshenCog(commands.Cog):
         except Exception as exc:  # noqa: BLE001 - analytics must not block setup
             log.warning("setup event record failed: %s", type(exc).__name__)
         view = UnifiedSetupView(self.bot, interaction.user.id)
-        await interaction.response.send_message(
+        await interaction.response.defer(ephemeral=True)
+        await interaction.followup.send(
             embed=await view.build_embed(),
             view=view,
             ephemeral=True,
