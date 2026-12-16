@@ -1,6 +1,6 @@
 # AshenAI OAuth Gateway - Cloudflare Workers Configuration
 
-name = "ashenai-oauth-gateway"
+name = "ashenai"
 main = "worker_gateway.ts"
 compatibility_date = "2026-12-03"
 
