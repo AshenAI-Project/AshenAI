@@ -61,7 +61,8 @@ These are operational checks, not claims that the integrations have already been
 - [x] Personal provider add/test/save/delete endpoints using AES-GCM vault storage.
 - [x] Separate dashboard runtime: personal BYOK only; Bifrost requires `DASHBOARD_BIFROST_VIRTUAL_KEY`; no Discord virtual-key/global-key fallback.
 - [x] Personal-key-only Playground and AI template suggestion endpoint.
-- [x] Existing server settings API for personality, lore, allowed channel, Key Guard, auto-thread and server provider policy.
+- [x] Existing server settings API for personality, lore, allowed channel, Key Guard, auto-thread, server provider policy and validated per-channel personas.
+- [x] My Servers settings UI for listing text channels and adding, editing or removing channel-specific AI personas.
 - [x] Safe Discord structure planning and installation for missing roles, categories, text channels and voice channels.
 - [x] Preview is read-only; confirmation is required before installation. Bot permissions are rechecked at install time.
 - [x] Per-resource creation IDs are persisted to installation snapshots; partial failures are marked for rollback; rollback removes only resources created by that installation.
