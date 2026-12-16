@@ -78,13 +78,19 @@ class StatusExtrasTests(unittest.TestCase):
         self.assertNotIn("Claude", text)
         self.assertNotIn("GPT", text)
 
-    def test_random_expressions_are_short_first_person_thought_only_lines(self):
-        for expression in status_extras.RANDOM_STATUS_THOUGHTS:
+    def test_random_expressions_are_200_unique_short_first_person_thoughts(self):
+        thoughts = status_extras.RANDOM_STATUS_THOUGHTS
+        self.assertEqual(len(thoughts), 200)
+        self.assertEqual(len(set(thoughts)), 200)
+        for expression in thoughts:
             self.assertTrue(expression)
             self.assertLessEqual(len(expression), 80)
             self.assertTrue(expression.endswith("."), expression)
-        self.assertIn("I'm tired.", status_extras.RANDOM_STATUS_THOUGHTS)
-        self.assertNotIn("Fan fact", "\n".join(status_extras.RANDOM_STATUS_THOUGHTS))
+        self.assertTrue(any("era" in line.lower() for line in thoughts))
+        self.assertTrue(any("peace" in line.lower() for line in thoughts))
+        self.assertTrue(any("plot" in line.lower() for line in thoughts))
+        self.assertNotIn("Fan fact", "\n".join(thoughts))
+
 
 
 if __name__ == "__main__":
