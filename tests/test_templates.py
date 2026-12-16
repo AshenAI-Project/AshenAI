@@ -2,7 +2,7 @@
 import unittest
 
 from core.templates import TemplateValidationError, validate_template, encode_template, discord_template_to_native
-from bot.template_api import _discord_template_code
+from bot.template_api import _discord_template_code, _discordtemplates_page_id, _extract_discord_template_code
 from aiohttp import web
 
 
@@ -69,10 +69,14 @@ class TemplateSchemaTests(unittest.TestCase):
     def test_accepts_direct_discord_template_links_and_codes(self):
         self.assertEqual(_discord_template_code("https://discord.new/AbC_123"), "AbC_123")
         self.assertEqual(_discord_template_code("https://discord.com/template/AbC123"), "AbC123")
+        self.assertEqual(_discord_template_code("https://xenon.bot/templates/AbC123"), "AbC123")
         self.assertEqual(_discord_template_code("AbC123"), "AbC123")
+        self.assertEqual(_discordtemplates_page_id("https://discordtemplates.me/templates/916762898859175947"), "916762898859175947")
+        self.assertEqual(_extract_discord_template_code('<a href="https://discord.new/CfR9Ja4vjDjd">Use Template</a>'), "CfR9Ja4vjDjd")
+        self.assertEqual(_extract_discord_template_code('<a href="https://discord.new/CfR9Ja4vjDjd">Use Template</a>'), "CfR9Ja4vjDjd")
 
     def test_rejects_external_gallery_pages_and_non_https_urls(self):
-        for value in ("https://xenon.bot/templates/example", "http://discord.new/example", "https://discord.new.evil/example"):
+        for value in ("https://xenon.bot/templates/", "http://discord.new/example", "https://discord.new.evil/example"):
             with self.subTest(value=value):
                 with self.assertRaises(web.HTTPBadRequest):
                     _discord_template_code(value)
