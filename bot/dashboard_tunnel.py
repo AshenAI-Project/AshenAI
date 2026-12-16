@@ -97,12 +97,35 @@ class DashboardTunnel:
         if not self.secret:
             log.warning("dashboard tunnel disabled: TUNNEL_UPDATE_SECRET is not configured")
             return
-        base = WORKER_URL
-        os.environ["DASHBOARD_API_BASE_URL"] = base
-        os.environ["DISCORD_OAUTH_REDIRECT_URI"] = base + "/auth/discord/callback"
+        # The API stays behind the stable Worker URL, but Discord must return
+        # through the Pages hostname so the browser keeps the same site origin
+        # and the Pages Function can proxy the callback to this backend.
+        os.environ["DASHBOARD_API_BASE_URL"] = WORKER_URL
+        os.environ["DISCORD_OAUTH_REDIRECT_URI"] = DASHBOARD_ORIGIN + "/auth/discord/callback"
         os.environ["DASHBOARD_WEB_ORIGIN"] = DASHBOARD_ORIGIN
         os.environ["DASHBOARD_ORIGINS"] = DASHBOARD_ORIGIN
         self.task = asyncio.create_task(self._run(), name="ashen-dashboard-tunnel")
+
+    async def _wait_for_origin(self, origin: str) -> bool:
+        """Do not publish a Quick Tunnel URL until its DNS and upstream are live."""
+        health_url = origin.rstrip("/") + "/healthz"
+        for attempt in range(1, 25):
+            try:
+                async with self.session.get(
+                    health_url,
+                    timeout=aiohttp.ClientTimeout(total=6),
+                    allow_redirects=False,
+                ) as response:
+                    if response.status == 200:
+                        payload = await response.json(content_type=None)
+                        if isinstance(payload, dict) and payload.get("service") == "ashenai-api" and payload.get("status") == "ok":
+                            log.info("dashboard tunnel health check passed on attempt=%s", attempt)
+                            return True
+                    log.info("dashboard tunnel health check pending status=%s attempt=%s", response.status, attempt)
+            except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
+                log.info("dashboard tunnel DNS/upstream not ready attempt=%s", attempt)
+            await asyncio.sleep(5)
+        return False
 
     async def _publish_origin(self, origin: str) -> bool:
         try:
@@ -154,11 +177,16 @@ class DashboardTunnel:
                     match = TUNNEL_URL_RE.search(message)
                     if match and not published:
                         origin = match.group(0).lower()
+                        log.info("Cloudflare Quick Tunnel URL discovered; validating before publishing")
+                        if not await self._wait_for_origin(origin):
+                            log.error("dashboard tunnel URL never became healthy; restarting cloudflared")
+                            self.process.terminate()
+                            break
                         published = await self._publish_origin(origin)
                         if published:
                             log.info("dashboard HTTPS tunnel connected and Worker origin updated")
                         else:
-                            log.warning("dashboard tunnel connected but Worker origin update is pending")
+                            log.warning("dashboard tunnel health passed but Worker origin update is pending")
                     if "error" in message.lower() or "failed" in message.lower():
                         log.warning("cloudflared: %s", message[:240])
                 code = await self.process.wait()
