@@ -128,7 +128,11 @@ def create_app(bot: object) -> web.Application:
 
 async def start_api(bot: object) -> web.AppRunner:
     """Start the API on Wispbyte's allocated port (9002 by default)."""
-    host = os.getenv("API_HOST", "127.0.0.1")
+    configured_host = os.getenv("API_HOST", "127.0.0.1")
+    relay_enabled = bool(os.getenv("DASHBOARD_RELAY_SECRET") or os.getenv("TUNNEL_UPDATE_SECRET"))
+    if relay_enabled and configured_host not in {"127.0.0.1", "localhost", "::1"}:
+        log.warning("dashboard API bind forced to loopback because the authenticated relay is enabled")
+    host = "127.0.0.1" if relay_enabled else configured_host
     raw_port = os.getenv("PORT") or os.getenv("API_PORT") or "9002"
     try:
         port = int(raw_port)
