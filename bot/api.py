@@ -89,6 +89,7 @@ def create_app(bot: object) -> web.Application:
         web.get("/api/v1/dashboard/overview", dashboard_auth.dashboard_overview),
         web.get("/api/v1/dashboard/keys", dashboard_auth.dashboard_keys),
         web.get("/api/v1/dashboard/settings", dashboard_auth.dashboard_settings),
+        web.get("/api/v1/servers", dashboard_auth.dashboard_guilds),
         web.get("/api/v1/templates", template_api.list_templates),
         web.post("/api/v1/templates", template_api.create_template),
         web.get("/api/v1/templates/{template_id}", template_api.get_template),
