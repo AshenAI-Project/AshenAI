@@ -106,7 +106,7 @@ class DataFeatureTests(unittest.IsolatedAsyncioTestCase):
                 self.kwargs = kwargs
 
         interaction = SimpleNamespace(
-            user=SimpleNamespace(id=303), response=Response()
+            user=SimpleNamespace(id=303), response=Response(), client=None
         )
         await PrivacyCenterCog.privacy_cmd.callback(
             object.__new__(PrivacyCenterCog), interaction
