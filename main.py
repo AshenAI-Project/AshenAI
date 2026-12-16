@@ -201,16 +201,22 @@ async def on_app_command_error(
     user_id = getattr(user, "id", None)
     original = getattr(error, "original", error)
     status = getattr(original, "status", None)
-    log.exception(
-        "slash command failed command=%s user=%s error=%s status=%s",
-        command_name,
-        user_id,
-        type(original).__name__,
-        status,
-    )
     if isinstance(original, app_commands.CommandOnCooldown):
+        log.info(
+            "slash command cooldown command=%s user=%s retry_after=%.1f",
+            command_name,
+            user_id,
+            original.retry_after,
+        )
         message = f"Please wait {original.retry_after:.1f}s before using this command again."
     else:
+        log.exception(
+            "slash command failed command=%s user=%s error=%s status=%s",
+            command_name,
+            user_id,
+            type(original).__name__,
+            status,
+        )
         message = "Something went wrong. Try again in a moment."
     try:
         if interaction.response.is_done():
