@@ -7,19 +7,13 @@ See guide §3: C5 Reminders.
 import asyncio
 import logging
 import time
-from typing import Any, Optional
-
 import discord
 from discord import app_commands
 from discord.ext import commands
 
-from core import db, icons, qotd, personalities
+from core import db, icons
 
 log = logging.getLogger("ashen.reminders")
-
-# In-production would use a real scheduler (cron, aioschedule, etc.).
-# For this implementation, we'll provide the storage and a simple
-# check-reminders command. The actual scheduler would run outside Discord.
 
 REMINDER_TABLE = "reminders(user_id, front, back, next_due, interval_days)"
 
@@ -40,11 +34,16 @@ class RemindersCog(commands.Cog):
     async def remind_cmd(
         self,
         interaction: discord.Interaction,
-        front: str,
-        back: str | None = None,
+        front: app_commands.Range[str, 1, 100],
+        back: app_commands.Range[str, 0, 500] | None = None,
         days: app_commands.Range[int, 1, 365] = 7,
     ):
         """Store a reminder card that will be checked by the scheduler."""
+        front = front.strip()
+        back = back.strip() if back else None
+        if not front:
+            await interaction.response.send_message("Please enter a reminder title.", ephemeral=True)
+            return
         uid = interaction.user.id
         due = int(time.time()) + days * 86400
         await add_reminder(uid, front, back, due, days)
@@ -93,7 +92,7 @@ async def get_due_reminders(now: int | None = None) -> list[dict]:
     if now is None:
         now = int(time.time())
     rows = await db.fetchall(
-        "SELECT user_id, front, back, next_due, interval_days FROM reminders WHERE next_due<?",
+        "SELECT user_id, front, back, next_due, interval_days FROM reminders WHERE next_due<=?",
         (now,),
     )
     return [
