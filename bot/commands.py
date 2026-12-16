@@ -235,7 +235,7 @@ class SetupModelSelectView(discord.ui.View):
 
 
 class FreeMediaCredentialModal(discord.ui.Modal):
-    """Store only credentials for explicitly free-tier media models."""
+    """Store credentials for free-only media models."""
 
     def __init__(self, service: str, provider: str):
         self.service, self.provider = service, provider
@@ -243,6 +243,7 @@ class FreeMediaCredentialModal(discord.ui.Modal):
         provider_name = {
             "cloudflare": "Cloudflare Workers AI",
             "zhipu": "Zhipu BigModel",
+            "aihorde": "AI Horde",
             "google": "Google AI Studio",
         }[provider]
         super().__init__(title=f"{label}: {provider_name}"[:45])
@@ -258,10 +259,13 @@ class FreeMediaCredentialModal(discord.ui.Modal):
             self.add_item(self.account_id)
             self.add_item(self.api_key)
         else:
-            provider_label = "Zhipu BigModel" if provider == "zhipu" else "Google AI Studio"
+            provider_label = {"zhipu": "Zhipu BigModel", "google": "Google AI Studio", "aihorde": "AI Horde"}[provider]
             self.api_key = discord.ui.TextInput(
-                label=f"{provider_label} API key", min_length=8, max_length=300,
-                placeholder="Paste your free-tier API key",
+                label=f"{provider_label} API key" if provider != "aihorde" else "Optional AI Horde API key",
+                min_length=0 if provider == "aihorde" else 8,
+                max_length=300,
+                required=provider != "aihorde",
+                placeholder="Optional: register free for better queue priority" if provider == "aihorde" else "Paste your free-tier API key",
             )
             self.add_item(self.api_key)
 
@@ -274,15 +278,16 @@ class FreeMediaCredentialModal(discord.ui.Modal):
             if self.provider == "cloudflare" else self.api_key.value.strip()
         )
         try:
-            ciphertext, nonce = vault.encrypt(secret, uid, storage_provider)
-            now = int(time.time())
-            await db.execute(
-                "INSERT INTO user_keys(user_id, provider, ciphertext, nonce, key_version, created_at) "
-                "VALUES(?,?,?,?,?,?) ON CONFLICT(user_id, provider) DO UPDATE SET "
-                "ciphertext=excluded.ciphertext, nonce=excluded.nonce, "
-                "key_version=excluded.key_version, created_at=excluded.created_at",
-                (uid, storage_provider, ciphertext, nonce, vault.KEY_VERSION, now),
-            )
+            if secret:
+                ciphertext, nonce = vault.encrypt(secret, uid, storage_provider)
+                now = int(time.time())
+                await db.execute(
+                    "INSERT INTO user_keys(user_id, provider, ciphertext, nonce, key_version, created_at) "
+                    "VALUES(?,?,?,?,?,?) ON CONFLICT(user_id, provider) DO UPDATE SET "
+                    "ciphertext=excluded.ciphertext, nonce=excluded.nonce, "
+                    "key_version=excluded.key_version, created_at=excluded.created_at",
+                    (uid, storage_provider, ciphertext, nonce, vault.KEY_VERSION, now),
+                )
             await db.execute(
                 "INSERT INTO meta(key, value) VALUES(?, ?) "
                 "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
@@ -290,14 +295,12 @@ class FreeMediaCredentialModal(discord.ui.Modal):
             )
         except Exception as exc:
             log.exception("free media credential save failed user=%s type=%s", uid, type(exc).__name__)
-            await interaction.followup.send(
-                "Couldn't securely save that credential. Nothing was changed.",
-                ephemeral=True,
-            )
+            await interaction.followup.send("Couldn't securely save that credential. Nothing was changed.", ephemeral=True)
             return
+        note = " You can use AI Horde anonymously; a free key only improves queue priority." if self.provider == "aihorde" and not secret else ""
         await interaction.followup.send(
-            f"Your **{self.provider.title()}** free-tier credentials were saved encrypted and selected for {self.service}. "
-            "AshenAI is configured to use only the listed free model; it will not switch to a paid model.",
+            f"Your **{provider_name if False else self.provider.title()}** free-tier setup was saved and selected for {self.service}. "
+            "AshenAI will use only the listed free model and will not switch to a paid model." + note,
             ephemeral=True,
         )
 
@@ -318,62 +321,39 @@ class MediaProviderPicker(discord.ui.View):
         self.service = service
         if service == "image":
             options = [
-                discord.SelectOption(
-                    label="Cloudflare Workers AI",
-                    value="cloudflare",
-                    description="Free plan · FLUX.1 Schnell · 10,000 Neurons/day",
-                    emoji="☁️",
-                ),
-                discord.SelectOption(
-                    label="Zhipu BigModel",
-                    value="zhipu",
-                    description="Free model · CogView-3-Flash · account rate limits",
-                    emoji="🎨",
-                ),
+                discord.SelectOption(label="Cloudflare Workers AI", value="cloudflare",
+                    description="Free plan · FLUX.1 Schnell · 10,000 Neurons/day", emoji="☁️"),
+                discord.SelectOption(label="Zhipu BigModel", value="zhipu",
+                    description="Free model · CogView-3-Flash · account rate limits", emoji="🎨"),
+                discord.SelectOption(label="AI Horde", value="aihorde",
+                    description="Free community GPUs · Stable Diffusion · queue-based", emoji="🧩"),
             ]
-            self.select = discord.ui.Select(
-                placeholder="Choose a free image provider",
-                options=options,
-            )
-        else:
-            options = [
-                discord.SelectOption(
-                    label="Cloudflare Workers AI",
-                    value="cloudflare",
-                    description="Free plan · Deepgram Aura-1 · male Zeus voice",
-                    emoji="☁️",
-                ),
-                discord.SelectOption(
-                    label="Google AI Studio",
-                    value="google",
-                    description="Free tier · Gemini 3.8 Flash TTS · Orus voice",
-                    emoji="🔊",
-                ),
-            ]
-            self.select = discord.ui.Select(
-                placeholder="Choose a free Great Sage voice provider",
-                options=options,
-            )
-        self.select.callback = self.on_select
-        self.add_item(self.select)
-        if service == "image":
+            self.select = discord.ui.Select(placeholder="Choose a free image provider", options=options)
             links = [
                 ("Cloudflare free API", "https://dash.cloudflare.com/"),
                 ("Zhipu free API", "https://open.bigmodel.cn/usercenter/apikeys"),
+                ("AI Horde free API key", "https://aihorde.net/register"),
             ]
         else:
+            options = [
+                discord.SelectOption(label="Cloudflare Workers AI", value="cloudflare",
+                    description="Free plan · Deepgram Aura-1 · male Zeus voice", emoji="☁️"),
+                discord.SelectOption(label="Google AI Studio", value="google",
+                    description="Free tier · Gemini 3.8 Flash TTS · Orus voice", emoji="🔊"),
+            ]
+            self.select = discord.ui.Select(placeholder="Choose a free Great Sage voice provider", options=options)
             links = [
                 ("Cloudflare free API", "https://dash.cloudflare.com/"),
                 ("Google AI Studio API key", "https://aistudio.google.com/apikey"),
             ]
+        self.select.callback = self.on_select
+        self.add_item(self.select)
         for label, url in links:
             self.add_item(discord.ui.Button(label=label, style=discord.ButtonStyle.link, url=url))
 
     async def on_select(self, interaction: discord.Interaction):
         provider = self.select.values[0]
-        await interaction.response.send_modal(
-            FreeMediaCredentialModal(self.service, provider)
-        )
+        await interaction.response.send_modal(FreeMediaCredentialModal(self.service, provider))
 
 
 class ProviderPicker(discord.ui.View):
