@@ -22,7 +22,7 @@ PROVIDER_BRANDING = {
         "emoji": "🟢",
         "emoji_id": None,
         "primary_color": "1e73be",
-        "logo_url": "https://lobehub.com/icons/openai",
+        "logo_url": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/dark/openai.png",
         "fallback_emoji": "🟢",
         "description": "Research company deploying safe artificial general intelligence",
     },
@@ -31,7 +31,7 @@ PROVIDER_BRANDING = {
         "emoji": "🟣",
         "emoji_id": None,
         "primary_color": "ff0080",
-        "logo_url": "https://lobehub.com/icons/anthropic",
+        "logo_url": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/dark/anthropic.png",
         "fallback_emoji": "🟣",
         "description": "AI safety and research company",
     },
@@ -40,7 +40,7 @@ PROVIDER_BRANDING = {
         "emoji": "🔴",
         "emoji_id": None,
         "primary_color": "4285f4",
-        "logo_url": "https://lobehub.com/icons/google",
+        "logo_url": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/google-color.png",
         "fallback_emoji": "🔴",
         "description": "Artificial intelligence research organization",
     },
@@ -49,7 +49,7 @@ PROVIDER_BRANDING = {
         "emoji": "🟡",
         "emoji_id": None,
         "primary_color": "25d366",
-        "logo_url": "https://lobehub.com/icons/meta",
+        "logo_url": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/meta-color.png",
         "fallback_emoji": "🟡",
         "description": "Technology company",
     },
@@ -58,7 +58,7 @@ PROVIDER_BRANDING = {
         "emoji": "🟦",
         "emoji_id": None,
         "primary_color": "7b00ff",
-        "logo_url": "https://lobehub.com/icons/deepseek",
+        "logo_url": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/deepseek-color.png",
         "fallback_emoji": "🟦",
         "description": "Artificial intelligence company",
     },
@@ -76,7 +76,7 @@ PROVIDER_BRANDING = {
         "emoji": "🟤",
         "emoji_id": None,
         "primary_color": "bb2ace",
-        "logo_url": "https://lobehub.com/icons/mistral",
+        "logo_url": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/mistral-color.png",
         "fallback_emoji": "🟤",
         "description": "AI research and deployment company",
     },
@@ -85,7 +85,7 @@ PROVIDER_BRANDING = {
         "emoji": "⚪",
         "emoji_id": None,
         "primary_color": "unknown",
-        "logo_url": None,
+        "logo_url": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/dark/xai.png",
         "fallback_emoji": "⚪",
         "description": "Elon Musk's AI company",
     },
@@ -94,7 +94,7 @@ PROVIDER_BRANDING = {
         "emoji": "🟧",
         "emoji_id": None,
         "primary_color": "0000ff",
-        "logo_url": "https://lobehub.com/icons/cohere",
+        "logo_url": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/cohere-color.png",
         "fallback_emoji": "🟧",
         "description": "AI platform for enterprises",
     },
@@ -103,11 +103,31 @@ PROVIDER_BRANDING = {
         "emoji": "🟪",
         "emoji_id": None,
         "primary_color": "unknown",
-        "logo_url": "https://lobehub.com/icons/openrouter",
+        "logo_url": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/openrouter-color.png",
         "fallback_emoji": "🟪",
         "description": "Model routing platform",
     },
 }
+
+
+
+def logo_url(provider: str) -> str | None:
+    """Direct static provider logo URL used in setup embeds and search results."""
+    value = get_provider_info(provider).get("logo_url")
+    return value if isinstance(value, str) and value.startswith("https://") else None
+
+
+def model_logo_url(model: str, provider: str | None = None) -> str | None:
+    """Resolve a model-family logo, falling back to its API provider logo."""
+    model_id = (model or "").strip()
+    publisher = model_id.split("/", 1)[0].lower() if "/" in model_id else ""
+    aliases = {
+        "meta-llama": "meta", "anthropic": "anthropic", "openai": "openai",
+        "deepseek": "deepseek", "mistralai": "mistral", "google": "google",
+        "qwen": "meta", "zhipu": "zhipu",
+    }
+    candidate = aliases.get(publisher, publisher) if publisher else (provider or "")
+    return logo_url(candidate) or (logo_url(provider) if provider else None)
 
 
 def get_provider_info(provider: str) -> dict:
