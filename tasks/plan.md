@@ -1,79 +1,49 @@
-# Implementation Plan: AshenAI v2 source documents → live bot
+# AshenAI implementation plan
 
-## Source materials
+**Status snapshot:** 2026-12-16  
+**Repository:** `resheeruu/AshenAI`  
+**Runtime:** Python Discord bot + SQLite, Cloudflare OAuth Worker, static website, optional Bifrost gateway.
 
-This plan was informed by the AshenAI v2 build guide, public launch plan, website visual guide, and private project notes. Those source documents are not stored in this repository; local device paths are intentionally omitted.
+This file tracks current work. Historical phase reports and old test counts are not release evidence; use current source, CI and the deployment runbook.
 
-## Current repository baseline
+## Completed product work
 
-- Repository: `resheeruu/AshenAI`.
-- Runtime: Python Discord bot with SQLite persistence.
-- Optional infrastructure: Cloudflare Worker OAuth gateway and Bifrost integration.
-- Website: static HTML/CSS under `website/`.
-- Tests: Python unittest suite and Vitest/TypeScript Worker suite.
-- This checklist is a planning record, not proof that a feature is live or production-ready. Current status must be established from source, CI, and deployment verification.
+- [x] Ember-branded OAuth callback page and TypeScript tests.
+- [x] Optional starter route and routing modules; remains disabled by default pending owner/provider-terms approval.
+- [x] Chat splitter, persistent response buttons, model autocomplete, regenerate/stop controls, export and feedback/status features.
+- [x] Website landing-page and brand assets integrated; legal placeholders remain intentionally unfilled pending owner review.
+- [x] Image generation via optional Cloudflare Workers AI FLUX.1 Schnell configuration.
+- [x] Text-to-speech via optional Deepgram Aura-2 Zeus; one fixed masculine Great Sage-style voice.
+- [x] Discord asset extraction, upload reconciliation and Unicode fallbacks.
+- [x] Reminder scheduler wired into bot startup and shutdown; persistent SQLite storage.
+- [x] OAuth Worker PKCE, D1 credential storage, encrypted key retrieval, bot-to-Worker authorization and remote credential deletion.
+- [x] CI coverage for Python, Worker typecheck/tests and bundled Discord asset extraction.
+- [x] Worker production releases changed to manual-only; D1 schema preflight added before manual deployment.
 
-## Architecture decisions
+## Current release gates
 
-- **Brand wins**: documented ember-orange forge theme (`#121212`, `#1E1E22`, `#E9ECEF`, `#E8590C`, dark text on orange) replaces the violet callback page. No emoji in v2 — inline SVG hexagon/flame instead.
-- **Starter stays OFF**: port `core/starter.py` + `core/routing.py` from `ashenai (1).zip` but keep `STARTER_ENABLED=0`; the Launch Plan puts backend choice behind an owner decision (pooled free-tier keys likely violate provider terms).
-- **Vertical slices**: each task leaves tests green and the bot deployable; Production deployment is separate from CI and requires explicit verification of the configured host and credentials.
+These are operational checks, not claims that the integrations have already been verified live.
 
-## Task list (details in `tasks/todo.md`)
+- [ ] Verify Cloudflare Worker secrets are present and correctly paired with the bot's `MASTER_KEY` and `GATEWAY_AUTH_SECRET`.
+- [ ] Verify the remote D1 migration has been applied using the authenticated `/admin/d1-check` endpoint.
+- [ ] Complete a test-account OpenRouter OAuth cycle: start, callback, key retrieval, chat use and remote deletion.
+- [ ] Verify Discord application emoji upload and permissions with the live bot.
+- [ ] Test `/imagine` and `/speak` against configured provider credentials and confirm Discord attachment delivery.
+- [ ] Verify bot restart persistence for reminders, user keys, profiles and notes on the actual hosting volume.
+- [ ] Verify website pages, mobile layout, legal links and production domain independently of bot CI.
+- [ ] Confirm Docker image tag and production host restart procedure before a bot release.
 
-### Phase 1: Brand + UI (first, per owner)
+## Decisions and constraints
 
-- [ ] Task 1: Ember theme + no-emoji callback page in `worker_gateway.ts`; update TS tests.
+- Image generation and TTS are in scope; video generation is explicitly out of scope.
+- TTS must keep one consistent masculine Great Sage-style voice; no rotating voice catalog.
+- Starter/shared pooled provider access remains disabled until provider terms and owner approval are confirmed.
+- Do not fill privacy/terms legal placeholders with invented dates or legal claims.
+- A green CI run does not prove live Discord, Cloudflare secrets, OpenRouter registration, provider credentials or persistent storage.
+- Normal pushes to `main` must not deploy the OAuth Worker. Use the manual production workflow only after its D1 preflight and release checks pass.
 
-### Checkpoint: Phase 1
+## Source of truth
 
-- [ ] Python 140/140, helper checks, commit + push, live HTML check.
-
-### Phase 2: Starter allowance (disabled)
-
-- [ ] Task 2: Port starter/routing modules + config flags, tests, default OFF.
-- [ ] Task 3: Wire optional starter route into `/chat` behind kill switch.
-
-### Checkpoint: Phase 2
-
-- [ ] Tests pass, starter disabled by default, no public free-tier exposure.
-
-### Phase 3: Group A quick wins
-
-- [ ] Tasks 4–8: splitter, persistent buttons, model autocomplete, try-another-model, export chat, feedback/status, stop button.
-
-### Checkpoint: Phase 3
-
-- [ ] Tests pass after every 2 tasks; Wispbyte bot online.
-
-### Phase 4: Website/legal (later)
-
-- [ ] Task 9: Integrate 45.8 KB landing page + brand pack into repo `website/`.
-- [ ] Task 10: Fill legal page placeholders only with owner approval.
-
-## Risks and mitigations
-
-| Risk                                   | Impact | Mitigation                                             |
-| -------------------------------------- | ------ | ------------------------------------------------------ |
-| Starter backend legal terms            | High   | Keep disabled; no pooled keys until owner decides      |
-| Brand change breaks current UX tests   | Medium | Update tests with the HTML, verify live page           |
-| Large feature library destabilizes bot | Medium | One vertical slice per commit, run 140 tests each time |
-
-## Open questions
-
-- Exact starter backend (owner decision; currently left OFF).
-- Whether to replace the repo `website/` with the 45.8 KB landing page verbatim.
-
-_Tasks tracked in `tasks/todo.md` (default checklist target)._
-
-
-## Phase 5: Media capabilities — pending
-
-The current repository inventory does not show an image-generation or text-to-speech implementation. Treat these as missing product features, not completed capabilities.
-
-- Image generation only; do not add video generation.
-- Add TTS with one consistent male Great Sage-inspired voice rather than a rotating voice catalog.
-- Research current free/low-cost providers and their licensing, rate limits, data handling, and uptime before selecting an API.
-- Implement provider adapters behind explicit configuration and usage limits; preserve BYOK and avoid making a paid provider mandatory.
-- Add tests for provider errors, timeouts, content validation, and Discord attachment limits.
-- Keep generated media optional and ensure the core text-chat bot still works if media providers are unavailable.
+- `README.md` — user-facing feature inventory and setup.
+- `DEPLOYMENT_INSTRUCTIONS.md` — environment, secrets, migration and release procedure.
+- `tasks/todo.md` — detailed historical implementation checklist and remaining owner approvals.
