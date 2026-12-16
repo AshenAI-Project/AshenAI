@@ -71,6 +71,22 @@ def fake_mp3():
     return bytes([73,68,51,4,0,0,0,0,0,0,255,251,144,100]) + bytes(600)
 
 
+
+class ProviderModelRoutingTests(unittest.TestCase):
+    def test_cloudflare_image_model_is_used_in_endpoint(self):
+        png = b"\x89PNG\r\n\x1a\nimage-data"
+        session = FakeSession(FakeResponse(png))
+        asyncio.run(generate_image(session, "test", "account", "token", model="@cf/test/image-model"))
+        self.assertIn("/ai/run/@cf/test/image-model", session.calls[0][0])
+
+    def test_provider_catalog_has_logo_assets_and_great_sage_voice(self):
+        from core.providers.catalog import IMAGE_PROVIDERS, VOICE_PROVIDERS
+        for spec in list(IMAGE_PROVIDERS.values()) + list(VOICE_PROVIDERS.values()):
+            self.assertTrue(spec.logo_url and spec.logo_url.startswith("https://"), spec.key)
+        self.assertIn("deepgram", VOICE_PROVIDERS)
+        self.assertEqual(VOICE_PROVIDERS["deepgram"].models[0][0], "aura-2-zeus-en")
+
+
 class MediaPayloadTests(unittest.TestCase):
     def test_decodes_cloudflare_base64_image(self):
         png = b"\x89PNG\r\n\x1a\n" + b"image-data"
