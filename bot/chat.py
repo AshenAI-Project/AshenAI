@@ -173,6 +173,53 @@ async def load_oauth_key(user_id: int, provider: str = "openrouter") -> str | No
     return None
 
 
+async def delete_oauth_key(
+    user_id: int, session: aiohttp.ClientSession | None = None
+) -> bool:
+    """Delete this user's remote OpenRouter OAuth credential.
+
+    Returns False when the gateway URL is not configured. Raises UserError
+    when a configured gateway rejects or cannot complete the deletion.
+    """
+    gateway_url = (config.OPENROUTER_OAUTH_GATEWAY_URL or "").rstrip("/")
+    if not gateway_url:
+        return False
+
+    async def _delete(http: aiohttp.ClientSession) -> bool:
+        async with http.delete(
+            f"{gateway_url}/oauth/key",
+            params={"userId": str(user_id)},
+            headers=gateway_headers(),
+            timeout=aiohttp.ClientTimeout(total=20),
+        ) as resp:
+            if resp.status != 200:
+                body = (await resp.text())[:200]
+                log.warning(
+                    "oauth key delete failed for user %s: status=%s body=%s",
+                    user_id,
+                    resp.status,
+                    body,
+                )
+                raise UserError(
+                    "The OAuth gateway could not delete your saved credential. "
+                    "Try again later or contact the bot owner."
+                )
+            return True
+
+    try:
+        if session is not None:
+            return await _delete(session)
+        async with aiohttp.ClientSession() as http:
+            return await _delete(http)
+    except UserError:
+        raise
+    except Exception as exc:
+        log.warning("oauth key delete failed for user %s: %s", user_id, exc)
+        raise UserError(
+            "The OAuth gateway is unavailable, so the remote credential could not be deleted."
+        ) from exc
+
+
 async def has_oauth_marker(user_id: int) -> bool:
     row = await db.fetchone(
         "SELECT value FROM meta WHERE key=?",
