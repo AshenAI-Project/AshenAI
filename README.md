@@ -122,7 +122,7 @@ The invite and support links are already filled in; if either changes, edit the 
 
 ### Authenticated dashboard
 
-The unified dashboard is deployed at https://ashenai-website.pages.dev/dashboard/. It provides personal provider-key management, a personal-key-only Playground, My Servers configuration, template creation/import, safe server-structure preview and installation, version history, community publishing review, and marketplace favorites/reviews/reports. Dashboard AI uses the signed-in user's own provider credentials; the bot's global free route is not exposed to dashboard users. The dashboard frontend is deployed, while authenticated API features require the updated AshenAI bot runtime and Cloudflare Worker configuration described in `ashenai-website/DASHBOARD_STATUS.md`.
+The unified dashboard is deployed at https://ashenai-website.pages.dev/dashboard/. The backend API is implemented in the bot runtime and exposes Discord OAuth/PKCE login, opaque server-side sessions, CSRF-protected mutations, account overview, personal provider-key management, a personal-key-only Playground, manageable-server discovery, persisted server settings, template CRUD/import/install workflows, version history, community publishing and owner review, marketplace engagement, creator notifications, and installation rollback. The dashboard AI runtime uses only the signed-in user's saved provider credential; it never falls back to the Discord bot's global free key. The website frontend is deployed, but full production operation still depends on the bot runtime being updated, the authenticated relay/Worker origin being healthy, and live OAuth/Discord checks passing. See `DASHBOARD_OAUTH.md`, `DEPLOYMENT_INSTRUCTIONS.md`, and the companion website repository's `DASHBOARD_STATUS.md`.
 
 ## Tests
 
@@ -146,15 +146,21 @@ Offline Python regression suite; no Discord connection or external API keys requ
 
 ## Backend API (Wispbyte / VPS)
 
-The lightweight aiohttp API starts inside the same Python process as the Discord bot. It shares the bot lifecycle and adds no extra service process or framework. It listens on `0.0.0.0:9002` by default (or the host-provided `PORT`, then `API_PORT`).
+The aiohttp API runs in the same Python process as the Discord bot. It provides health/readiness endpoints and the authenticated dashboard API; it is not a separate service process. When the authenticated dashboard relay is enabled, the API is forced to loopback and the relay is the intended access path. Without relay mode, configure the listener deliberately and protect it at the network edge.
 
-- `GET /healthz` — public process health.
+- `GET /healthz` — process health and bot-ready indicator.
 - `GET /readyz` — readiness; returns HTTP 503 until the Discord bot is connected.
-- `GET /api/v1` — API version and currently enabled capability boundary.
-- Dashboard account endpoints intentionally return HTTP 503 until Discord OAuth sessions and per-user authorization are implemented. No user keys, guild data, or database records are exposed by the public API.
-- `DASHBOARD_ORIGINS` allows additional exact browser origins; the GitHub Pages origin is allowed by default. Never use `*` for credentialed dashboard access.
+- `GET /api/v1` — API version and capability summary.
+- `GET /auth/discord` and `GET /auth/discord/callback` — Discord OAuth Authorization Code + PKCE.
+- `GET /api/v1/me` and `POST /api/v1/logout` — authenticated identity, CSRF token and session logout.
+- `/api/v1/dashboard/*` — account overview, saved-key metadata, personal-key Playground, provider credential save/delete, AI template suggestions and account settings.
+- `/api/v1/servers/*` — manageable server discovery, server settings, template installation preview/apply/history and rollback.
+- `/api/v1/templates/*` — private template CRUD, Discord template import, community submission, version history, reviews, favorites, reports and creator notifications.
+- `/api/v1/owner/templates/*` — owner-only submission review and report moderation.
 
-The current API is a health/readiness foundation, not a completed dashboard API. The next phase requires Discord OAuth client credentials, secure browser sessions, CSRF protection, per-user authorization and integration tests before exposing account settings or stored credentials.
+Dashboard sessions use opaque random cookies stored as hashes in SQLite. OAuth tokens and provider keys are encrypted at rest; mutating dashboard requests require the session's CSRF token. Server mutations re-check the user's current Discord Manage Server permission and AshenAI's guild membership. Dashboard AI uses the user's own saved provider key only. The optional global OpenRouter free route remains a Discord runtime feature and is not a dashboard fallback.
+
+The dashboard's browser-facing Pages Functions proxy requests to the configured dashboard gateway. The current deployment uses a Cloudflare Worker relay and a Wispbyte-hosted bot API. Verify the Worker origin and relay health before enabling authenticated access; a successful static Pages deployment alone does not verify the API path.
 
 ## Continuous integration
 
