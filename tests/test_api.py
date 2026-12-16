@@ -50,6 +50,13 @@ class BackendApiTests(unittest.IsolatedAsyncioTestCase):
         response = await self.client.get("/api/v1/dashboard/overview")
         self.assertEqual(response.status, 401)
 
+    async def test_ai_template_suggestions_require_login(self):
+        response = await self.client.post("/api/v1/dashboard/templates/suggest", json={
+            "provider": "openai", "model": "gpt-4o-mini",
+            "instruction": "Improve this template", "template": {}
+        })
+        self.assertEqual(response.status, 401)
+
     async def test_playground_requires_login(self):
         response = await self.client.post("/api/v1/dashboard/playground", json={
             "provider": "openai", "model": "gpt-4o-mini", "message": "hello"
