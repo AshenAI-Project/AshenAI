@@ -798,8 +798,8 @@ class AshenCog(commands.Cog):
         embed = discord.Embed(
             title="AshenAI • Setup",
             description=(
-                "Configure your AI providers and personal media APIs.\\n"
-                "Choose a provider below, or set up your own Cloudflare Image and Deepgram Great Sage Voice keys.\\n\\n"
+                "Configure your AI providers and personal media APIs.\n"
+                "Choose a provider below, or set up your own Cloudflare Image and Deepgram Great Sage Voice keys.\n\n"
                 "🔒 **Private by default:** personal API keys are encrypted and only used for your account."
             ),
             color=0x38BDF8,
