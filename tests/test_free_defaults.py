@@ -440,8 +440,10 @@ class SetupModelListTests(unittest.TestCase):
         sent = send.await_args.kwargs
         self.assertEqual(sent["embed"].title, "AshenAI • Setup")
         self.assertIn("Pick a category from the menu below to get started", sent["embed"].description)
-        self.assertIn("/imagine", sent["embed"].description)
-        self.assertIn("/speak", sent["embed"].description)
+        self.assertIn("**Provider**", sent["embed"].description)
+        self.assertIn("**Voice**", sent["embed"].description)
+        self.assertIn("**Imagine**", sent["embed"].description)
+        self.assertEqual(len(sent["view"].children), 1)
         self.assertIsNotNone(sent["view"])
 
     def test_openrouter_picker_defers_before_db_lookup(self):
