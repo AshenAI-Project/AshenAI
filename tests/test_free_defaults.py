@@ -439,7 +439,7 @@ class SetupModelListTests(unittest.TestCase):
         record_event.assert_awaited_once()
         sent = send.await_args.kwargs
         self.assertEqual(sent["embed"].title, "AshenAI • Setup")
-        self.assertIn("Choose a service below", sent["embed"].description)
+        self.assertIn("Pick a category from the menu below to get started", sent["embed"].description)
         self.assertIn("/imagine", sent["embed"].description)
         self.assertIn("/speak", sent["embed"].description)
         self.assertIsNotNone(sent["view"])
