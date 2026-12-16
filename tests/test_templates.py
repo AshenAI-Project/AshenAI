@@ -1,7 +1,7 @@
 """Unit tests for declarative AshenAI template validation."""
 import unittest
 
-from core.templates import TemplateValidationError, validate_template, encode_template
+from core.templates import TemplateValidationError, validate_template, encode_template, discord_template_to_native
 
 
 class TemplateSchemaTests(unittest.TestCase):
@@ -30,6 +30,38 @@ class TemplateSchemaTests(unittest.TestCase):
     def test_provider_credentials_are_not_a_supported_field(self):
         with self.assertRaises(TemplateValidationError):
             validate_template({"metadata": {"name": "Bad"}, "ai": {"apiKey": "secret"}})
+
+
+    def test_converts_public_discord_template_without_importing_secrets(self):
+        remote = {
+            "code": "abc123",
+            "name": "Imported Hub",
+            "description": "A community",
+            "source_guild_id": "123",
+            "serialized_source_guild": {
+                "name": "Imported Hub",
+                "roles": [
+                    {"id": "123", "name": "Imported Hub", "permissions": "0", "color": 0},
+                    {"id": "124", "name": "Member", "permissions": str((1 << 10) | (1 << 11) | (1 << 3)), "color": 5793266},
+                ],
+                "channels": [
+                    {"id": 10, "type": 4, "name": "INFORMATION"},
+                    {"id": 11, "type": 0, "name": "welcome", "parent_id": 10, "topic": "Welcome"},
+                    {"id": 12, "type": 2, "name": "Lounge", "parent_id": 10},
+                    {"id": 13, "type": 13, "name": "Stage"},
+                ],
+            },
+        }
+        native, warnings = discord_template_to_native(remote)
+        self.assertEqual(native["metadata"]["name"], "Imported Hub")
+        self.assertEqual([role["name"] for role in native["server"]["roles"]], ["Member"])
+        self.assertEqual(native["server"]["roles"][0]["permissions"], ["view_channel", "send_messages"])
+        self.assertEqual(native["server"]["channels"][0]["type"], "category")
+        self.assertEqual(native["server"]["channels"][1]["category"], "INFORMATION")
+        self.assertEqual(native["server"]["channels"][2]["type"], "voice")
+        self.assertTrue(any("unsupported Discord channel type 13" in warning for warning in warnings))
+        self.assertEqual(native["ai"]["provider"], "")
+        self.assertNotIn("apiKey", native["ai"])
 
     def test_encodes_only_validated_json(self):
         encoded = encode_template({"metadata": {"name": "Validated"}})
