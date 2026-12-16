@@ -57,6 +57,17 @@ class IconRenderingTests(unittest.TestCase):
         self.assertEqual(uploaded.id, 1234567890123)
         self.assertEqual(icons.emoji("x", "✕"), "✕")
 
+    def test_animated_expression_helper_uses_uploaded_assets_and_fallback(self):
+        icons._map = {
+            "animated_happy": "<a:ai_animated_happy:1234567890125>"
+        }
+
+        uploaded = icons.expression("happy", "🙂")
+        self.assertIsInstance(uploaded, discord.PartialEmoji)
+        self.assertTrue(uploaded.animated)
+        self.assertEqual(uploaded.name, "ai_animated_happy")
+        self.assertEqual(icons.expression("missing", "🙂"), "🙂")
+
     def test_animated_custom_emoji_markup_and_partial(self):
         icons._map = {"check": "<a:ai_check:1234567890123>"}
 
