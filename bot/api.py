@@ -102,6 +102,7 @@ def create_app(bot: object) -> web.Application:
         web.post("/api/v1/servers/{guild_id}/templates/rollback/{installation_id}", server_api.rollback_template_ai),
         web.get("/api/v1/templates", template_api.list_templates),
         web.post("/api/v1/templates", template_api.create_template),
+        web.post("/api/v1/templates/import-discord", template_api.import_discord_template),
         web.get("/api/v1/templates/{template_id}", template_api.get_template),
         web.put("/api/v1/templates/{template_id}", template_api.update_template),
         web.delete("/api/v1/templates/{template_id}", template_api.delete_template),
