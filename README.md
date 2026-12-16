@@ -164,7 +164,7 @@ See the [Provider guides](website/guides/index.html) hub page for the full set.
 
 ## Discord visual assets
 
-The original `website/ashenai-assets.zip` is retained as the source pack. During Docker builds, `scripts/extract_discord_assets.py` safely selects supported `ai_*` emoji files, places them in `bot/assets/discord-emoji`, and ignores unrelated website/provider artwork. At startup, the bot uploads missing application emoji and writes `data/emoji_map.json`; if Discord credentials, permissions, or assets are unavailable, Unicode fallbacks remain active. To prepare assets locally, run `python scripts/extract_discord_assets.py website/ashenai-assets.zip` and then `python scripts/upload_emojis.py bot/assets/discord-emoji --essentials` (or omit `--essentials` to upload all recognized emoji).
+The original `website/ashenai-assets.zip` is retained as the source pack. During Docker builds, `scripts/extract_discord_assets.py` safely selects supported `ai_*` emoji files, places them in `bot/assets/discord-emoji`, and ignores unrelated website/provider artwork. At startup, the bot uploads the essential application emoji set and writes `data/emoji_map.json`; if Discord credentials, permissions, or assets are unavailable, Unicode fallbacks remain active. To prepare assets locally, run `python scripts/extract_discord_assets.py website/ashenai-assets.zip` and then `python scripts/upload_emojis.py bot/assets/discord-emoji --essentials` (or omit `--essentials` to upload all recognized emoji).
 
 ## Emoji / icon cleanup
 
