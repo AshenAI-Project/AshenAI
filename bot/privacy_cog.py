@@ -97,6 +97,14 @@ class PrivacyView(ui.View):
         self.uid = uid
         self.bot = bot
 
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.uid:
+            await interaction.response.send_message(
+                "This privacy panel belongs to another user.", ephemeral=True
+            )
+            return False
+        return True
+
     @ui.button(label="Export Data", style=discord.ButtonStyle.primary)
     async def export(self, interaction: discord.Interaction, button: ui.Button):
         # Gather the user's content and settings. Secret API keys are never exported.
@@ -169,6 +177,83 @@ class PrivacyView(ui.View):
         export_data["profiles"] = [dict(r) for r in profile_rows]
         export_data["reminders"] = [dict(r) for r in reminder_rows]
         export_data["personalities"] = [dict(r) for r in personality_rows]
+
+        # Export remaining user-owned records and non-secret key metadata.
+        # Ciphertext, nonces, and master-key material are deliberately excluded.
+        user_row = await db.fetchone(
+            "SELECT provider, model, personality, custom_prompt, starter_consent, "
+            "retention_days, monthly_token_budget, use_notes, reply_length, "
+            "personality_custom, reply_language, created_at FROM users WHERE user_id=?",
+            (self.uid,),
+        )
+        key_rows = await db.fetchall(
+            "SELECT provider, key_version, created_at, last_used, last_error "
+            "FROM user_keys WHERE user_id=?",
+            (self.uid,),
+        )
+        favorite_rows = await db.fetchall(
+            "SELECT provider, model FROM favorite_models WHERE user_id=?",
+            (self.uid,),
+        )
+        rating_rows = await db.fetchall(
+            "SELECT provider, model, rating, created_at FROM ratings WHERE user_id=?",
+            (self.uid,),
+        )
+        feedback_rows = await db.fetchall(
+            "SELECT text, created_at FROM feedback WHERE user_id=?",
+            (self.uid,),
+        )
+        event_rows = await db.fetchall(
+            "SELECT name, created_at FROM events WHERE user_id=?",
+            (self.uid,),
+        )
+        answer_rows = await db.fetchall(
+            "SELECT message_id, provider, model, created_at FROM answer_meta WHERE user_id=?",
+            (self.uid,),
+        )
+        score_rows = await db.fetchall(
+            "SELECT guild_id, game, points FROM scores WHERE user_id=?",
+            (self.uid,),
+        )
+        game_rows = await db.fetchall(
+            "SELECT channel_id, type, state_json, expires_at, created_at "
+            "FROM games WHERE started_by=?",
+            (self.uid,),
+        )
+        vote_rows = await db.fetchall(
+            "SELECT round_id, choice FROM arena_votes WHERE user_id=?",
+            (self.uid,),
+        )
+        arena_rows = await db.fetchall(
+            "SELECT guild_id, channel_id, question, a_provider, a_model, a_text, "
+            "b_provider, b_model, b_text, votes_needed, revealed, created_at "
+            "FROM arena_rounds WHERE started_by=?",
+            (self.uid,),
+        )
+        shared_rows = await db.fetchall(
+            "SELECT code, name, prompt, avatar_url, status, installs, created_at "
+            "FROM shared_characters WHERE owner_id=?",
+            (self.uid,),
+        )
+        report_rows = await db.fetchall(
+            "SELECT code, reason, created_at FROM character_reports WHERE reporter_id=?",
+            (self.uid,),
+        )
+        export_data.update(
+            settings=dict(user_row) if user_row else None,
+            saved_key_metadata=[dict(r) for r in key_rows],
+            favorite_models=[dict(r) for r in favorite_rows],
+            ratings=[dict(r) for r in rating_rows],
+            feedback=[dict(r) for r in feedback_rows],
+            events=[dict(r) for r in event_rows],
+            answer_metadata=[dict(r) for r in answer_rows],
+            game_scores=[dict(r) for r in score_rows],
+            active_games=[dict(r) for r in game_rows],
+            arena_votes=[dict(r) for r in vote_rows],
+            arena_rounds=[dict(r) for r in arena_rows],
+            shared_characters=[dict(r) for r in shared_rows],
+            character_reports=[dict(r) for r in report_rows],
+        )
 
         # Send as private JSON file
         try:
@@ -274,6 +359,14 @@ class DeleteConfirmView(ui.View):
         super().__init__(timeout=60)
         self.uid = uid
         self.bot = bot
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.uid:
+            await interaction.response.send_message(
+                "This deletion confirmation belongs to another user.", ephemeral=True
+            )
+            return False
+        return True
 
     @ui.button(label="yes", style=discord.ButtonStyle.danger)
     async def confirm(self, interaction: discord.Interaction, button: ui.Button):
