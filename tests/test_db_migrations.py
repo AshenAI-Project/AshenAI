@@ -32,6 +32,15 @@ class UsageMigrationTests(unittest.TestCase):
                     ]
                     self.assertIn("request_source", cols)
                     self.assertIn("error_status", cols)
+                    session_cols = [
+                        r[1]
+                        for r in db._conn.execute("PRAGMA table_info(dashboard_sessions)").fetchall()
+                    ]
+                    self.assertIn("token_hash", session_cols)
+                    self.assertIn("discord_user_id", session_cols)
+                    self.assertIn("username", session_cols)
+                    self.assertIn("global_name", session_cols)
+                    self.assertIn("avatar_hash", session_cols)
                     default = db._conn.execute(
                         "SELECT request_source FROM usage LIMIT 1"
                     ).fetchone()
