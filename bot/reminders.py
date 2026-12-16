@@ -153,7 +153,7 @@ async def reminder_loop(bot) -> None:
                     user = bot.get_user(user_id) or await bot.fetch_user(user_id)
                     message = f"⏰ **Reminder:** {front}"
                     if reminder["back"]:
-                        message += f"\\n{reminder['back']}"
+                        message += f"\n{reminder['back']}"
                     await user.send(message)
                     await reset_reminder(
                         user_id, front, reminder["interval_days"]
