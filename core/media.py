@@ -30,13 +30,27 @@ async def _read_bounded(response: Any, limit: int) -> bytes:
     if content_length is not None and content_length > limit:
         raise MediaError("The provider response is too large to send to Discord.")
     stream = getattr(response, "content", None)
-    if stream is not None and hasattr(stream, "read"):
-        data = await stream.read(limit + 1)
-    else:
+    if stream is None or not hasattr(stream, "read"):
         data = await response.read()
-    if len(data) > limit:
-        raise MediaError("The provider response is too large to send to Discord.")
-    return data
+        if len(data) > limit:
+            raise MediaError("The provider response is too large to send to Discord.")
+        return data
+
+    # aiohttp StreamReader.read(n) is allowed to return fewer than n bytes
+    # before EOF. A single read can therefore silently truncate large image
+    # JSON/base64 responses and MP3 streams (e.g. a tiny ~144-byte MP3).
+    # Drain the stream in bounded chunks until EOF, enforcing the total limit.
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await stream.read(min(64 * 1024, limit + 1 - total))
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > limit:
+            raise MediaError("The provider response is too large to send to Discord.")
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 def _is_image(data: bytes) -> bool:
