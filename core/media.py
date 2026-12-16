@@ -20,6 +20,24 @@ class MediaError(RuntimeError):
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 MAX_AUDIO_BYTES = 8 * 1024 * 1024
 
+async def _read_bounded(response: Any, limit: int) -> bytes:
+    """Read at most limit+1 bytes so an upstream response cannot exhaust RAM."""
+    content_length = getattr(response, "content_length", None)
+    if content_length is not None and content_length > limit:
+        raise MediaError("The provider response is too large to send to Discord.")
+
+    stream = getattr(response, "content", None)
+    if stream is not None and hasattr(stream, "read"):
+        data = await stream.read(limit + 1)
+    else:
+        # Compatibility for lightweight test doubles; aiohttp responses use
+        # StreamReader above, which enforces the limit while reading.
+        data = await response.read()
+    if len(data) > limit:
+        raise MediaError("The provider response is too large to send to Discord.")
+    return data
+
+
 
 def decode_image_response(payload: Any) -> bytes:
     """Accept Cloudflare's base64 JSON result or a raw image response."""
@@ -93,7 +111,7 @@ async def generate_image(session, prompt: str, account_id: str, api_token: str) 
             json={"prompt": prompt, "steps": 4},
             timeout=90,
         ) as response:
-            body = await response.read()
+            body = await _read_bounded(response, MAX_IMAGE_BYTES)
             if response.status >= 400:
                 raise MediaError(
                     f"Image generation is temporarily unavailable (HTTP {response.status})."
@@ -125,7 +143,7 @@ async def synthesize_speech(session, text: str, api_key: str) -> bytes:
             json={"text": text},
             timeout=60,
         ) as response:
-            body = await response.read()
+            body = await _read_bounded(response, MAX_AUDIO_BYTES)
             if response.status >= 400:
                 raise MediaError(
                     f"Text-to-speech is temporarily unavailable (HTTP {response.status})."
