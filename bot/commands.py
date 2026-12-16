@@ -234,6 +234,73 @@ class SetupModelSelectView(discord.ui.View):
         )
 
 
+class MediaCredentialModal(discord.ui.Modal):
+    """Privately save a user's own image or speech provider credentials."""
+
+    def __init__(self, service: str):
+        title = "Image API setup" if service == "image" else "Great Sage voice API setup"
+        super().__init__(title=title)
+        self.service = service
+        if service == "image":
+            self.account_id = discord.ui.TextInput(
+                label="Cloudflare Account ID", min_length=8, max_length=80,
+                placeholder="Your Cloudflare account ID",
+            )
+            self.api_token = discord.ui.TextInput(
+                label="Cloudflare API token", min_length=8, max_length=300,
+                placeholder="Token with Workers AI Run permission",
+            )
+            self.add_item(self.account_id)
+            self.add_item(self.api_token)
+        else:
+            self.api_token = discord.ui.TextInput(
+                label="Deepgram API key", min_length=8, max_length=300,
+                placeholder="Paste your Deepgram API key",
+            )
+            self.add_item(self.api_token)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        uid = interaction.user.id
+        provider = "media_cloudflare" if self.service == "image" else "media_deepgram"
+        secret = (
+            self.account_id.value.strip() + "\\n" + self.api_token.value.strip()
+            if self.service == "image" else self.api_token.value.strip()
+        )
+        try:
+            ciphertext, nonce = vault.encrypt(secret, uid, provider)
+            now = int(time.time())
+            await db.execute(
+                "INSERT INTO user_keys(user_id, provider, ciphertext, nonce, key_version, created_at) "
+                "VALUES(?,?,?,?,?,?) ON CONFLICT(user_id, provider) DO UPDATE SET "
+                "ciphertext=excluded.ciphertext, nonce=excluded.nonce, "
+                "key_version=excluded.key_version, created_at=excluded.created_at",
+                (uid, provider, ciphertext, nonce, vault.KEY_VERSION, now),
+            )
+        except Exception as exc:
+            log.exception("media credential save failed user=%s type=%s", uid, type(exc).__name__)
+            await interaction.followup.send(
+                "Couldn't securely save that credential. Nothing was changed; please contact the bot owner.",
+                ephemeral=True,
+            )
+            return
+        service_name = "Cloudflare image generation" if self.service == "image" else "Deepgram Great Sage voice"
+        await interaction.followup.send(
+            f"Your **{service_name}** credentials were saved encrypted. They are now your personal default; "
+            "AshenAI uses the global provider credentials for you only when no personal key is saved. "
+            "Your key is never displayed again.",
+            ephemeral=True,
+        )
+
+    async def on_error(self, interaction: discord.Interaction, error: Exception):
+        log.error("media credential modal failed type=%s", type(error).__name__)
+        message = "Something went wrong. Your credentials were not saved."
+        if interaction.response.is_done():
+            await interaction.followup.send(message, ephemeral=True)
+        else:
+            await interaction.response.send_message(message, ephemeral=True)
+
+
 class ProviderPicker(discord.ui.View):
     def __init__(self, bot):
         """__init__ command."""
@@ -248,6 +315,18 @@ class ProviderPicker(discord.ui.View):
         )
         self.select.callback = self.on_select
         self.add_item(self.select)
+        image_button = discord.ui.Button(label="Set up Image API", style=discord.ButtonStyle.secondary, emoji="🖼️")
+        image_button.callback = self.on_image_setup
+        self.add_item(image_button)
+        voice_button = discord.ui.Button(label="Set up Great Sage Voice API", style=discord.ButtonStyle.secondary, emoji="🎙️")
+        voice_button.callback = self.on_voice_setup
+        self.add_item(voice_button)
+
+    async def on_image_setup(self, interaction: discord.Interaction):
+        await interaction.response.send_modal(MediaCredentialModal("image"))
+
+    async def on_voice_setup(self, interaction: discord.Interaction):
+        await interaction.response.send_modal(MediaCredentialModal("voice"))
 
     async def on_error(
         self, interaction: discord.Interaction, error: Exception, item
