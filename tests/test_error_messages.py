@@ -36,7 +36,7 @@ class PrivateGatewayErrorTests(unittest.TestCase):
         asyncio.run(chat.report_gateway_error(send, thinking, "Model not found."))
 
         send.assert_awaited_once()
-        self.assertEqual(send.await_args.args[0], "❌ Model not found.")
+        self.assertEqual(send.await_args.args[0], " Model not found.")
         self.assertTrue(send.await_args.kwargs["ephemeral"])
         thinking.delete.assert_awaited_once()
         thinking.edit.assert_not_awaited()
