@@ -828,9 +828,7 @@ class AboutView(discord.ui.View):
             ),
             color=EMBER,
         )
-        embed.set_thumbnail(
-            url="https://ashenai-website.pages.dev/brand/ashenai-icon-on-dark-512.png"
-        )
+        embed.set_thumbnail(url="attachment://ashenai-logo.png")
         embed.set_footer(text="Built and maintained by Mr xYkel")
         await interaction.response.edit_message(embed=embed, view=self)
 
