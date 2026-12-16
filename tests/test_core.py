@@ -597,6 +597,10 @@ class StreamStopTests(unittest.IsolatedAsyncioTestCase):
         def __init__(self, content=None):
             self.content = content
             self.view = None
+            self.deleted = False
+
+        async def delete(self):
+            self.deleted = True
 
         async def edit(self, content=None, view=None, **kw):
             if content is not None:
