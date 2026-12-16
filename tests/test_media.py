@@ -30,9 +30,11 @@ class MediaPayloadTests(unittest.TestCase):
             decode_image_response(b"\x89PNG\r\n\x1a\n" + b"x" * (8 * 1024 * 1024))
 
     def test_audio_must_be_nonempty_and_bounded(self):
-        self.assertEqual(validate_audio(b"mp3-data"), b"mp3-data")
+        self.assertEqual(validate_audio(b"ID3" + b"mp3-data"), b"ID3" + b"mp3-data")
         with self.assertRaises(MediaError):
             validate_audio(b"")
+        with self.assertRaises(MediaError):
+            validate_audio(b"not an mp3")
         with self.assertRaises(MediaError):
             validate_audio(b"x" * (8 * 1024 * 1024 + 1))
 
