@@ -40,6 +40,13 @@ CREATE TABLE IF NOT EXISTS user_keys(
   created_at INTEGER NOT NULL,
   PRIMARY KEY(user_id, provider)
 );
+CREATE TABLE IF NOT EXISTS global_media_usage(
+  user_id INTEGER NOT NULL,
+  service TEXT NOT NULL,
+  usage_date TEXT NOT NULL,
+  uses INTEGER NOT NULL DEFAULT 0 CHECK(uses >= 0),
+  PRIMARY KEY(user_id, service, usage_date)
+);
 CREATE TABLE IF NOT EXISTS messages(
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL,
