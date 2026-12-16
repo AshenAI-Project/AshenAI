@@ -460,7 +460,9 @@ class SetupModelListTests(unittest.TestCase):
             asyncio.run(picker.on_select(interaction))
 
         defer.assert_awaited_once()
-        self.assertIn("openrouter", send.await_args.args[0].lower())
+        sent = send.await_args.kwargs
+        self.assertIn("openrouter", sent["embed"].title.lower())
+        self.assertIsNotNone(sent["view"])
 
 
 class CrossProviderFallbackTests(unittest.TestCase):
