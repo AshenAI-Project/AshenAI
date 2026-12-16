@@ -125,16 +125,22 @@ async def update_template(request: web.Request) -> web.Response:
 
 async def delete_template(request: web.Request) -> web.Response:
     session = await _write_session(request)
+    template_id = request.match_info["template_id"]
+    user_id = int(session["discord_user_id"])
+    row = await db.fetchone(
+        "SELECT visibility FROM templates WHERE template_id=? AND owner_id=?",
+        (template_id, user_id),
+    )
+    if not row or row["visibility"] != "private":
+        raise web.HTTPNotFound(text="Private template not found.")
     await db.execute(
         "DELETE FROM template_submissions WHERE template_id=? AND submitted_by=?",
-        (request.match_info["template_id"], int(session["discord_user_id"])),
+        (template_id, user_id),
     )
-    changed = await db.execute(
+    await db.execute(
         "DELETE FROM templates WHERE template_id=? AND owner_id=? AND visibility='private'",
-        (request.match_info["template_id"], int(session["discord_user_id"])),
+        (template_id, user_id),
     )
-    if not changed:
-        raise web.HTTPNotFound(text="Private template not found.")
     return web.json_response({"ok": True})
 
 
