@@ -8,13 +8,15 @@ from typing import Any, ClassVar
 
 import discord
 from discord.ext import commands
+
+from core import icons
 from nekosbest import APIError, Client, ClientError, NotFound
 
 from bot.webhooks import DEFAULT_AVATAR_URL, send_webhook_or_reply
 
 log = logging.getLogger("ashen.nekos")
 
-EMBER_COLOR = 0x6D28D9
+EMBER_COLOR = 0xE8590C
 
 # Friendly names nekos.best does not use, mapped onto the closest real
 # category so `ash <action>` still fetches a GIF.
@@ -135,14 +137,64 @@ def parse_ash_trigger(content: str | None) -> tuple[str, str] | None:
     return action, rest
 
 
-def ash_help_text() -> str:
-    """Full `ash help` reply listing every accepted action."""
-    actions = ", ".join(f"`{name}`" for name in sorted(ASH_ACTIONS))
-    return (
-        f"{len(ASH_ACTIONS)} `ash` actions: {actions}. "
-        "Add `@user` or text after one: `ash hug @friend / hi`."
-    )
+# Every accepted action appears in exactly one help category. Friendly aliases
+# remain visible so users can discover every supported trigger.
+ASH_ACTION_CATEGORIES: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
+    ("Affection & Care", "animated_heart_eyes", "💗", (
+        "bite", "blowkiss", "blush", "carry", "cuddle", "feed",
+        "handhold", "handholding", "hug", "kiss", "lappillow", "lick",
+        "nom", "pat", "pats", "peck", "snuggle", "tickle",
+    )),
+    ("Greetings & Social", "animated_wink", "👋", (
+        "clap", "greet", "handshake", "highfive", "salute", "wave",
+    )),
+    ("Emotions & Expressions", "animated_smile", "✨", (
+        "angry", "baka", "bleh", "bored", "confused", "cry",
+        "deredere", "facepalm", "grin", "happy", "laugh", "lewd",
+        "lurk", "nope", "nya", "pout", "shocked", "sleepy", "smile",
+        "smug", "stare", "teehee", "think", "thinking", "thonking",
+        "triggered", "wink", "yawn",
+    )),
+    ("Playful & Mischief", "animated_silly", "🎭", (
+        "boop", "bonk", "bully", "kabedon", "poke", "scoff",
+        "spin", "tableflip", "wag", "yeet",
+    )),
+    ("Action & Combat", "animated_rage", "⚡", (
+        "kick", "kill", "punch", "shoot", "slap",
+    )),
+    ("Movement & Fun", "animated_happy", "💃", (
+        "dance", "run", "shake",
+    )),
+    ("Gestures & Reactions", "animated_shrug", "🤔", (
+        "hold", "nod", "shrug", "sip", "thumbs", "thumbsup",
+    )),
+)
 
+
+def _categorized_action_lines() -> list[str]:
+    """Render the action catalog with AshenAI's uploaded expression emojis."""
+    lines: list[str] = []
+    for title, asset, fallback, actions in ASH_ACTION_CATEGORIES:
+        emoji = icons.custom(asset, fallback)
+        rendered = " · ".join(f"`{action}`" for action in actions)
+        lines.append(f"{emoji} **{title}**\n{rendered}")
+    return lines
+
+
+def ash_help_text() -> str:
+    """Categorized `ash help` reply listing every accepted action."""
+    intro = (
+        f"{icons.custom('logo_flame', '🔥')} **AshenAI • Reaction Actions**\n"
+        f"Browse all **{len(ASH_ACTIONS)} actions** by category.\n\n"
+    )
+    catalog = "\n\n".join(_categorized_action_lines())
+    usage = (
+        "\n\n**How to use**\n"
+        "`ash hug @friend / hi` — target a user and add a message.\n"
+        "`ash dance` — use an action without a target.\n"
+        "Type `ash help` any time to see this catalog."
+    )
+    return intro + catalog + usage
 
 def _truncate(value: Any, limit: int) -> str:
     return str(value).strip()[:limit]
