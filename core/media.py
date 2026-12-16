@@ -201,7 +201,7 @@ async def synthesize_speech(session, text: str, api_key: str) -> bytes:
     """Speak text using the single fixed Great Sage voice (Aura-2 Zeus)."""
     if not api_key:
         raise MediaError("Text-to-speech is not configured by the bot operator.")
-    url = "https://api.deepgram.com/v1/speak?model=aura-2-zeus-en&encoding=mp3"
+    url = "https://api.deepgram.com/v1/speak?model=aura-2-zeus-en&encoding=mp3&speed=0.80&bit_rate=128000"
     try:
         async with session.post(
             url,
