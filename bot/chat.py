@@ -361,6 +361,11 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
         if server and (server["ai_provider"] or server["allow_global_free"]):
             provider = server["ai_provider"]
             owner_id = server["ai_owner_id"]
+            if provider and not owner_id:
+                if server["allow_personal_fallback"]:
+                    return await load_setup(user_id)
+                if not server["allow_global_free"]:
+                    raise UserError("This server's provider owner is missing. Ask a server manager to reconnect the provider or enable an allowed fallback.")
             if provider and owner_id:
                 try:
                     key = await load_key(int(owner_id), provider)
