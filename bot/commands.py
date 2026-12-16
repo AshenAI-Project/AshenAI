@@ -1113,7 +1113,7 @@ class AshenCog(commands.Cog):
             "AshenAI • Setup",
             (
                 f"{icons.custom('logo_flame', '🔥')} **Connect your AI providers**\n"
-                "Choose a provider, pick a model, enter your API key privately, "
+                "Choose a provider below, pick a model, enter your API key privately, "
                 "then complete a live connection test before anything is saved.\n\n"
                 f"{icons.custom('image', '🖼️')} **Image generation** · Free-tier providers\n"
                 f"{icons.custom('spark', '✨')} **Great Sage voice** · Free-tier providers\n\n"
