@@ -38,6 +38,7 @@ async def get_settings(request: web.Request) -> web.Response:
         "server": {"id": str(guild.id), "name": guild.name},
         "settings": {
             "allowedChannelId": str(settings["allowed_channel_id"]) if settings and settings["allowed_channel_id"] else None,
+            "qotdChannelId": str(settings["qotd_channel_id"]) if settings and settings["qotd_channel_id"] else None,
             "keyguard": bool(settings["keyguard"]) if settings else False,
             "autoThread": bool(settings["auto_thread"]) if settings else False,
             "lore": str(lore["text"]) if lore else "",
@@ -90,13 +91,27 @@ async def update_settings(request: web.Request) -> web.Response:
         raise web.HTTPBadRequest(text="A valid JSON request is required.")
     if not isinstance(payload, dict) or not payload:
         raise web.HTTPBadRequest(text="At least one setting is required.")
-    allowed = {"allowedChannelId", "keyguard", "autoThread", "lore", "systemPrompt", "defaultPersonality", "aiProvider", "aiModel", "allowPersonalFallback", "allowGlobalFree", "channelPersonas"}
+    allowed = {"allowedChannelId", "keyguard", "autoThread", "lore", "systemPrompt", "defaultPersonality", "aiProvider", "aiModel", "allowPersonalFallback", "allowGlobalFree", "channelPersonas", "qotdChannelId"}
     if set(payload) - allowed:
         raise web.HTTPBadRequest(text="Unsupported server setting.")
     normalized_personas = None
     if "channelPersonas" in payload:
         normalized_personas = _validate_channel_personas(guild, payload["channelPersonas"])
     await db.execute("INSERT OR IGNORE INTO guild_settings(guild_id) VALUES(?)", (guild.id,))
+    if "qotdChannelId" in payload:
+        raw_qotd = payload["qotdChannelId"]
+        qotd_channel_id = None
+        if raw_qotd not in (None, ""):
+            if not isinstance(raw_qotd, str) or not raw_qotd.isdigit():
+                raise web.HTTPBadRequest(text="Invalid question-of-the-day channel ID.")
+            qotd_channel = guild.get_channel(int(raw_qotd))
+            if qotd_channel is None or not isinstance(qotd_channel, discord.TextChannel):
+                raise web.HTTPBadRequest(text="Choose a text channel in this server for the question of the day.")
+            qotd_channel_id = qotd_channel.id
+        await db.execute(
+            "UPDATE guild_settings SET qotd_channel_id=? WHERE guild_id=?",
+            (qotd_channel_id, guild.id),
+        )
     if "allowedChannelId" in payload:
         raw = payload["allowedChannelId"]
         channel_id = None
