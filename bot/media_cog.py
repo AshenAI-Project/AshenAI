@@ -57,7 +57,7 @@ class MediaCog(commands.Cog):
         await interaction.response.defer(thinking=True)
         personal = await self._personal_secret(interaction.user.id, "media_cloudflare")
         if personal:
-            account_id, api_token = personal.split("\\n", 1)
+            account_id, api_token = personal.split("|", 1)
         else:
             account_id, api_token = config.CLOUDFLARE_ACCOUNT_ID, config.CLOUDFLARE_API_TOKEN
         if not account_id or not api_token:
