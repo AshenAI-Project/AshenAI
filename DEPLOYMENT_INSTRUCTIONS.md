@@ -46,16 +46,28 @@ Set these two secrets in the Cloudflare Worker environment:
 
 ```bash
 npx wrangler secret put OAUTH_SECRET
+npx wrangler secret put MASTER_KEY_B64
 npx wrangler secret put GATEWAY_AUTH_SECRET
 ```
 
 - `OAUTH_SECRET` must be a base64-encoded 32-byte random value. It signs and verifies the short-lived OAuth state tickets.
+- `MASTER_KEY_B64` must exactly match the bot's base64-encoded `MASTER_KEY`; the Worker needs it to decrypt the encrypted D1 credential before returning it to the authenticated bot.
 - `GATEWAY_AUTH_SECRET` must be a long, random bearer secret. Configure the exact same value as the bot's `GATEWAY_AUTH_SECRET`.
 - OpenRouter's current PKCE flow does not require an OAuth client ID or client secret. Do not follow old instructions that ask for those values.
 
 If using a custom Worker domain, set `OPENROUTER_OAUTH_REDIRECT_URI` in the `[vars]` section of `wrangler.toml` to the exact HTTPS callback URL registered with OpenRouter, ending in `/oauth/callback`. Otherwise the Worker derives the callback URL from its request origin.
 
-## 3. Deploying the Worker
+## 3. Initialize the D1 database
+
+Before the first Worker deployment, apply the checked-in idempotent schema migration to the D1 database bound as `DB_D1`:
+
+```bash
+npx wrangler d1 execute ashenai-oauth-credentials --remote --file=migrations/20261207_oauth_credentials.sql
+```
+
+This is a remote database write. Run it only during an approved setup window, after confirming the target Cloudflare account and database. The migration uses `CREATE TABLE IF NOT EXISTS` and creates the `users`, `user_keys`, and `oauth_tickets` tables.
+
+## 4. Deploying the Worker
 
 The GitHub Actions workflow `.github/workflows/deploy-worker.yml` deploys on pushes to `main`. It requires repository secrets:
 
@@ -73,7 +85,7 @@ npx wrangler deploy
 
 Do not run the final command until the Worker secrets, KV/D1 bindings, callback URL, and rollback plan have been checked.
 
-## 4. OAuth flow and credential deletion
+## 5. OAuth flow and credential deletion
 
 1. A user chooses OpenRouter OAuth from `/setup`.
 2. The bot calls `/oauth/start` using the bot-to-Worker bearer secret.
@@ -83,7 +95,7 @@ Do not run the final command until the Worker secrets, KV/D1 bindings, callback 
 
 The bot's privacy deletion path calls the Worker DELETE endpoint to remove the user's remote OpenRouter credential. If the Worker is unavailable or the request is rejected, the bot reports that remote deletion could not be confirmed; local deletion does not imply remote deletion succeeded.
 
-## 5. Docker deployment
+## 6. Docker deployment
 
 The Docker image starts the bot directly with `python main.py`. It does not attempt to pull source code at runtime. Build and deploy a new image to update code.
 
@@ -91,7 +103,7 @@ The database path inside the image is `/data/ashen.db`; mount `/data` as persist
 
 The Docker Hub workflow publishes `xykel/ashenai:latest` and a commit-tagged image on pushes to `main`. It requires the repository secret `DOCKER_HUB_TOKEN` and the configured Docker Hub username.
 
-## 6. Post-deployment verification
+## 7. Post-deployment verification
 
 After an approved deployment:
 
