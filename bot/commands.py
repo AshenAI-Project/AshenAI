@@ -418,31 +418,39 @@ class OpenRouterPicker(discord.ui.View):
         await interaction.followup.send(embed=embed, view=view, ephemeral=True)
 
     async def on_disconnect(self, interaction: discord.Interaction):
-        """Clear this user's local OAuth state (the key itself lives in the gateway)."""
+        """Remove this user's remote OAuth credential and local connection state."""
         uid = interaction.user.id
-        # Scoped to this user. The old /disconnect-openrouter used a bare
-        # LIKE 'openrouter_pkce_%', which wiped every user's state at once.
-        cleared = await db.execute(
+        try:
+            removed = await chat.delete_oauth_key(uid, self.bot.http_session)
+        except chat.UserError as exc:
+            await interaction.response.send_message(str(exc), ephemeral=True)
+            return
+
+        if not removed:
+            await interaction.response.send_message(
+                "The OAuth gateway URL is not configured, so I could not remove the remote credential. "
+                "Ask the bot owner to configure the gateway before disconnecting.",
+                ephemeral=True,
+            )
+            return
+
+        await db.execute(
             "DELETE FROM meta WHERE key=?", (f"openrouter_oauth:{uid}",)
         )
         for legacy in (
             f"openrouter_pkce_verifier:{uid}",
             f"openrouter_pkce_challenge:{uid}",
             f"openrouter_auth:{uid}",
+            f"openrouter_oauth_auto:{uid}",
         ):
             await db.execute("DELETE FROM meta WHERE key=?", (legacy,))
 
-        if cleared:
-            msg = (
-                icons.custom_prefix("lock", "🔓")
-                + "OpenRouter OAuth disconnected. Your saved key, if any, is "
-                "untouched "
-                + icons.custom("bullet", "—")
-                + " remove it with `/revoke`."
-            )
-        else:
-            msg = "You don't have an OpenRouter OAuth connection to disconnect."
-        await interaction.response.send_message(msg, ephemeral=True)
+        await interaction.response.send_message(
+            icons.custom_prefix("lock", "🔓")
+            + " Your remote OpenRouter OAuth credential and local connection state were removed. "
+            "A separately pasted API key is untouched; use /revoke to remove that key.",
+            ephemeral=True,
+        )
 
 
 # ---------------- /feedback ----------------
