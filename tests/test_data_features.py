@@ -88,7 +88,7 @@ class DataFeatureTests(unittest.IsolatedAsyncioTestCase):
         interaction = SimpleNamespace(
             user=SimpleNamespace(id=202), response=Response()
         )
-        await ProfilesCog.profile_cmd.callback(
+        await ProfilesCog.profile_use.callback(
             object.__new__(ProfilesCog), interaction, "use", "Work"
         )
         row = await db.fetchone(
