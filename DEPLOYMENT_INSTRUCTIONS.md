@@ -1,201 +1,116 @@
-# AshenAI OAuth Gateway - Cloudflare Workers Deployment
+# AshenAI deployment guide
 
-## ⚠️ PRE‑DEPLOYMENT CHECKLIST
+This guide describes the current repository configuration. It does not deploy anything by itself.
 
-⚠️ **DO NOT deploy yet.** This is a preparation task. Wait for explicit approval before running any `wrangler deploy` commands.
+## Deployment safety
 
-⚠️ **DO NOT** modify production Wispbyte environment variables.
+- Pull requests and audit branches do not deploy the production Worker or Docker image.
+- Merging or pushing to `main` triggers the configured Cloudflare Worker and Docker Hub workflows.
+- Do not run `wrangler deploy`, merge this audit PR, or restart a production bot until the owner has approved a deployment window and verified the required secrets and persistent database backup.
 
-⚠️ **DO NOT** restart the live bot.
+## 1. Discord bot environment
 
-⚠️ **DO NOT** delete or bypass the OpenRouter OAuth setup flow.
+Set these in the bot host's private environment configuration:
 
----
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `DISCORD_TOKEN` | Yes | Discord bot token |
+| `MASTER_KEY` | Yes | Base64-encoded 32-byte key used for local AES-GCM credential encryption |
+| `DB_PATH` | No | Defaults to `data/ashen.db`; use persistent storage |
+| `OPENROUTER_OAUTH_GATEWAY_URL` | For OAuth | Public HTTPS URL of the Worker, e.g. `https://ashenai.<account-subdomain>.workers.dev` |
+| `GATEWAY_AUTH_SECRET` | For OAuth | Must exactly match the Worker's `GATEWAY_AUTH_SECRET` secret |
+| `OPENROUTER_API_KEY` | Optional | Operator-owned shared free-tier key; leave unset if not offering the shared route |
+| `BIFROST_URL` and `BIFROST_VIRTUAL_KEY` | Optional | Only when using a separately deployed Bifrost gateway |
 
-## 1. Prerequisites
-
-### Cloudflare Account
-
-- A Cloudflare account with Workers access
-- `npx wrangler` installed (`npm i -g wrangler` or `brew install wrangler`)
-
-### Required Secrets (must be set via `wrangler secret put`)
-
-```bash
-npx wrangler secret put OAUTH_SECRET       # 32-byte random value
-npx wrangler secret put OPENROUTER_OAUTH_REDIRECT_URI  # e.g., https://your-domain.com/callback
-# Optional/unused: OpenRouter PKCE needs no client ID or client secret.
-# npx wrangler secret put OPENROUTER_OAUTH_CLIENT_ID
-# npx wrangler secret put OPENROUTER_OAUTH_CLIENT_SECRET
-```
-
-### Optional Secrets
+Generate a local bot master key with:
 
 ```bash
-npx wrangler secret put KV_NAMESPACE   # KV namespace binding
-npx wrangler secret put DB_D1          # D1 database binding
+python scripts/gen_master_key.py
 ```
 
----
+Do not reuse `MASTER_KEY` as either Worker secret. Back up the master key securely: losing it makes locally encrypted provider credentials undecryptable.
 
-## 2. Worker Deployment
+## 2. Cloudflare Worker configuration
 
-### 2.1 Initialize the Worker
+The Worker is configured by `wrangler.toml`:
 
-```bash
-# From the AshenAI directory
-npx wrangler init ashenai-oauth-gateway    # if starting fresh
-# Or simply use the existing worker_gateway.ts
+- Worker entry point: `worker_gateway.ts`
+- KV binding: `KV_NAMESPACE`
+- D1 binding: `DB_D1`
+- Optional non-secret variable: `OPENROUTER_OAUTH_REDIRECT_URI`
+- Optional non-secret variable: `OPENROUTER_OAUTH_SCOPE`
 
-# Configure wrangler.toml with your values (see below)
-```
+The KV and D1 resources are bindings in `wrangler.toml`; they are not Worker secrets. Do not try to create secrets named `KV_NAMESPACE` or `DB_D1`.
 
-### 2.2 Configure wrangler.toml
-
-Edit `wrangler.toml` and fill in:
-
-```toml
-[env]
-OAUTH_SECRET = "your-32-byte-random-secret"          # via `wrangler secret put`
-OPENROUTER_OAUTH_CLIENT_ID = "your-client-id"        # via `wrangler secret put`
-OPENROUTER_OAUTH_CLIENT_SECRET = "your-client-secret" # via `wrangler secret put`
-OPENROUTER_OAUTH_REDIRECT_URI = "https://your-domain.com/callback"
-OPENROUTER_OAUTH_SCOPE = "read write"
-```
-
-### 2.3 Apply secrets
+Set these two secrets in the Cloudflare Worker environment:
 
 ```bash
 npx wrangler secret put OAUTH_SECRET
-npx wrangler secret put OPENROUTER_OAUTH_CLIENT_ID
-npx wrangler secret put OPENROUTER_OAUTH_CLIENT_SECRET
-npx wrangler secret put OPENROUTER_OAUTH_REDIRECT_URI
+npx wrangler secret put MASTER_KEY_B64
+npx wrangler secret put GATEWAY_AUTH_SECRET
 ```
 
-### 2.4 Deploy
+- `OAUTH_SECRET` must be a base64-encoded 32-byte random value. It signs and verifies the short-lived OAuth state tickets.
+- `MASTER_KEY_B64` must exactly match the bot's base64-encoded `MASTER_KEY`; the Worker needs it to decrypt the encrypted D1 credential before returning it to the authenticated bot.
+- `GATEWAY_AUTH_SECRET` must be a long, random bearer secret. Configure the exact same value as the bot's `GATEWAY_AUTH_SECRET`.
+- OpenRouter's current PKCE flow does not require an OAuth client ID or client secret. Do not follow old instructions that ask for those values.
+
+If using a custom Worker domain, set `OPENROUTER_OAUTH_REDIRECT_URI` in the `[vars]` section of `wrangler.toml` to the exact HTTPS callback URL registered with OpenRouter, ending in `/oauth/callback`. Otherwise the Worker derives the callback URL from its request origin.
+
+## 3. Initialize the D1 database
+
+Before the first Worker deployment, apply the checked-in idempotent schema migration to the D1 database bound as `DB_D1`:
 
 ```bash
+npx wrangler d1 execute ashenai-oauth-credentials --remote --file=migrations/20261207_oauth_credentials.sql
+```
+
+This is a remote database write. Run it only during an approved setup window, after confirming the target Cloudflare account and database. The migration uses `CREATE TABLE IF NOT EXISTS` and creates the `users`, `user_keys`, and `oauth_tickets` tables.
+
+## 4. Deploying the Worker
+
+The GitHub Actions workflow `.github/workflows/deploy-worker.yml` deploys on pushes to `main`. It requires repository secrets:
+
+- `CLOUDFLARE_API_TOKEN`
+- `CLOUDFLARE_ACCOUNT_ID`
+
+For a deliberately approved manual deployment from a trusted checkout:
+
+```bash
+npm ci
+npm run typecheck
+npm test
 npx wrangler deploy
 ```
 
-After deployment, note the Workers URL, e.g.:
-`https://ashenai-oauth-gateway.<your-subdomain>.workers.net`
+Do not run the final command until the Worker secrets, KV/D1 bindings, callback URL, and rollback plan have been checked.
 
----
+## 5. OAuth flow and credential deletion
 
-## 3. Configuration Updates for AshenAI Bot
+1. A user chooses OpenRouter OAuth from `/setup`.
+2. The bot calls `/oauth/start` using the bot-to-Worker bearer secret.
+3. The Worker creates a short-lived, single-use state ticket and PKCE verifier in KV.
+4. OpenRouter redirects to `/oauth/callback`; the Worker validates the ticket, exchanges the code, encrypts the returned key, and stores it in D1.
+5. The bot retrieves the key server-to-server from `/oauth/key`; the key is never sent to Discord.
 
-After gateway deployment, update your Wispbyte bot environment:
+The bot's privacy deletion path calls the Worker DELETE endpoint to remove the user's remote OpenRouter credential. If the Worker is unavailable or the request is rejected, the bot reports that remote deletion could not be confirmed; local deletion does not imply remote deletion succeeded.
 
-| Variable                       | Value                               | Description                              |
-| ------------------------------ | ----------------------------------- | ---------------------------------------- |
-| `OPENROUTER_OAUTH_GATEWAY_URL` | `https://<your-worker>.workers.net` | Public HTTPS URL for the gateway         |
-| `OAUTH_SECRET`                 | (already set in Workers)            | Must match the secret used in the Worker |
+## 6. Docker deployment
 
-The bot's `commands.py` and `config.py` already reference these variables. No code changes are needed beyond setting the env vars. The OpenRouter connection path now lives inside `/setup` (see section 4).
+The Docker image starts the bot directly with `python main.py`. It does not attempt to pull source code at runtime. Build and deploy a new image to update code.
 
----
+The database path inside the image is `/data/ashen.db`; mount `/data` as persistent storage. Without a persistent volume, the database is lost when the container is replaced.
 
-## 4. OAuth Flow (with Gateway)
+The Docker Hub workflow publishes `xykel/ashenai:latest` and a commit-tagged image on pushes to `main`. It requires the repository secret `DOCKER_HUB_TOKEN` and the configured Docker Hub username.
 
-### Automated Flow (Gateway Enabled)
+## 7. Post-deployment verification
 
-| Step  | Action                                                                   | Detail                                                                                   |
-| ----- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| **1** | User picks **OpenRouter** in `/setup` and chooses **Connect with OAuth** | Bot calls `GET /oauth/start?userId=DISCORD_USER_ID`                                      |
-| **2** | Gateway returns `state`, `codeVerifier`, `authUrl`                       | Bot shows "Sign in with OpenRouter" button linking to `authUrl`                          |
-| **3** | User visits `authUrl`, authorizes at OpenRouter                          | OpenRouter redirects to `GET /oauth/callback?code=AUTH_CODE&state=STATE` (signed ticket) |
-| **4** | Gateway receives callback, validates PKCE+state, exchanges code          | Credentials encrypted (AES-256-GCM) and stored in D1                                     |
-| **5** | Bot's `load_setup()` sees personal OpenRouter provider                   | User can now chat using their personal account                                           |
+After an approved deployment:
 
-### Manual Fallback (No Gateway / Gateway Offline)
+- Confirm the bot connects to Discord and syncs application commands.
+- Verify `/setup`, `/chat`, `/model`, `/profile`, `/remind`, and `/privacy`.
+- Test OpenRouter OAuth start, callback, key retrieval, and remote key deletion with a test account.
+- Confirm a restart preserves SQLite data and that encrypted local keys still decrypt.
+- Check Cloudflare Worker logs and bot logs for errors without logging tokens, authorization codes, or secret values.
 
-| Step  | Action                                                              | Detail                                    |
-| ----- | ------------------------------------------------------------------- | ----------------------------------------- |
-| **1** | User picks **OpenRouter** in `/setup` and chooses **Paste API key** | Opens the private key modal (test → save) |
-| **2** | User authorizes / supplies key                                      | Keys stored via the existing vault flow   |
-| **3** | User chats via `/chat`                                              | Uses their personal OpenRouter key        |
-
----
-
-## 4. Security Audit
-
-### Threat Model & Mitigations
-
-| Threat                                | Mitigation                                                                                                                    |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| **CSRF on OAuth state**               | State token HMAC-signed with `OAUTH_SECRET`, bound to Discord user ID, single-use (consumed after first exchange)             |
-| **Replay attacks**                    | One-time consumption of OAuth session in KV; replayed callbacks return `400 "Invalid or expired state"`                       |
-| **Token leakage in URLs**             | Authorization code exchanged server-side; only encrypted ciphertext stored in D1; never logged or exposed in Discord messages |
-| **Cross-user credential access**      | AES-256-GCM AAD (user ID + provider) ensures each user's ciphertext decrypts only with their own key; KV sessions user-scoped |
-| **Long-lived credentials in env**     | `OPENROUTER_OAUTH_CLIENT_ID/SECRET` stored in Cloudflare secrets (not plain-text in code); `OAUTH_SECRET` also in secrets     |
-| **OAuth state prediction**            | 256-bit HMAC output; space of 2^256 possibilities; TTL 5 minutes further reduces window                                       |
-| **Injection via callback parameters** | Strict parameter validation; unknown parameters cause `400` error; only `code` and `state` processed                          |
-
-### Does NOT satisfy
-
-- ❌ Long-lived OpenRouter credentials in Cloudflare public env vars — `OPENROUTER_OAUTH_CLIENT_SECRET` is used only for token exchange, never stored in Workers KV/D1 as plaintext
-- ❌ Direct exposure of authorization codes — codes exchanged server-side, immediately consumed
-
----
-
-## 5. Rollback Plan
-
-| Step  | Action                                                                                                                                   |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| **1** | `npx wrangler publish --compatible` to re-publish previous Worker version (if versioning enabled)                                        |
-| **2** | If Worker fails to start: `npx wrangler publish` the prior deployed version                                                              |
-| **3** | Re-enable OAuth if the bot ever loses it: users return to `/setup` → OpenRouter → **Connect with OAuth**; no recovery command to restore |
-| **4** | Remove `OPENROUTER_OAUTH_GATEWAY_URL` from Wispbyte env if gateway was active                                                            |
-| **5** | Verify global free AI still works: `OPENROUTER_API_KEY` + `OPENROUTER_FREE_ONLY = True` unchanged                                        |
-
----
-
-## 6. Test Checklist (run before approval)
-
-| #     | Test                                                            | Expected                                                                |
-| ----- | --------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| **1** | `GET /oauth/start?userId=123456`                                | Returns `{state, codeVerifier, authUrl}` with 200                       |
-| **2** | `GET /oauth/callback?code=XXXX&state=123456`                    | Successfully exchanges, encrypts, stores; returns `{status: "success"}` |
-| **3** | `GET /oauth/callback?state=invalid`                             | Returns `400` with `{error: "Invalid or expired state"}`                |
-| **4** | `GET /oauth/callback?code=XXXX&state=expired` (after 5 min TTL) | Returns `400` with `{error: "Invalid or expired state"}`                |
-| **5** | Replay same callback twice                                      | Second attempt returns `400` (single-use session consumed)              |
-| **6** | `GET /oauth/callback?code=invalid`                              | Returns `400` with token-exchange error                                 |
-| **7** | Gateway downtime                                                | Users fall back to `/setup` → OpenRouter → **Paste API key**            |
-| **8** | `GET /health`                                                   | Returns `{status: "ok", service: "ashenai-oauth-gateway"}`              |
-| **9** | Global free AI (no OAuth)                                       | Unaffected; `OPENROUTER_API_KEY` + `OPENROUTER_FREE_ONLY` unchanged     |
-
----
-
-## 7. What NOT to Do (Production Restrictions)
-
-- ❌ **Do not** run `npx wrangler deploy` until explicitly approved
-- ❌ **Do not** change Wispbyte environment variables (`OPENROUTER_API_KEY`, etc.)
-- ❌ **Do not** restart the live bot during gateway setup
-- ❌ **Do not** delete or bypass the OpenRouter OAuth setup flow in `/setup`
-- ❌ **Do not** commit real secrets to Git; use `wrangler secret put` only
-- ❌ **Do not** expose `OAUTH_SECRET` or `OPENROUTER_OAUTH_CLIENT_SECRET` in logs or public URLs
-
----
-
-## 8. Quick Reference Commands
-
-```bash
-# Apply secrets to Cloudflare
-npx wrangler secret put OAUTH_SECRET
-npx wrangler secret put OPENROUTER_OAUTH_CLIENT_ID
-npx wrangler secret put OPENROUTER_OAUTH_CLIENT_SECRET
-npx wrangler secret put OPENROUTER_OAUTH_REDIRECT_URI
-
-# Deploy (after approval)
-npx wrangler deploy
-
-# Check status
-npx wrangler tail          # stream logs
-npx wrangler routes      # list routes
-
-# Verify bot integration
-# Ensure these env vars are set on Wispbyte:
-#   OPENROUTER_OAUTH_GATEWAY_URL=https://<worker-url>
-#   OAUTH_SECRET=<same-value-as-above>
-```
+A green CI run is necessary but does not prove live Discord, Cloudflare secrets, OpenRouter registration, or persistent-volume configuration are correct.

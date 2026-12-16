@@ -1,3 +1,6 @@
+> **Historical report — superseded by the December 16, 2026 repository audit.**
+> This document records an earlier snapshot. Its test counts, code-state descriptions, configuration gaps, and readiness verdict may no longer match the current repository. Use the latest [audit pull request](https://github.com/resheeruu/AshenAI/pull/5), its CI checks, and `DEPLOYMENT_INSTRUCTIONS.md` for current evidence. No production deployment is authorized by this historical report.
+
 # AshenAI — Final Deployment Readiness Package
 
 **Prepared:** 2026-12-08

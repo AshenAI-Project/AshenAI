@@ -10,8 +10,7 @@ from discord import app_commands
 from discord import ui
 from discord.ext import commands
 
-from core import db, icons, limits
-from bot import chat
+from core import db, icons
 
 log = logging.getLogger("ashen.privacy")
 
@@ -48,14 +47,14 @@ class PrivacyCenterCog(commands.Cog):
 
         # Count providers with saved keys
         prov_row = await db.fetchone(
-            "SELECT COUNT(DISTINCT provider || '/' || model) FROM usage WHERE user_id=? AND status='success'",
+            "SELECT COUNT(DISTINCT provider) FROM usage WHERE user_id=? AND status='success'",
             (uid,),
         )
         prov_count = prov_row[0] if prov_row else 0
 
         # First use date
         first_row = await db.fetchone(
-            "SELECT MIN(created_at) FROM usage WHERE user_id=?", (uid,)
+            "SELECT MIN(created_at) AS min FROM usage WHERE user_id=?", (uid,)
         )
         first_use_str = (
             time.strftime("%Y-%m-%d", time.gmtime(first_row["min"]))
@@ -75,7 +74,7 @@ class PrivacyCenterCog(commands.Cog):
                 f"{icons.custom('bullet', '•')} Messages: **{msg_count}**\n"
                 f"{icons.custom('bullet', '•')} Characters: **{char_count}**\n"
                 f"{icons.custom('bullet', '•')} Notes: **{note_count}**\n"
-                f"{icons.custom('bullet', '•')} Providers with saved keys: **{prov_count}**\n"
+                f"{icons.custom('bullet', '•')} Providers used: **{prov_count}**\n"
                 f"{icons.custom('bullet', '•')} First use: **{first_use_str}**"
             ),
             inline=False,
@@ -85,23 +84,34 @@ class PrivacyCenterCog(commands.Cog):
         )
 
         # Buttons view
-        view = PrivacyView(self.uid)
+        view = PrivacyView(uid, interaction.client)
         await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
 
 
 class PrivacyView(ui.View):
     """View for privacy center buttons."""
 
-    def __init__(self, uid: int):
+    def __init__(self, uid: int, bot=None):
         """__init__ command."""
         super().__init__(timeout=300)
         self.uid = uid
+        self.bot = bot
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.uid:
+            await interaction.response.send_message(
+                "This privacy panel belongs to another user.", ephemeral=True
+            )
+            return False
+        return True
 
     @ui.button(label="Export Data", style=discord.ButtonStyle.primary)
     async def export(self, interaction: discord.Interaction, button: ui.Button):
-        # Gather all stored data
+        # Defer before reading the database and preparing a potentially large file.
+        await interaction.response.defer(ephemeral=True)
+        # Gather the user's content and settings. Secret API keys are never exported.
         msg_rows = await db.fetchall(
-            "SELECT scope, content, created_at FROM messages WHERE user_id=?",
+            "SELECT scope, role, content, created_at FROM messages WHERE user_id=?",
             (self.uid,),
         )
         char_rows = await db.fetchall(
@@ -121,7 +131,8 @@ class PrivacyView(ui.View):
             "messages": [
                 {
                     "scope": r["scope"],
-                    "content_length": len(r["content"] or ""),
+                    "role": r["role"],
+                    "content": r["content"],
                     "created_at": r["created_at"],
                 }
                 for r in msg_rows
@@ -129,13 +140,13 @@ class PrivacyView(ui.View):
             "characters": [
                 {
                     "name": r["name"],
-                    "prompt_length": len(r["prompt"] or ""),
+                    "prompt": r["prompt"],
                     "avatar_url": r["avatar_url"],
                 }
                 for r in char_rows
             ],
             "notes": [
-                {"text_length": len(r["text"] or ""), "created_at": r["created_at"]}
+                {"text": r["text"], "created_at": r["created_at"]}
                 for r in note_rows
             ],
             "usage": [
@@ -151,17 +162,112 @@ class PrivacyView(ui.View):
             "user_id": self.uid,
         }
 
+        profile_rows = await db.fetchall(
+            "SELECT name, provider, model, personality, custom_prompt, created_at "
+            "FROM profiles WHERE user_id=?",
+            (self.uid,),
+        )
+        reminder_rows = await db.fetchall(
+            "SELECT front, back, next_due, interval_days FROM reminders WHERE user_id=?",
+            (self.uid,),
+        )
+        personality_rows = await db.fetchall(
+            "SELECT name, personality, custom_prompt, created_at "
+            "FROM user_personalities WHERE user_id=?",
+            (self.uid,),
+        )
+        export_data["profiles"] = [dict(r) for r in profile_rows]
+        export_data["reminders"] = [dict(r) for r in reminder_rows]
+        export_data["personalities"] = [dict(r) for r in personality_rows]
+
+        # Export remaining user-owned records and non-secret key metadata.
+        # Ciphertext, nonces, and master-key material are deliberately excluded.
+        user_row = await db.fetchone(
+            "SELECT provider, model, personality, custom_prompt, starter_consent, "
+            "retention_days, monthly_token_budget, use_notes, reply_length, "
+            "personality_custom, reply_language, created_at FROM users WHERE user_id=?",
+            (self.uid,),
+        )
+        key_rows = await db.fetchall(
+            "SELECT provider, key_version, created_at, last_used, last_error "
+            "FROM user_keys WHERE user_id=?",
+            (self.uid,),
+        )
+        favorite_rows = await db.fetchall(
+            "SELECT provider, model FROM favorite_models WHERE user_id=?",
+            (self.uid,),
+        )
+        rating_rows = await db.fetchall(
+            "SELECT provider, model, rating, created_at FROM ratings WHERE user_id=?",
+            (self.uid,),
+        )
+        feedback_rows = await db.fetchall(
+            "SELECT text, created_at FROM feedback WHERE user_id=?",
+            (self.uid,),
+        )
+        event_rows = await db.fetchall(
+            "SELECT name, created_at FROM events WHERE user_id=?",
+            (self.uid,),
+        )
+        answer_rows = await db.fetchall(
+            "SELECT message_id, provider, model, created_at FROM answer_meta WHERE user_id=?",
+            (self.uid,),
+        )
+        score_rows = await db.fetchall(
+            "SELECT guild_id, game, points FROM scores WHERE user_id=?",
+            (self.uid,),
+        )
+        game_rows = await db.fetchall(
+            "SELECT channel_id, type, state_json, expires_at, created_at "
+            "FROM games WHERE started_by=?",
+            (self.uid,),
+        )
+        vote_rows = await db.fetchall(
+            "SELECT round_id, choice FROM arena_votes WHERE user_id=?",
+            (self.uid,),
+        )
+        arena_rows = await db.fetchall(
+            "SELECT guild_id, channel_id, question, a_provider, a_model, a_text, "
+            "b_provider, b_model, b_text, votes_needed, revealed, created_at "
+            "FROM arena_rounds WHERE started_by=?",
+            (self.uid,),
+        )
+        shared_rows = await db.fetchall(
+            "SELECT code, name, prompt, avatar_url, status, installs, created_at "
+            "FROM shared_characters WHERE owner_id=?",
+            (self.uid,),
+        )
+        report_rows = await db.fetchall(
+            "SELECT code, reason, created_at FROM character_reports WHERE reporter_id=?",
+            (self.uid,),
+        )
+        export_data.update(
+            settings=dict(user_row) if user_row else None,
+            saved_key_metadata=[dict(r) for r in key_rows],
+            favorite_models=[dict(r) for r in favorite_rows],
+            ratings=[dict(r) for r in rating_rows],
+            feedback=[dict(r) for r in feedback_rows],
+            events=[dict(r) for r in event_rows],
+            answer_metadata=[dict(r) for r in answer_rows],
+            game_scores=[dict(r) for r in score_rows],
+            active_games=[dict(r) for r in game_rows],
+            arena_votes=[dict(r) for r in vote_rows],
+            arena_rounds=[dict(r) for r in arena_rows],
+            shared_characters=[dict(r) for r in shared_rows],
+            character_reports=[dict(r) for r in report_rows],
+        )
+
         # Send as private JSON file
         try:
             json_str = json.dumps(export_data, indent=2)
             buf = io.BytesIO(json_str.encode())
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 file=discord.File(buf, filename="ashen_export.json"),
                 ephemeral=True,
             )
         except discord.HTTPException:
-            await interaction.response.send_message(
-                "Your data export is ready.",
+            await interaction.followup.send(
+                "The export could not be attached. It may be too large; try again after reducing stored history.",
                 ephemeral=True,
             )
 
@@ -170,9 +276,10 @@ class PrivacyView(ui.View):
         # Confirm deletion
         await interaction.response.send_message(
             icons.custom("warn", "⚠️")
-            + " This will permanently delete all your data: messages, characters, notes, and usage history. "
-            "This cannot be undone. Type `yes` to confirm, or click Cancel to stop.",
-            view=DeleteConfirmView(self.uid),
+            + " This permanently deletes your local bot data, including messages, keys, profiles, reminders, and usage history. "
+            "OpenRouter OAuth credentials are stored remotely and must be revoked separately. "
+            "This cannot be undone. Click yes to confirm, or Cancel to stop.",
+            view=DeleteConfirmView(self.uid, self.bot),
             ephemeral=True,
         )
 
@@ -184,25 +291,105 @@ class PrivacyView(ui.View):
         )
 
 
+async def delete_user_data(user_id: int, bot=None) -> bool | None:
+    """Delete local user-owned rows and, when possible, the remote OAuth credential.
+
+    Returns True when remote OAuth deletion is confirmed, False when it could
+    not be completed, and None when no bot/gateway operation was requested.
+    """
+    remote_deleted = None
+    if bot is not None:
+        from bot import chat
+
+        try:
+            remote_deleted = await chat.delete_oauth_key(
+                user_id, getattr(bot, "http_session", None)
+            )
+        except chat.UserError:
+            remote_deleted = False
+            log.warning(
+                "privacy deletion could not confirm remote OAuth removal user=%s",
+                user_id,
+            )
+
+    # Remove votes before deleting rounds created by this user.
+    await db.execute(
+        "DELETE FROM arena_votes WHERE user_id=? OR round_id IN "
+        "(SELECT id FROM arena_rounds WHERE started_by=?)",
+        (user_id, user_id),
+    )
+    await db.execute("DELETE FROM arena_rounds WHERE started_by=?", (user_id,))
+    for table, column in (
+        ("messages", "user_id"),
+        ("characters", "owner_id"),
+        ("notes", "user_id"),
+        ("usage", "user_id"),
+        ("profiles", "user_id"),
+        ("user_personalities", "user_id"),
+        ("reminders", "user_id"),
+        ("user_keys", "user_id"),
+        ("favorite_models", "user_id"),
+        ("ratings", "user_id"),
+        ("feedback", "user_id"),
+        ("events", "user_id"),
+        ("answer_meta", "user_id"),
+        ("shared_characters", "owner_id"),
+        ("character_reports", "reporter_id"),
+        ("scores", "user_id"),
+        ("games", "started_by"),
+        ("users", "user_id"),
+    ):
+        await db.execute(f"DELETE FROM {table} WHERE {column}=?", (user_id,))
+
+    if remote_deleted is True:
+        for key in (
+            f"openrouter_oauth:{user_id}",
+            f"openrouter_pkce_verifier:{user_id}",
+            f"openrouter_pkce_challenge:{user_id}",
+            f"openrouter_auth:{user_id}",
+            f"openrouter_oauth_auto:{user_id}",
+        ):
+            await db.execute("DELETE FROM meta WHERE key=?", (key,))
+    return remote_deleted
+
+
 class DeleteConfirmView(ui.View):
     """Confirmation view for deleting all data."""
 
-    def __init__(self, uid: int):
+    def __init__(self, uid: int, bot=None):
         """__init__ command."""
         super().__init__(timeout=60)
         self.uid = uid
+        self.bot = bot
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.uid:
+            await interaction.response.send_message(
+                "This deletion confirmation belongs to another user.", ephemeral=True
+            )
+            return False
+        return True
 
     @ui.button(label="yes", style=discord.ButtonStyle.danger)
     async def confirm(self, interaction: discord.Interaction, button: ui.Button):
-        # Delete all user data
-        await db.execute("DELETE FROM messages WHERE user_id=?", (self.uid,))
-        await db.execute("DELETE FROM characters WHERE owner_id=?", (self.uid,))
-        await db.execute("DELETE FROM notes WHERE user_id=?", (self.uid,))
-        await db.execute("DELETE FROM usage WHERE user_id=?", (self.uid,))
-        await db.execute("DELETE FROM profiles WHERE user_id=?", (self.uid,))
+        # Delete local data and attempt to remove the remote OAuth credential.
+        remote_deleted = await delete_user_data(self.uid, self.bot)
+        if remote_deleted is True:
+            message = (
+                " Your local bot data and remote OpenRouter OAuth credential have been deleted."
+            )
+        elif remote_deleted is False:
+            message = (
+                " Your local bot data was deleted, but the remote OAuth credential could not "
+                "be confirmed removed. Once the gateway is available, use /setup → OpenRouter "
+                "→ Disconnect OAuth to retry."
+            )
+        else:
+            message = (
+                " Your local bot data was deleted. Remote OAuth removal was not attempted."
+            )
         await interaction.response.edit_message(
-            content=icons.custom("check_circle", "✅")
-            + " All your data has been permanently deleted.",
+            content=icons.custom("check_circle", "✅") + message,
             view=None,
         )
 

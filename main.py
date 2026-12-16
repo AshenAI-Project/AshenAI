@@ -184,7 +184,7 @@ for _handler in _logging.getLogger().handlers:
     _handler.addFilter(RedactFilter())
 
 
-from bot import chat, games, webhooks
+from bot import chat, games, reminders, webhooks
 from core import config, db, history, icons, qotd, status_extras
 
 
@@ -233,6 +233,7 @@ class AshenBot(commands.Bot):
         self.sem = asyncio.Semaphore(3)
         self.maint_task = None
         self.qotd_task = None
+        self.reminder_task = None
         self.nekos_client = Client()
 
     async def setup_hook(self):
@@ -281,6 +282,14 @@ class AshenBot(commands.Bot):
             log.info("guild slash commands synced=%s", len(guild_commands))
         global_commands = await self.tree.sync()
         log.info("global slash commands synced=%s", len(global_commands))
+        # Background maintenance is part of runtime behaviour, not just helper code.
+        self.maint_task = asyncio.create_task(
+            maintenance_loop(self), name="ashen-maintenance"
+        )
+        self.qotd_task = asyncio.create_task(qotd_loop(self), name="ashen-qotd")
+        self.reminder_task = asyncio.create_task(
+            reminders.reminder_loop(self), name="ashen-reminders"
+        )
 
     async def on_ready(self):
         from core import logging as core_logging
@@ -293,7 +302,11 @@ class AshenBot(commands.Bot):
         )
 
     async def close(self):
-        tasks = [task for task in (self.maint_task, self.qotd_task) if task]
+        tasks = [
+            task
+            for task in (self.maint_task, self.qotd_task, self.reminder_task)
+            if task
+        ]
         for task in tasks:
             task.cancel()
         if tasks:
@@ -383,6 +396,8 @@ async def maintenance_loop(bot):
                     (str(int(time.time())),),
                 )
                 log.info("VACUUM done")
+            # This is daily maintenance; without this sleep the loop spins continuously.
+            await asyncio.sleep(24 * 3600)
         except asyncio.CancelledError:
             raise
         except Exception:

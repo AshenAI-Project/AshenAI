@@ -24,23 +24,6 @@ log = logging.getLogger("ashen.reminders")
 REMINDER_TABLE = "reminders(user_id, front, back, next_due, interval_days)"
 
 
-def _init_reminders_table():
-    """Ensure the reminders table exists (called during DB init)."""
-    # SQLite schema - will be added via _add_column guard or migration
-    _sql = (
-        "CREATE TABLE IF NOT EXISTS reminders("
-        "user_id INTEGER NOT NULL,"
-        "front TEXT NOT NULL,"
-        "back TEXT,"
-        "next_due INTEGER NOT NULL,"
-        "interval_days INTEGER NOT NULL DEFAULT 7,"
-        "PRIMARY KEY(user_id, front)"
-        ")"
-    )
-    # This will be executed during DB init; for now we just note it.
-    log.debug("Reminders table schema: %s", _sql)
-
-
 class RemindersCog(commands.Cog):
     """C5: Reminders cog for Discord slash commands."""
 
@@ -56,7 +39,7 @@ class RemindersCog(commands.Cog):
     )
     async def remind_cmd(
         self,
-        interaction: discord.User,
+        interaction: discord.Interaction,
         front: str,
         back: str | None = None,
         days: app_commands.Range[int, 1, 365] = 7,
@@ -72,7 +55,7 @@ class RemindersCog(commands.Cog):
         )
 
     @app_commands.command(name="reminders", description="List your active reminders")
-    async def reminders_cmd(self, interaction: discord.User):
+    async def reminders_cmd(self, interaction: discord.Interaction):
         """Show all active reminder cards for the user."""
         uid = interaction.user.id
         reminders = await list_reminders(uid)
@@ -86,7 +69,7 @@ class RemindersCog(commands.Cog):
         separator = icons.custom("bullet", "—")
         for r in reminders:
             due = time.strftime("%Y-%m-%d", time.gmtime(r["next_due"]))
-            back_part = f" {separator} {r['back']}" if r.get("back") else ""
+            back_part = f" {separator} {r['back']}" if r["back"] else ""
             lines.append(f"{bullet} **{r['front']}** (due {due}){back_part}")
         await interaction.response.send_message("\n".join(lines), ephemeral=True)
 
@@ -117,7 +100,7 @@ async def get_due_reminders(now: int | None = None) -> list[dict]:
         {
             "user_id": r["user_id"],
             "front": r["front"],
-            "back": r.get("back"),
+            "back": r["back"],
             "interval_days": r["interval_days"],
         }
         for r in rows
@@ -150,12 +133,53 @@ async def list_reminders(user_id: int) -> list[dict]:
     return [
         {
             "front": r["front"],
-            "back": r.get("back"),
+            "back": r["back"],
             "next_due": r["next_due"],
             "interval_days": r["interval_days"],
         }
         for r in rows
     ]
+
+
+async def reminder_loop(bot) -> None:
+    """Deliver due reminders by DM and reschedule them after successful delivery."""
+    await bot.wait_until_ready()
+    while not bot.is_closed():
+        try:
+            for reminder in await get_due_reminders():
+                user_id = reminder["user_id"]
+                front = reminder["front"]
+                try:
+                    user = bot.get_user(user_id) or await bot.fetch_user(user_id)
+                    message = f"⏰ **Reminder:** {front}"
+                    if reminder["back"]:
+                        message += f"\n{reminder['back']}"
+                    await user.send(message)
+                    await reset_reminder(
+                        user_id, front, reminder["interval_days"]
+                    )
+                except discord.NotFound:
+                    # The account no longer exists; this reminder cannot be delivered.
+                    await remove_reminder(user_id, front)
+                except discord.Forbidden:
+                    # Avoid retrying a blocked DM every minute; retain the reminder.
+                    await db.execute(
+                        "UPDATE reminders SET next_due=? WHERE user_id=? AND front=?",
+                        (int(time.time()) + 86400, user_id, front),
+                    )
+                    log.warning("reminder DM blocked user=%s", user_id)
+                except discord.HTTPException as exc:
+                    # Leave it due so a transient Discord failure is retried next cycle.
+                    log.warning(
+                        "reminder DM failed user=%s status=%s",
+                        user_id,
+                        getattr(exc, "status", None),
+                    )
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.exception("reminder scheduler failed")
+        await asyncio.sleep(60)
 
 
 async def setup(bot):

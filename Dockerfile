@@ -1,15 +1,18 @@
 FROM python:3.12-slim
+
 WORKDIR /app
-COPY requirements.txt .
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    DB_PATH=/data/ashen.db
+
+COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
+
 COPY . .
-ENV DB_PATH=/data/ashen.db
-# Mount a persistent volume at /data or you lose everything on redeploy.
+
+# The database must live on a persistent volume. The image itself is immutable:
+# deploy a newly built image to update code rather than pulling source at startup.
+VOLUME ["/data"]
+
 CMD ["python", "main.py"]
-
-# Add startup update script
-COPY startup-update.sh /usr/local/bin/startup-update.sh
-RUN chmod +x /usr/local/bin/startup-update.sh
-
-# Update default command to run the startup script
-CMD ["bash", "-c", "startup-update.sh && python3 main.py"]

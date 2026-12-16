@@ -900,6 +900,31 @@ async function oauthKey(request: Request, env: any): Promise<Response> {
   }
   const userId = Number.parseInt(rawUserId, 10);
 
+  if (request.method === "DELETE") {
+    try {
+      const result = await env.DB_D1.prepare(
+        "DELETE FROM user_keys WHERE user_id=? AND provider='openrouter'",
+      )
+        .bind(userId)
+        .run();
+      await env.DB_D1.prepare(
+        "DELETE FROM oauth_tickets WHERE user_id=?",
+      )
+        .bind(userId)
+        .run();
+      await env.DB_D1.prepare("DELETE FROM users WHERE user_id=?")
+        .bind(userId)
+        .run();
+      return json({ deleted: (result.meta.changes ?? 0) > 0 });
+    } catch (err) {
+      return json({ error: (err as Error).message }, 500);
+    }
+  }
+
+  if (request.method !== "GET") {
+    return json({ error: "Method not allowed" }, 405);
+  }
+
   let aesKey: CryptoKey;
   try {
     aesKey = await deriveAesKey(env.MASTER_KEY_B64);

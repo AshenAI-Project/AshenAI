@@ -418,31 +418,39 @@ class OpenRouterPicker(discord.ui.View):
         await interaction.followup.send(embed=embed, view=view, ephemeral=True)
 
     async def on_disconnect(self, interaction: discord.Interaction):
-        """Clear this user's local OAuth state (the key itself lives in the gateway)."""
+        """Remove this user's remote OAuth credential and local connection state."""
         uid = interaction.user.id
-        # Scoped to this user. The old /disconnect-openrouter used a bare
-        # LIKE 'openrouter_pkce_%', which wiped every user's state at once.
-        cleared = await db.execute(
+        try:
+            removed = await chat.delete_oauth_key(uid, self.bot.http_session)
+        except chat.UserError as exc:
+            await interaction.response.send_message(str(exc), ephemeral=True)
+            return
+
+        if not removed:
+            await interaction.response.send_message(
+                "The OAuth gateway URL is not configured, so I could not remove the remote credential. "
+                "Ask the bot owner to configure the gateway before disconnecting.",
+                ephemeral=True,
+            )
+            return
+
+        await db.execute(
             "DELETE FROM meta WHERE key=?", (f"openrouter_oauth:{uid}",)
         )
         for legacy in (
             f"openrouter_pkce_verifier:{uid}",
             f"openrouter_pkce_challenge:{uid}",
             f"openrouter_auth:{uid}",
+            f"openrouter_oauth_auto:{uid}",
         ):
             await db.execute("DELETE FROM meta WHERE key=?", (legacy,))
 
-        if cleared:
-            msg = (
-                icons.custom_prefix("lock", "🔓")
-                + "OpenRouter OAuth disconnected. Your saved key, if any, is "
-                "untouched "
-                + icons.custom("bullet", "—")
-                + " remove it with `/revoke`."
-            )
-        else:
-            msg = "You don't have an OpenRouter OAuth connection to disconnect."
-        await interaction.response.send_message(msg, ephemeral=True)
+        await interaction.response.send_message(
+            icons.custom_prefix("lock", "🔓")
+            + " Your remote OpenRouter OAuth credential and local connection state were removed. "
+            "A separately pasted API key is untouched; use /revoke to remove that key.",
+            ephemeral=True,
+        )
 
 
 # ---------------- /feedback ----------------
@@ -905,22 +913,22 @@ class AshenCog(commands.Cog):
             )
             return
         uid = interaction.user.id
-        for sql in (
-            "DELETE FROM user_keys WHERE user_id=?",
-            "DELETE FROM messages WHERE user_id=?",
-            "DELETE FROM usage WHERE user_id=?",
-            "DELETE FROM characters WHERE owner_id=?",
-            "DELETE FROM events WHERE user_id=?",
-            "DELETE FROM ratings WHERE user_id=?",
-            "DELETE FROM feedback WHERE user_id=?",
-            "DELETE FROM favorite_models WHERE user_id=?",
-            "DELETE FROM answer_meta WHERE user_id=?",
-            "DELETE FROM users WHERE user_id=?",
-        ):
-            await db.execute(sql, (uid,))
+        # Reuse the privacy center's complete deletion path so /deletedata and
+        # the button-based flow cannot drift apart.
+        from bot.privacy_cog import delete_user_data
+
+        remote_deleted = await delete_user_data(uid, self.bot)
+        if remote_deleted is True:
+            detail = " Local data and the remote OpenRouter OAuth credential were deleted."
+        elif remote_deleted is False:
+            detail = (
+                " Local data was deleted, but remote OAuth removal could not be confirmed. "
+                "Reconnect to the gateway and use /setup → OpenRouter → Disconnect OAuth."
+            )
+        else:
+            detail = " Local data was deleted; no remote OAuth removal was attempted."
         await interaction.response.send_message(
-            icons.custom_prefix("check_circle", "✅")
-            + "Everything about you was deleted.",
+            icons.custom_prefix("check_circle", "✅") + detail,
             ephemeral=True,
         )
 
@@ -2001,13 +2009,18 @@ class ModelSelectorView(discord.ui.View):
         }
         return descs.get(f"{provider} {m_id}", f"{provider} model")[:40]
 
-    def _build_options(self):
+    def _all_models(self):
         all_models = []
         for provider, models in self.catalog.items():
             for m_id in models:
                 all_models.append((provider, m_id))
-        all_models.sort(key=lambda x: x[1])
-        all_models = all_models[: self.per_page]
+        # Provider is a tie-breaker so ordering remains deterministic.
+        return sorted(set(all_models), key=lambda x: (x[1].casefold(), x[0].casefold()))
+
+    def _build_options(self):
+        all_models = self._all_models()
+        start = self.page * self.per_page
+        page_models = all_models[start : start + self.per_page]
         options = []
         for provider, m_id in all_models:
             label = f"{provider} {m_id}"
@@ -2022,6 +2035,14 @@ class ModelSelectorView(discord.ui.View):
                 )
             )
         return options
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.user_id:
+            await interaction.response.send_message(
+                "This model selector belongs to another user.", ephemeral=True
+            )
+            return False
+        return True
 
     async def on_select(self, interaction):
         selected_value = self.children[0].values[0]
@@ -2058,8 +2079,8 @@ class ModelSelectorView(discord.ui.View):
         await interaction.response.edit_message(embed=embed, view=self)
 
     async def on_next(self, interaction):
-        total_models = sum(len(models) for models in self.catalog.values())
-        max_pages = max(1, (total_models // self.per_page) + 1)
+        total_models = len(self._all_models())
+        max_pages = max(1, (total_models + self.per_page - 1) // self.per_page)
         if self.page < max_pages - 1:
             self.page += 1
             self.options = self._build_options()
