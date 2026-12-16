@@ -130,6 +130,9 @@ PROVIDER_LOGO_URLS = {
     "zhipu": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/zai.png",
     "qwen": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/qwen-color.png",
     "deepgram": "https://cdn.simpleicons.org/deepgram",
+    "flux": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/flux.png",
+    "stability": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/stability-color.png",
+    "cogview": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/cogview-color.png",
     "aihorde": "https://aihorde.net/favicon.ico",
 }
 
@@ -152,14 +155,28 @@ def logo_url(provider: str) -> str | None:
 
 
 def model_logo_url(model: str, provider: str | None = None) -> str | None:
-    """Resolve a model-family logo, falling back to its API provider logo."""
-    model_id = (model or "").strip()
-    publisher = model_id.split("/", 1)[0].lower() if "/" in model_id else ""
+    """Resolve a model-family logo, including hosted model IDs with provider prefixes."""
+    model_id = (model or "").strip().lower()
+    publisher = model_id.split("/", 1)[0] if "/" in model_id else ""
     aliases = {
         "meta-llama": "meta", "anthropic": "anthropic", "openai": "openai",
         "deepseek": "deepseek", "mistralai": "mistral", "google": "google",
-        "qwen": "qwen", "zhipu": "zhipu",
+        "qwen": "qwen", "zhipu": "zhipu", "black-forest-labs": "flux",
     }
+    if publisher in aliases:
+        return logo_url(aliases[publisher])
+    # Hosted model IDs may start with a routing namespace (e.g. @cf/) rather
+    # than the model publisher, so also match known family names in the ID.
+    family_tokens = (
+        ("black-forest-labs", "flux"), ("flux", "flux"),
+        ("stable-diffusion", "stability"), ("stability", "stability"),
+        ("cogview", "cogview"), ("aura-", "deepgram"),
+        ("gemini", "google"), ("claude", "anthropic"),
+        ("gpt-", "openai"), ("llama", "meta"), ("qwen", "qwen"),
+    )
+    for token, family in family_tokens:
+        if token in model_id:
+            return logo_url(family)
     candidate = aliases.get(publisher, publisher) if publisher else (provider or "")
     return logo_url(candidate) or (logo_url(provider) if provider else None)
 
