@@ -150,17 +150,19 @@ async def oauth_callback(request: web.Request) -> web.Response:
     )
     raw_session = secrets.token_urlsafe(48)
     oauth_ciphertext, oauth_nonce = vault.encrypt(access_token, numeric_user_id, "discord_oauth")
+    refresh_token = token_data.get("refresh_token")
+    refresh_ciphertext, refresh_nonce = (vault.encrypt(refresh_token, numeric_user_id, "discord_oauth_refresh") if isinstance(refresh_token, str) and refresh_token else (None, None))
     oauth_expires_at = now + max(60, int(token_data.get("expires_in", 3600)))
     await db.execute(
         """INSERT INTO dashboard_sessions(token_hash, discord_user_id, csrf_token, username, global_name, avatar_hash,
-                  oauth_access_ciphertext, oauth_access_nonce, oauth_expires_at, created_at, expires_at)
-           VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                  oauth_access_ciphertext, oauth_access_nonce, oauth_refresh_ciphertext, oauth_refresh_nonce, oauth_expires_at, created_at, expires_at)
+           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (
             _digest(raw_session), user_id, secrets.token_urlsafe(32),
             str(profile.get("username", ""))[:80],
             str(profile.get("global_name") or "")[:80],
             str(profile.get("avatar") or "")[:128] or None,
-            oauth_ciphertext, oauth_nonce, oauth_expires_at, now, now + SESSION_TTL,
+            oauth_ciphertext, oauth_nonce, refresh_ciphertext, refresh_nonce, oauth_expires_at, now, now + SESSION_TTL,
         ),
     )
     dashboard_origin = os.getenv("DASHBOARD_WEB_ORIGIN", "https://ashenai-website.pages.dev").strip().rstrip("/")
@@ -177,7 +179,7 @@ async def current_session(request: web.Request):
     if not raw:
         return None
     row = await db.fetchone(
-        """SELECT discord_user_id, csrf_token, username, global_name, avatar_hash, oauth_access_ciphertext, oauth_access_nonce, oauth_expires_at, expires_at FROM dashboard_sessions
+        """SELECT token_hash, discord_user_id, csrf_token, username, global_name, avatar_hash, oauth_access_ciphertext, oauth_access_nonce, oauth_refresh_ciphertext, oauth_refresh_nonce, oauth_expires_at, expires_at FROM dashboard_sessions
            WHERE token_hash=?""",
         (_digest(raw),),
     )
@@ -343,6 +345,57 @@ def _can_manage_guild(permission_value: str | int) -> bool:
     return bool(bits & (1 << 5) or bits & (1 << 3))
 
 
+async def oauth_access_token(session_row) -> str:
+    """Return a valid Discord OAuth access token, refreshing it with encrypted refresh credentials."""
+    user_id = int(session_row["discord_user_id"])
+    access_ciphertext = session_row["oauth_access_ciphertext"]
+    access_nonce = session_row["oauth_access_nonce"]
+    expires = int(session_row["oauth_expires_at"] or 0)
+    if access_ciphertext and access_nonce and expires > int(time.time()) + 60:
+        try:
+            return vault.decrypt(access_ciphertext, access_nonce, user_id, "discord_oauth")
+        except Exception:
+            log.warning("dashboard OAuth access token could not be decrypted")
+    refresh_ciphertext = session_row["oauth_refresh_ciphertext"]
+    refresh_nonce = session_row["oauth_refresh_nonce"]
+    if not refresh_ciphertext or not refresh_nonce:
+        raise web.HTTPUnauthorized(text="Reconnect Discord to refresh your server permissions.")
+    try:
+        refresh_token = vault.decrypt(refresh_ciphertext, refresh_nonce, user_id, "discord_oauth_refresh")
+    except Exception:
+        raise web.HTTPServiceUnavailable(text="Discord session credentials need to be refreshed.")
+    timeout = aiohttp.ClientTimeout(total=15)
+    async with aiohttp.ClientSession(timeout=timeout) as client:
+        async with client.post(
+            DISCORD_TOKEN,
+            data={
+                "client_id": config.DISCORD_CLIENT_ID,
+                "client_secret": config.DISCORD_CLIENT_SECRET,
+                "grant_type": "refresh_token",
+                "refresh_token": refresh_token,
+            },
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        ) as response:
+            if response.status != 200:
+                log.warning("Discord OAuth refresh rejected status=%s", response.status)
+                raise web.HTTPUnauthorized(text="Reconnect Discord to refresh your server permissions.")
+            data = await response.json()
+    new_access = data.get("access_token")
+    new_refresh = data.get("refresh_token") or refresh_token
+    if not isinstance(new_access, str) or not new_access:
+        raise web.HTTPBadGateway(text="Discord did not return a refreshed access token.")
+    access_ct, access_n = vault.encrypt(new_access, user_id, "discord_oauth")
+    refresh_ct, refresh_n = vault.encrypt(new_refresh, user_id, "discord_oauth_refresh")
+    new_expiry = int(time.time()) + max(60, int(data.get("expires_in", 3600)))
+    await db.execute(
+        """UPDATE dashboard_sessions SET oauth_access_ciphertext=?, oauth_access_nonce=?,
+               oauth_refresh_ciphertext=?, oauth_refresh_nonce=?, oauth_expires_at=?
+           WHERE token_hash=?""",
+        (access_ct, access_n, refresh_ct, refresh_n, new_expiry, session_row["token_hash"]),
+    )
+    return new_access
+
+
 async def authorize_manageable_guild(request: web.Request, guild_id: str):
     """Re-check current Discord Manage Server permission and bot membership."""
     session_row = await current_session(request)
@@ -350,14 +403,7 @@ async def authorize_manageable_guild(request: web.Request, guild_id: str):
         raise web.HTTPUnauthorized(text="Login required.")
     if not guild_id.isdigit():
         raise web.HTTPBadRequest(text="Invalid server ID.")
-    encrypted, nonce = session_row["oauth_access_ciphertext"], session_row["oauth_access_nonce"]
-    expires = int(session_row["oauth_expires_at"] or 0)
-    if not encrypted or not nonce or expires <= int(time.time()):
-        raise web.HTTPUnauthorized(text="Reconnect Discord to refresh your server permissions.")
-    try:
-        access_token = vault.decrypt(encrypted, nonce, int(session_row["discord_user_id"]), "discord_oauth")
-    except Exception:
-        raise web.HTTPServiceUnavailable(text="Discord session credentials need to be refreshed.")
+    access_token = await oauth_access_token(session_row)
     timeout = aiohttp.ClientTimeout(total=12)
     async with aiohttp.ClientSession(timeout=timeout) as client:
         async with client.get("https://discord.com/api/users/@me/guilds", headers={"Authorization": f"Bearer {access_token}"}) as response:
@@ -381,18 +427,7 @@ async def dashboard_guilds(request: web.Request) -> web.Response:
     session_row = await current_session(request)
     if not session_row:
         raise web.HTTPUnauthorized(text="Login required.")
-    encrypted = session_row["oauth_access_ciphertext"]
-    nonce = session_row["oauth_access_nonce"]
-    expires = int(session_row["oauth_expires_at"] or 0)
-    if not encrypted or not nonce or expires <= int(time.time()):
-        raise web.HTTPUnauthorized(text="Reconnect Discord to refresh your server permissions.")
-    try:
-        access_token = vault.decrypt(
-            encrypted, nonce, int(session_row["discord_user_id"]), "discord_oauth"
-        )
-    except Exception:
-        log.warning("dashboard guild token could not be decrypted")
-        raise web.HTTPServiceUnavailable(text="Discord session credentials need to be refreshed.")
+    access_token = await oauth_access_token(session_row)
     timeout = aiohttp.ClientTimeout(total=12)
     async with aiohttp.ClientSession(timeout=timeout) as client:
         async with client.get(
