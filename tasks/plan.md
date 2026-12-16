@@ -67,12 +67,13 @@ These are operational checks, not claims that the integrations have already been
 - [x] Per-resource creation IDs are persisted to installation snapshots; partial failures are marked for rollback; rollback removes only resources created by that installation.
 - [x] Public Discord guild-template import via the documented Discord API. Import accepts a direct `discord.new`/Discord template URL or code, maps supported roles/channels/categories, strips elevated role permissions, and warns about unsupported channel types.
 - [x] Community submission queue and owner-only approve/reject workflow. Submitted templates remain private until approval; edits invalidate pending submissions; published templates cannot be modified in place.
+- [x] Template version snapshots, changelog notes, history listing and restore-as-new-version; existing templates are seeded with their current version during migration.
 - [x] Owner review page and Studio submission controls mirrored into the Pages repository.
 - [x] Provider isolation, template validation, read-only preview, import conversion, publishing and API authorization tests.
 
 ### Not yet complete
 - [ ] Xenon/DiscordTemplates gallery-page adapters. Current importer accepts the direct Discord template link exposed by a gallery; it does not scrape either gallery or use undocumented APIs.
-- [ ] Template version snapshots, changelog, remix and restore.
+- [ ] Remix/duplicate attribution and creator-facing update notifications.
 - [ ] Favorites, ratings, reviews and reports.
 - [ ] AI structured suggestions with per-change approval/rejection (current assistant returns a validated replacement draft for user review).
 - [ ] Complete My Servers controls for every supported bot feature and a more visual channel-persona editor.
