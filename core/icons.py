@@ -74,8 +74,8 @@ def custom(name: str, fallback: str = "") -> str:
 
 
 def emoji(name: str, fallback: str = ""):
-    """Return uploaded custom emoji, otherwise a plain-text component label."""
-    return partial(name) or (_plain_fallback(fallback) or None)
+    """Return an uploaded custom emoji for component emoji fields, or None."""
+    return partial(name)
 
 
 def has(name: str) -> bool:
