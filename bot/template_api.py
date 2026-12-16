@@ -224,7 +224,7 @@ def _discordtemplates_page_id(value: object) -> str | None:
 def _extract_discord_template_code(page: str) -> str:
     decoded = html.unescape(page)
     match = re.search(
-        r"https?://(?:www\\.)?discord\\.new/([A-Za-z0-9_-]{1,64})",
+        r"https?://(?:www\.)?discord\.new/([A-Za-z0-9_-]{1,64})",
         decoded,
         re.IGNORECASE,
     )
