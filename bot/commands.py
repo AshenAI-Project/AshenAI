@@ -299,7 +299,7 @@ class FreeMediaCredentialModal(discord.ui.Modal):
             return
         note = " You can use AI Horde anonymously; a free key only improves queue priority." if self.provider == "aihorde" and not secret else ""
         await interaction.followup.send(
-            f"Your **{provider_name if False else self.provider.title()}** free-tier setup was saved and selected for {self.service}. "
+            f"Your **{self.provider.title()}** free-tier setup was saved and selected for {self.service}. "
             "AshenAI will use only the listed free model and will not switch to a paid model." + note,
             ephemeral=True,
         )
