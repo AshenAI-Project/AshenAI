@@ -49,3 +49,8 @@ package-lock.json
 tsconfig.json
 vitest.config.ts
 migrations/
+
+# Keep only the original emoji source archive available to the Docker build.
+!website/
+website/*
+!website/ashenai-assets.zip
