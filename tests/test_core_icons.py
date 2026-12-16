@@ -151,6 +151,27 @@ class DiscordEmojiAssetTests(unittest.TestCase):
             self.assertLess(len(data), 8 * 1024, path.name)
             self.assertRegex(path.stem, r"^ai_[a-z0-9_]+$", path.name)
 
+    def test_animated_expression_pack_is_discord_ready(self):
+        animated = ROOT / "bot" / "assets" / "discord-emoji-expressions-animated"
+        files = sorted(animated.glob("ai_emoji_*.gif"))
+        self.assertEqual(len(files), 31)
+        for path in files:
+            data = path.read_bytes()
+            self.assertTrue(data[:6] in (b"GIF87a", b"GIF89a"), path.name)
+            self.assertLessEqual(len(data), 256 * 1024, path.name)
+            self.assertRegex(path.stem, r"^ai_emoji_[a-z0-9_]+$", path.name)
+
+    def test_provider_logo_pack_has_all_nine_branded_pngs(self):
+        logos = ROOT / "bot" / "assets" / "provider_logos"
+        files = sorted(logos.glob("*.png"))
+        self.assertEqual(
+            {path.stem for path in files},
+            {"openai", "anthropic", "groq", "deepseek", "openrouter",
+             "mistral", "together", "cerebras", "gemini"},
+        )
+        for path in files:
+            self.assertTrue(path.read_bytes()[:4] == bytes((137, 80, 78, 71)), path.name)
+
     def test_required_revision_emoji_names_are_present(self):
         names = {p.stem[3:] for p in EMOJI_ASSETS.glob("ai_*.png")}
         required = {
