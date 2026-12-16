@@ -2107,75 +2107,126 @@ class AshenCog(commands.Cog):
     async def feedback_cmd(self, interaction: discord.Interaction):
         await interaction.response.send_modal(FeedbackModal())
 
-    @app_commands.command(name="help", description="What AshenAI can do")
+    @app_commands.command(name="help", description="Browse AshenAI commands and features")
     async def help_cmd(self, interaction: discord.Interaction):
+        """Show the current command directory with the official AshenAI assets."""
         e = discord.Embed(
-            title="AshenAI",
+            title="AshenAI | Command Center",
             color=EMBER,
             description=(
-                "Free bot. Every user brings their own API key. One bot, many "
-                "providers. Each user pays their own AI provider directly."
+                "Your AI companion, creative studio, games, and server toolkit. "
+                "Choose a command below to get started.\n\n"
+                "**Quick start**\n"
+                "`/setup` connect a provider  |  `/chat` start a conversation  |  "
+                "`/settings` configure your experience"
             ),
         )
-        e.add_field(
-            name="Start",
-            value=(
-                "`/setup`\n"
-                "`/starter` and `/mode` for the daily allowance\n"
-                "No key? Global free `openrouter/free`."
-            ),
-            inline=False,
+        e.set_author(name="AshenAI", icon_url=BRAND_ICON_URL)
+        e.set_thumbnail(url=BRAND_ICON_URL)
+        e.set_image(url="https://ashenai-website.pages.dev/brand/ashenai-social-preview-1200x630.png")
+
+        def category(asset: str, title: str, body: str) -> None:
+            icon = icons.custom(asset)
+            e.add_field(
+                name=f"{icon + ' ' if icon else ''}{title}",
+                value=body,
+                inline=False,
+            )
+
+        category(
+            "chat",
+            "AI & Conversation",
+            "`/chat` remembered channel chat\n"
+            "`/ask` one-shot question\n"
+            "`/compare` compare two models\n"
+            "`/arena` anonymous model face-off\n"
+            "Mention AshenAI or message it directly in DMs.",
         )
-        e.add_field(
-            name="Talk",
-            value="`/chat`\n`/ask`\n@mention me\nIn DMs just type",
-            inline=False,
+        category(
+            "image",
+            "Media & Creative",
+            "`/imagine` generate an image\n"
+            "`/speak` Great Sage voice\n"
+            "`/toolbox` rewrites, explanations, ideas, and more\n"
+            "`/explain-error`, `/review`, `/regex`, `/sql` developer tools.",
         )
-        e.add_field(
-            name="Fun",
-            value="`/trivia`\n`/quiz`\n`/arena`\n`/compare`\n`/character`\n`ash hug`",
-            inline=False,
+        category(
+            "gear",
+            "Settings & Profiles",
+            "`/setup` connect a provider and API key\n"
+            "`/provider` switch provider  |  `/model` choose model\n"
+            "`/personality`, `/build-personality`, `/list-personalities`\n"
+            "`/style` reply length  |  `/language` reply language\n"
+            "`/budget` monthly token budget  |  `/retention` history retention\n"
+            "`/profile create`, `/profile list`, `/profile use` saved presets\n"
+            "`/starter` and `/mode` allowance information.",
         )
-        e.add_field(
-            name="Tune",
-            value="`/provider`\n`/model`\n`/personality`\n`/reset`\n`/budget`",
-            inline=False,
+        category(
+            "star",
+            "Games & Challenges",
+            "`/quiz` and `/trivia` timed quizzes\n"
+            "`/arena` model battle  |  `/leaderboard` server scores\n"
+            "Prefix games: `ash mine`, `ash battle`, `ash lottery`, "
+            "`ash hunt`, `ash slots`.",
         )
-        e.add_field(
-            name="Memory",
-            value="`/remember`\n`/notes`\n`/remind`\n`/reminders`",
-            inline=False,
+        category(
+            "heart",
+            "Ash Actions",
+            "Use `ash hug @member`, `ash dance`, or `ash wave`.\n"
+            "78 reaction actions with animated GIFs, including hugs, pats, "
+            "cuddles, dances, greetings, expressions, and playful reactions.\n"
+            "Run `ash help` for the full action directory.",
         )
-        e.add_field(
-            name="Server",
-            value="`/lore`\n`/channelpersona`\n`/allowhere`\n`/autothread`\n`/serversetup`\n`/catchup`",
-            inline=False,
+        category(
+            "shield",
+            "Server & Moderation",
+            "`/serversetup` guided server configuration\n"
+            "`/allowhere` and `/allowanywhere` channel restrictions\n"
+            "`/autothread` create chat threads automatically\n"
+            "`/keyguard` detect and remove messages that look like API keys.",
         )
-        e.add_field(
-            name="Media",
-            value="`/imagine` — create an image\n`/speak` — Great Sage voice",
-            inline=False,
+        category(
+            "bookmark",
+            "Memory & Privacy",
+            "`/remember` save a personal note  |  `/notes` view notes\n"
+            "`/remind` create reminder  |  `/reminders` view reminders\n"
+            "`/reset` clear this channel's AI conversation\n"
+            "`/privacy` data controls  |  `/export` export chat\n"
+            "`/revoke` remove a saved provider key  |  `/deletedata` delete your data.",
         )
-        e.add_field(
-            name="Account",
-            value="`/usage`\n`/status`\n`/export`\n`/revoke`\n`/deletedata`",
-            inline=False,
+        category(
+            "chart",
+            "Status & Insights",
+            "`/about` AshenAI information and credits\n"
+            "`/status` bot and provider status  |  `/usage` usage and limits\n"
+            "`/insights` usage insights  |  `/topmodels` your top models.",
         )
-        e.add_field(
-            name="Apps",
-            value="Right-click a message:\nSummarize\nTranslate",
-            inline=False,
+        category(
+            "help",
+            "Support & Feedback",
+            "`/feedback` send a suggestion or bug report\n"
+            "Use the Support button below to visit the AshenAI support server.",
         )
-        e.add_field(
-            name="Privacy",
-            value=icons.custom("lock", "🔒")
-            + " Private key window.\nEncrypted; never shown again.\nServer admins cannot see it.",
-            inline=False,
+        e.set_footer(text=BRAND_FOOTER + " | Use /help any time to reopen this directory.")
+        view = discord.ui.View(timeout=180)
+        view.add_item(discord.ui.Button(
+            label="Website",
+            style=discord.ButtonStyle.link,
+            url="https://ashenai-website.pages.dev",
+        ))
+        view.add_item(discord.ui.Button(
+            label="Commands",
+            style=discord.ButtonStyle.link,
+            url="https://ashenai-website.pages.dev/commands.html",
+        ))
+        view.add_item(discord.ui.Button(
+            label="Support",
+            style=discord.ButtonStyle.link,
+            url="https://discord.gg/q98Cx96pA",
+        ))
+        await interaction.response.send_message(
+            embed=e, view=view, ephemeral=True
         )
-        e.set_footer(
-            text="Global free AI (openrouter/free) is available without a personal key. Shared limits apply."
-        )
-        await interaction.response.send_message(embed=e, ephemeral=True)
 
     # ----- starter allowance (disabled by default) -----
 
