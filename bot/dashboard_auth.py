@@ -343,6 +343,39 @@ def _can_manage_guild(permission_value: str | int) -> bool:
     return bool(bits & (1 << 5) or bits & (1 << 3))
 
 
+async def authorize_manageable_guild(request: web.Request, guild_id: str):
+    """Re-check current Discord Manage Server permission and bot membership."""
+    session_row = await current_session(request)
+    if not session_row:
+        raise web.HTTPUnauthorized(text="Login required.")
+    if not guild_id.isdigit():
+        raise web.HTTPBadRequest(text="Invalid server ID.")
+    encrypted, nonce = session_row["oauth_access_ciphertext"], session_row["oauth_access_nonce"]
+    expires = int(session_row["oauth_expires_at"] or 0)
+    if not encrypted or not nonce or expires <= int(time.time()):
+        raise web.HTTPUnauthorized(text="Reconnect Discord to refresh your server permissions.")
+    try:
+        access_token = vault.decrypt(encrypted, nonce, int(session_row["discord_user_id"]), "discord_oauth")
+    except Exception:
+        raise web.HTTPServiceUnavailable(text="Discord session credentials need to be refreshed.")
+    timeout = aiohttp.ClientTimeout(total=12)
+    async with aiohttp.ClientSession(timeout=timeout) as client:
+        async with client.get("https://discord.com/api/users/@me/guilds", headers={"Authorization": f"Bearer {access_token}"}) as response:
+            if response.status in (401, 403):
+                raise web.HTTPUnauthorized(text="Reconnect Discord to refresh your server permissions.")
+            if response.status != 200:
+                raise web.HTTPBadGateway(text="Discord server permissions could not be checked.")
+            payload = await response.json()
+    allowed = next((item for item in payload if isinstance(item, dict) and str(item.get("id")) == guild_id), None) if isinstance(payload, list) else None
+    if not allowed or not _can_manage_guild(allowed.get("permissions", "0")):
+        raise web.HTTPForbidden(text="Manage Server permission is required.")
+    bot = request.app["bot"]
+    guild = bot.get_guild(int(guild_id)) if hasattr(bot, "get_guild") else None
+    if guild is None:
+        raise web.HTTPNotFound(text="AshenAI is not installed in this server.")
+    return session_row, guild
+
+
 async def dashboard_guilds(request: web.Request) -> web.Response:
     """Return only current OAuth-visible servers managed by the user and hosting AshenAI."""
     session_row = await current_session(request)
