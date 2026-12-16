@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Template Marketplace · AshenAI</title>
+<link rel="icon" href="../brand/ashenai-icon-512.svg"><link rel="stylesheet" href="css/dashboard.css">
+<style>
+.market-tools{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px}.market-tools input,.market-tools select{max-width:360px}
+.template-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:16px}
+.template-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;min-width:0}
+.template-card h2{font-size:1rem;font-weight:650;margin:10px 0 6px}.template-card p{color:var(--muted);font-size:.9rem;min-height:42px}
+.template-meta{display:flex;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:.8rem;margin:12px 0}
+.template-card .btn{margin-top:8px}.tag{border:1px solid var(--line);border-radius:20px;padding:3px 9px;font-size:.75rem;color:var(--muted)}
+@media(max-width:600px){.market-tools>*{width:100%;max-width:none}.template-card p{min-height:0}}
+</style>
+</head>
+<body><div class="dashboard">
+<aside class="sidebar"><div class="sidebar-logo"><img src="../brand/ashenai-icon-512.svg" alt="" width="24" height="24"><span>AshenAI</span></div>
+<nav><div class="nav-section"><div class="nav-section-title">Main</div><a href="index.html" class="nav-item">Overview</a><a href="templates.html" class="nav-item active">Template Marketplace</a><a href="template-studio.html" class="nav-item">Template Studio</a><a href="servers.html" class="nav-item">My Servers</a><a href="keys.html" class="nav-item">My AI Providers</a></div></nav>
+<div class="sidebar-footer">Not affiliated with Discord or any AI provider.</div></aside>
+<main class="main"><header class="header"><h1 class="header-title">Template Marketplace</h1><div class="header-right"><a class="btn" href="template-studio.html">Create template</a></div></header>
+<div class="content"><div class="card"><div class="card-header"><div><h2 class="card-title">Build your Discord community with AshenAI</h2><p class="form-hint">Browse published community templates and your private drafts. Every template can be customized before use.</p></div></div>
+<div class="market-tools"><input id="search" class="form-input" type="search" placeholder="Search templates"><select id="category" class="form-input"><option value="">All categories</option><option>gaming</option><option>community</option><option>anime</option><option>education</option><option>developer</option><option>professional</option><option>support</option><option>custom</option></select><select id="scope" class="form-input"><option value="all">All visible templates</option><option value="private">My private templates</option><option value="published">Published templates</option></select></div>
+<div id="status" class="form-hint" role="status">Loading your templates…</div><div id="grid" class="template-grid"></div></div>
+</div></main></div>
+<script>
+(() => {
+ const grid=document.getElementById("grid"),status=document.getElementById("status");
+ let items=[];
+ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ async function load(){
+  try{
+   const r=await fetch("/api/v1/templates",{credentials:"include"});
+   if(r.status===401){status.textContent="Sign in with Discord to access your templates.";return;}
+   if(!r.ok)throw new Error("Could not load templates ("+r.status+").");
+   items=(await r.json()).templates||[];render();
+  }catch(e){status.textContent=e.message+" Check that the dashboard API is available.";}
+ }
+ function render(){
+  const term=document.getElementById("search").value.toLowerCase(),cat=document.getElementById("category").value.toLowerCase(),scope=document.getElementById("scope").value;
+  const rows=items.filter(x=>(!term||(x.name+" "+x.description+" "+x.category).toLowerCase().includes(term))&&(!cat||x.category===cat)&&(scope==="all"||x.visibility===scope));
+  status.textContent=rows.length+" template"+(rows.length===1?"":"s")+" available.";
+  grid.innerHTML=rows.map(x=>'<article class="template-card"><span class="tag">'+esc(x.category)+'</span><h2>'+esc(x.name)+'</h2><p>'+esc(x.description||"No description yet.")+'</p><div class="template-meta"><span>'+esc(x.visibility)+'</span><span>Version '+esc(x.version)+'</span></div><a class="btn btn-secondary" href="template-studio.html?id='+encodeURIComponent(x.id)+'">Customize</a></article>').join("");
+  if(!rows.length)grid.innerHTML='<div class="empty-state">No templates match this search. Start from scratch and create your first template.</div>';
+ }
+ ["search","category","scope"].forEach(id=>document.getElementById(id).addEventListener("input",render));
+ load();
+})();
+</script></body></html>
