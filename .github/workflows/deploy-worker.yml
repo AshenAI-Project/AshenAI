@@ -7,6 +7,11 @@ on:
 
 permissions:
   contents: read
+  deployments: write
+
+concurrency:
+  group: oauth-worker-production
+  cancel-in-progress: false
 
 jobs:
   deploy:
