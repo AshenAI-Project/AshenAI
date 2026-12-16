@@ -31,6 +31,23 @@ class MediaCog(commands.Cog):
             log.exception("personal media credential decrypt failed user=%s provider=%s", user_id, provider)
             return None
 
+    @app_commands.command(name="mediareset", description="Remove your personal image or voice API key")
+    @app_commands.choices(service=[
+        app_commands.Choice(name="Image generation (Cloudflare)", value="media_cloudflare"),
+        app_commands.Choice(name="Great Sage voice (Deepgram)", value="media_deepgram"),
+    ])
+    async def mediareset_cmd(self, interaction: discord.Interaction, service: app_commands.Choice[str]):
+        removed = await db.execute(
+            "DELETE FROM user_keys WHERE user_id=? AND provider=?",
+            (interaction.user.id, service.value),
+        )
+        label = "image" if service.value == "media_cloudflare" else "Great Sage voice"
+        message = (
+            f"Your personal {label} API key was removed. AshenAI will now use the global fallback, if configured."
+            if removed else f"You don't have a personal {label} API key saved."
+        )
+        await interaction.response.send_message(message, ephemeral=True)
+
     @app_commands.command(name="imagine", description="Generate an image from a text prompt")
     @app_commands.describe(prompt="Describe the image you want AshenAI to create")
     @app_commands.checks.cooldown(1, 45.0, key=lambda interaction: interaction.user.id)
