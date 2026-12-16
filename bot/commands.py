@@ -654,7 +654,7 @@ class ProviderPicker(discord.ui.View):
         search_button.callback = self.on_search
         self.add_item(search_button)
         image_button = discord.ui.Button(
-            label="Set up Image API", style=discord.ButtonStyle.secondary,
+            label="Set up Imagine API", style=discord.ButtonStyle.secondary,
             emoji=icons.emoji("image", "🖼️"),
         )
         image_button.callback = self.on_image_setup
