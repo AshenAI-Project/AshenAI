@@ -73,7 +73,8 @@ These are operational checks, not claims that the integrations have already been
 - [x] Provider isolation, template validation, read-only preview, import conversion, publishing and API authorization tests.
 
 ### Not yet complete
-- [ ] Xenon/DiscordTemplates gallery-page adapters. Current importer accepts the direct Discord template link exposed by a gallery; it does not scrape either gallery or use undocumented APIs.
+- [x] Xenon and DiscordTemplates.me detail-page import adapters. Xenon detail URLs resolve their public Discord template code; DiscordTemplates.me detail pages are fetched only from the fixed allowlisted host and parsed for their official `discord.new` link. No arbitrary URL fetching or undocumented APIs are used.
+- [ ] Gallery-index browsing/search inside AshenAI (users can browse either gallery site and paste an individual template detail URL).
 - [ ] Remix/duplicate attribution and creator-facing update notifications.
 - [x] Marketplace favorites, 1–5 star ratings, editable written reviews, and report submission with owner-only dismiss/hide moderation.
 - [x] AI template suggestions now expose changed top-level sections and let users select exactly which sections to apply; unselected sections and concurrent editor changes are preserved.
