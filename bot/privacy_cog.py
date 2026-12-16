@@ -107,6 +107,8 @@ class PrivacyView(ui.View):
 
     @ui.button(label="Export Data", style=discord.ButtonStyle.primary)
     async def export(self, interaction: discord.Interaction, button: ui.Button):
+        # Defer before reading the database and preparing a potentially large file.
+        await interaction.response.defer(ephemeral=True)
         # Gather the user's content and settings. Secret API keys are never exported.
         msg_rows = await db.fetchall(
             "SELECT scope, role, content, created_at FROM messages WHERE user_id=?",
@@ -259,13 +261,13 @@ class PrivacyView(ui.View):
         try:
             json_str = json.dumps(export_data, indent=2)
             buf = io.BytesIO(json_str.encode())
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 file=discord.File(buf, filename="ashen_export.json"),
                 ephemeral=True,
             )
         except discord.HTTPException:
-            await interaction.response.send_message(
-                "Your data export is ready.",
+            await interaction.followup.send(
+                "The export could not be attached. It may be too large; try again after reducing stored history.",
                 ephemeral=True,
             )
 
