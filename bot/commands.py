@@ -425,9 +425,9 @@ class MediaProviderPicker(discord.ui.View):
         self.service, self.bot, self.owner_id = service, bot, owner_id
         if service == "image":
             options = [
-                discord.SelectOption(label="Cloudflare Workers AI", value="cloudflare", description="Free allocation · FLUX.1 Schnell", emoji="☁️"),
-                discord.SelectOption(label="Zhipu BigModel", value="zhipu", description="Free model · CogView-3-Flash", emoji="🎨"),
-                discord.SelectOption(label="AI Horde", value="aihorde", description="Free community GPUs · queue-based", emoji="🧩"),
+                discord.SelectOption(label="Cloudflare Workers AI", value="cloudflare", description="Free allocation · FLUX.1 Schnell", emoji=_media_provider_emoji("cloudflare")),
+                discord.SelectOption(label="Zhipu BigModel", value="zhipu", description="Free model · CogView-3-Flash", emoji=_media_provider_emoji("zhipu")),
+                discord.SelectOption(label="AI Horde", value="aihorde", description="Free community GPUs · queue-based", emoji=_media_provider_emoji("aihorde")),
             ]
             links = [
                 ("Cloudflare API", "https://dash.cloudflare.com/"),
@@ -436,8 +436,8 @@ class MediaProviderPicker(discord.ui.View):
             ]
         else:
             options = [
-                discord.SelectOption(label="Cloudflare Workers AI", value="cloudflare", description="Free allocation · Aura-1 Zeus", emoji="☁️"),
-                discord.SelectOption(label="Google AI Studio", value="google", description="Free tier · Gemini Flash TTS Orus", emoji="🔊"),
+                discord.SelectOption(label="Cloudflare Workers AI", value="cloudflare", description="Free allocation · Aura-1 Zeus", emoji=_media_provider_emoji("cloudflare")),
+                discord.SelectOption(label="Google AI Studio", value="google", description="Free tier · Gemini Flash TTS Orus", emoji=_media_provider_emoji("google")),
             ]
             links = [
                 ("Cloudflare API", "https://dash.cloudflare.com/"),
@@ -457,10 +457,14 @@ class MediaProviderPicker(discord.ui.View):
             await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
             return
         provider = self.select.values[0]
-        embed = discord.Embed(
-            title="AshenAI • Choose a free model",
-            description=f"Select the free {self.service} model for **{provider.title()}**.",
-            color=EMBER,
+        service_label = "Image Generation" if self.service == "image" else "Great Sage Voice"
+        embed = _brand_embed(
+            f"{icons.custom('logo_flame', '🔥')} AshenAI • {service_label}",
+            (
+                f"**{provider.title()}**\n"
+                f"Choose the available free {self.service} model below. "
+                "You'll enter your key privately and AshenAI will test it before saving."
+            ),
         )
         await interaction.response.send_message(
             embed=embed,
@@ -483,28 +487,32 @@ class ProviderPicker(discord.ui.View):
         )
         self.select.callback = self.on_select
         self.add_item(self.select)
-        image_button = discord.ui.Button(label="Set up Image API", style=discord.ButtonStyle.secondary, emoji="🖼️")
+        image_button = discord.ui.Button(
+            label="Set up Image API", style=discord.ButtonStyle.secondary,
+            emoji=icons.emoji("image", "🖼️"),
+        )
         image_button.callback = self.on_image_setup
         self.add_item(image_button)
-        voice_button = discord.ui.Button(label="Set up Great Sage Voice API", style=discord.ButtonStyle.secondary, emoji="🎙️")
+        voice_button = discord.ui.Button(
+            label="Set up Great Sage Voice API", style=discord.ButtonStyle.secondary,
+            emoji=icons.emoji("spark", "🎙️"),
+        )
         voice_button.callback = self.on_voice_setup
         self.add_item(voice_button)
 
     async def on_image_setup(self, interaction: discord.Interaction):
-        embed = discord.Embed(
-            title="AshenAI • Image Generation",
-            description="Choose a provider, select its free model, then test your API connection before saving.",
-            color=EMBER,
+        embed = _brand_embed(
+            f"{icons.custom('image', '🖼️')} AshenAI • Image Generation",
+            "Choose a free-tier provider, select its model, and test the connection before saving your key.",
         )
         await interaction.response.send_message(
             embed=embed, view=MediaProviderPicker("image", self.bot, interaction.user.id), ephemeral=True,
         )
 
     async def on_voice_setup(self, interaction: discord.Interaction):
-        embed = discord.Embed(
-            title="AshenAI • Great Sage Voice",
-            description="Choose a provider, select its free model, then test your API connection before saving.",
-            color=EMBER,
+        embed = _brand_embed(
+            f"{icons.custom('spark', '🎙️')} AshenAI • Great Sage Voice",
+            "Choose a free-tier voice provider and model. AshenAI keeps the Great Sage voice style consistent within each provider.",
         )
         await interaction.response.send_message(
             embed=embed, view=MediaProviderPicker("voice", self.bot, interaction.user.id), ephemeral=True,
@@ -832,27 +840,19 @@ class AboutView(discord.ui.View):
 
     @discord.ui.button(label="Overview", style=discord.ButtonStyle.primary, custom_id="about:overview")
     async def overview(self, interaction: discord.Interaction, button: discord.ui.Button):
-        embed = interaction.message.embeds[0] if interaction.message.embeds else discord.Embed(color=EMBER)
-        embed.title = "About AshenAI"
-        embed.description = self.overview_description
-        embed.set_thumbnail(
-            url="attachment://ashenai-logo.png"
-        )
-        embed.set_footer(text="AshenAI • Your Ultimate AI Companion")
+        embed = _brand_embed("About AshenAI", self.overview_description)
         await interaction.response.edit_message(embed=embed, view=self)
 
     @discord.ui.button(label="Credits", style=discord.ButtonStyle.secondary, custom_id="about:credits")
     async def credits(self, interaction: discord.Interaction, button: discord.ui.Button):
-        embed = discord.Embed(
-            title=f"{icons.custom('animated_star_struck', '✨')} AshenAI • Credits",
-            description=(
-                "**Development**\n"
+        embed = _brand_embed(
+            f"{icons.expression('star_struck', '✨')} AshenAI • Credits",
+            (
+                f"{icons.custom('logo_flame', '🔥')} **Development**\n"
                 "**Mr xYkel**\n"
                 "Founder & Main Maintainer"
             ),
-            color=EMBER,
         )
-        embed.set_thumbnail(url="attachment://ashenai-logo.png")
         embed.set_footer(text="Developed and maintained by Mr xYkel")
         await interaction.response.edit_message(embed=embed, view=self)
 
