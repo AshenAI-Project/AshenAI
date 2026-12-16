@@ -849,46 +849,62 @@ class FeedbackModal(discord.ui.Modal):
 
 
 class AboutView(discord.ui.View):
-    """Two-page About drawer with project and website links."""
+    """Branded About pages: live overview, feature categories, and credits."""
 
     def __init__(self, overview_description: str):
         super().__init__(timeout=300)
         self.overview_description = overview_description
         self.add_item(discord.ui.Button(
-            label="AshenAI",
-            style=discord.ButtonStyle.link,
+            label="AshenAI", style=discord.ButtonStyle.link,
             url="https://discord.com/oauth2/authorize?client_id=1579022649714155532&permissions=8&integration_type=0&scope=applications.commands%20bot",
             row=1,
         ))
         self.add_item(discord.ui.Button(
-            label="Website",
-            style=discord.ButtonStyle.link,
-            url="https://ashenai-website.pages.dev",
-            row=1,
+            label="Website", style=discord.ButtonStyle.link,
+            url="https://ashenai-website.pages.dev", row=1,
         ))
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         return True
 
-    @discord.ui.button(label="Overview", style=discord.ButtonStyle.primary, custom_id="about:overview")
+    @discord.ui.button(label="Overview", style=discord.ButtonStyle.primary, custom_id="about:overview", row=0)
     async def overview(self, interaction: discord.Interaction, button: discord.ui.Button):
         embed = _brand_embed("About AshenAI", self.overview_description)
         await interaction.response.edit_message(embed=embed, view=self)
 
-    @discord.ui.button(label="Credits", style=discord.ButtonStyle.secondary, custom_id="about:credits")
-    async def credits(self, interaction: discord.Interaction, button: discord.ui.Button):
+    @discord.ui.button(label="Categories", style=discord.ButtonStyle.secondary, custom_id="about:categories", row=0)
+    async def categories(self, interaction: discord.Interaction, button: discord.ui.Button):
         embed = _brand_embed(
-            f"{icons.expression('star_struck', '✨')} AshenAI • Credits",
+            "AshenAI • Feature Overview",
             (
-                f"{icons.custom('logo_flame', '🔥')} **Development**\n"
-                "**Mr xYkel**\n"
-                "Founder & Lead Maintainer"
+                "**AI & Conversation**\nChat, ask questions, compare models, and use AI-powered tools.\n\n"
+                "**Media & Creativity**\nGenerate images with /imagine and create spoken replies with /speak using the Great Sage voice.\n\n"
+                "**Providers & Models**\nConnect your own AI provider, choose models, and manage API credentials privately.\n\n"
+                "**Personalization**\nPersonality presets, profiles, styles, language, starter prompts, and response modes.\n\n"
+                "**Games & Challenges**\nMining, battles, lottery, hunting, slots, quizzes, trivia, and leaderboards.\n\n"
+                "**Server & Community**\nServer configuration, moderation tools, support, feedback, and community utilities.\n\n"
+                "**Memory & Privacy**\nSaved notes, reminders, data export, privacy controls, and deletion requests.\n\n"
+                "**Status & Insights**\nUsage, bot health, provider status, and activity insights."
             ),
         )
-        embed.set_footer(text="Developed and maintained by Mr xYkel")
+        embed.set_thumbnail(url="https://ashenai-website.pages.dev/brand/ashenai-ember-mascot-on-dark-512.png")
         await interaction.response.edit_message(embed=embed, view=self)
 
-
+    @discord.ui.button(label="Credits", style=discord.ButtonStyle.secondary, custom_id="about:credits", row=0)
+    async def credits(self, interaction: discord.Interaction, button: discord.ui.Button):
+        embed = _brand_embed(
+            "AshenAI • Credits",
+            (
+                "**Founder & Lead Maintainer**\nMr xYkel\n\n"
+                "**AI & Media Providers**\nOpenAI, Anthropic, Google, OpenRouter, Cloudflare Workers AI, "
+                "Zhipu BigModel, and AI Horde. Provider availability depends on the configured service.\n\n"
+                "**Provider branding**\nProvider logo assets are sourced from the LobeHub Icons project; "
+                "see the bundled provider-logo attribution in the source repository.\n\n"
+                "**Project**\nBuilt for the AshenAI community."
+            ),
+        )
+        embed.set_footer(text="AshenAI • Built and maintained by Mr xYkel")
+        await interaction.response.edit_message(embed=embed, view=self)
 
 
 # ---------------- the cog ----------------
@@ -1082,21 +1098,20 @@ class AshenCog(commands.Cog):
         ping_ms = max(0, round(float(getattr(self.bot, "latency", 0.0) or 0.0) * 1000))
         installs_text = f"**{user_installs:,}**" if user_installs is not None else "**Unavailable**"
 
-        embed = _brand_embed(
-            "About AshenAI",
-            (
-                f"{icons.custom('logo_flame', '🔥')} **Live overview**\n"
-                f"Servers: **{guild_count:,}**\n"
-                f"Users: **{user_count:,}**\n"
-                f"User installs: {installs_text}\n"
-                f"Shards: **{shard_count:,}**\n"
-                f"Uptime: **{uptime}**\n"
-                f"Ping: **{ping_ms}ms**"
-            ),
+        live_overview = (
+            f"{icons.custom('logo_flame', '')} **Live bot overview**\n"
+            f"Servers: **{guild_count:,}**\n"
+            f"Users: **{user_count:,}**\n"
+            f"User installs: {installs_text}\n"
+            f"Shards: **{shard_count:,}**\n"
+            f"Uptime: **{uptime}**\n"
+            f"Latency: **{ping_ms} ms**\n\n"
+            "**AshenAI** is an all-in-one AI companion for conversation, creativity, "
+            "community tools, and interactive experiences."
         )
+        embed = _brand_embed("About AshenAI", live_overview)
         await interaction.followup.send(
-            embed=embed,
-            view=AboutView(embed.description or ""),
+            embed=embed, view=AboutView(live_overview),
             allowed_mentions=discord.AllowedMentions.none(),
         )
 
@@ -1112,17 +1127,25 @@ class AshenCog(commands.Cog):
         except Exception as exc:  # noqa: BLE001 - analytics must not block setup
             log.warning("setup event record failed: %s", type(exc).__name__)
         embed = _brand_embed(
-            "AshenAI • Setup",
+            "AshenAI • Setup Center",
             (
-                f"{icons.custom('logo_flame', '🔥')} **Connect your AI providers**\n"
-                "Choose a provider below, pick a model, enter your API key privately, "
-                "then complete a live connection test before anything is saved.\n\n"
-                f"{icons.custom('image', '🖼️')} **Image generation** · Free-tier providers\n"
-                f"{icons.custom('spark', '✨')} **Great Sage voice** · Free-tier providers\n\n"
-                "Your API key is encrypted after a successful test. Image and voice "
-                "providers are free-tier options; availability and quotas are set by each provider."
+                "**Connect your own providers**\n"
+                "Choose a service below. Each setup flow shows available providers, model choices, "
+                "official account links, and a private credential form. AshenAI tests the connection "
+                "before saving anything.\n\n"
+                "**AI chat provider**\n"
+                "Choose from the provider list and select the model you want to use.\n\n"
+                "**Image generation (/imagine)**\n"
+                "Set up Cloudflare Workers AI, Zhipu BigModel, or the AI Horde community queue.\n\n"
+                "**Great Sage voice (/speak)**\n"
+                "Set up Cloudflare Aura or Google AI Studio TTS. The Great Sage identity stays consistent; "
+                "the selected provider supplies the speech engine.\n\n"
+                "**Security**\n"
+                "Credentials are entered privately, encrypted at rest, and saved only after a successful test. "
+                "Free allocations, quotas, and availability are controlled by each provider."
             ),
         )
+        embed.set_thumbnail(url="https://ashenai-website.pages.dev/brand/ashenai-ember-mascot-on-dark-512.png")
         await interaction.followup.send(
             embed=embed,
             view=ProviderPicker(self.bot),
