@@ -97,3 +97,20 @@ If `BIFROST_URL` is set but `BIFROST_VIRTUAL_KEY` is missing, AshenAI fails clos
 7. Test streaming, 401/403, 402, 429 and 503 responses, daily caps, OAuth key priority, and the global free route.
 
 Do not consider the integration live until these checks pass against the actual hosted Bifrost instance.
+
+
+## Dashboard runtime isolation
+
+The web dashboard is a separate runtime from Discord. Dashboard template assistance,
+provider tests and future Playground requests must use only the authenticated
+user's personal provider key. They must never resolve the operator's global
+OpenRouter key or the Discord Bifrost virtual key.
+
+When Bifrost is enabled, create a second virtual key named
+`ashenai-dashboard`, with the same direct-key and no-content-logging restrictions
+as the Discord runtime. Store it only as the bot environment secret
+`DASHBOARD_BIFROST_VIRTUAL_KEY`. Dashboard requests fail closed if this key is
+missing; they do not borrow `BIFROST_VIRTUAL_KEY`. Provider keys are sent per
+request through direct-key passthrough and are not added to Bifrost's shared
+provider-key pool. When Bifrost is disabled, dashboard provider tests call the
+selected provider directly with the user's supplied key.
