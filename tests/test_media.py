@@ -133,6 +133,8 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
         result = await synthesize_speech(session, "Hello there", "deepgram-key")
         self.assertEqual(result, mp3)
         self.assertIn("aura-2-zeus-en", session.calls[0][0])
+        self.assertIn("speed=0.80", session.calls[0][0])
+        self.assertIn("bit_rate=128000", session.calls[0][0])
         self.assertEqual(session.calls[0][1]["json"], {"text": "Hello there"})
 
 
