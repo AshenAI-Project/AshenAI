@@ -108,19 +108,29 @@ async def update_template(request: web.Request) -> web.Response:
     changed = await db.execute(
         """UPDATE templates SET name=?, description=?, category=?, template_json=?,
                   version=version+1, updated_at=?
-           WHERE template_id=? AND owner_id=?""",
+           WHERE template_id=? AND owner_id=? AND visibility='private' """,
         (normalized["metadata"]["name"], normalized["metadata"]["description"],
          normalized["metadata"]["category"], encoded, now,
          request.match_info["template_id"], int(session["discord_user_id"])),
     )
     if not changed:
-        raise web.HTTPNotFound(text="Template not found.")
+        raise web.HTTPNotFound(text="Private template not found or it is already published.")
+    await db.execute(
+        """UPDATE template_submissions SET status='rejected',
+               review_note='Template changed after submission; submit the updated version again.',
+               reviewed_at=? WHERE template_id=? AND status='pending'""",
+        (now, request.match_info["template_id"]),
+    )
     return web.json_response({"ok": True, "versionUpdated": True, "updatedAt": now})
 
 async def delete_template(request: web.Request) -> web.Response:
     session = await _write_session(request)
+    await db.execute(
+        "DELETE FROM template_submissions WHERE template_id=? AND submitted_by=?",
+        (request.match_info["template_id"], int(session["discord_user_id"])),
+    )
     changed = await db.execute(
-        "DELETE FROM templates WHERE template_id=? AND owner_id=? AND visibility!='published'",
+        "DELETE FROM templates WHERE template_id=? AND owner_id=? AND visibility='private'",
         (request.match_info["template_id"], int(session["discord_user_id"])),
     )
     if not changed:
