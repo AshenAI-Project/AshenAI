@@ -18,6 +18,7 @@ from bot.nekos import (
     build_gif_embed,
     download_reaction_gif,
     handle_ash_message,
+    load_configured_action_gif,
     parse_ash_trigger,
     resolve_action,
 )
@@ -475,7 +476,7 @@ class HandleAshMessageTests(unittest.TestCase):
         message = self._message("ASH HUG")
         message.channel.send = AsyncMock()
         with (
-            patch("bot.nekos.load_configured_hug_gif", AsyncMock(return_value=gif_bytes)),
+            patch("bot.nekos.load_configured_action_gif", AsyncMock(return_value=gif_bytes)),
             patch("bot.nekos.download_reaction_gif", AsyncMock()) as downloader,
             patch("bot.nekos.send_webhook_or_reply", AsyncMock()) as fallback,
         ):
@@ -487,6 +488,43 @@ class HandleAshMessageTests(unittest.TestCase):
         self.assertEqual(kwargs["file"].filename, "ashenai-reaction.gif")
         self.assertIn("User shares a hug", kwargs["embed"].author.name)
         fallback.assert_not_awaited()
+
+    def test_custom_action_gif_is_used_for_non_hug_actions(self):
+        gif_bytes = b"GIF89aCUSTOM"
+        client = SimpleNamespace(get_image=AsyncMock())
+        message = self._message("ASH DANCE")
+        message.channel.send = AsyncMock()
+        with (
+            patch("bot.nekos.load_configured_action_gif", AsyncMock(return_value=gif_bytes)) as loader,
+            patch("bot.nekos.download_reaction_gif", AsyncMock()) as downloader,
+            patch("bot.nekos.send_webhook_or_reply", AsyncMock()) as fallback,
+        ):
+            asyncio.run(handle_ash_message(message, client, session=object()))
+        loader.assert_awaited_once()
+        self.assertEqual(loader.await_args.args[0], "dance")
+        client.get_image.assert_not_awaited()
+        downloader.assert_not_awaited()
+        self.assertEqual(
+            message.channel.send.await_args.kwargs["embed"].image.url,
+            "attachment://ashenai-reaction.gif",
+        )
+        fallback.assert_not_awaited()
+
+    def test_configured_action_gif_folders_are_action_scoped(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            dance = root / "dance"
+            shared = root / "shared"
+            dance.mkdir()
+            shared.mkdir()
+            (dance / "one.gif").write_bytes(b"GIF89aDANCE")
+            (shared / "shared.gif").write_bytes(b"GIF89aSHARED")
+            with patch("bot.nekos.ASH_GIF_ROOT", root):
+                result = asyncio.run(load_configured_action_gif("dance", None))
+        self.assertIn(result, (b"GIF89aDANCE", b"GIF89aSHARED"))
 
     def test_custom_hug_uses_mentioned_user_in_action_text(self):
         gif_bytes = b"GIF89aCUSTOM"
