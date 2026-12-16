@@ -153,11 +153,11 @@ ASH_ACTION_CATEGORIES: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
         "deredere", "facepalm", "grin", "happy", "laugh", "lewd",
         "lurk", "nope", "nya", "pout", "shocked", "sleepy", "smile",
         "smug", "stare", "teehee", "think", "thinking", "thonking",
-        "triggered", "wink", "yawn",
+        "triggered", "wink", "yawn", "sleep",
     )),
     ("Playful & Mischief", "animated_silly", "🎭", (
         "boop", "bonk", "bully", "kabedon", "poke", "scoff",
-        "spin", "tableflip", "wag", "yeet",
+        "insult", "spin", "tableflip", "wag", "yeet",
     )),
     ("Action & Combat", "animated_rage", "⚡", (
         "kick", "kill", "punch", "shoot", "slap",
