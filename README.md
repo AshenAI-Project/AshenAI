@@ -74,7 +74,7 @@ ashenai/
 ├── .env.example            copy to .env and fill in
 ├── .dockerignore           keeps .env and data/ out of built images
 ├── run.sh                  auto-restart loop for Termux
-├── startup-update.sh       docker entry: pull latest code if git is available, then start the bot
+├── startup-update.sh       optional manual source-update helper (not used by Docker)
 ├── Dockerfile
 ├── bifrost/config.json     hardened Bifrost configuration
 ├── bot/
@@ -125,7 +125,7 @@ The invite and support links are already filled in; if either changes, edit the 
 python -m unittest discover -s tests -v
 ```
 
-260 tests, no Discord and no internet required:
+Offline Python regression suite; no Discord connection or external API keys required:
 
 - **`test_core.py`** — encryption round-trips, wrong-user decryption blocked, tampering detected, stream parsers (OpenAI and Anthropic styles), code-block-safe splitting, key-shaped text detection, SVG charts, usage insights, per-user history isolation, daily limits, retention, ciphertext-only database, and the streaming-to-Discord splitter wiring.
 - **`test_release03.py`** — system-prompt precedence, toolbox prompts, the daily question, trivia parsing, expiry cleanup.
@@ -147,7 +147,7 @@ python -m unittest discover -s tests -v
 
 ## Status
 
-Release 0.5 - 306 automated tests pass. The live Discord, Bifrost and provider connection is Phase 1/2 of the build guide and needs a real bot token and API keys.
+Automated CI runs the Python unit suite and Cloudflare Worker typecheck/tests. A green CI run does not verify live Discord, Cloudflare secrets, OpenRouter OAuth registration, Bifrost provisioning, or persistent storage.
 
 ## Provider guides
 
@@ -171,7 +171,6 @@ See the [Provider guides](website/guides/index.html) hub page for the full set.
 
 ## Known gaps, tracked rather than hidden:
 
-- `/profile_cmd` and `/profile_create` are named that way in code; they should become `/profile use`, `/profile list` and `/profile create` before launch.
 - The Bifrost bot-side integration is optional; its separate host, persistent volume, admin account and virtual key must be provisioned and tested before enabling `BIFROST_URL`.
-- The Docker image has no `git` and ships without `.git`, so `startup-update.sh` skips its update check and just starts the bot. Rebuilding the image is how a Docker deployment gets new code; the script remains for hosts where git is present.
+- The Docker image is immutable and starts `python main.py` directly. Rebuild and redeploy the image to update code; mount `/data` persistently for SQLite.
 - Hosting/domain for og:image absolutization, `#welcome`/#`faq` lines, legal second-person review remain with the user.
