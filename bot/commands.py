@@ -196,11 +196,14 @@ class SetupModal(discord.ui.Modal):
 
     async def on_error(self, interaction: discord.Interaction, error: Exception):
         log.error("setup modal failed: %s", type(error).__name__)
-        msg = "Something went wrong. Nothing was saved."
+        embed = _brand_embed(
+            f"{icons.custom('x_circle', '❌')} Setup failed",
+            "Something went wrong. Nothing was saved. Please try the setup flow again.",
+        )
         if interaction.response.is_done():
-            await interaction.followup.send(msg, ephemeral=True)
+            await interaction.followup.send(embed=embed, ephemeral=True)
         else:
-            await interaction.response.send_message(msg, ephemeral=True)
+            await interaction.response.send_message(embed=embed, ephemeral=True)
 
 
 class SetupModelSelectView(discord.ui.View):
@@ -380,7 +383,11 @@ class FreeMediaCredentialModal(discord.ui.Modal):
             )
         except Exception as exc:
             log.exception("media credential save failed user=%s type=%s", uid, type(exc).__name__)
-            await interaction.followup.send("The connection worked, but secure saving failed. Your previous setup was left unchanged.", ephemeral=True)
+            embed = _brand_embed(
+                f"{icons.custom('x_circle', '❌')} Secure save failed",
+                "The provider test worked, but credentials could not be saved. Your previous setup was left unchanged.",
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
             return
         embed = _brand_embed(
             f"{icons.custom('check_circle', '✅')} Connection successful",
@@ -551,9 +558,12 @@ class ProviderPicker(discord.ui.View):
                 "SELECT 1 FROM meta WHERE key=?",
                 (f"openrouter_oauth:{interaction.user.id}",),
             )
+            embed = _brand_embed(
+                "AshenAI • OpenRouter",
+                "Choose how you'd like to connect your OpenRouter account. You can paste a key or use the secure OAuth flow.",
+            )
             await interaction.followup.send(
-                "How do you want to connect "
-                f"**{provider_branding.provider_label('openrouter')}**?",
+                embed=embed,
                 view=OpenRouterPicker(self.bot, connected=bool(row)),
                 ephemeral=True,
             )
