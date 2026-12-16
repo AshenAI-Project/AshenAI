@@ -137,7 +137,7 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
 
 
     async def test_provider_streams_are_drained_across_partial_reads(self):
-        png = b"\\x89PNG\\r\\n\\x1a\\n" + b"x" * 200_000
+        png = b"\x89PNG\r\n\x1a\n" + b"x" * 200_000
         image_response = FakeResponse(png)
         image_response.content = FakeContent(png, chunk_size=137)
         image_result = await generate_image(
