@@ -74,12 +74,12 @@ These are operational checks, not claims that the integrations have already been
 
 ### Not yet complete
 - [x] Xenon and DiscordTemplates.me detail-page import adapters. Xenon detail URLs resolve their public Discord template code; DiscordTemplates.me detail pages are fetched only from the fixed allowlisted host and parsed for their official `discord.new` link. No arbitrary URL fetching or undocumented APIs are used.
-- [ ] Gallery-index browsing/search inside AshenAI (users can browse either gallery site and paste an individual template detail URL).
-- [ ] Remix/duplicate attribution and creator-facing update notifications.
+- [ ] Native gallery-index search remains intentionally external: the marketplace links to Xenon and DiscordTemplates.me, while safe allowlisted detail-page adapters import a chosen public Discord template. No undocumented APIs or broad third-party scraping.
+- [x] Remix/duplicate attribution and creator-facing update notifications; source attribution is preserved and the original creator receives an in-dashboard notification.
 - [x] Marketplace favorites, 1–5 star ratings, editable written reviews, and report submission with owner-only dismiss/hide moderation.
 - [x] AI template suggestions now expose changed top-level sections and let users select exactly which sections to apply; unselected sections and concurrent editor changes are preserved.
 - [x] My Servers exposes all currently persisted server-wide controls: response-channel restriction, Key Guard, auto-thread, QOTD scheduling, server AI provider/model and fallback policy, personality, system instructions, lore and per-channel personas. The UI uses the existing scheduler's QOTD channel setting; no unsupported catch-up toggle is exposed.
-- [ ] Improve the channel-persona editor with richer visual affordances (per-channel preview and preset starters).
+- [x] Improve the channel-persona editor with local live previews, editable per-channel cards, and optional prompt starter presets.
 - [ ] Full live Discord OAuth, guild permission, provider and Playground browser verification.
 - [ ] Production rollout after explicit owner approval.
 
@@ -87,4 +87,7 @@ These are operational checks, not claims that the integrations have already been
 - [x] GitHub Actions Tests workflow passed on commit `b0cac15d60a59b25c1907119927d0b48ba8cbc4c`.
 - [x] Docker image build passed on the same commit.
 - [x] Earlier test checkpoints passed after adding read-only preview, Discord import conversion, publishing routes and moderation tests.
-- [ ] Confirm the latest backend test and Docker workflows after marketplace engagement changes; complete live Discord and production-host verification before release.
+- [x] Confirm latest backend test and Docker workflows after marketplace engagement, remix and relay security changes (latest verified commit: df2820f54d1ebbba1456b4c4bf071915f17fb678).
+- [x] Website checks and Pages deployment succeeded for the latest website commit 679240948523ba3ab120ad106b39453cffe9d255.
+- [ ] Complete live Discord OAuth, guild permission, provider and Playground browser verification using an owner-controlled test account.
+- [ ] Production rollout after explicit owner approval; the Wispbyte runtime has not been restarted by this work.
