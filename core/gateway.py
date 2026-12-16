@@ -91,11 +91,12 @@ def _openai_target(provider: str, model: str, api_key: str):
             },
         )
     if config.BIFROST_URL:
-        # Bifrost uses two independent credentials here:
-        # - x-bf-vk authenticates AshenAI to the gateway.
-        # - Authorization carries only this user's provider API key.
-        # Bifrost must have client.allow_direct_keys=true and inference
-        # virtual-key enforcement enabled for this mode.
+        # Bifrost separates governance from provider credentials:
+        # - x-bf-vk carries AshenAI's dedicated virtual key.
+        # - Authorization carries only the selected user's provider key.
+        # Bifrost must allow direct keys and require a virtual key. Its separate
+        # HTTP auth check must be disabled on inference routes so it does not
+        # interpret the provider Authorization header as dashboard credentials.
         if not config.BIFROST_VIRTUAL_KEY:
             raise GatewayError(
                 "The Bifrost gateway is missing its virtual key. Ask the bot owner to configure BIFROST_VIRTUAL_KEY."
