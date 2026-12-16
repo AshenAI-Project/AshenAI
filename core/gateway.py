@@ -1,7 +1,7 @@
 """Talks to AI providers.
 
-Mode 1 (default): through Bifrost at BIFROST_URL. The user's key is sent with the request
-  (x-bf-direct-key: true) and is never stored inside Bifrost.
+Mode 1 (default): through Bifrost at BIFROST_URL. The user's key is sent per request
+  (x-bf-direct-key: true) and bypasses Bifrost's registered provider-key pool.
 Mode 2 (BIFROST_URL empty): "direct mode", calls the provider itself. Fallback if Bifrost
   will not run on your device.
 """
@@ -91,7 +91,18 @@ def _openai_target(provider: str, model: str, api_key: str):
             },
         )
     if config.BIFROST_URL:
+        # Bifrost separates governance from provider credentials:
+        # - x-bf-vk carries AshenAI's dedicated virtual key.
+        # - Authorization carries only the selected user's provider key.
+        # Bifrost must allow direct keys and require a virtual key. Its separate
+        # HTTP auth check must be disabled on inference routes so it does not
+        # interpret the provider Authorization header as dashboard credentials.
+        if not config.BIFROST_VIRTUAL_KEY:
+            raise GatewayError(
+                "The Bifrost gateway is missing its virtual key. Ask the bot owner to configure BIFROST_VIRTUAL_KEY."
+            )
         headers["x-bf-direct-key"] = "true"
+        headers["x-bf-vk"] = config.BIFROST_VIRTUAL_KEY
         return (
             f"{config.BIFROST_URL}/v1/chat/completions",
             f"{provider}/{model}",
