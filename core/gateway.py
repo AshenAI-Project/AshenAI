@@ -1,7 +1,7 @@
 """Talks to AI providers.
 
-Mode 1 (default): through Bifrost at BIFROST_URL. The user's key is sent with the request
-  (x-bf-direct-key: true) and is never stored inside Bifrost.
+Mode 1 (default): through Bifrost at BIFROST_URL. The user's key is sent per request
+  (x-bf-direct-key: true) and bypasses Bifrost's registered provider-key pool.
 Mode 2 (BIFROST_URL empty): "direct mode", calls the provider itself. Fallback if Bifrost
   will not run on your device.
 """
