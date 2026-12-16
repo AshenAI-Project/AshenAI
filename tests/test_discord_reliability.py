@@ -359,6 +359,7 @@ class DiscordStartupTests(unittest.TestCase):
         bot = object.__new__(main.AshenBot)
         bot.maint_task = None
         bot.qotd_task = None
+        bot.reminder_task = None
         bot.http_session = None
         bot.nekos_client = SimpleNamespace(close=AsyncMock())
         with (
