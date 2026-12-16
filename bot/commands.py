@@ -1482,12 +1482,12 @@ class AshenCog(commands.Cog):
                 | set(providers.catalog.VOICE_PROVIDERS)
                 | {"gemini"}  # Google AI Studio uses the bundled Gemini brand asset.
             )
-            providers = sorted(
+            provider_logo_keys = sorted(
                 path.stem for path in assets.glob("*.png")
                 if path.is_file() and path.stem in supported_provider_logos
             )
             if ids.get("_version") == _EMOJI_ASSET_VERSION and all(
-                provider in ids for provider in providers
+                provider in ids for provider in provider_logo_keys
             ):
                 return
             async with session.get(base, headers=headers) as resp:
@@ -1507,7 +1507,7 @@ class AshenCog(commands.Cog):
                         ):
                             ids[str(emoji["name"])] = str(emoji["id"])
             all_updated = True
-            for provider in providers:
+            for provider in provider_logo_keys:
                 path = assets / f"{provider}.png"
                 image = (
                     "data:image/png;base64,"
@@ -1545,7 +1545,7 @@ class AshenCog(commands.Cog):
                             provider,
                             resp.status,
                         )
-            if all_updated and all(provider in ids for provider in providers):
+            if all_updated and all(provider in ids for provider in provider_logo_keys):
                 ids["_version"] = _EMOJI_ASSET_VERSION
             else:
                 ids.pop("_version", None)
