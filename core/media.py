@@ -146,13 +146,13 @@ def validate_audio(data: bytes) -> bytes:
     return data
 
 
-async def generate_image(session, prompt: str, account_id: str, api_token: str) -> bytes:
+async def generate_image(session, prompt: str, account_id: str, api_token: str, model: str = "@cf/black-forest-labs/flux-1-schnell") -> bytes:
     """Generate an image through Cloudflare Workers AI."""
     if not account_id or not api_token:
         raise MediaError("Image generation is not configured by the bot operator.")
     url = (
         "https://api.cloudflare.com/client/v4/accounts/"
-        f"{account_id}/ai/run/@cf/black-forest-labs/flux-1-schnell"
+        f"{account_id}/ai/run/{model}"
     )
     try:
         async with session.post(
@@ -197,11 +197,11 @@ async def generate_image(session, prompt: str, account_id: str, api_token: str) 
         ) from exc
 
 
-async def synthesize_speech(session, text: str, api_key: str) -> bytes:
+async def synthesize_speech(session, text: str, api_key: str, model: str = "aura-2-zeus-en") -> bytes:
     """Speak text using the single fixed Great Sage voice (Aura-2 Zeus)."""
     if not api_key:
         raise MediaError("Text-to-speech is not configured by the bot operator.")
-    url = "https://api.deepgram.com/v1/speak?model=aura-2-zeus-en&encoding=mp3&speed=0.90&bit_rate=128000&sample_rate=48000"
+    url = f"https://api.deepgram.com/v1/speak?model={model}&encoding=mp3&speed=0.90&bit_rate=128000&sample_rate=48000"
     try:
         async with session.post(
             url,
@@ -229,7 +229,7 @@ async def synthesize_speech(session, text: str, api_key: str) -> bytes:
         raise MediaError("Deepgram speech generation is temporarily unavailable. Try again later.") from exc
 
 
-async def generate_zhipu_image(session, prompt: str, api_key: str) -> bytes:
+async def generate_zhipu_image(session, prompt: str, api_key: str, model: str = "cogview-3-flash") -> bytes:
     """Use BigModel's explicitly free CogView-3-Flash image endpoint."""
     if not api_key:
         raise MediaError("Zhipu API key is missing.")
@@ -238,7 +238,7 @@ async def generate_zhipu_image(session, prompt: str, api_key: str) -> bytes:
         async with session.post(
             url,
             headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-            json={"model": "cogview-3-flash", "prompt": prompt, "size": "1024x1024"},
+            json={"model": model, "prompt": prompt, "size": "1024x1024"},
             timeout=120,
         ) as response:
             body = await _read_bounded(response, 1024 * 1024)
@@ -265,13 +265,13 @@ async def generate_zhipu_image(session, prompt: str, api_key: str) -> bytes:
         raise MediaError("Zhipu free image generation is temporarily unavailable.") from exc
 
 
-async def synthesize_cloudflare_aura(session, text: str, account_id: str, api_token: str) -> bytes:
+async def synthesize_cloudflare_aura(session, text: str, account_id: str, api_token: str, model: str = "@cf/deepgram/aura-1") -> bytes:
     """Use Cloudflare's free-allocation Aura-1 model with a fixed male Zeus speaker."""
     if not account_id or not api_token:
         raise MediaError("Cloudflare Workers AI credentials are missing.")
     url = (
         "https://api.cloudflare.com/client/v4/accounts/"
-        f"{account_id}/ai/run/@cf/deepgram/aura-1"
+        f"{account_id}/ai/run/{model}"
     )
     try:
         async with session.post(
@@ -295,11 +295,11 @@ async def synthesize_cloudflare_aura(session, text: str, account_id: str, api_to
         raise MediaError("Cloudflare free voice generation is temporarily unavailable.") from exc
 
 
-async def synthesize_gemini_tts(session, text: str, api_key: str) -> bytes:
+async def synthesize_gemini_tts(session, text: str, api_key: str, model: str = "gemini-3.8-flash-tts") -> bytes:
     """Use Gemini Flash TTS on Google's explicitly free Standard tier; return WAV."""
     if not api_key:
         raise MediaError("Google AI Studio API key is missing.")
-    url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     payload = {
         "contents": [{"parts": [{"text": text}]}],
         "generationConfig": {
@@ -352,7 +352,7 @@ async def synthesize_gemini_tts(session, text: str, api_key: str) -> bytes:
         raise MediaError("Google free TTS is temporarily unavailable.") from exc
 
 
-async def generate_ai_horde_image(session, prompt: str, api_key: str = "0000000000") -> bytes:
+async def generate_ai_horde_image(session, prompt: str, api_key: str = "0000000000", model: str = "stable-diffusion") -> bytes:
     """Generate through AI Horde's free volunteer-run image service."""
     import asyncio
     headers = {
