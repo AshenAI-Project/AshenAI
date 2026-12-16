@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
+import io
 import logging
 import re
+
+import aiohttp
 from typing import Any, ClassVar
 
 import discord
@@ -361,6 +365,7 @@ def build_gif_embed(
     result: Any,
     *,
     message: discord.Message | None = None,
+    image_url: str | None = None,
 ) -> discord.Embed:
     """Build an ultra-minimal full-width reaction-GIF card."""
     message = message or SimpleMessage()
@@ -377,7 +382,7 @@ def build_gif_embed(
     embed.set_author(
         name=_truncate(action_line, 256), icon_url=_author_icon_url(message)
     )
-    url = getattr(result, "url", None)
+    url = image_url or getattr(result, "url", None)
     if url:
         embed.set_image(url=url)
     return embed
@@ -388,6 +393,41 @@ class SimpleMessage:
 
     author = None
     mentions: ClassVar[list[Any]] = []
+
+
+
+MAX_REACTION_GIF_BYTES = 8 * 1024 * 1024
+
+
+async def download_reaction_gif(session: aiohttp.ClientSession, url: str) -> bytes | None:
+    """Download a validated GIF for native Discord attachment rendering.
+
+    Attachment rendering gives the animation a larger media presentation.
+    On CDN errors, oversized files, or non-GIF responses, callers retain the
+    normal remote-image embed fallback.
+    """
+    if not isinstance(url, str) or not url.startswith("https://"):
+        return None
+    try:
+        timeout = aiohttp.ClientTimeout(total=12)
+        async with session.get(url, timeout=timeout, allow_redirects=True) as response:
+            if response.status != 200:
+                return None
+            if response.content_length and response.content_length > MAX_REACTION_GIF_BYTES:
+                return None
+            chunks = []
+            size = 0
+            async for chunk in response.content.iter_chunked(64 * 1024):
+                size += len(chunk)
+                if size > MAX_REACTION_GIF_BYTES:
+                    return None
+                chunks.append(chunk)
+            data = b"".join(chunks)
+            if not data.startswith((b"GIF87a", b"GIF89a")):
+                return None
+            return data
+    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
+        return None
 
 
 async def _reply(message: discord.Message, text: str) -> None:
@@ -407,7 +447,11 @@ async def _reply(message: discord.Message, text: str) -> None:
         )
 
 
-async def handle_ash_message(message: discord.Message, client: Client) -> None:
+async def handle_ash_message(
+    message: discord.Message,
+    client: Client,
+    session: aiohttp.ClientSession | None = None,
+) -> None:
     """Handle one `ash <action>` message using the shared `nekosbest` client."""
     if getattr(getattr(message, "author", None), "bot", False):
         return
@@ -450,7 +494,15 @@ async def handle_ash_message(message: discord.Message, client: Client) -> None:
             await _reply(message, "The GIF service returned no GIF. Try again.")
             return
         log.info("ash GIF retrieved action=%s", action)
-        embed = build_gif_embed(action, rest, result, message=message)
+        gif_bytes = (
+            await download_reaction_gif(session, result.url)
+            if session is not None
+            else None
+        )
+        attachment_url = "attachment://ashenai-reaction.gif" if gif_bytes else None
+        embed = build_gif_embed(
+            action, rest, result, message=message, image_url=attachment_url
+        )
     except NotFound:
         await _reply(message, "I couldn't find a GIF for that action. Try again.")
         return
@@ -466,6 +518,24 @@ async def handle_ash_message(message: discord.Message, client: Client) -> None:
         return
 
     try:
+        if gif_bytes:
+            try:
+                await message.channel.send(
+                    embed=embed,
+                    file=discord.File(
+                        io.BytesIO(gif_bytes), filename="ashenai-reaction.gif"
+                    ),
+                    allowed_mentions=discord.AllowedMentions(replied_user=False),
+                )
+                log.info("ash GIF delivered as full media attachment action=%s", action)
+                return
+            except (discord.Forbidden, discord.HTTPException, AttributeError, TypeError) as exc:
+                log.warning(
+                    "ash GIF attachment delivery failed action=%s status=%s",
+                    action,
+                    getattr(exc, "status", None),
+                )
+                embed = build_gif_embed(action, rest, result, message=message)
         await send_webhook_or_reply(
             message,
             username="AshenAI",
@@ -495,7 +565,9 @@ class NekosCog(commands.Cog):
         if getattr(getattr(message, "author", None), "bot", False):
             return
         try:
-            await handle_ash_message(message, self.client)
+            await handle_ash_message(
+                message, self.client, getattr(self.bot, "http_session", None)
+            )
         except Exception as exc:  # noqa: BLE001 - a GIF trigger must never break other listeners
             log.warning("ash GIF handler failed error=%s", type(exc).__name__)
 
