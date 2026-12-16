@@ -75,7 +75,7 @@ class HelpStatusTests(unittest.TestCase):
 
         embed = send.await_args.kwargs["embed"]
         self.assertEqual(
-            [field.name.split(" ", 1)[-1] for field in embed.fields],
+            [field.name.split(">", 1)[-1].strip() if field.name.startswith("<") else field.name for field in embed.fields],
             [
                 "AI & Conversation",
                 "Media & Creative",
@@ -92,7 +92,10 @@ class HelpStatusTests(unittest.TestCase):
         self.assertEqual(embed.color.value, 0xE8590C)
         self.assertEqual(embed.thumbnail.url, "https://ashenai-website.pages.dev/brand/ashenai-icon-on-dark-512.png")
         self.assertEqual(embed.image.url, "https://ashenai-website.pages.dev/brand/ashenai-social-preview-1200x630.png")
-        categories = {field.name.split(" ", 1)[-1]: field.value for field in embed.fields}
+        categories = {
+            (field.name.split(">", 1)[-1].strip() if field.name.startswith("<") else field.name): field.value
+            for field in embed.fields
+        }
         self.assertIn("/chat", categories["AI & Conversation"])
         self.assertIn("/imagine", categories["Media & Creative"])
         self.assertIn("/speak", categories["Media & Creative"])
