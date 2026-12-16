@@ -56,17 +56,13 @@ def _brand_embed(title: str, description: str | None = None) -> discord.Embed:
 
 
 def _media_provider_emoji(provider: str):
-    """Prefer a bundled provider-logo emoji, with a clear Unicode fallback."""
+    """Use an uploaded provider emoji when available; otherwise show no emoji."""
     aliases = {"google": "gemini"}
     mapped = _provider_emoji(aliases.get(provider, provider))
     if mapped:
         return mapped
     return {
-        "cloudflare": "☁️",
-        "zhipu": "🎨",
-        "aihorde": "🧩",
-        "google": "🔊",
-    }.get(provider, "✨")
+        }.get(provider)
 
 
 def _load_runtime_provider_emojis() -> dict[str, str]:
@@ -75,7 +71,7 @@ def _load_runtime_provider_emojis() -> dict[str, str]:
 
 
 def _provider_emoji(provider: str):
-    """Custom Discord emoji for a provider when configured, else a visible icon.
+    """Custom Discord emoji for a provider when configured, otherwise no emoji.
 
     Set `emoji_id` in core/provider_branding.py once a provider logo has been
     uploaded as a Discord application/server emoji; that custom emoji then
@@ -92,7 +88,8 @@ def _provider_emoji(provider: str):
             return discord.PartialEmoji(name=provider, id=numeric_id)
         except (TypeError, ValueError, OverflowError):
             log.warning("invalid cached provider emoji id provider=%s", provider)
-    return _PROVIDER_FALLBACK_EMOJI.get(provider)
+    # Missing provider assets should not fall back to Unicode emoji.
+    return None
 
 
 def _failure_hint(status: int | None, provider: str | None) -> str:
