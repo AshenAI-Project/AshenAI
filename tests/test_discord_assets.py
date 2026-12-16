@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from scripts.extract_discord_assets import extract
+from scripts.extract_discord_assets import extract, stage_animated_expressions
 from core.media import image_extension
 from core.emoji_upload import payload_for_file
 
@@ -30,6 +30,27 @@ class DiscordAssetExtractionTests(unittest.TestCase):
             self.assertEqual(set(names), {"ai_wave.gif", "ai_check.png"})
             self.assertTrue((destination / "ai_wave.gif").is_file())
             self.assertFalse((root / "ai_escape.png").exists())
+
+    def test_stages_animated_expressions_with_unique_names_and_validation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "source"
+            destination = root / "discord"
+            source.mkdir()
+            (source / "ai_emoji_happy.gif").write_bytes(b"GIF89a" + b"frame")
+            (source / "ai_emoji_bad.gif").write_bytes(b"not a gif")
+            (source / "ai_emoji_large.gif").write_bytes(
+                b"GIF89a" + b"x" * (256 * 1024)
+            )
+            staged = stage_animated_expressions(source, destination)
+
+            self.assertEqual(staged, ["ai_animated_happy.gif"])
+            self.assertEqual(
+                (destination / "ai_animated_happy.gif").read_bytes(),
+                b"GIF89a" + b"frame",
+            )
+            # An unchanged rerun is idempotent.
+            self.assertEqual(stage_animated_expressions(source, destination), [])
 
     def test_skips_oversized_files(self):
         with tempfile.TemporaryDirectory() as temp:
