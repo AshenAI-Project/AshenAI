@@ -418,13 +418,16 @@ async def generate_ai_horde_image(session, prompt: str, api_key: str = "00000000
                 raise MediaError(f"AI Horde result lookup failed (HTTP {response.status}).")
             result = json.loads(body)
         generations = result.get("generations") or []
-        image_url = generations[0].get("img") if generations else None
-        if not image_url or not image_url.startswith("https://"):
+        image_data = generations[0].get("img") if generations else None
+        if not image_data:
             raise MediaError("AI Horde finished without returning a valid image.")
-        async with session.get(image_url, timeout=45) as response:
-            if response.status >= 400:
-                raise MediaError(f"AI Horde image download failed (HTTP {response.status}).")
-            return decode_image_response(await _read_bounded(response, MAX_IMAGE_BYTES))
+        if image_data.startswith("https://"):
+            async with session.get(image_data, timeout=45) as response:
+                if response.status >= 400:
+                    raise MediaError(f"AI Horde image download failed (HTTP {response.status}).")
+                return decode_image_response(await _read_bounded(response, MAX_IMAGE_BYTES))
+        # AI Horde normally returns base64-encoded WebP in the img field.
+        return decode_image_response(image_data)
     except MediaError:
         raise
     except Exception as exc:
