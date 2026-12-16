@@ -898,7 +898,7 @@ class UnifiedSetupView(discord.ui.View):
     async def build_embed(self):
         if self.category is None:
             embed = _brand_embed(
-                f"{self.bot.user.name if self.bot.user else 'AshenAI'} • Setup",
+                f"{getattr(getattr(self.bot, 'user', None), 'name', None) or 'AshenAI'} • Setup",
                 (
                     "Set up your AI chat, voice, and image providers from one place. "
                     "Pick a category from the menu below to get started.\n\n"
