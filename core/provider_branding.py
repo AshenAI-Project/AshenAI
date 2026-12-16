@@ -111,9 +111,30 @@ PROVIDER_BRANDING = {
 
 
 
+PROVIDER_LOGO_URLS = {
+    "openai": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/dark/openai.png",
+    "anthropic": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/dark/anthropic.png",
+    "google": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/google-color.png",
+    "gemini": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/google-color.png",
+    "meta": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/meta-color.png",
+    "deepseek": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/deepseek-color.png",
+    "mistral": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/mistral-color.png",
+    "xai": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/dark/xai.png",
+    "cohere": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/cohere-color.png",
+    "openrouter": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/openrouter-color.png",
+    "groq": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/dark/groq.png",
+    "together": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/together-color.png",
+    "cerebras": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/cerebras-color.png",
+    "cloudflare": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/cloudflare-color.png",
+    "zhipu": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/zai.png",
+    "deepgram": "https://cdn.simpleicons.org/deepgram",
+    "aihorde": "https://aihorde.net/favicon.ico",
+}
+
 def logo_url(provider: str) -> str | None:
     """Direct static provider logo URL used in setup embeds and search results."""
-    value = get_provider_info(provider).get("logo_url")
+    key = (provider or "").strip().lower()
+    value = PROVIDER_LOGO_URLS.get(key) or get_provider_info(key).get("logo_url")
     return value if isinstance(value, str) and value.startswith("https://") else None
 
 
