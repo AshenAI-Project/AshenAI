@@ -1,15 +1,20 @@
 """Authenticated personal template API endpoints."""
 from __future__ import annotations
 
+import asyncio
 import json
+import re
 import secrets
 import time
+from urllib.parse import urlsplit
+
+import aiohttp
 
 from aiohttp import web
 
 from bot.dashboard_auth import current_session
 from core import db
-from core.templates import TemplateValidationError, encode_template
+from core.templates import TemplateValidationError, discord_template_to_native, encode_template
 
 async def _session(request):
     session = await current_session(request)
@@ -120,3 +125,86 @@ async def delete_template(request: web.Request) -> web.Response:
     if not changed:
         raise web.HTTPNotFound(text="Private template not found.")
     return web.json_response({"ok": True})
+
+
+def _discord_template_code(value: object) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise web.HTTPBadRequest(text="Paste a Discord server-template URL or template code.")
+    value = value.strip()
+    if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", value):
+        return value
+    try:
+        parsed = urlsplit(value)
+    except ValueError:
+        raise web.HTTPBadRequest(text="Invalid Discord template URL.")
+    if parsed.scheme != "https" or parsed.username or parsed.password or parsed.port:
+        raise web.HTTPBadRequest(text="Only HTTPS Discord template links are supported.")
+    host = (parsed.hostname or "").lower()
+    parts = [part for part in parsed.path.split("/") if part]
+    code = ""
+    if host == "discord.new" and len(parts) == 1:
+        code = parts[0]
+    elif host in {"discord.com", "www.discord.com", "discordapp.com", "www.discordapp.com"} and len(parts) == 2 and parts[0] in {"template", "templates"}:
+        code = parts[1]
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", code):
+        raise web.HTTPBadRequest(text="Use a direct discord.new template link. Gallery pages must link to a Discord template first.")
+    return code
+
+
+async def import_discord_template(request: web.Request) -> web.Response:
+    session = await _write_session(request)
+    try:
+        payload = await request.json()
+    except (json.JSONDecodeError, ValueError, web.HTTPException):
+        raise web.HTTPBadRequest(text="A valid JSON request is required.")
+    if not isinstance(payload, dict) or set(payload) - {"url", "code"}:
+        raise web.HTTPBadRequest(text="Provide only a Discord template URL or code.")
+    code = _discord_template_code(payload.get("url") or payload.get("code"))
+    url = f"https://discord.com/api/v10/guilds/templates/{code}"
+    timeout = aiohttp.ClientTimeout(total=12)
+    try:
+        async with aiohttp.ClientSession(timeout=timeout) as client:
+            async with client.get(url, headers={"Accept": "application/json", "User-Agent": "AshenAI-Community-Builder/1.0"}, allow_redirects=False) as response:
+                if response.status == 404:
+                    raise web.HTTPNotFound(text="Discord template was not found or is no longer public.")
+                if response.status == 429:
+                    raise web.HTTPServiceUnavailable(text="Discord is rate limiting template imports. Try again later.")
+                if response.status != 200:
+                    raise web.HTTPBadGateway(text=f"Discord template lookup failed (HTTP {response.status}).")
+                raw = await response.content.read(512 * 1024 + 1)
+                if len(raw) > 512 * 1024:
+                    raise web.HTTPRequestEntityTooLarge(max_size=512 * 1024, actual_size=len(raw))
+                remote = json.loads(raw.decode("utf-8"))
+    except web.HTTPException:
+        raise
+    except (aiohttp.ClientError, asyncio.TimeoutError):
+        raise web.HTTPGatewayTimeout(text="Discord template lookup timed out. Try again later.")
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise web.HTTPBadGateway(text="Discord returned an invalid template response.")
+
+    try:
+        native, warnings = discord_template_to_native(remote)
+        encoded = encode_template(native)
+    except (TemplateValidationError, TypeError, ValueError) as exc:
+        raise web.HTTPBadRequest(text=f"This Discord template cannot be imported safely: {exc}")
+
+    normalized = json.loads(encoded)
+    metadata = normalized["metadata"]
+    now = int(time.time())
+    template_id = secrets.token_urlsafe(12)
+    await db.execute(
+        """INSERT INTO templates(template_id, owner_id, name, description, category,
+               visibility, version, template_json, created_at, updated_at)
+           VALUES(?,?,?,?,?,'private',1,?,?,?)""",
+        (template_id, int(session["discord_user_id"]), metadata["name"],
+         metadata["description"], metadata["category"], encoded, now, now),
+    )
+    return web.json_response({
+        "template": {
+            "id": template_id, "name": metadata["name"], "description": metadata["description"],
+            "category": metadata["category"], "visibility": "private", "version": 1,
+            "createdAt": now, "updatedAt": now, "config": normalized,
+        },
+        "source": {"type": "discord", "code": code},
+        "warnings": warnings,
+    }, status=201)
