@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import html
 import json
 import re
 import secrets
@@ -196,9 +197,42 @@ def _discord_template_code(value: object) -> str:
         code = parts[0]
     elif host in {"discord.com", "www.discord.com", "discordapp.com", "www.discordapp.com"} and len(parts) == 2 and parts[0] in {"template", "templates"}:
         code = parts[1]
+    elif host in {"xenon.bot", "www.xenon.bot"} and len(parts) == 2 and parts[0] == "templates":
+        # Xenon detail URLs expose the underlying public Discord template code.
+        code = parts[1]
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", code):
         raise web.HTTPBadRequest(text="Use a direct discord.new template link. Gallery pages must link to a Discord template first.")
     return code
+
+
+def _discordtemplates_page_id(value: object) -> str | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = urlsplit(value.strip())
+        port = parsed.port
+    except ValueError:
+        return None
+    if parsed.scheme != "https" or parsed.username or parsed.password or port is not None:
+        return None
+    if (parsed.hostname or "").lower() not in {"discordtemplates.me", "www.discordtemplates.me"}:
+        return None
+    match = re.fullmatch(r"/templates/([0-9]{1,24})/?", parsed.path)
+    return match.group(1) if match else None
+
+
+def _extract_discord_template_code(page: str) -> str:
+    decoded = html.unescape(page)
+    match = re.search(
+        r"https?://(?:www\\.)?discord\\.new/([A-Za-z0-9_-]{1,64})",
+        decoded,
+        re.IGNORECASE,
+    )
+    if not match:
+        raise web.HTTPBadRequest(
+            text="This DiscordTemplates.me page does not expose a direct public Discord template link."
+        )
+    return match.group(1)
 
 
 async def import_discord_template(request: web.Request) -> web.Response:
@@ -208,8 +242,40 @@ async def import_discord_template(request: web.Request) -> web.Response:
     except (json.JSONDecodeError, ValueError, web.HTTPException):
         raise web.HTTPBadRequest(text="A valid JSON request is required.")
     if not isinstance(payload, dict) or set(payload) - {"url", "code"}:
-        raise web.HTTPBadRequest(text="Provide only a Discord template URL or code.")
-    code = _discord_template_code(payload.get("url") or payload.get("code"))
+        raise web.HTTPBadRequest(text="Provide only a Discord template URL, gallery detail URL or code.")
+    supplied = payload.get("url") or payload.get("code")
+    gallery_id = _discordtemplates_page_id(supplied)
+    source_type = "discord"
+    if gallery_id:
+        gallery_url = f"https://discordtemplates.me/templates/{gallery_id}"
+        timeout = aiohttp.ClientTimeout(total=12)
+        try:
+            async with aiohttp.ClientSession(timeout=timeout) as client:
+                async with client.get(
+                    gallery_url,
+                    headers={"Accept": "text/html", "User-Agent": "AshenAI-Community-Builder/1.0"},
+                    allow_redirects=False,
+                ) as response:
+                    if response.status == 404:
+                        raise web.HTTPNotFound(text="DiscordTemplates.me template page was not found.")
+                    if response.status == 429:
+                        raise web.HTTPServiceUnavailable(text="DiscordTemplates.me is rate limiting imports. Try again later.")
+                    if response.status != 200:
+                        raise web.HTTPBadGateway(text=f"DiscordTemplates.me lookup failed (HTTP {response.status}).")
+                    raw = await response.content.read(512 * 1024 + 1)
+                    if len(raw) > 512 * 1024:
+                        raise web.HTTPRequestEntityTooLarge(max_size=512 * 1024, actual_size=len(raw))
+                    page = raw.decode("utf-8", errors="replace")
+            code = _extract_discord_template_code(page)
+            source_type = "discordtemplates"
+        except web.HTTPException:
+            raise
+        except (aiohttp.ClientError, asyncio.TimeoutError):
+            raise web.HTTPGatewayTimeout(text="DiscordTemplates.me lookup timed out. Try again later.")
+    else:
+        code = _discord_template_code(supplied)
+        if isinstance(supplied, str) and "xenon.bot" in supplied.lower():
+            source_type = "xenon"
     url = f"https://discord.com/api/v10/guilds/templates/{code}"
     timeout = aiohttp.ClientTimeout(total=12)
     try:
@@ -259,7 +325,7 @@ async def import_discord_template(request: web.Request) -> web.Response:
             "category": metadata["category"], "visibility": "private", "version": 1,
             "createdAt": now, "updatedAt": now, "config": normalized,
         },
-        "source": {"type": "discord", "code": code},
+        "source": {"type": source_type, "code": code, "galleryId": gallery_id},
         "warnings": warnings,
     }, status=201)
 
