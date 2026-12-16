@@ -264,7 +264,7 @@ class MediaCredentialModal(discord.ui.Modal):
         uid = interaction.user.id
         provider = "media_cloudflare" if self.service == "image" else "media_deepgram"
         secret = (
-            self.account_id.value.strip() + "\\n" + self.api_token.value.strip()
+            self.account_id.value.strip() + "|" + self.api_token.value.strip()
             if self.service == "image" else self.api_token.value.strip()
         )
         try:
@@ -795,7 +795,7 @@ class AshenCog(commands.Cog):
         except Exception as exc:  # noqa: BLE001 - analytics must not block setup
             log.warning("setup event record failed: %s", type(exc).__name__)
         await interaction.followup.send(
-            "Pick your provider. Your key is typed in a private window, tested, then stored encrypted.",
+            "Choose your AI provider, or configure your own Cloudflare image and Deepgram voice APIs. API credentials are saved privately and encrypted.",
             view=ProviderPicker(self.bot),
             ephemeral=True,
         )
