@@ -28,7 +28,7 @@ This file tracks current work. Historical phase reports and old test counts are 
 - [x] Dashboard inference uses a separate `DASHBOARD_BIFROST_VIRTUAL_KEY`; it fails closed if missing and never borrows the Discord virtual key or global OpenRouter key.
 - [x] Dashboard BYOK remains isolated to the authenticated account's saved provider key.
 - [x] Hardened `bifrost/config.json`: direct keys allowed, virtual-key enforcement enabled, content logging disabled, object-storage retention and per-request content overrides disabled, admin credentials and encryption/setup secrets referenced from environment.
-- [x] Added a pinned `maximhq/bifrost:v2.9.1` Docker Compose service with persistent `/app/data`, loopback-only host binding, read-only mounted config and health check.
+- [x] Added a pinned `maximhq/bifrost:v2.9.1` Docker Compose service with persistent `/app/data`, loopback-default/private-interface configurable host binding, read-only mounted config and health check.
 - [x] Added `bifrost/.env.example` and `bifrost/README.md` with deployment, secret, virtual-key and recovery instructions.
 - [x] Added regression tests for Bifrost header separation, missing virtual-key fail-closed behavior, dashboard/runtime credential isolation and the Compose security contract.
 
@@ -40,6 +40,15 @@ This file tracks current work. Historical phase reports and old test counts are 
 - [ ] Only then enable Bifrost mode by setting `BIFROST_URL`; keep direct mode as a recovery path.
 
 Bifrost is a gateway, not a source of free provider quota. The operator's global OpenRouter free route remains an optional Discord-only fallback with AshenAI's shared caps; dashboard AI remains personal-BYOK-only.
+
+## Live infrastructure checkpoint — 2026-12-17
+
+- [x] Confirmed the dashboard Pages deployment and public unauthenticated transport smoke tests are recorded in the companion website repository's `DASHBOARD_STATUS.md`.
+- [x] Confirmed Cloudflare Worker `ashenai-dashboard-api-proxy` has its `DASHBOARD_RELAY` Durable Object binding and `TUNNEL_UPDATE_SECRET` secret binding.
+- [x] Confirmed Cloudflare Worker `ashenai` is deployed with `DB_D1` and `KV_NAMESPACE`; queried D1 and verified `users`, `user_keys`, and `oauth_tickets` tables exist.
+- [ ] Configure the OpenRouter OAuth Worker secrets `OAUTH_SECRET`, `MASTER_KEY_B64`, and `GATEWAY_AUTH_SECRET`. Live secret inventory was empty at inspection; do not claim OpenRouter OAuth is production-ready until configured and tested.
+- [ ] Redeploy/restart Wispbyte from the latest backend `main`. The last recorded live commit `fd8e7768d825fc9378abac03f70ddac1b01dabb3` is 11 commits behind the inspected backend `main` commit at that checkpoint.
+- [ ] Re-run authenticated Discord dashboard acceptance tests after the latest Wispbyte deployment; existing public transport smoke tests do not cover signed-in mutations.
 
 ## Current release gates
 
