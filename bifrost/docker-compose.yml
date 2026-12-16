@@ -14,7 +14,7 @@ services:
     # Loopback-only by default. Put a private TLS proxy in front if the bot
     # runs on another host; never expose Bifrost's admin/API port directly.
     ports:
-      - "127.0.0.1:${BIFROST_HOST_PORT:-8080}:8080"
+      - "${BIFROST_BIND_ADDRESS:-127.0.0.1}:${BIFROST_HOST_PORT:-8080}:8080"
     volumes:
       - ./data:/app/data
       - ./config.json:/app/data/config.json:ro
