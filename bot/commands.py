@@ -824,12 +824,12 @@ class AboutView(discord.ui.View):
             description=(
                 "**Development**\n"
                 "**Mr xYkel**\n"
-                "Founder & Lead Maintainer"
+                "Founder & Main Maintainer"
             ),
             color=EMBER,
         )
         embed.set_thumbnail(url="attachment://ashenai-logo.png")
-        embed.set_footer(text="Built and maintained by Mr xYkel")
+        embed.set_footer(text="Developed and maintained by Mr xYkel")
         await interaction.response.edit_message(embed=embed, view=self)
 
 
