@@ -10,8 +10,7 @@ from discord import app_commands
 from discord import ui
 from discord.ext import commands
 
-from core import db, icons, limits
-from bot import chat
+from core import db, icons
 
 log = logging.getLogger("ashen.privacy")
 
@@ -85,7 +84,7 @@ class PrivacyCenterCog(commands.Cog):
         )
 
         # Buttons view
-        view = PrivacyView(self.uid)
+        view = PrivacyView(uid)
         await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
 
 
@@ -99,9 +98,9 @@ class PrivacyView(ui.View):
 
     @ui.button(label="Export Data", style=discord.ButtonStyle.primary)
     async def export(self, interaction: discord.Interaction, button: ui.Button):
-        # Gather all stored data
+        # Gather the user's content and settings. Secret API keys are never exported.
         msg_rows = await db.fetchall(
-            "SELECT scope, content, created_at FROM messages WHERE user_id=?",
+            "SELECT scope, role, content, created_at FROM messages WHERE user_id=?",
             (self.uid,),
         )
         char_rows = await db.fetchall(
@@ -121,7 +120,7 @@ class PrivacyView(ui.View):
             "messages": [
                 {
                     "scope": r["scope"],
-                    "content_length": len(r["content"] or ""),
+                    "role": r["role"],\n                    "content": r["content"],
                     "created_at": r["created_at"],
                 }
                 for r in msg_rows
@@ -129,13 +128,13 @@ class PrivacyView(ui.View):
             "characters": [
                 {
                     "name": r["name"],
-                    "prompt_length": len(r["prompt"] or ""),
+                    "prompt": r["prompt"],
                     "avatar_url": r["avatar_url"],
                 }
                 for r in char_rows
             ],
             "notes": [
-                {"text_length": len(r["text"] or ""), "created_at": r["created_at"]}
+                {"text": r["text"], "created_at": r["created_at"]}
                 for r in note_rows
             ],
             "usage": [
@@ -150,6 +149,24 @@ class PrivacyView(ui.View):
             "exported_at": int(time.time()),
             "user_id": self.uid,
         }
+
+        profile_rows = await db.fetchall(
+            "SELECT name, provider, model, personality, custom_prompt, created_at "
+            "FROM profiles WHERE user_id=?",
+            (self.uid,),
+        )
+        reminder_rows = await db.fetchall(
+            "SELECT front, back, next_due, interval_days FROM reminders WHERE user_id=?",
+            (self.uid,),
+        )
+        personality_rows = await db.fetchall(
+            "SELECT name, personality, custom_prompt, created_at "
+            "FROM user_personalities WHERE user_id=?",
+            (self.uid,),
+        )
+        export_data["profiles"] = [dict(r) for r in profile_rows]
+        export_data["reminders"] = [dict(r) for r in reminder_rows]
+        export_data["personalities"] = [dict(r) for r in personality_rows]
 
         # Send as private JSON file
         try:
@@ -170,8 +187,9 @@ class PrivacyView(ui.View):
         # Confirm deletion
         await interaction.response.send_message(
             icons.custom("warn", "⚠️")
-            + " This will permanently delete all your data: messages, characters, notes, and usage history. "
-            "This cannot be undone. Type `yes` to confirm, or click Cancel to stop.",
+            + " This permanently deletes your local bot data, including messages, keys, profiles, reminders, and usage history. "
+            "OpenRouter OAuth credentials are stored remotely and must be revoked separately. "
+            "This cannot be undone. Click yes to confirm, or Cancel to stop.",
             view=DeleteConfirmView(self.uid),
             ephemeral=True,
         )
@@ -184,6 +202,43 @@ class PrivacyView(ui.View):
         )
 
 
+async def delete_user_data(user_id: int) -> None:
+    """Delete user-owned rows from the local SQLite database.
+
+    OpenRouter OAuth credentials are held by the remote Worker and must be
+    revoked separately; this function intentionally never touches other users'
+    credentials or server-wide configuration.
+    """
+    # Remove votes before deleting rounds created by this user.
+    await db.execute(
+        "DELETE FROM arena_votes WHERE user_id=? OR round_id IN "
+        "(SELECT id FROM arena_rounds WHERE started_by=?)",
+        (user_id, user_id),
+    )
+    await db.execute("DELETE FROM arena_rounds WHERE started_by=?", (user_id,))
+    for table, column in (
+        ("messages", "user_id"),
+        ("characters", "owner_id"),
+        ("notes", "user_id"),
+        ("usage", "user_id"),
+        ("profiles", "user_id"),
+        ("user_personalities", "user_id"),
+        ("reminders", "user_id"),
+        ("user_keys", "user_id"),
+        ("favorite_models", "user_id"),
+        ("ratings", "user_id"),
+        ("feedback", "user_id"),
+        ("events", "user_id"),
+        ("answer_meta", "user_id"),
+        ("shared_characters", "owner_id"),
+        ("character_reports", "reporter_id"),
+        ("scores", "user_id"),
+        ("games", "started_by"),
+        ("users", "user_id"),
+    ):
+        await db.execute(f"DELETE FROM {table} WHERE {column}=?", (user_id,))
+
+
 class DeleteConfirmView(ui.View):
     """Confirmation view for deleting all data."""
 
@@ -194,15 +249,11 @@ class DeleteConfirmView(ui.View):
 
     @ui.button(label="yes", style=discord.ButtonStyle.danger)
     async def confirm(self, interaction: discord.Interaction, button: ui.Button):
-        # Delete all user data
-        await db.execute("DELETE FROM messages WHERE user_id=?", (self.uid,))
-        await db.execute("DELETE FROM characters WHERE owner_id=?", (self.uid,))
-        await db.execute("DELETE FROM notes WHERE user_id=?", (self.uid,))
-        await db.execute("DELETE FROM usage WHERE user_id=?", (self.uid,))
-        await db.execute("DELETE FROM profiles WHERE user_id=?", (self.uid,))
+        # Delete all user-owned data from this bot's local database.
+        await delete_user_data(self.uid)
         await interaction.response.edit_message(
             content=icons.custom("check_circle", "✅")
-            + " All your data has been permanently deleted.",
+            + " Your local bot data has been permanently deleted. Revoke any remote OpenRouter OAuth connection separately.",
             view=None,
         )
 
