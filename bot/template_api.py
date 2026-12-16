@@ -53,7 +53,7 @@ async def list_templates(request: web.Request) -> web.Response:
             "name": row["name"], "description": row["description"],
             "category": row["category"], "visibility": row["visibility"],
             "version": int(row["version"]), "createdAt": int(row["created_at"]),
-            "updatedAt": int(row["updated_at"]), "remixedFrom": row["remixed_from"], "submissionStatus": str(row["submission_status"] or ""),
+            "updatedAt": int(row["updated_at"]), "remixedFrom": row["remixed_from"] if "remixed_from" in row.keys() else None, "submissionStatus": str(row["submission_status"] or ""),
             "ratingAverage": round(float(row["rating_average"] or 0), 2),
             "ratingCount": int(row["rating_count"] or 0),
             "favoriteCount": int(row["favorite_count"] or 0),
