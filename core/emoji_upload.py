@@ -17,6 +17,7 @@ import base64
 import json
 import logging
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -67,6 +68,8 @@ ESSENTIALS = [
     *[f"bar_{i}" for i in range(1, 9)],
 ]
 MAX_ATTEMPTS = 5
+MAX_EMOJI_BYTES = 256 * 1024
+VALID_EMOJI_NAME = re.compile(r"^[A-Za-z0-9_]{2,32}$")
 
 
 def markup(emoji: dict[str, Any]) -> str:
@@ -82,13 +85,26 @@ def key_for_filename(filename: str) -> str:
 
 
 def payload_for_file(path: Path) -> dict[str, str]:
-    """Build the Create Application Emoji body without logging its contents."""
+    """Build a validated Create Application Emoji body without logging image data."""
     suffix = path.suffix.lower()
     mime_type = MIME_TYPES.get(suffix)
     if mime_type is None:
         supported = ", ".join(sorted(MIME_TYPES))
         raise ValueError(f"Unsupported emoji format {suffix!r}; use {supported}")
-    image = base64.b64encode(path.read_bytes()).decode("ascii")
+    if not VALID_EMOJI_NAME.fullmatch(path.stem):
+        raise ValueError("Emoji names must be 2-32 letters, numbers, or underscores")
+    data = path.read_bytes()
+    if not data or len(data) > MAX_EMOJI_BYTES:
+        raise ValueError("Emoji images must be between 1 byte and 256 KiB")
+    valid_signature = (
+        (suffix == ".png" and data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"))
+        or (suffix == ".gif" and data.startswith((b"GIF87a", b"GIF89a")))
+        or (suffix in {".jpg", ".jpeg"} and data.startswith(b"\\xff\\xd8\\xff"))
+        or (suffix == ".webp" and data.startswith(b"RIFF") and data[8:12] == b"WEBP")
+    )
+    if not valid_signature:
+        raise ValueError("Emoji file contents do not match the selected image format")
+    image = base64.b64encode(data).decode("ascii")
     return {"name": path.stem, "image": f"data:{mime_type};base64,{image}"}
 
 
@@ -97,6 +113,7 @@ def wanted(filename: str, essentials: bool, already_uploaded: set[str]) -> bool:
     key = key_for_filename(filename)
     return (
         Path(filename).suffix.lower() in MIME_TYPES
+        and VALID_EMOJI_NAME.fullmatch(Path(filename).stem) is not None
         and key not in already_uploaded
         and (not essentials or key in ESSENTIALS)
     )
