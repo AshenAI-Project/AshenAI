@@ -75,8 +75,8 @@ These are operational checks, not claims that the integrations have already been
 ### Not yet complete
 - [ ] Xenon/DiscordTemplates gallery-page adapters. Current importer accepts the direct Discord template link exposed by a gallery; it does not scrape either gallery or use undocumented APIs.
 - [ ] Remix/duplicate attribution and creator-facing update notifications.
-- [ ] Favorites, ratings, reviews and reports.
-- [ ] AI structured suggestions with per-change approval/rejection (current assistant returns a validated replacement draft for user review).
+- [x] Marketplace favorites, 1–5 star ratings, editable written reviews, and report submission with owner-only dismiss/hide moderation.
+- [x] AI template suggestions now expose changed top-level sections and let users select exactly which sections to apply; unselected sections and concurrent editor changes are preserved.
 - [ ] Complete My Servers controls for every supported bot feature and a more visual channel-persona editor.
 - [ ] Full live Discord OAuth, guild permission, provider and Playground browser verification.
 - [ ] Production rollout after explicit owner approval.
@@ -85,4 +85,4 @@ These are operational checks, not claims that the integrations have already been
 - [x] GitHub Actions Tests workflow passed on commit `b0cac15d60a59b25c1907119927d0b48ba8cbc4c`.
 - [x] Docker image build passed on the same commit.
 - [x] Earlier test checkpoints passed after adding read-only preview, Discord import conversion, publishing routes and moderation tests.
-- [ ] Re-run CI after any subsequent changes; complete live Discord and production-host verification before release.
+- [ ] Confirm the latest backend test and Docker workflows after marketplace engagement changes; complete live Discord and production-host verification before release.
