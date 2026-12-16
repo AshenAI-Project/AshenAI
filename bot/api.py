@@ -104,6 +104,8 @@ def create_app(bot: object) -> web.Application:
         web.post("/api/v1/templates", template_api.create_template),
         web.post("/api/v1/templates/import-discord", template_api.import_discord_template),
         web.post("/api/v1/templates/{template_id}/submit", template_api.submit_template),
+        web.get("/api/v1/templates/{template_id}/versions", template_api.list_template_versions),
+        web.post("/api/v1/templates/{template_id}/versions/{version}/restore", template_api.restore_template_version),
         web.get("/api/v1/owner/templates/submissions", template_api.list_template_submissions),
         web.post("/api/v1/owner/templates/{template_id}/review", template_api.review_template_submission),
         web.get("/api/v1/templates/{template_id}", template_api.get_template),
