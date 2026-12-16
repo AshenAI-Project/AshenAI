@@ -2,6 +2,7 @@
 
 import asyncio
 import base64
+import json
 import sys
 import unittest
 from unittest.mock import AsyncMock, patch
