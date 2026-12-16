@@ -128,7 +128,7 @@ def create_app(bot: object) -> web.Application:
 
 async def start_api(bot: object) -> web.AppRunner:
     """Start the API on Wispbyte's allocated port (9002 by default)."""
-    host = os.getenv("API_HOST", "0.0.0.0")
+    host = os.getenv("API_HOST", "127.0.0.1")
     raw_port = os.getenv("PORT") or os.getenv("API_PORT") or "9002"
     try:
         port = int(raw_port)
