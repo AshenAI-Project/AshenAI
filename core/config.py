@@ -16,6 +16,8 @@ def _int(name: str, default: int) -> int:
 
 
 DISCORD_TOKEN = os.getenv("DISCORD_TOKEN", "")
+DISCORD_CLIENT_ID = os.getenv("DISCORD_CLIENT_ID", "").strip()
+DISCORD_CLIENT_SECRET = os.getenv("DISCORD_CLIENT_SECRET", "").strip()
 MASTER_KEY_B64 = os.getenv("MASTER_KEY", "")
 BIFROST_URL = os.getenv("BIFROST_URL", "").strip().rstrip("/")
 # Separate Bifrost virtual key. Provider API keys remain in Authorization and
