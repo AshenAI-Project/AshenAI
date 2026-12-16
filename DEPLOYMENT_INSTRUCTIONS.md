@@ -1,124 +1,165 @@
-# AshenAI deployment guide
+# AshenAI deployment and production release guide
 
-This guide describes the current repository configuration. It does not deploy anything by itself.
+**Last verified:** 17 December 2026
 
-## Deployment safety
+This document describes the actual production topology. CI publishing an image does not restart Wispbyte. A Pages deployment does not verify the bot API relay. Keep those release steps separate.
 
-- Pull requests and normal pushes to `main` run verification and publish the Docker image, but do not deploy the OAuth Worker.
-- The OAuth Worker is deployed only by manually starting `.github/workflows/deploy-worker.yml` with the `production` environment approved. Configure required reviewers on that GitHub environment if human approval is required.
-- A Worker deployment replaces the live gateway. Before starting it, verify the required secrets, D1 migration state, callback URL, and rollback plan.
+## 1. Production components
 
-## 1. Wispbyte bot + backend API
+| Component | Purpose | Deployment |
+| --- | --- | --- |
+| AshenAI bot + aiohttp API | Discord runtime, authenticated dashboard API, local SQLite | Wispbyte, repository `resheeruu/AshenAI`, branch `main` |
+| Dashboard website | Dashboard frontend and same-origin Pages Functions | Cloudflare Pages from `resheeruu/ashenai-website` |
+| Dashboard proxy Worker | Browser-to-bot WebSocket relay using Durable Objects | Cloudflare Worker `ashenai-dashboard-api-proxy` |
+| OpenRouter OAuth Worker | OpenRouter OAuth/PKCE code exchange and encrypted D1 credentials | Cloudflare Worker `ashenai` |
+| Bifrost (optional) | Shared inference gateway with per-request BYOK and virtual-key governance | Separate Docker host/service; not part of Wispbyte's bot container |
 
-The Wispbyte server follows `resheeruu/AshenAI`, branch `main`, repository root `/`, and deploys on pushes to `main`. Keep the startup entry point as `main.py` and requirements file as `requirements.txt`. The API is started by the bot process on the allocated `PORT`; if the host does not inject `PORT`, it defaults to `9002`. Do not start `gateway_oauth.py` as a second process on the same port. The OpenRouter OAuth Worker remains a separate Cloudflare service.
+## 2. Wispbyte bot runtime
 
-After a deploy, check the console for `AshenAI backend API listening on 0.0.0.0:<port>`, then test `GET /healthz` and `GET /readyz` on the Wispbyte server address. `/readyz` should become HTTP 200 after the bot connects to Discord. Do not configure the browser dashboard to call a plain HTTP IP address from an HTTPS page; attach a valid HTTPS custom domain or reverse proxy first. Wispbyte free servers may queue automatic deployments due to hourly deployment limits; verify the live commit in the Wispbyte GitHub tab before assuming the new API is running.
+The startup entry point is `main.py`. The bot starts the aiohttp API through `bot.api.start_api` and starts `bot.dashboard_relay.DashboardRelay`. The API binds to loopback when the authenticated dashboard relay is enabled; the proxy Worker reaches it only through the bot's outbound WebSocket connection.
 
-The public API currently provides health/readiness only. Dashboard account endpoints remain disabled until Discord OAuth client credentials, secure sessions, CSRF protection and user-level authorization have been configured and tested.
-
-## 2. Discord bot environment
-
-Set these in the bot host's private environment configuration:
+Set the following secrets/environment values in Wispbyte:
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `DISCORD_TOKEN` | Yes | Discord bot token |
-| `MASTER_KEY` | Yes | Base64-encoded 32-byte key used for local AES-GCM credential encryption |
-| `DB_PATH` | No | Defaults to `data/ashen.db`; use persistent storage |
-| `OPENROUTER_OAUTH_GATEWAY_URL` | For OAuth | Public HTTPS URL of the Worker, e.g. `https://ashenai.<account-subdomain>.workers.dev` |
-| `GATEWAY_AUTH_SECRET` | For OAuth | Must exactly match the Worker's `GATEWAY_AUTH_SECRET` secret |
-| `OPENROUTER_API_KEY` | Optional | Operator-owned shared free-tier key; leave unset if not offering the shared route |
-| `BIFROST_URL` and `BIFROST_VIRTUAL_KEY` | Optional | Only when using a separately deployed Bifrost gateway |
+| `MASTER_KEY` | Yes | Base64-encoded 32-byte AES-GCM key for encrypted local credentials |
+| `DISCORD_CLIENT_ID` | Dashboard login | Discord OAuth application ID |
+| `DISCORD_CLIENT_SECRET` | Dashboard login | Discord OAuth application secret |
+| `DASHBOARD_RELAY_SECRET` | Dashboard relay | Must match proxy Worker `TUNNEL_UPDATE_SECRET` |
+| `OWNER_ID` | Owner moderation | Discord user ID allowed to review community template submissions |
+| `GATEWAY_AUTH_SECRET` | OpenRouter OAuth | Must match the OpenRouter OAuth Worker secret |
+| `OPENROUTER_API_KEY` | Optional | Operator-owned shared `openrouter/free` Discord route; never used as dashboard fallback |
+| `BIFROST_URL`, `BIFROST_VIRTUAL_KEY`, `DASHBOARD_BIFROST_VIRTUAL_KEY` | Optional | Only after a separate Bifrost deployment and virtual-key setup |
 
-Generate a local bot master key with:
+Use persistent storage for the bot SQLite database at `DB_PATH` (default `data/ashen.db`). Confirm the actual Wispbyte volume mapping before replacing or clearing containers. Do not expose the aiohttp API on a public port when the relay is enabled.
 
-```bash
-python scripts/gen_master_key.py
-```
+### Wispbyte release steps
 
-Do not reuse `MASTER_KEY` as either Worker secret. Back up the master key securely: losing it makes locally encrypted provider credentials undecryptable.
+1. Confirm the intended repository and `main` commit.
+2. Confirm all required environment variables exist without printing their values.
+3. Deploy the current Docker image or repository build using Wispbyte's supported deployment controls.
+4. Restart the bot only after confirming the persistent data volume is mounted.
+5. Check logs for Discord connection, API readiness and authenticated dashboard relay connection.
+6. Verify `/healthz` and `/readyz` locally or through the authorized relay diagnostics.
+7. Run the live acceptance tests in section 7.
 
-## 3. Cloudflare Worker configuration
+A GitHub Docker image build/push does not perform steps 3–6.
 
-The Worker is configured by `wrangler.toml`:
+## 3. Cloudflare Pages website
 
-- Worker entry point: `worker_gateway.ts`
-- KV binding: `KV_NAMESPACE`
-- D1 binding: `DB_D1`
-- Optional non-secret variable: `OPENROUTER_OAUTH_REDIRECT_URI`
-- Optional non-secret variable: `OPENROUTER_OAUTH_SCOPE`
+The website repository is `resheeruu/ashenai-website`. It deploys to:
 
-The KV and D1 resources are bindings in `wrangler.toml`; they are not Worker secrets. Do not try to create secrets named `KV_NAMESPACE` or `DB_D1`.
+`https://ashenai-website.pages.dev`
 
-Set these three secrets in the Cloudflare Worker environment:
+Pages Functions `functions/api/[[path]].js` and `functions/auth/[[path]].js` forward same-origin API/auth requests to the dashboard proxy Worker. Verify both website checks and the Pages deployment workflow after each UI change.
 
-```bash
-npx wrangler secret put OAUTH_SECRET
-npx wrangler secret put MASTER_KEY_B64
-npx wrangler secret put GATEWAY_AUTH_SECRET
-```
+## 4. Dashboard proxy Worker
 
-- `OAUTH_SECRET` must be a base64-encoded 32-byte random value. It signs and verifies the short-lived OAuth state tickets.
-- `MASTER_KEY_B64` must exactly match the bot's base64-encoded `MASTER_KEY`; the Worker needs it to decrypt the encrypted D1 credential before returning it to the authenticated bot.
-- `GATEWAY_AUTH_SECRET` must be a long, random bearer secret. Configure the exact same value as the bot's `GATEWAY_AUTH_SECRET`.
-- OpenRouter's current PKCE flow does not require an OAuth client ID or client secret. Do not follow old instructions that ask for those values.
+Worker name: `ashenai-dashboard-api-proxy`
 
-If using a custom Worker domain, set `OPENROUTER_OAUTH_REDIRECT_URI` in the `[vars]` section of `wrangler.toml` to the exact HTTPS callback URL registered with OpenRouter, ending in `/oauth/callback`. Otherwise the Worker derives the callback URL from its request origin.
+Stable Worker URL:
 
-## 4. Initialize the D1 database
+`https://ashenai-dashboard-api-proxy.master-russel159.workers.dev`
 
-Before the first Worker deployment, apply the checked-in idempotent schema migration to the D1 database bound as `DB_D1`:
+It has a Durable Object binding `DASHBOARD_RELAY` (class `DashboardRelay`) and a secret binding `TUNNEL_UPDATE_SECRET`. The bot opens an outbound authenticated WebSocket at `/_internal/agent`; the Worker sends browser requests through this connection to the bot's loopback API.
 
-```bash
-npx wrangler d1 execute ashenai-oauth-credentials --remote --file=migrations/20261207_oauth_credentials.sql
-```
+Set the same random value as:
 
-This is a remote database write. Run it only during an approved setup window, after confirming the target Cloudflare account and database. The migration uses `CREATE TABLE IF NOT EXISTS` and creates the `users`, `user_keys`, and `oauth_tickets` tables.
+- Cloudflare Worker secret: `TUNNEL_UPDATE_SECRET`
+- Wispbyte environment: `DASHBOARD_RELAY_SECRET` (preferred) or `TUNNEL_UPDATE_SECRET`
 
-## 5. Deploying the Worker
+The bot-side code uses the stable Pages origin and does not need a public Wispbyte API hostname, Quick Tunnel, or temporary trycloudflare domain. Keep the relay secret private and rotate both sides together.
 
-The GitHub Actions workflow `.github/workflows/deploy-worker.yml` is manual-only (`workflow_dispatch`) and targets the `production` GitHub Environment. It requires repository secrets:
+## 5. OpenRouter OAuth Worker and D1
 
-- `CLOUDFLARE_API_TOKEN`
-- `CLOUDFLARE_ACCOUNT_ID`
+Worker name: `ashenai`
 
-For a deliberately approved manual deployment from a trusted checkout:
+URL:
 
-```bash
-npm ci
-npm run typecheck
-npm test
-npx wrangler deploy
-```
+`https://ashenai.master-russel159.workers.dev`
 
-Do not run the final command until the Worker secrets, KV/D1 bindings, callback URL, and rollback plan have been checked.
+Bindings verified in Cloudflare:
 
-## 6. OAuth flow and credential deletion
+- `DB_D1` → D1 database `ashenai-oauth-credentials`
+- `KV_NAMESPACE` → KV namespace `ashenai-oauth-sessions`
 
-1. A user chooses OpenRouter OAuth from `/setup`.
-2. The bot calls `/oauth/start` using the bot-to-Worker bearer secret.
-3. The Worker creates a short-lived, single-use state ticket and PKCE verifier in KV.
-4. OpenRouter redirects to `/oauth/callback`; the Worker validates the ticket, exchanges the code, encrypts the returned key, and stores it in D1.
-5. The bot retrieves the key server-to-server from `/oauth/key`; the key is never sent to Discord.
+The D1 database schema was queried live and contains `users`, `user_keys`, and `oauth_tickets`. The checked-in migration is `migrations/20261207_oauth_credentials.sql`.
 
-The bot's privacy deletion path calls the Worker DELETE endpoint to remove the user's remote OpenRouter credential. If the Worker is unavailable or the request is rejected, the bot reports that remote deletion could not be confirmed; local deletion does not imply remote deletion succeeded.
+### Required Worker secrets
 
-## 7. Docker deployment
+At the latest live inspection on 17 December 2026, the Worker secret list was empty. Before enabling OpenRouter OAuth, configure:
 
-The Docker image starts the bot directly with `python main.py`. It does not attempt to pull source code at runtime. Build and deploy a new image to update code.
+- `OAUTH_SECRET`: base64-encoded random 32-byte secret.
+- `MASTER_KEY_B64`: exact same base64 string as the bot's `MASTER_KEY`.
+- `GATEWAY_AUTH_SECRET`: long random bearer secret matching the bot's `GATEWAY_AUTH_SECRET`.
 
-The database path inside the image is `/data/ashen.db`; mount `/data` as persistent storage. Without a persistent volume, the database is lost when the container is replaced.
+Use Cloudflare Worker Secrets or Wrangler secret commands. Never commit or echo the values. The Worker deployment workflow is manual-only and uses the protected `production` GitHub Environment. Do not deploy it on every push.
 
-The Docker Hub workflow publishes `xykel/ashenai:latest` and a commit-tagged image on pushes to `main`. It requires the repository secret `DOCKER_HUB_TOKEN` and the configured Docker Hub username.
+After setting secrets, verify OAuth start, callback, encrypted key retrieval, bot-side use and remote credential deletion with a test account. A deployed Worker with missing secrets is not a working OAuth service.
 
-## 8. Post-deployment verification
+## 6. Optional Bifrost gateway
 
-After an approved deployment:
+Bifrost is an optional, separate inference gateway. It does not provide free provider quota. AshenAI uses it to apply gateway-level virtual-key governance while passing each user's provider API key directly per request.
 
-- Confirm the bot connects to Discord and syncs application commands.
-- Verify `/setup`, `/chat`, `/model`, `/profile`, `/remind`, and `/privacy`.
-- Test OpenRouter OAuth start, callback, key retrieval, and remote key deletion with a test account.
-- Confirm a restart preserves SQLite data and that encrypted local keys still decrypt.
-- Check Cloudflare Worker logs and bot logs for errors without logging tokens, authorization codes, or secret values.
+The repository contains a pinned deployment bundle:
 
-A green CI run is necessary but does not prove live Discord, Cloudflare secrets, OpenRouter registration, or persistent-volume configuration are correct.
+- `bifrost/docker-compose.yml`
+- `bifrost/config.json`
+- `bifrost/.env.example`
+- `bifrost/README.md`
+
+The Compose service pins `maximhq/bifrost:v2.9.1`, persists `/app/data`, and binds to loopback by default. If the bot is on another host, bind only to a private interface IP and firewall the port to the bot host; do not expose the admin/API port publicly.
+
+Create two different Bifrost virtual keys:
+
+- `ashenai-runtime` → set as bot secret `BIFROST_VIRTUAL_KEY`.
+- `ashenai-dashboard` → set as bot secret `DASHBOARD_BIFROST_VIRTUAL_KEY`.
+
+Set `BIFROST_URL` only after the private HTTPS endpoint and both keys are tested. Dashboard requests fail closed if the dashboard virtual key is missing. Direct-provider mode remains available when `BIFROST_URL` is empty. See `docs/bifrost.md` and `bifrost/README.md`.
+
+Do not host Bifrost inside the Wispbyte Free bot container without a separate resource assessment. Keep its persistent data and encryption key backed up.
+
+## 7. Production acceptance checklist
+
+### Bot and relay
+- [ ] Wispbyte is running the intended current `main` image/commit.
+- [ ] SQLite database is on persistent storage and survives a controlled restart.
+- [ ] Discord bot connects and application commands sync.
+- [ ] Authenticated relay connects to the proxy Worker.
+- [ ] Pages `/auth/*` and `/api/*` successfully reach the bot API.
+
+### Discord dashboard
+- [ ] Discord OAuth login/callback works with `identify guilds` scopes.
+- [ ] Session cookie is Secure, HttpOnly, host-only and SameSite policy is correct.
+- [ ] CSRF-protected mutations reject missing/invalid tokens.
+- [ ] Only Manage Server/Administrator guilds with AshenAI installed are visible/manageable.
+- [ ] Provider keys save/test/delete and are never returned to browser.
+- [ ] Dashboard Playground uses only the signed-in user's personal key.
+- [ ] Template preview is read-only; apply creates supported resources; rollback deletes only resources created by that installation.
+- [ ] Community submission review, report moderation, version restore, favorites, reviews and creator notifications work.
+- [ ] Server settings and channel personas persist and render correctly on mobile.
+
+### OpenRouter OAuth
+- [ ] All three Worker secrets are configured.
+- [ ] OAuth PKCE start/callback/key retrieval works.
+- [ ] The bot can use the user's own OpenRouter credential.
+- [ ] Remote deletion is confirmed by the Worker.
+
+### Bifrost (only if enabled)
+- [ ] Private Bifrost endpoint health passes.
+- [ ] Both virtual keys exist and have correct provider/model allowlists.
+- [ ] Direct provider key passthrough works for OpenAI-compatible and Anthropic routes.
+- [ ] Invalid/missing virtual keys fail closed.
+- [ ] Content logging is disabled, and no shared provider-key pool/fallback can substitute another user's credential.
+- [ ] Two test users' provider keys remain isolated.
+
+## 8. CI and deployment distinction
+
+- Backend Tests workflow validates Python and Worker TypeScript code.
+- Docker workflow builds and pushes the bot image; it does not restart Wispbyte.
+- Website checks validate the website; Pages deployment publishes the website.
+- OpenRouter OAuth Worker deployment is manual-only and must be approved separately.
+- Bifrost deployment is a separate Docker Compose operation.
+
+A green workflow is necessary but does not prove live Discord, Worker secrets, relay connectivity, Bifrost health, provider credentials, or persistent host storage.
