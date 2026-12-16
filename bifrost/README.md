@@ -31,7 +31,7 @@ Requirements: Docker Engine and the Docker Compose plugin, plus a host with pers
    - `DASHBOARD_BIFROST_VIRTUAL_KEY` — dashboard virtual key.
 9. Restart the bot only after the endpoint and keys have been verified.
 
-The Compose port is loopback-only by default. If the bot runs on another host, do not change this to a public unauthenticated port. Use a private network or authenticated TLS reverse proxy, then set `BIFROST_URL` to that private HTTPS address.
+The Compose port binds to loopback by default. If the bot runs on another host, set `BIFROST_BIND_ADDRESS` to the Bifrost host’s private interface IP (not `0.0.0.0` unless a firewall blocks every untrusted source), allow only the bot host through the firewall, and use private HTTPS. Never expose the admin/API port publicly without an authenticated TLS proxy. Set `BIFROST_URL` to the private HTTPS endpoint.
 
 ## Credential isolation
 
