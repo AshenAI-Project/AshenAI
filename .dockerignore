@@ -21,3 +21,31 @@ tests/
 .vscode/
 .idea/
 .DS_Store
+
+# Local Python and Node environments/caches
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+node_modules/
+.npm/
+
+# Static website and repository-only project material are deployed separately.
+website/
+docs/
+tasks/
+ASHENAI_*.md
+PHASE_*.md
+*.zip
+*.docx
+
+# Cloudflare Worker development files are not part of the Discord bot image.
+worker_gateway.ts
+wrangler.toml
+package.json
+package-lock.json
+tsconfig.json
+vitest.config.ts
+migrations/
