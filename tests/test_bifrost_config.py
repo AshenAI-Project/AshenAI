@@ -37,6 +37,22 @@ class BifrostConfigTests(unittest.TestCase):
     def test_no_shared_provider_key_pool_is_configured(self):
         self.assertNotIn("providers", self.config)
 
+    def test_pinned_compose_deployment_is_loopback_only_and_persistent(self):
+        compose = (ROOT / "bifrost" / "docker-compose.yml").read_text()
+        self.assertIn("maximhq/bifrost:v2.9.1", compose)
+        self.assertIn('127.0.0.1:\\${BIFROST_HOST_PORT:-8080}:8080', compose)
+        self.assertIn("./data:/app/data", compose)
+        self.assertIn("./config.json:/app/data/config.json:ro", compose)
+        self.assertIn("http://127.0.0.1:8080/health", compose)
+
+    def test_bifrost_env_example_contains_no_real_credentials(self):
+        example = (ROOT / "bifrost" / ".env.example").read_text()
+        self.assertIn("REPLACE_WITH_32_BYTE_RANDOM_SECRET", example)
+        self.assertIn("REPLACE_WITH_RANDOM_BOOTSTRAP_TOKEN", example)
+        self.assertIn("REPLACE_WITH_LONG_RANDOM_ADMIN_PASSWORD", example)
+        self.assertNotIn("sk-bf-", example)
+        self.assertNotIn("sk-or-", example)
+
     def test_bifrost_is_opt_in_in_bot_environment_template(self):
         env_example = (ROOT / ".env.example").read_text()
         self.assertIn("BIFROST_URL=\n", env_example)
