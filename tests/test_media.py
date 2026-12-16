@@ -4,6 +4,7 @@ import asyncio
 import base64
 import sys
 import unittest
+from unittest.mock import AsyncMock, patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -124,6 +125,37 @@ class MediaPayloadTests(unittest.TestCase):
 
 
 class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
+    async def test_ai_horde_routes_selected_model_in_generation_payload(self):
+        from core.media import generate_ai_horde_image
+
+        png = b"\\x89PNG\\r\\n\\x1a\\n" + b"image-data"
+        image_b64 = base64.b64encode(png).decode()
+        class HordeSession:
+            def __init__(self):
+                self.calls = []
+                self.responses = [
+                    FakeResponse(b'{"id":"job-123"}', content_type="application/json"),
+                    FakeResponse(b'{"done":true}', content_type="application/json"),
+                    FakeResponse(
+                        json.dumps({"generations": [{"img": image_b64}]}).encode(),
+                        content_type="application/json",
+                    ),
+                ]
+            def post(self, url, **kwargs):
+                self.calls.append(("POST", url, kwargs))
+                return self.responses.pop(0)
+            def get(self, url, **kwargs):
+                self.calls.append(("GET", url, kwargs))
+                return self.responses.pop(0)
+
+        session = HordeSession()
+        with patch("asyncio.sleep", new=AsyncMock()):
+            result = await generate_ai_horde_image(
+                session, "orange dragon", "test-key", model="Deliberate"
+            )
+        self.assertEqual(result, png)
+        self.assertEqual(session.calls[0][2]["json"]["models"], ["Deliberate"])
+
     async def test_image_provider_returns_valid_png(self):
         png = b"\x89PNG\r\n\x1a\n" + b"image-data"
         session = FakeSession(FakeResponse(png))
