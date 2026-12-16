@@ -532,7 +532,7 @@ class HandleAshMessageTests(unittest.TestCase):
         message = self._message("ash hug <@123>")
         message.mentions = [SimpleNamespace(id=123, display_name="Friend", name="friend")]
         message.channel.send = AsyncMock()
-        with patch("bot.nekos.load_configured_hug_gif", AsyncMock(return_value=gif_bytes)):
+        with patch("bot.nekos.load_configured_action_gif", AsyncMock(return_value=gif_bytes)):
             asyncio.run(handle_ash_message(message, client, session=object()))
         self.assertIn("User hugs Friend", message.channel.send.await_args.kwargs["embed"].author.name)
 
