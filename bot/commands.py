@@ -401,11 +401,15 @@ class FreeMediaCredentialModal(discord.ui.Modal):
 
     async def on_error(self, interaction: discord.Interaction, error: Exception):
         log.error("media setup modal failed type=%s", type(error).__name__)
-        message = "Something went wrong. Your credentials were not saved."
+        embed = _brand_embed(
+            f"{icons.custom('x_circle', '❌')} Media setup failed",
+            "Something went wrong. Your credentials were not saved. Please try again.",
+        )
         if interaction.response.is_done():
-            await interaction.followup.send(message, ephemeral=True)
+            await interaction.followup.send(embed=embed, ephemeral=True)
         else:
-            await interaction.response.send_message(message, ephemeral=True)
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+
 
 
 class MediaModelSelectView(discord.ui.View):
@@ -538,12 +542,15 @@ class ProviderPicker(discord.ui.View):
         self, interaction: discord.Interaction, error: Exception, item
     ) -> None:
         log.exception("provider picker failed error=%s", type(error).__name__)
-        message = "Something went wrong. Try `/setup` again in a moment."
+        embed = _brand_embed(
+            f"{icons.custom('x_circle', '❌')} Setup menu error",
+            "Something went wrong. Run the setup command again in a moment.",
+        )
         try:
             if interaction.response.is_done():
-                await interaction.followup.send(message, ephemeral=True)
+                await interaction.followup.send(embed=embed, ephemeral=True)
             else:
-                await interaction.response.send_message(message, ephemeral=True)
+                await interaction.response.send_message(embed=embed, ephemeral=True)
         except discord.HTTPException:
             log.exception("provider picker error reply failed")
 
