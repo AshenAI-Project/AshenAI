@@ -128,6 +128,7 @@ PROVIDER_LOGO_URLS = {
     "cerebras": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/cerebras-color.png",
     "cloudflare": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/cloudflare-color.png",
     "zhipu": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/zai.png",
+    "qwen": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/qwen-color.png",
     "deepgram": "https://cdn.simpleicons.org/deepgram",
     "aihorde": "https://aihorde.net/favicon.ico",
 }
@@ -157,7 +158,7 @@ def model_logo_url(model: str, provider: str | None = None) -> str | None:
     aliases = {
         "meta-llama": "meta", "anthropic": "anthropic", "openai": "openai",
         "deepseek": "deepseek", "mistralai": "mistral", "google": "google",
-        "qwen": "meta", "zhipu": "zhipu",
+        "qwen": "qwen", "zhipu": "zhipu",
     }
     candidate = aliases.get(publisher, publisher) if publisher else (provider or "")
     return logo_url(candidate) or (logo_url(provider) if provider else None)
