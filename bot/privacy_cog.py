@@ -47,7 +47,7 @@ class PrivacyCenterCog(commands.Cog):
 
         # Count providers with saved keys
         prov_row = await db.fetchone(
-            "SELECT COUNT(DISTINCT provider || '/' || model) FROM usage WHERE user_id=? AND status='success'",
+            "SELECT COUNT(DISTINCT provider) FROM usage WHERE user_id=? AND status='success'",
             (uid,),
         )
         prov_count = prov_row[0] if prov_row else 0
@@ -74,7 +74,7 @@ class PrivacyCenterCog(commands.Cog):
                 f"{icons.custom('bullet', '•')} Messages: **{msg_count}**\n"
                 f"{icons.custom('bullet', '•')} Characters: **{char_count}**\n"
                 f"{icons.custom('bullet', '•')} Notes: **{note_count}**\n"
-                f"{icons.custom('bullet', '•')} Providers with saved keys: **{prov_count}**\n"
+                f"{icons.custom('bullet', '•')} Providers used: **{prov_count}**\n"
                 f"{icons.custom('bullet', '•')} First use: **{first_use_str}**"
             ),
             inline=False,
