@@ -896,23 +896,43 @@ class UnifiedSetupView(discord.ui.View):
         return active, key_status
 
     async def build_embed(self):
+        """Build a polished, consistent AshenAI setup overview."""
         if self.category is None:
             embed = _brand_embed(
-                f"{getattr(getattr(self.bot, 'user', None), 'name', None) or 'AshenAI'} • Setup",
+                "ASHENAI  /  SETUP",
                 (
-                    "Set up your AI chat, voice, and image providers from one place. "
-                    "Pick a category from the menu below to get started.\n\n"
-                    "**Provider** — Connect your AI chat provider, choose a model, and manage your API key privately.\n\n"
-                    "**Voice** — Set up your voice (TTS) provider and model for spoken replies.\n\n"
-                    "**Imagine** — Configure your image generation provider and model.\n\n"
-                    "*Select a category below to get started.*"
+                    "A private, guided workspace for connecting the services behind your AshenAI experience.\n"
+                    "Choose a section below to configure your chat provider, Great Sage voice, or image generation."
                 ),
             )
+            embed.set_author(name="ASHENAI • PERSONAL AI", icon_url=BRAND_ICON_URL)
             embed.set_thumbnail(url="https://ashenai-website.pages.dev/brand/ashenai-ember-mascot-on-dark-512.png")
+            embed.add_field(
+                name="01  /  CHAT PROVIDER",
+                value="Connect an AI provider, select a model, and manage your personal API key.",
+                inline=False,
+            )
+            embed.add_field(
+                name="02  /  GREAT SAGE VOICE",
+                value="Choose and configure the speech service used for spoken responses.",
+                inline=False,
+            )
+            embed.add_field(
+                name="03  /  IMAGINE",
+                value="Connect an image service and select the model used to create images.",
+                inline=False,
+            )
+            embed.add_field(
+                name="SECURITY",
+                value="Credentials are entered privately, encrypted before storage, and tested before they are saved.",
+                inline=False,
+            )
+            embed.set_footer(text="ASHENAI  •  SETUP CENTER     /     Select a section below")
             return embed
+
         label, description, emoji = self.CATEGORY_META[self.category]
         if self.category == "provider":
-            name = provider_branding.provider_label(self.provider) if self.provider else "Choose a provider"
+            name = provider_branding.provider_label(self.provider) if self.provider else "Select a provider"
             model = self.model or (models.default_free_model(self.provider) if self.provider else None)
             info = provider_branding.get_provider_info(self.provider) if self.provider else {}
             detail = info.get("description", description)
@@ -920,28 +940,36 @@ class UnifiedSetupView(discord.ui.View):
         else:
             registry = self._registry()
             spec = registry[self.provider] if self.provider in registry else None
-            name = spec.name if spec else "Choose a provider"
+            name = spec.name if spec else "Select a provider"
             detail = spec.description if spec else description
             logo = (spec.logo_url or provider_branding.logo_url(self.provider)) if spec else None
             choices = MEDIA_FREE_MODELS[self.category].get(self.provider, []) if self.provider else []
             model = self.model or (choices[0][0] if choices else None)
+
         active, key_status = await self._status()
-        embed = _brand_embed(
-            f"{emoji} AshenAI • {label}",
-            (
-                f"**{name}**\n{detail}\n\n{active}\n"
-                f"**Selected model:** {model or 'Choose a model'}\n"
-                f"**Credentials:** {key_status}\n\n"
-                "Connections are tested before saving. API keys are encrypted at rest; "
-                "a failed test never overwrites your existing working credentials."
+        embed = discord.Embed(
+            title=f"{emoji}  {label.upper()} CONFIGURATION",
+            description=(
+                f"**{name}**\n{detail}\n\n"
+                "Select a provider and model, then choose **Configure** to connect your account."
             ),
+            color=EMBER,
         )
+        embed.set_author(name="ASHENAI • SETUP CENTER", icon_url=BRAND_ICON_URL)
         embed.set_thumbnail(url=logo or BRAND_ICON_URL)
-        embed.set_author(name="AshenAI Setup", icon_url=BRAND_ICON_URL)
+        embed.add_field(name="CURRENT CONNECTION", value=active.replace("**Active:** ", ""), inline=True)
+        embed.add_field(name="CREDENTIAL STATUS", value=key_status, inline=True)
+        embed.add_field(name="SELECTED MODEL", value=f"`{model}`" if model else "Not selected", inline=False)
+        embed.add_field(
+            name="PRIVATE BY DESIGN",
+            value="Your credentials are tested before saving and encrypted at rest. A failed connection test will not replace a working key.",
+            inline=False,
+        )
+        embed.set_footer(text="ASHENAI  •  Changes apply to your account only")
         return embed
 
     async def build_embeds(self):
-        """Build the category card plus a compact branded logo gallery for media providers."""
+        """Build the setup screen and a consistent provider-logo reference gallery."""
         embeds = [await self.build_embed()]
         if self.category not in ("voice", "image"):
             return embeds
@@ -949,17 +977,28 @@ class UnifiedSetupView(discord.ui.View):
         registry = self._registry()
         for key, spec in registry.items():
             choices = MEDIA_FREE_MODELS[self.category].get(key, [])
-            model_notes = "\n".join(
-                f"• **{model}** — {description}" for model, description in choices[:3]
-            )
             card = discord.Embed(
                 title=spec.name,
-                description=f"{spec.description}\n\n{model_notes or 'Model options are listed in the provider selector.'}",
+                description=spec.description,
                 color=EMBER,
             )
+            card.set_author(
+                name="ASHENAI  /  VOICE PROVIDERS" if self.category == "voice" else "ASHENAI  /  IMAGE PROVIDERS",
+                icon_url=BRAND_ICON_URL,
+            )
             card.set_thumbnail(url=spec.logo_url or provider_branding.logo_url(key) or BRAND_ICON_URL)
-            card.set_author(name="AshenAI • Voice Providers" if self.category == "voice" else "AshenAI • Imagine Providers", icon_url=BRAND_ICON_URL)
-            card.set_footer(text="Provider logo belongs to its respective owner • AshenAI Setup")
+            if choices:
+                card.add_field(
+                    name="AVAILABLE MODELS",
+                    value="\n".join(f"• `{model}` — {description}" for model, description in choices[:5]),
+                    inline=False,
+                )
+            card.add_field(
+                name="NEXT STEP",
+                value="Select this provider in the menu, choose a model, then press **Configure**.",
+                inline=False,
+            )
+            card.set_footer(text="Provider trademarks and logos belong to their respective owners • AshenAI")
             embeds.append(card)
         return embeds[:10]
 
