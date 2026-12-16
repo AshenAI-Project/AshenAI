@@ -12,11 +12,11 @@ from core.media import MediaError, decode_image_response, validate_audio
 
 class MediaPayloadTests(unittest.TestCase):
     def test_decodes_cloudflare_base64_image(self):
-        png = b"\x89PNG\\r\\n\x1a\\n" + b"image-data"
+        png = b"\x89PNG\r\n\x1a\n" + b"image-data"
         self.assertEqual(decode_image_response(base64.b64encode(png).decode()), png)
 
     def test_decodes_nested_result_and_data_uri(self):
-        png = b"\x89PNG\\r\\n\x1a\\n" + b"image-data"
+        png = b"\x89PNG\r\n\x1a\n" + b"image-data"
         data_uri = "data:image/png;base64," + base64.b64encode(png).decode()
         self.assertEqual(decode_image_response({"result": {"image": data_uri}}), png)
 
@@ -27,7 +27,7 @@ class MediaPayloadTests(unittest.TestCase):
 
     def test_rejects_oversized_image(self):
         with self.assertRaises(MediaError):
-            decode_image_response(b"\x89PNG\\r\\n\x1a\\n" + b"x" * (8 * 1024 * 1024))
+            decode_image_response(b"\x89PNG\r\n\x1a\n" + b"x" * (8 * 1024 * 1024))
 
     def test_audio_must_be_nonempty_and_bounded(self):
         self.assertEqual(validate_audio(b"mp3-data"), b"mp3-data")
