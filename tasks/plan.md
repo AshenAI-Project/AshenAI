@@ -1,6 +1,6 @@
 # AshenAI implementation plan
 
-**Status snapshot:** 2026-12-16  
+**Status snapshot:** 2026-12-17  
 **Repository:** `resheeruu/AshenAI`  
 **Runtime:** Python Discord bot + SQLite, Cloudflare OAuth Worker, static website, optional Bifrost gateway.
 
@@ -19,6 +19,27 @@ This file tracks current work. Historical phase reports and old test counts are 
 - [x] OAuth Worker PKCE, D1 credential storage, encrypted key retrieval, bot-to-Worker authorization and remote credential deletion.
 - [x] CI coverage for Python, Worker typecheck/tests and bundled Discord asset extraction.
 - [x] Worker production releases changed to manual-only; D1 schema preflight added before manual deployment.
+
+## Bifrost gateway — integration complete, hosted rollout pending
+
+### Implemented
+- [x] Shared optional Bifrost gateway integration in `core/gateway.py`; direct-provider mode remains available when `BIFROST_URL` is empty.
+- [x] Discord inference sends the runtime virtual key separately from the selected caller's provider key and uses direct-key passthrough; it does not rely on Bifrost's shared provider-key pool.
+- [x] Dashboard inference uses a separate `DASHBOARD_BIFROST_VIRTUAL_KEY`; it fails closed if missing and never borrows the Discord virtual key or global OpenRouter key.
+- [x] Dashboard BYOK remains isolated to the authenticated account's saved provider key.
+- [x] Hardened `bifrost/config.json`: direct keys allowed, virtual-key enforcement enabled, content logging disabled, object-storage retention and per-request content overrides disabled, admin credentials and encryption/setup secrets referenced from environment.
+- [x] Added a pinned `maximhq/bifrost:v2.9.1` Docker Compose service with persistent `/app/data`, loopback-only host binding, read-only mounted config and health check.
+- [x] Added `bifrost/.env.example` and `bifrost/README.md` with deployment, secret, virtual-key and recovery instructions.
+- [x] Added regression tests for Bifrost header separation, missing virtual-key fail-closed behavior, dashboard/runtime credential isolation and the Compose security contract.
+
+### Required before production enablement
+- [ ] Deploy Bifrost on a separate host/service with persistent storage; the Wispbyte Free bot container is not assumed to host Bifrost.
+- [ ] Create separate `ashenai-runtime` and `ashenai-dashboard` virtual keys with provider/model allowlists and content logging disabled.
+- [ ] Configure `BIFROST_URL`, `BIFROST_VIRTUAL_KEY` and `DASHBOARD_BIFROST_VIRTUAL_KEY` in the bot host secrets; never commit their values.
+- [ ] Verify health, valid/invalid virtual-key rejection, streaming, provider errors, and two-user BYOK isolation against the hosted Bifrost service.
+- [ ] Only then enable Bifrost mode by setting `BIFROST_URL`; keep direct mode as a recovery path.
+
+Bifrost is a gateway, not a source of free provider quota. The operator's global OpenRouter free route remains an optional Discord-only fallback with AshenAI's shared caps; dashboard AI remains personal-BYOK-only.
 
 ## Current release gates
 
@@ -87,8 +108,8 @@ These are operational checks, not claims that the integrations have already been
 - [x] GitHub Actions Tests workflow passed on commit `b0cac15d60a59b25c1907119927d0b48ba8cbc4c`.
 - [x] Docker image build passed on the same commit.
 - [x] Earlier test checkpoints passed after adding read-only preview, Discord import conversion, publishing routes and moderation tests.
-- [x] Backend test workflow passed after the complete Community Builder, remix, relay and documentation work (latest checked run: `49849348262`, commit `f075e39409c46fccd3617928a753169def9200f7`).
-- [x] Docker image build/push passed on the immediately preceding backend `main` checkpoint `e76426a5e0feb5ec799626a1f9321ff15831a7fc`; the build for documentation-only commit `f075e39409c46fccd3617928a753169def9200f7` was still running at the last check.
+- [x] Backend Tests workflow passed on `b1aafab870e306794e2c39d964095a0fc367a75c` (run `49849577902`).
+- [x] Docker image build/push passed on `b1aafab870e306794e2c39d964095a0fc367a75c` (run `49849578132`).
 - [x] Website checks and Pages deployment succeeded for the feature implementation checkpoint `6f208aa177b43ea5c01c6e1b982a8f9182356794`; a subsequent no-op review-page allowlist experiment was reverted and its Pages deployment was queued for verification.
 - [ ] Complete live Discord OAuth, guild permission, provider and Playground browser verification using an owner-controlled test account.
 - [ ] Production rollout after explicit owner approval; the Wispbyte runtime has not been restarted by this work.
