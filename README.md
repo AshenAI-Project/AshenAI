@@ -1,6 +1,6 @@
 # AshenAI
 
-A free Discord AI bot where **every user brings their own API key**. One bot, many providers (OpenAI, Anthropic, Google, Groq, DeepSeek, Mistral and more) — each user pays their own AI provider directly. You never pay for anyone else's usage.
+A free Discord AI bot with personal BYOK and an optional capped global OpenRouter free route. One bot, many providers (OpenAI, Anthropic, Google, Groq, DeepSeek, Mistral and more). Personal provider requests use the requesting user's own API key; the optional global free route uses the operator's OpenRouter key and shared limits.
 
 **Stack:** Python (discord.py) + SQLite + optional [Bifrost](https://docs.getbifrost.ai) gateway · Runs on Termux, Docker or any VPS.
 
@@ -57,13 +57,13 @@ You need a bot application from the [Discord Developer Portal](https://discord.c
 
 ### Bifrost or direct mode?
 
-|           | Bifrost mode                        | Direct mode                         |
-| --------- | ----------------------------------- | ----------------------------------- |
-| Setting   | `BIFROST_URL=http://127.0.0.1:8080` | `BIFROST_URL=` (empty)              |
-| Providers | everything Bifrost supports         | OpenAI-compatible + Claude built in |
-| Processes | bot + Bifrost                       | bot only                            |
+|           | Bifrost mode | Direct mode |
+| --------- | ------------ | ----------- |
+| Setting | `BIFROST_URL=https://your-private-bifrost-host` plus `BIFROST_VIRTUAL_KEY` | `BIFROST_URL=` (empty) |
+| Credentials | Per-request caller key via direct-key passthrough | Per-request caller key |
+| Processes | Bot + separately hosted Bifrost | Bot only |
 
-Try Bifrost first (Phase 1 in the guide). If it will not start on your device, leave `BIFROST_URL` empty — the bot code is identical either way.
+Bifrost is optional. If enabled, use the hardened `bifrost/config.json`, require a dedicated virtual key, disable content logging, protect the dashboard, and keep its data directory persistent. See [Bifrost deployment and verification](docs/bifrost.md). Do not put users' provider keys into Bifrost's shared provider-key pool.
 
 ## Folder layout
 
@@ -76,7 +76,7 @@ ashenai/
 ├── run.sh                  auto-restart loop for Termux
 ├── startup-update.sh       docker entry: pull latest code if git is available, then start the bot
 ├── Dockerfile
-├── bifrost/config.json     enables direct keys
+├── bifrost/config.json     hardened Bifrost configuration
 ├── bot/
 │   ├── chat.py             answer flow, streaming, buttons
 │   ├── commands.py         core slash commands, menus, @mention, context menus
@@ -137,12 +137,13 @@ python -m unittest discover -s tests -v
 - `MASTER_KEY` encrypts every user's API key. Lose it and all saved keys are unreadable; leak it together with the database and every key is exposed. Back it up in a password manager, separately from database backups.
 - The database stores only ciphertext for keys. Keys are decrypted in memory for one request, then dropped.
 - Daily caps (50 requests / 100,000 tokens per user per day, configurable) protect users from surprise provider bills.
-- The bot never pays for AI usage: every request runs on the asking user's own key.
+- Personal BYOK requests use only the requesting user's credential. The optional global OpenRouter route uses the operator's key and shared caps; it is not silently substituted after a personal key fails.
 
 ## Continuous integration
 
 - **`tests.yml`** runs the unit suite on every push and pull request.
 - **`docker.yml`** builds the image and pushes it to Docker Hub as `xykel/ashenai` (needs the `DOCKER_HUB_TOKEN` secret).
+- The OAuth Worker deploys from GitHub Actions. Bifrost is a separate service and is not provisioned by these workflows.
 
 ## Status
 
@@ -171,6 +172,6 @@ See the [Provider guides](website/guides/index.html) hub page for the full set.
 ## Known gaps, tracked rather than hidden:
 
 - `/profile_cmd` and `/profile_create` are named that way in code; they should become `/profile use`, `/profile list` and `/profile create` before launch.
-- Bifrost on Android/Termux is unverified — use direct mode if it does not start.
+- The Bifrost bot-side integration is optional; its separate host, persistent volume, admin account and virtual key must be provisioned and tested before enabling `BIFROST_URL`.
 - The Docker image has no `git` and ships without `.git`, so `startup-update.sh` skips its update check and just starts the bot. Rebuilding the image is how a Docker deployment gets new code; the script remains for hosts where git is present.
 - Hosting/domain for og:image absolutization, `#welcome`/#`faq` lines, legal second-person review remain with the user.

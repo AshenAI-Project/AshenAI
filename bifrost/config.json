@@ -1,5 +1,20 @@
 {
+  "$schema": "https://www.getbifrost.ai/schema",
+  "encryption_key": "env.BIFROST_ENCRYPTION_KEY",
+  "setup_token": "env.BIFROST_SETUP_TOKEN",
   "client": {
-    "allow_direct_keys": true
+    "allow_direct_keys": true,
+    "enforce_auth_on_inference": true,
+    "disable_content_logging": true,
+    "retain_content_in_object_storage": false,
+    "allow_per_request_content_storage_override": false
+  },
+  "governance": {
+    "auth_config": {
+      "is_enabled": true,
+      "admin_username": "env.BIFROST_ADMIN_USERNAME",
+      "admin_password": "env.BIFROST_ADMIN_PASSWORD",
+      "disable_auth_on_inference": true
+    }
   }
 }

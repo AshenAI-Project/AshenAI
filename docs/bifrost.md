@@ -1,75 +1,99 @@
 # Bifrost gateway setup
 
-AshenAI can call providers directly or through a separately hosted Bifrost gateway.
-Set `BIFROST_URL` to enable Bifrost. The bot does not run a second gateway process.
+AshenAI can call providers directly or through a separately hosted Bifrost gateway. Bifrost is optional: leave `BIFROST_URL` empty for direct-provider mode. The bot does not start or manage a Bifrost process.
 
-## Required Bifrost security settings
+## Architecture and credential boundaries
 
-Use a dedicated Bifrost deployment for AshenAI. The following example keeps the dashboard protected while requiring a virtual key on inference requests and allowing per-request provider credentials:
-
-```json
-{
-  "governance": {
-    "auth_config": {
-      "is_enabled": true,
-      "admin_username": "env.BIFROST_ADMIN_USERNAME",
-      "admin_password": "env.BIFROST_ADMIN_PASSWORD",
-      "disable_auth_on_inference": true
-    }
-  },
-  "client": {
-    "allow_direct_keys": true,
-    "enforce_auth_on_inference": true,
-    "disable_content_logging": true
-  }
-}
-```
-
-Important distinction:
-
-- `client.enforce_auth_on_inference` requires an inference credential; the request's `x-bf-vk` supplies the Bifrost virtual key.
-- `governance.auth_config.disable_auth_on_inference` skips the separate HTTP username/password auth check on inference routes. This is necessary because AshenAI uses `Authorization` for the caller's provider API key, not for Bifrost dashboard authentication.
-- `client.allow_direct_keys` permits AshenAI to pass that provider key with `x-bf-direct-key: true`.
-- `client.disable_content_logging` keeps request/response message content out of Bifrost's log store while preserving operational metadata.
-
-Do not turn off virtual-key enforcement. Create a dedicated Bifrost virtual key for AshenAI, restrict it to the providers/models AshenAI is allowed to call, and store it as `BIFROST_VIRTUAL_KEY` in the bot environment. Never commit it to the repository.
-
-Use HTTPS for a remotely reachable Bifrost instance. Keep the management API/dashboard private or protected by Bifrost dashboard authentication. Do not expose an unauthenticated public inference endpoint.
-
-## Credential separation
+There is one AshenAI bot and one shared Bifrost gateway. Discord users do **not** need their own Bifrost URL or virtual key.
 
 For each inference request, AshenAI sends:
 
-- `x-bf-vk`: the AshenAI runtime's Bifrost virtual key.
-- `Authorization: Bearer <provider-key>`: the selected Discord user's provider key, or the owner's global OpenRouter key for global free mode.
-- `x-bf-direct-key: true`: tells Bifrost to use that request's provider key instead of a Bifrost-managed provider-key pool.
+- `x-bf-vk`: the dedicated AshenAI Bifrost virtual key. This authenticates the bot application to Bifrost governance.
+- `Authorization: Bearer <provider-key>`: the selected user's own provider key, or the operator's optional global OpenRouter key for global free mode.
+- `x-bf-direct-key: true`: tells Bifrost to use the request's provider key instead of a Bifrost-managed provider-key pool.
 
-The Bifrost virtual key and provider API key are separate credentials. Never put a provider key in `BIFROST_VIRTUAL_KEY`. Because the provider key is user-specific, do not configure Bifrost-managed provider-key pools or cross-provider fallback rules for this AshenAI path.
+The virtual key and provider key are separate credentials. Never put a provider key in `BIFROST_VIRTUAL_KEY`. Do not configure Bifrost-managed provider key pools or cross-provider fallbacks for AshenAI's direct-key route. Bifrost must not substitute one Discord user's key for another user's request.
 
-## Public bot BYOK policy
+AshenAI's key selection is:
 
-AshenAI is the public-facing service; users do not need their own Bifrost instance or Bifrost virtual key.
+1. The user's OpenRouter OAuth credential, when connected and selected.
+2. The user's saved provider BYOK key.
+3. The operator's optional global OpenRouter key for users with no personal key, using `openrouter/free` and AshenAI's shared caps.
 
-1. A user's connected OpenRouter OAuth credential takes priority for their OpenRouter selection.
-2. Otherwise, AshenAI uses that Discord user's saved provider BYOK key, including a saved OpenRouter key in `openrouter/free` mode.
-3. Users without a personal provider/key can use the operator's optional `OPENROUTER_API_KEY` through OpenRouter's `openrouter/free` route, subject to AshenAI's existing global caps.
-4. If a personal provider is exhausted before a response starts, AshenAI may retry with that same user's own OpenRouter OAuth/key, then the operator's global OpenRouter free key if configured. The reply footer identifies the provider/model used.
-5. A user's invalid personal key must not silently fall back to another user's key or a shared paid provider pool. AshenAI remains responsible for free-only model selection and usage limits.
+A rejected or exhausted personal key does **not** silently switch to the operator's key or another user's key. The current retry logic only tries eligible fallback models for the same selected provider before returning a safe error. Bifrost is a gateway, not a source of free quotas. OpenRouter's free route is available only through an eligible OpenRouter key; other providers require their own keys and are subject to their own limits.
 
-Bifrost does not create free provider quotas or combine unrelated free-tier accounts. One OpenRouter key can access OpenRouter's eligible free route; other providers' free tiers require their own credentials and remain subject to their own limits.
+## Bifrost configuration
 
-## Environment
+This repository includes `bifrost/config.json` with the production security settings:
 
-Set these values on the AshenAI bot:
+- `allow_direct_keys: true` — permits per-request provider keys.
+- `enforce_auth_on_inference: true` — requires a valid Bifrost virtual key on every inference request.
+- `disable_content_logging: true` — stores operational metadata without prompt/response content.
+- Per-request content logging overrides and object-storage retention are disabled.
+- Dashboard authentication is enabled with credentials supplied through environment variables. The inference path uses the dedicated `x-bf-vk`; `disable_auth_on_inference` avoids treating the provider's `Authorization` header as dashboard login credentials on compatible releases. Keep virtual-key enforcement enabled.
+
+Use Bifrost v2.9.1 or a later tested release. Pin the image version; do not use a floating `latest` tag. Official image: `maximhq/bifrost`.
+
+### Required environment variables on the Bifrost host
+
+Set these as secrets in the hosting platform, not in Git:
+
+- `BIFROST_ENCRYPTION_KEY`: stable encryption key. Back it up securely; do not rotate it casually.
+- `BIFROST_SETUP_TOKEN`: random bootstrap token to protect initial management setup.
+- `BIFROST_ADMIN_USERNAME` and `BIFROST_ADMIN_PASSWORD`: strong dashboard credentials.
+
+Keep Bifrost's `/app/data` directory on persistent storage. The OSS SQLite config/log stores are intended for a single Bifrost process using that persistent volume. Do not put provider API keys in Bifrost's `providers` config; AshenAI supplies each caller's key directly.
+
+Example Docker deployment on a host that also runs AshenAI (bind to loopback; expose it only through a private network or authenticated TLS proxy when the bot is elsewhere):
+
+```bash
+mkdir -p bifrost-data
+docker run -d --name ashenai-bifrost --restart unless-stopped \
+  -p 127.0.0.1:8080:8080 \
+  -v "$PWD/bifrost-data:/app/data" \
+  -v "$PWD/bifrost/config.json:/app/data/config.json:ro" \
+  -e BIFROST_ENCRYPTION_KEY="$BIFROST_ENCRYPTION_KEY" \
+  -e BIFROST_SETUP_TOKEN="$BIFROST_SETUP_TOKEN" \
+  -e BIFROST_ADMIN_USERNAME="$BIFROST_ADMIN_USERNAME" \
+  -e BIFROST_ADMIN_PASSWORD="$BIFROST_ADMIN_PASSWORD" \
+  maximhq/bifrost:v2.9.1
+```
+
+The host must provide the four environment variables before running the command. If the bot runs on another host, do not expose raw port 8080 publicly; use HTTPS with network restrictions.
+
+### Create the AshenAI virtual key
+
+After Bifrost starts:
+
+1. Open the private Bifrost dashboard and complete the protected admin setup.
+2. Create a dedicated virtual key named `ashenai-runtime`.
+3. Restrict it to only the providers AshenAI supports and the models you intend to permit. Do not attach shared provider-key IDs; AshenAI sends the caller's key directly.
+4. Set the virtual key's content logging to disabled as well.
+5. Copy the generated virtual key into AshenAI's `BIFROST_VIRTUAL_KEY` secret.
+
+The virtual key is not generated by this repository and must never be committed.
+
+## Configure the AshenAI bot
+
+Set these in the bot's hosting environment:
 
 ```dotenv
 BIFROST_URL=https://your-private-bifrost-host
-BIFROST_VIRTUAL_KEY=sk-bf-your-runtime-virtual-key
-OPENROUTER_API_KEY=your-global-openrouter-key
+BIFROST_VIRTUAL_KEY=sk-bf-your-ashenai-runtime-key
+# Optional: operator's own OpenRouter key for the capped openrouter/free route
+OPENROUTER_API_KEY=
 ```
 
-If `BIFROST_URL` is set but `BIFROST_VIRTUAL_KEY` is missing, AshenAI fails closed with a safe configuration error. Leave `BIFROST_URL` empty to use direct-provider mode.
+If `BIFROST_URL` is set but `BIFROST_VIRTUAL_KEY` is missing, AshenAI fails closed. Leave `BIFROST_URL` empty to use direct-provider mode.
 
-## Deployment note
+## Verify before enabling for users
 
-Run Bifrost as a separate service from the Discord bot unless the combined memory and CPU usage has been measured on the target host. Keep Bifrost's persistent data directory and encryption key stable across restarts. Pin the Bifrost image to a tested release rather than using a floating `latest` tag.
+1. Check `GET /health` on the private Bifrost endpoint.
+2. Send a test inference with all three headers: `x-bf-vk`, `Authorization: Bearer <your-test-provider-key>`, and `x-bf-direct-key: true`.
+3. For OpenRouter free mode, use Bifrost model name `openrouter/openrouter/free` (Bifrost provider prefix + OpenRouter model ID).
+4. Verify a missing/invalid virtual key is rejected.
+5. Verify the Bifrost logs do not contain prompts or responses.
+6. Configure two separate Discord test users with different provider keys and confirm each request is billed to the matching provider account.
+7. Test streaming, 401/403, 402, 429 and 503 responses, daily caps, OAuth key priority, and the global free route.
+
+Do not consider the integration live until these checks pass against the actual hosted Bifrost instance.
