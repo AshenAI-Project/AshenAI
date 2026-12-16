@@ -16,7 +16,7 @@ from urllib.parse import urlencode
 import aiohttp
 from aiohttp import web
 
-from core import config, db
+from core import config, db, vault
 
 log = logging.getLogger("ashen.dashboard_auth")
 COOKIE_NAME = "__Host-ashen_session"
@@ -77,7 +77,7 @@ async def oauth_start(request: web.Request) -> web.Response:
         "client_id": config.DISCORD_CLIENT_ID,
         "redirect_uri": _redirect_uri(),
         "response_type": "code",
-        "scope": "identify",
+        "scope": "identify guilds",
         "state": state,
         "code_challenge": _b64url(hashlib.sha256(verifier.encode()).digest()),
         "code_challenge_method": "S256",
@@ -149,15 +149,18 @@ async def oauth_callback(request: web.Request) -> web.Response:
         (numeric_user_id, now),
     )
     raw_session = secrets.token_urlsafe(48)
+    oauth_ciphertext, oauth_nonce = vault.encrypt(access_token, numeric_user_id, "discord_oauth")
+    oauth_expires_at = now + max(60, int(token_data.get("expires_in", 3600)))
     await db.execute(
-        """INSERT INTO dashboard_sessions(token_hash, discord_user_id, csrf_token, username, global_name, avatar_hash, created_at, expires_at)
-           VALUES(?,?,?,?,?,?,?,?)""",
+        """INSERT INTO dashboard_sessions(token_hash, discord_user_id, csrf_token, username, global_name, avatar_hash,
+                  oauth_access_ciphertext, oauth_access_nonce, oauth_expires_at, created_at, expires_at)
+           VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
         (
             _digest(raw_session), user_id, secrets.token_urlsafe(32),
             str(profile.get("username", ""))[:80],
             str(profile.get("global_name") or "")[:80],
             str(profile.get("avatar") or "")[:128] or None,
-            now, now + SESSION_TTL,
+            oauth_ciphertext, oauth_nonce, oauth_expires_at, now, now + SESSION_TTL,
         ),
     )
     dashboard_origin = os.getenv("DASHBOARD_WEB_ORIGIN", "https://ashenai-website.pages.dev").strip().rstrip("/")
@@ -174,7 +177,7 @@ async def current_session(request: web.Request):
     if not raw:
         return None
     row = await db.fetchone(
-        """SELECT discord_user_id, csrf_token, username, global_name, avatar_hash, expires_at FROM dashboard_sessions
+        """SELECT discord_user_id, csrf_token, username, global_name, avatar_hash, oauth_access_ciphertext, oauth_access_nonce, oauth_expires_at, expires_at FROM dashboard_sessions
            WHERE token_hash=?""",
         (_digest(raw),),
     )
@@ -329,3 +332,66 @@ async def dashboard_settings(request: web.Request) -> web.Response:
             "monthlyTokenBudget": row["monthly_token_budget"] if row else None,
         }
     })
+
+
+def _can_manage_guild(permission_value: str | int) -> bool:
+    """Discord permission bitfield: MANAGE_GUILD or ADMINISTRATOR."""
+    try:
+        bits = int(permission_value)
+    except (TypeError, ValueError):
+        return False
+    return bool(bits & (1 << 5) or bits & (1 << 3))
+
+
+async def dashboard_guilds(request: web.Request) -> web.Response:
+    """Return only current OAuth-visible servers managed by the user and hosting AshenAI."""
+    session_row = await current_session(request)
+    if not session_row:
+        raise web.HTTPUnauthorized(text="Login required.")
+    encrypted = session_row["oauth_access_ciphertext"]
+    nonce = session_row["oauth_access_nonce"]
+    expires = int(session_row["oauth_expires_at"] or 0)
+    if not encrypted or not nonce or expires <= int(time.time()):
+        raise web.HTTPUnauthorized(text="Reconnect Discord to refresh your server permissions.")
+    try:
+        access_token = vault.decrypt(
+            encrypted, nonce, int(session_row["discord_user_id"]), "discord_oauth"
+        )
+    except Exception:
+        log.warning("dashboard guild token could not be decrypted")
+        raise web.HTTPServiceUnavailable(text="Discord session credentials need to be refreshed.")
+    timeout = aiohttp.ClientTimeout(total=12)
+    async with aiohttp.ClientSession(timeout=timeout) as client:
+        async with client.get(
+            "https://discord.com/api/users/@me/guilds",
+            headers={"Authorization": f"Bearer {access_token}"},
+        ) as response:
+            if response.status in (401, 403):
+                raise web.HTTPUnauthorized(text="Reconnect Discord to refresh your server permissions.")
+            if response.status != 200:
+                raise web.HTTPBadGateway(text="Discord server permissions could not be checked.")
+            payload = await response.json()
+    bot = request.app["bot"]
+    servers = []
+    for item in payload if isinstance(payload, list) else []:
+        if not isinstance(item, dict) or not _can_manage_guild(item.get("permissions", "0")):
+            continue
+        guild_id = str(item.get("id", ""))
+        if not guild_id.isdigit():
+            continue
+        guild = bot.get_guild(int(guild_id)) if hasattr(bot, "get_guild") else None
+        if guild is None:
+            continue
+        icon_hash = item.get("icon")
+        servers.append({
+            "id": guild_id,
+            "name": str(item.get("name", ""))[:100],
+            "iconUrl": (
+                f"https://cdn.discordapp.com/icons/{guild_id}/{icon_hash}.png?size=128"
+                if icon_hash else None
+            ),
+            "memberCount": getattr(guild, "member_count", None),
+            "permissions": {"manageGuild": True, "administrator": bool(int(item.get("permissions", 0)) & (1 << 3))},
+            "botInstalled": True,
+        })
+    return web.json_response({"servers": servers})
