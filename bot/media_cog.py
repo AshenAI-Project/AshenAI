@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 import discord
 from discord import app_commands
 from discord.ext import commands
-from core import config, db, media, vault
+from core import config, db, media, vault, providers
 
 log = logging.getLogger("ashen.media")
 
@@ -45,6 +45,14 @@ class MediaCog(commands.Cog):
         row = await db.fetchone("SELECT value FROM meta WHERE key=?", (f"media_provider:{service}:{user_id}",))
         return str(row["value"]) if row and row["value"] else "cloudflare"
 
+    async def _selected_model(self, user_id: int, service: str, provider: str) -> str:
+        row = await db.fetchone("SELECT value FROM meta WHERE key=?", (f"media_model:{service}:{user_id}",))
+        if row and row["value"]:
+            return str(row["value"])
+        catalog = providers.catalog.IMAGE_PROVIDERS if service == "image" else providers.catalog.VOICE_PROVIDERS
+        spec = catalog.get(provider)
+        return spec.models[0][0] if spec and spec.models else ""
+
     @app_commands.command(name="mediareset", description="Remove a personal free image or voice API key")
     @app_commands.choices(service=[
         app_commands.Choice(name="Image · Cloudflare Workers AI", value="media_image_cloudflare"),
@@ -67,36 +75,33 @@ class MediaCog(commands.Cog):
         provider = await self._selected_provider(uid, "image")
         personal = await self._personal_secret(uid, f"media_image_{provider}")
         reserved = False
-        if provider == "aihorde":
-            if not personal:
-                reserved = await self._reserve_global_use(uid, "image")
-                if not reserved:
-                    await interaction.followup.send(self._limit_message("image"), ephemeral=True)
-                    return
-            horde_key = personal or "0000000000"
-            generate = lambda: media.generate_ai_horde_image(self.bot.http_session, prompt.strip(), horde_key)
-            extension = None
-        elif provider == "zhipu":
-            if not personal:
-                await interaction.followup.send("Connect a free Zhipu BigModel API key in /setup → Image Generation.", ephemeral=True)
-                return
-            generate = lambda: media.generate_zhipu_image(self.bot.http_session, prompt.strip(), personal)
-            extension = "png"
-        elif provider == "cloudflare":
-            account_id, token = personal.split("|", 1) if personal else (config.CLOUDFLARE_ACCOUNT_ID, config.CLOUDFLARE_API_TOKEN)
-            if not account_id or not token:
-                await interaction.followup.send("Connect Cloudflare Workers AI in /setup → Image Generation, or ask the operator to configure global free-tier credentials.", ephemeral=True)
-                return
-            if not personal:
-                reserved = await self._reserve_global_use(uid, "image")
-                if not reserved:
-                    await interaction.followup.send(self._limit_message("image"), ephemeral=True)
-                    return
-            generate = lambda: media.generate_image(self.bot.http_session, prompt.strip(), account_id, token)
-            extension = None
-        else:
+        model = await self._selected_model(uid, "image", provider)
+        if provider not in providers.catalog.IMAGE_PROVIDERS:
             await interaction.followup.send("That image provider is not enabled. Run /setup again.", ephemeral=True)
             return
+        if provider == "aihorde" and not personal:
+            reserved = await self._reserve_global_use(uid, "image")
+            if not reserved:
+                await interaction.followup.send(self._limit_message("image"), ephemeral=True)
+                return
+        elif provider == "cloudflare" and not personal:
+            if not config.CLOUDFLARE_ACCOUNT_ID or not config.CLOUDFLARE_API_TOKEN:
+                await interaction.followup.send("Connect Cloudflare Workers AI in /setup → Image Generation, or ask the operator to configure global free-tier credentials.", ephemeral=True)
+                return
+            reserved = await self._reserve_global_use(uid, "image")
+            if not reserved:
+                await interaction.followup.send(self._limit_message("image"), ephemeral=True)
+                return
+        elif provider == "zhipu" and not personal:
+            await interaction.followup.send("Connect a free Zhipu BigModel API key in /setup → Image Generation.", ephemeral=True)
+            return
+        credential = personal or (
+            f"{config.CLOUDFLARE_ACCOUNT_ID}|{config.CLOUDFLARE_API_TOKEN}"
+            if provider == "cloudflare" else "0000000000"
+        )
+        generate = lambda: providers.image.generate(
+            self.bot.http_session, provider, model, prompt.strip(), credential
+        )
         try:
             try:
                 async with self.bot.sem:
@@ -122,27 +127,32 @@ class MediaCog(commands.Cog):
         provider = await self._selected_provider(uid, "voice")
         personal = await self._personal_secret(uid, f"media_voice_{provider}")
         reserved = False
-        if provider == "google":
-            if not personal:
-                await interaction.followup.send("Connect a free Google AI Studio API key in /setup → Great Sage Voice.", ephemeral=True)
-                return
-            generate = lambda: media.synthesize_gemini_tts(self.bot.http_session, text.strip(), personal)
-            filename = "ashenai-speech.wav"
-        elif provider == "cloudflare":
-            account_id, token = personal.split("|", 1) if personal else (config.CLOUDFLARE_ACCOUNT_ID, config.CLOUDFLARE_API_TOKEN)
-            if not account_id or not token:
-                await interaction.followup.send("Connect Cloudflare Workers AI in /setup → Great Sage Voice, or ask the operator to configure global free-tier credentials.", ephemeral=True)
-                return
-            if not personal:
-                reserved = await self._reserve_global_use(uid, "voice")
-                if not reserved:
-                    await interaction.followup.send(self._limit_message("voice"), ephemeral=True)
-                    return
-            generate = lambda: media.synthesize_cloudflare_aura(self.bot.http_session, text.strip(), account_id, token)
-            filename = "ashenai-speech.mp3"
-        else:
+        model = await self._selected_model(uid, "voice", provider)
+        if provider not in providers.catalog.VOICE_PROVIDERS:
             await interaction.followup.send("That voice provider is not enabled. Run /setup again.", ephemeral=True)
             return
+        if provider == "deepgram" and not personal and not config.DEEPGRAM_API_KEY:
+            await interaction.followup.send("Connect a Deepgram API key in /setup → Great Sage Voice, or ask the operator to configure DEEPGRAM_API_KEY.", ephemeral=True)
+            return
+        if provider == "google" and not personal:
+            await interaction.followup.send("Connect a Google AI Studio API key in /setup → Great Sage Voice.", ephemeral=True)
+            return
+        if provider == "cloudflare" and not personal:
+            if not config.CLOUDFLARE_ACCOUNT_ID or not config.CLOUDFLARE_API_TOKEN:
+                await interaction.followup.send("Connect Cloudflare Workers AI in /setup → Great Sage Voice, or ask the operator to configure global free-tier credentials.", ephemeral=True)
+                return
+            reserved = await self._reserve_global_use(uid, "voice")
+            if not reserved:
+                await interaction.followup.send(self._limit_message("voice"), ephemeral=True)
+                return
+        credential = personal or (
+            f"{config.CLOUDFLARE_ACCOUNT_ID}|{config.CLOUDFLARE_API_TOKEN}"
+            if provider == "cloudflare" else config.DEEPGRAM_API_KEY
+        )
+        generate = lambda: providers.voice.synthesize(
+            self.bot.http_session, provider, model, text.strip(), credential
+        )
+        filename = "ashenai-speech.wav" if provider == "google" else "ashenai-speech.mp3"
         try:
             try:
                 async with self.bot.sem:
