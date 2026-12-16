@@ -234,6 +234,16 @@ CREATE TABLE IF NOT EXISTS templates(
 );
 CREATE INDEX IF NOT EXISTS idx_templates_owner_updated ON templates(owner_id, updated_at);
 CREATE INDEX IF NOT EXISTS idx_templates_public_category ON templates(visibility, category, updated_at);
+CREATE TABLE IF NOT EXISTS template_installations(
+  installation_id TEXT PRIMARY KEY,
+  guild_id INTEGER NOT NULL,
+  installed_by INTEGER NOT NULL,
+  template_id TEXT NOT NULL,
+  snapshot_json TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  rolled_back_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_template_installations_guild ON template_installations(guild_id, created_at);
 """
 
 _conn: sqlite3.Connection | None = None
