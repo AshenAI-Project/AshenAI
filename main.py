@@ -184,7 +184,7 @@ for _handler in _logging.getLogger().handlers:
     _handler.addFilter(RedactFilter())
 
 
-from bot import chat, games, reminders, webhooks
+from bot import api as backend_api, chat, games, reminders, webhooks
 from core import config, db, emoji_upload, history, icons, qotd, status_extras
 
 
@@ -240,6 +240,7 @@ class AshenBot(commands.Bot):
         self.stops: dict[int, asyncio.Event] = {}
         self.started_at = time.time()
         self.sem = asyncio.Semaphore(3)
+        self.api_runner = None
         self.maint_task = None
         self.qotd_task = None
         self.reminder_task = None
@@ -256,6 +257,7 @@ class AshenBot(commands.Bot):
         )
         config.master_key()  # fail fast with a clear message if MASTER_KEY is wrong
         await db.init()
+        self.api_runner = await backend_api.start_api(self)
         self.http_session = aiohttp.ClientSession()
         # Prepare and upload the complete bundled emoji pack in the background.
         # Startup and command registration must not wait on Discord's upload rate limits.
@@ -332,6 +334,9 @@ class AshenBot(commands.Bot):
             task.cancel()
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
+        if self.api_runner:
+            await self.api_runner.cleanup()
+            self.api_runner = None
         if self.http_session:
             await self.http_session.close()
         await self.nekos_client.close()
