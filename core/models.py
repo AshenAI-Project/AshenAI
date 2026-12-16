@@ -112,6 +112,39 @@ FREE_MODELS: dict[str, list[str]] = {
 }
 
 
+
+MODEL_DESCRIPTIONS = {
+    "openai": {
+        "gpt-4o": "Multimodal general-purpose model",
+        "gpt-4o-mini": "Lightweight general-purpose model",
+        "gpt-4.1": "Advanced general-purpose model",
+        "gpt-4.1-mini": "Balanced speed and capability",
+        "gpt-4.1-nano": "Small, fast model",
+        "o4-mini": "Reasoning-focused model",
+    },
+    "anthropic": {
+        "claude-sonnet-4-5": "Advanced balanced Claude model",
+        "claude-opus-4-1": "High-capability Claude model",
+        "claude-3-7-sonnet-latest": "Reasoning-capable Claude model",
+        "claude-3-5-haiku-latest": "Fast, lightweight Claude model",
+    },
+    "gemini": {
+        "gemini-2.0-flash": "Fast general-purpose Gemini model",
+        "gemini-2.0-flash-lite": "Lightweight Gemini model",
+        "gemini-1.5-pro": "Higher-capability Gemini model",
+        "gemini-1.5-flash": "Fast Gemini model",
+    },
+    "openrouter": {
+        "openrouter/free": "Automatically routes to available free models",
+    },
+}
+
+def model_description(provider: str, model: str) -> str:
+    """Short catalogue hint, without claiming live availability or pricing."""
+    description = MODEL_DESCRIPTIONS.get(provider, {}).get(model, "Provider-listed model")
+    return f"{description} · Free route" if is_free_model(provider, model) else description
+
+
 def free_models(provider: str) -> list[str]:
     return list(FREE_MODELS.get(provider or "", []))
 
