@@ -60,7 +60,7 @@ class FakeSession:
 
 def fake_mp3():
     # ID3v2 header followed by a syntactically valid MPEG-1 Layer III frame header.
-    return b"ID3\\x04\\x00\\x00\\x00\\x00\\x00\\x00" + b"\\xff\\xfb\\x90\\x64" + b"\\x00" * 600
+    return bytes([73,68,51,4,0,0,0,0,0,0,255,251,144,100]) + bytes(600)
 
 
 class MediaPayloadTests(unittest.TestCase):
