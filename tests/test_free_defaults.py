@@ -353,10 +353,8 @@ class SetupModelListTests(unittest.TestCase):
 
         picker = ProviderPicker(None)
         by_value = {option.value: option for option in picker.select.options}
-        # Visible fallback icons for every provider (custom IDs override these).
-        self.assertTrue(all(option.emoji for option in picker.select.options))
-        self.assertEqual(by_value["gemini"].emoji.name, "✨")
-        self.assertEqual(by_value["deepseek"].emoji.name, "🐋")
+        # Only uploaded custom emoji are shown; missing assets have no emoji.
+        self.assertTrue(all(option.emoji is None for option in picker.select.options))
 
         original = provider_branding.PROVIDER_BRANDING["openai"]["emoji_id"]
         provider_branding.PROVIDER_BRANDING["openai"]["emoji_id"] = 123456789
@@ -398,20 +396,20 @@ class SetupModelListTests(unittest.TestCase):
         self.assertEqual(emoji.id, 987654321)
         self.assertEqual(emoji.name, "openai")
 
-    def test_invalid_cached_provider_emoji_id_uses_fallback(self):
-        from bot.commands import _PROVIDER_FALLBACK_EMOJI, _provider_emoji
+    def test_invalid_cached_provider_emoji_id_omits_emoji(self):
+        from bot.commands import _provider_emoji
 
         with patch(
             "bot.commands._load_runtime_provider_emojis",
             return_value={"openai": "not-a-discord-id"},
         ):
             emoji = _provider_emoji("openai")
-        self.assertEqual(emoji, _PROVIDER_FALLBACK_EMOJI["openai"])
+        self.assertIsNone(emoji)
 
-    def test_provider_label_uses_custom_id_then_fallback_icon(self):
+    def test_provider_label_uses_custom_id_then_plain_text(self):
         from core import provider_branding
 
-        self.assertTrue(provider_branding.provider_label("gemini").startswith("✨ "))
+        self.assertEqual(provider_branding.provider_label("gemini"), "gemini")
         original = provider_branding.PROVIDER_BRANDING["openai"]["emoji_id"]
         provider_branding.PROVIDER_BRANDING["openai"]["emoji_id"] = 123456789
         try:
