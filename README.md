@@ -74,7 +74,6 @@ ashenai/
 ├── .env.example            copy to .env and fill in
 ├── .dockerignore           keeps .env and data/ out of built images
 ├── run.sh                  auto-restart loop for Termux
-├── startup-update.sh       optional manual source-update helper (not used by Docker)
 ├── Dockerfile
 ├── bifrost/config.json     hardened Bifrost configuration
 ├── bot/
