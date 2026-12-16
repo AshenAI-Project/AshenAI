@@ -63,3 +63,15 @@ The owner asked to follow the downloaded v2 documents sequentially and continuou
 - Whether to replace the repo `website/` with the 45.8 KB landing page verbatim.
 
 _Tasks tracked in `tasks/todo.md` (default checklist target)._
+
+
+## Phase 5: Media capabilities — pending
+
+The current repository inventory does not show an image-generation or text-to-speech implementation. Treat these as missing product features, not completed capabilities.
+
+- Image generation only; do not add video generation.
+- Add TTS with one consistent male Great Sage-inspired voice rather than a rotating voice catalog.
+- Research current free/low-cost providers and their licensing, rate limits, data handling, and uptime before selecting an API.
+- Implement provider adapters behind explicit configuration and usage limits; preserve BYOK and avoid making a paid provider mandatory.
+- Add tests for provider errors, timeouts, content validation, and Discord attachment limits.
+- Keep generated media optional and ensure the core text-chat bot still works if media providers are unavailable.
