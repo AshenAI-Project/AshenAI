@@ -386,10 +386,16 @@ class ProviderPicker(discord.ui.View):
         self.add_item(voice_button)
 
     async def on_image_setup(self, interaction: discord.Interaction):
-        await interaction.response.send_message(\n            "Choose a **free-only image provider**. Paid models and paid fallbacks are disabled.",\n            view=MediaProviderPicker("image"), ephemeral=True,\n        )
+        await interaction.response.send_message(
+            "Choose a **free-only image provider**. Paid models and paid fallbacks are disabled.",
+            view=MediaProviderPicker("image"), ephemeral=True,
+        )
 
     async def on_voice_setup(self, interaction: discord.Interaction):
-        await interaction.response.send_message(\n            "Choose a **free-only Great Sage voice provider**. Paid models and paid fallbacks are disabled.",\n            view=MediaProviderPicker("voice"), ephemeral=True,\n        )
+        await interaction.response.send_message(
+            "Choose a **free-only Great Sage voice provider**. Paid models and paid fallbacks are disabled.",
+            view=MediaProviderPicker("voice"), ephemeral=True,
+        )
 
     async def on_error(
         self, interaction: discord.Interaction, error: Exception, item
