@@ -140,6 +140,18 @@ Offline Python regression suite; no Discord connection or external API keys requ
 - Daily caps (50 requests / 100,000 tokens per user per day, configurable) protect users from surprise provider bills.
 - Personal BYOK requests use only the requesting user's credential. The optional global OpenRouter route uses the operator's key and shared caps; it is not silently substituted after a personal key fails.
 
+## Backend API (Wispbyte / VPS)
+
+The lightweight aiohttp API starts inside the same Python process as the Discord bot. It shares the bot lifecycle and adds no extra service process or framework. It listens on `0.0.0.0:9002` by default (or the host-provided `PORT`, then `API_PORT`).
+
+- `GET /healthz` — public process health.
+- `GET /readyz` — readiness; returns HTTP 503 until the Discord bot is connected.
+- `GET /api/v1` — API version and currently enabled capability boundary.
+- Dashboard account endpoints intentionally return HTTP 503 until Discord OAuth sessions and per-user authorization are implemented. No user keys, guild data, or database records are exposed by the public API.
+- `DASHBOARD_ORIGINS` allows additional exact browser origins; the GitHub Pages origin is allowed by default. Never use `*` for credentialed dashboard access.
+
+The current API is a health/readiness foundation, not a completed dashboard API. The next phase requires Discord OAuth client credentials, secure browser sessions, CSRF protection, per-user authorization and integration tests before exposing account settings or stored credentials.
+
 ## Continuous integration
 
 - **`tests.yml`** runs the unit suite on every push and pull request.
