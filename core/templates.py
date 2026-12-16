@@ -9,6 +9,8 @@ import json
 import re
 from typing import Any
 
+import discord
+
 SCHEMA_VERSION = 1
 MAX_TEMPLATE_BYTES = 96 * 1024
 MAX_CHANNELS = 100
@@ -151,3 +153,117 @@ def validate_template(value: Any) -> dict:
 
 def encode_template(value: Any) -> str:
     return json.dumps(validate_template(value), ensure_ascii=False, separators=(",", ":"))
+
+
+def discord_template_to_native(remote: Any) -> tuple[dict, list[str]]:
+    """Convert Discord's public serialized guild-template snapshot to AshenAI schema v1."""
+    remote = _object(remote, "Discord template")
+    source = _object(remote.get("serialized_source_guild"), "serialized_source_guild")
+    source_name = _text(source.get("name") or remote.get("name") or "Imported Discord Server", "source guild name", 100)
+    warnings: list[str] = []
+    roles = source.get("roles", [])
+    channels = source.get("channels", [])
+    if not isinstance(roles, list) or len(roles) > MAX_ROLES + 1:
+        raise TemplateValidationError("Discord template has too many roles to import safely.")
+    if not isinstance(channels, list) or len(channels) > MAX_CHANNELS:
+        raise TemplateValidationError("Discord template has too many channels to import safely.")
+
+    safe_permissions = (
+        "view_channel", "send_messages", "read_message_history", "connect",
+        "speak", "add_reactions", "embed_links", "attach_files",
+        "use_application_commands", "send_messages_in_threads",
+    )
+    clean_roles = []
+    source_guild_id = str(remote.get("source_guild_id") or "")
+    for role in roles:
+        role = _object(role, "Discord role")
+        if source_guild_id and str(role.get("id", "")) == source_guild_id:
+            continue  # @everyone is implicit and must never be recreated as a role.
+        name = role.get("name")
+        if not isinstance(name, str) or not name.strip():
+            continue
+        try:
+            permissions = discord.Permissions(int(str(role.get("permissions", "0"))))
+        except (TypeError, ValueError):
+            warnings.append(f"Skipped role {name}: its permission bitfield was invalid.")
+            continue
+        allowed = [permission for permission in safe_permissions if getattr(permissions, permission, False)]
+        if any(
+            getattr(permissions, permission, False)
+            for permission in ("administrator", "manage_guild", "manage_roles", "manage_channels", "ban_members", "kick_members", "manage_webhooks", "mention_everyone")
+        ):
+            warnings.append(f"Restricted elevated permissions on imported role {name}.")
+        raw_color = role.get("color", 0)
+        try:
+            color_number = int(raw_color or 0)
+        except (TypeError, ValueError):
+            color_number = 0
+        color = f"#{color_number:06x}" if 0 < color_number <= 0xFFFFFF else None
+        clean_roles.append({"name": name.strip(), "color": color, "permissions": allowed})
+
+    raw_channels = []
+    for channel in channels:
+        channel = _object(channel, "Discord channel")
+        raw_type = channel.get("type")
+        if isinstance(raw_type, dict):
+            raw_type = raw_type.get("value", raw_type.get("type", raw_type.get("id")))
+        try:
+            kind = int(raw_type)
+        except (TypeError, ValueError):
+            warnings.append("Skipped a Discord channel with an unknown channel type.")
+            continue
+        raw_channels.append((channel, kind))
+
+    category_names = {}
+    clean_channels = []
+    for channel, kind in raw_channels:
+        if kind != 4:
+            continue
+        name = channel.get("name")
+        if isinstance(name, str) and name.strip():
+            category_names[str(channel.get("id", ""))] = name.strip()
+            clean_channels.append({"name": name.strip(), "type": "category", "category": "", "topic": ""})
+
+    for channel, kind in raw_channels:
+        if kind == 4:
+            continue
+        if kind in (0, 5):
+            channel_type = "text"
+        elif kind == 2:
+            channel_type = "voice"
+        else:
+            warnings.append(f"Skipped unsupported Discord channel type {kind}.")
+            continue
+        name = channel.get("name")
+        if not isinstance(name, str) or not name.strip():
+            continue
+        parent_id = channel.get("parent_id")
+        category = category_names.get(str(parent_id), "") if parent_id is not None else ""
+        topic = channel.get("topic") if channel_type == "text" else ""
+        clean_channels.append({
+            "name": name.strip(),
+            "type": channel_type,
+            "category": category,
+            "topic": topic if isinstance(topic, str) else "",
+        })
+
+    native = {
+        "schemaVersion": SCHEMA_VERSION,
+        "metadata": {
+            "name": _text(remote.get("name") or source_name, "template name", 80, required=True),
+            "description": _text(remote.get("description") or source.get("description") or "", "description", 500),
+            "category": "community",
+            "tags": ["discord-import"],
+        },
+        "server": {"roles": clean_roles, "channels": clean_channels},
+        "ai": {
+            "personality": "friendly",
+            "systemPrompt": "",
+            "lore": "",
+            "channelPersonas": {},
+            "features": {},
+            "provider": "",
+            "model": "",
+        },
+    }
+    return validate_template(native), warnings
