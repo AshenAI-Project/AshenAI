@@ -1494,8 +1494,11 @@ class AshenCog(commands.Cog):
                 set(gateway.PROVIDERS)
                 | set(providers.catalog.IMAGE_PROVIDERS)
                 | set(providers.catalog.VOICE_PROVIDERS)
-                | {"gemini"}  # Google AI Studio uses the bundled Gemini brand asset.
             )
+            # Google AI Studio uses the bundled Gemini logo under its canonical
+            # asset name, but do not upload it when Google/Gemini is not enabled.
+            if supported_provider_logos.intersection({"google", "gemini"}):
+                supported_provider_logos.add("gemini")
             local_logo_keys = {
                 path.stem for path in assets.glob("*.png")
                 if path.is_file() and path.stem in supported_provider_logos
@@ -1510,8 +1513,12 @@ class AshenCog(commands.Cog):
                         logo_sources[key] = spec.logo_url
             # PNG favicon endpoints for providers whose catalogue logo is SVG/ICO.
             logo_sources.update({
-                "aihorde": "https://www.google.com/s2/favicons?domain=aihorde.net&sz=128",
-                "deepgram": "https://www.google.com/s2/favicons?domain=deepgram.com&sz=128",
+                key: url
+                for key, url in {
+                    "aihorde": "https://www.google.com/s2/favicons?domain=aihorde.net&sz=128",
+                    "deepgram": "https://www.google.com/s2/favicons?domain=deepgram.com&sz=128",
+                }.items()
+                if key in supported_provider_logos
             })
             provider_logo_keys = sorted(local_logo_keys | set(logo_sources))
             if ids.get("_version") == _EMOJI_ASSET_VERSION and all(
