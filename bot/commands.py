@@ -1541,9 +1541,7 @@ class AshenCog(commands.Cog):
         ):
             try:
                 thinking = await interaction.followup.send(
-                    icons.custom("dots", "💭")
-                    + " Thinking"
-                    + icons.custom("dots", "…"),
+                    icons.custom("ai_dots", "<:ai_dots:1580214565113692170>") + " Thinking",
                     wait=True,
                 )
                 thread = await thinking.create_thread(
