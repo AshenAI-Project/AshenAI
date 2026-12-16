@@ -320,7 +320,12 @@ class AshenBot(commands.Bot):
     async def close(self):
         tasks = [
             task
-            for task in (self.maint_task, self.qotd_task, self.reminder_task, self.emoji_task)
+            for task in (
+                getattr(self, "maint_task", None),
+                getattr(self, "qotd_task", None),
+                getattr(self, "reminder_task", None),
+                getattr(self, "emoji_task", None),
+            )
             if task
         ]
         for task in tasks:
