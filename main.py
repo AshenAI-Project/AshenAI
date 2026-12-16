@@ -302,7 +302,11 @@ class AshenBot(commands.Bot):
         )
 
     async def close(self):
-        tasks = [\n            task\n            for task in (self.maint_task, self.qotd_task, self.reminder_task)\n            if task\n        ]
+        tasks = [
+            task
+            for task in (self.maint_task, self.qotd_task, self.reminder_task)
+            if task
+        ]
         for task in tasks:
             task.cancel()
         if tasks:
