@@ -77,7 +77,7 @@ ashenai/
 ├── .dockerignore           keeps .env and data/ out of built images
 ├── run.sh                  auto-restart loop for Termux
 ├── Dockerfile
-├── bifrost/config.json     hardened Bifrost configuration
+├── bifrost/               pinned Bifrost Compose deployment + config + setup guide
 ├── bot/
 │   ├── chat.py             answer flow, streaming, buttons
 │   ├── commands.py         core slash commands, menus, @mention, context menus
