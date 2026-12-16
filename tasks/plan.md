@@ -49,7 +49,7 @@ These are operational checks, not claims that the integrations have already been
 - `tasks/todo.md` — detailed historical implementation checklist and remaining owner approvals.
 
 
-## Community Builder implementation — active (2026-12-16)
+## Community Builder implementation — source implementation complete (2026-12-16)
 
 ### Completed source slices
 - [x] Strict version-1 declarative template schema and validator; no executable fields or embedded provider credentials.
@@ -72,9 +72,9 @@ These are operational checks, not claims that the integrations have already been
 - [x] Owner review page and Studio submission controls mirrored into the Pages repository.
 - [x] Provider isolation, template validation, read-only preview, import conversion, publishing and API authorization tests.
 
-### Not yet complete
+### Intentional boundaries and remaining release gates
 - [x] Xenon and DiscordTemplates.me detail-page import adapters. Xenon detail URLs resolve their public Discord template code; DiscordTemplates.me detail pages are fetched only from the fixed allowlisted host and parsed for their official `discord.new` link. No arbitrary URL fetching or undocumented APIs are used.
-- [ ] Native gallery-index search remains intentionally external: the marketplace links to Xenon and DiscordTemplates.me, while safe allowlisted detail-page adapters import a chosen public Discord template. No undocumented APIs or broad third-party scraping.
+- [x] External gallery discovery is an intentional product boundary: the marketplace links to Xenon and DiscordTemplates.me, while safe allowlisted detail-page adapters import a chosen public Discord template. Native gallery-index scraping/search is not part of the supported implementation; no undocumented APIs or broad third-party scraping are used.
 - [x] Remix/duplicate attribution and creator-facing update notifications; source attribution is preserved and the original creator receives an in-dashboard notification.
 - [x] Marketplace favorites, 1–5 star ratings, editable written reviews, and report submission with owner-only dismiss/hide moderation.
 - [x] AI template suggestions now expose changed top-level sections and let users select exactly which sections to apply; unselected sections and concurrent editor changes are preserved.
@@ -87,7 +87,8 @@ These are operational checks, not claims that the integrations have already been
 - [x] GitHub Actions Tests workflow passed on commit `b0cac15d60a59b25c1907119927d0b48ba8cbc4c`.
 - [x] Docker image build passed on the same commit.
 - [x] Earlier test checkpoints passed after adding read-only preview, Discord import conversion, publishing routes and moderation tests.
-- [x] Confirm latest backend test and Docker workflows after marketplace engagement, remix and relay security changes (latest verified commit: df2820f54d1ebbba1456b4c4bf071915f17fb678).
-- [x] Website checks and Pages deployment succeeded for the latest website commit 679240948523ba3ab120ad106b39453cffe9d255.
+- [x] Backend test workflow passed after the complete Community Builder, remix, relay and documentation work (latest checked run: `49849348262`, commit `f075e39409c46fccd3617928a753169def9200f7`).
+- [x] Docker image build/push passed on the immediately preceding backend `main` checkpoint `e76426a5e0feb5ec799626a1f9321ff15831a7fc`; the build for documentation-only commit `f075e39409c46fccd3617928a753169def9200f7` was still running at the last check.
+- [x] Website checks and Pages deployment succeeded for the feature implementation checkpoint `6f208aa177b43ea5c01c6e1b982a8f9182356794`; a subsequent no-op review-page allowlist experiment was reverted and its Pages deployment was queued for verification.
 - [ ] Complete live Discord OAuth, guild permission, provider and Playground browser verification using an owner-controlled test account.
 - [ ] Production rollout after explicit owner approval; the Wispbyte runtime has not been restarted by this work.
