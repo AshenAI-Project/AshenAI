@@ -6,7 +6,7 @@ import unittest
 from types import SimpleNamespace
 
 from core import db
-from bot.reminders import add_reminder, get_due_reminders, list_reminders
+from bot.reminders import add_reminder, get_due_reminders, list_reminders, reminder_loop
 from bot.profiles_cog import ProfilesCog
 from bot.privacy_cog import (
     DeleteConfirmView,
@@ -44,6 +44,35 @@ class DataFeatureTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(listed[0]["back"], "Check registrar")
         self.assertEqual(due[0]["back"], "Check registrar")
         self.assertEqual(due[0]["front"], "Renew domain")
+
+    async def test_reminder_scheduler_delivers_and_reschedules(self):
+        import asyncio
+        from unittest.mock import AsyncMock, patch
+
+        user = SimpleNamespace(send=AsyncMock())
+        bot = SimpleNamespace(
+            wait_until_ready=AsyncMock(),
+            is_closed=lambda: False,
+            get_user=lambda user_id: user,
+        )
+        due = [{
+            "user_id": 505,
+            "front": "Renew domain",
+            "back": "Check registrar",
+            "interval_days": 7,
+        }]
+        with (
+            patch("bot.reminders.get_due_reminders", AsyncMock(return_value=due)),
+            patch("bot.reminders.reset_reminder", AsyncMock()) as reset,
+            patch("bot.reminders.asyncio.sleep", AsyncMock(side_effect=asyncio.CancelledError)),
+        ):
+            with self.assertRaises(asyncio.CancelledError):
+                await reminder_loop(bot)
+
+        user.send.assert_awaited_once_with(
+            "⏰ **Reminder:** Renew domain\nCheck registrar"
+        )
+        reset.assert_awaited_once_with(505, "Renew domain", 7)
 
     async def test_profile_use_applies_provider_and_model(self):
         await db.execute(
