@@ -1238,7 +1238,7 @@ class AshenCog(commands.Cog):
                 "**Image generation (/imagine)**\n"
                 "Set up Cloudflare Workers AI, Zhipu BigModel, or the AI Horde community queue.\n\n"
                 "**Great Sage voice (/speak)**\n"
-                "Set up Cloudflare Aura or Google AI Studio TTS. The Great Sage identity stays consistent; "
+                "Set up Cloudflare Aura, Google AI Studio, or Deepgram Aura-2 TTS. The Great Sage identity stays consistent; "
                 "the selected provider supplies the speech engine.\n\n"
                 "**Security**\n"
                 "API keys are entered in private (ephemeral) Discord forms and encrypted at rest. Other users cannot see your form or key. "
