@@ -334,6 +334,7 @@ async def apply_template_ai(request: web.Request) -> web.Response:
         "personas": old_personas,
         "personaChannelIds": [str(value) for value in applicable_personas],
         "createdRoleIds": [],
+        "createdCategoryIds": [],
         "createdChannelIds": [],
         "status": "applying",
     }
@@ -400,7 +401,7 @@ async def apply_template_ai(request: web.Request) -> web.Response:
                 category_name,
                 reason=f"AshenAI template {template_id} installed by {user_id}",
             )
-            await persist_created("createdChannelIds", created_category)
+            await persist_created("createdCategoryIds", created_category)
             category_map[category_name.casefold()] = created_category
 
         for channel_spec in plan["channelsToCreate"]:
@@ -441,19 +442,18 @@ async def apply_template_ai(request: web.Request) -> web.Response:
             "error": "partial_installation",
             "message": "Discord installation stopped after a partial failure. Use the installation history to roll back created resources.",
             "installationId": installation_id,
-            "created": {"roleIds": snapshot["createdRoleIds"], "channelIds": snapshot["createdChannelIds"]},
+            "created": {"roleIds": snapshot["createdRoleIds"], "categoryIds": snapshot["createdCategoryIds"], "channelIds": snapshot["createdChannelIds"]},
             "rollbackAvailable": True,
         }, status=502)
 
-        warnings.append(f"{skipped_personas} channel persona(s) were skipped because their source channel IDs do not exist in this server.")
     if ai.get("features"):
         warnings.append("Feature toggles were not changed; each feature must be configured through its supported AshenAI settings.")
     if ai.get("provider") or ai.get("model"):
         warnings.append("Provider/model preferences are template hints only; your personal provider credentials were not changed.")
     return web.json_response({
         "ok": True, "installationId": installation_id,
-        "applied": ["defaultPersonality", "systemPrompt", "lore"] + (["channelPersonas"] if applicable_personas else []) + (["roles"] if snapshot["createdRoleIds"] else []) + (["categories"] if snapshot["createdChannelIds"] else []) + (["channels"] if snapshot["createdChannelIds"] else []),
-        "created": {"roleIds": snapshot["createdRoleIds"], "channelIds": snapshot["createdChannelIds"]},
+        "applied": ["defaultPersonality", "systemPrompt", "lore"] + (["channelPersonas"] if applicable_personas else []) + (["roles"] if snapshot["createdRoleIds"] else []) + (["categories"] if snapshot["createdCategoryIds"] else []) + (["channels"] if snapshot["createdChannelIds"] else []),
+        "created": {"roleIds": snapshot["createdRoleIds"], "categoryIds": snapshot["createdCategoryIds"], "channelIds": snapshot["createdChannelIds"]},
         "warnings": warnings,
         "rollbackAvailable": True,
     })
@@ -476,6 +476,10 @@ async def rollback_template_ai(request: web.Request) -> web.Response:
         channel = guild.get_channel(int(channel_id))
         if channel is not None:
             await channel.delete(reason=f"AshenAI template rollback {installation_id}")
+    for category_id in reversed(snapshot.get("createdCategoryIds", [])):
+        category = guild.get_channel(int(category_id))
+        if category is not None:
+            await category.delete(reason=f"AshenAI template rollback {installation_id}")
     for role_id in reversed(snapshot.get("createdRoleIds", [])):
         role = guild.get_role(int(role_id))
         if role is not None:
