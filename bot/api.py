@@ -67,7 +67,7 @@ async def api_info(request: web.Request) -> web.Response:
         "version": "v1",
         "status": "oauth_backend_partial",
         "authentication": "discord_oauth_pkce",
-        "dashboard_data": "account_usage_and_key_metadata",
+        "dashboard_data": "account_profile_usage_keys_settings",
         "health": "/healthz",
         "readiness": "/readyz",
         "login": "/auth/discord",
