@@ -38,6 +38,7 @@ async def get_settings(request: web.Request) -> web.Response:
             "keyguard": bool(settings["keyguard"]) if settings else False,
             "autoThread": bool(settings["auto_thread"]) if settings else False,
             "lore": str(lore["text"]) if lore else "",
+            "systemPrompt": str(settings["system_prompt"]) if settings and settings["system_prompt"] else "",
             "channelPersonas": [
                 {"channelId": str(row["channel_id"]), "text": str(row["text"])}
                 for row in channel_rows
@@ -58,7 +59,7 @@ async def update_settings(request: web.Request) -> web.Response:
         raise web.HTTPBadRequest(text="A valid JSON request is required.")
     if not isinstance(payload, dict) or not payload:
         raise web.HTTPBadRequest(text="At least one setting is required.")
-    allowed = {"allowedChannelId", "keyguard", "autoThread", "lore"}
+    allowed = {"allowedChannelId", "keyguard", "autoThread", "lore", "systemPrompt"}
     if set(payload) - allowed:
         raise web.HTTPBadRequest(text="Unsupported server setting.")
     await db.execute("INSERT OR IGNORE INTO guild_settings(guild_id) VALUES(?)", (guild.id,))
@@ -78,6 +79,14 @@ async def update_settings(request: web.Request) -> web.Response:
             if not isinstance(payload[field], bool):
                 raise web.HTTPBadRequest(text=f"{field} must be true or false.")
             await db.execute(f"UPDATE guild_settings SET {column}=? WHERE guild_id=?", (int(payload[field]), guild.id))
+    if "systemPrompt" in payload:
+        prompt = payload["systemPrompt"]
+        if not isinstance(prompt, str) or len(prompt) > 6000:
+            raise web.HTTPBadRequest(text="Server system prompt must be text under 6,000 characters.")
+        await db.execute(
+            "UPDATE guild_settings SET system_prompt=? WHERE guild_id=?",
+            (prompt, guild.id),
+        )
     if "lore" in payload:
         lore = payload["lore"]
         if not isinstance(lore, str) or len(lore) > 1500:
