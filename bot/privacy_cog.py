@@ -84,17 +84,18 @@ class PrivacyCenterCog(commands.Cog):
         )
 
         # Buttons view
-        view = PrivacyView(uid)
+        view = PrivacyView(uid, interaction.client)
         await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
 
 
 class PrivacyView(ui.View):
     """View for privacy center buttons."""
 
-    def __init__(self, uid: int):
+    def __init__(self, uid: int, bot=None):
         """__init__ command."""
         super().__init__(timeout=300)
         self.uid = uid
+        self.bot = bot
 
     @ui.button(label="Export Data", style=discord.ButtonStyle.primary)
     async def export(self, interaction: discord.Interaction, button: ui.Button):
@@ -191,7 +192,7 @@ class PrivacyView(ui.View):
             + " This permanently deletes your local bot data, including messages, keys, profiles, reminders, and usage history. "
             "OpenRouter OAuth credentials are stored remotely and must be revoked separately. "
             "This cannot be undone. Click yes to confirm, or Cancel to stop.",
-            view=DeleteConfirmView(self.uid),
+            view=DeleteConfirmView(self.uid, self.bot),
             ephemeral=True,
         )
 
@@ -203,13 +204,27 @@ class PrivacyView(ui.View):
         )
 
 
-async def delete_user_data(user_id: int) -> None:
-    """Delete user-owned rows from the local SQLite database.
+async def delete_user_data(user_id: int, bot=None) -> bool | None:
+    """Delete local user-owned rows and, when possible, the remote OAuth credential.
 
-    OpenRouter OAuth credentials are held by the remote Worker and must be
-    revoked separately; this function intentionally never touches other users'
-    credentials or server-wide configuration.
+    Returns True when remote OAuth deletion is confirmed, False when it could
+    not be completed, and None when no bot/gateway operation was requested.
     """
+    remote_deleted = None
+    if bot is not None:
+        from bot import chat
+
+        try:
+            remote_deleted = await chat.delete_oauth_key(
+                user_id, getattr(bot, "http_session", None)
+            )
+        except chat.UserError:
+            remote_deleted = False
+            log.warning(
+                "privacy deletion could not confirm remote OAuth removal user=%s",
+                user_id,
+            )
+
     # Remove votes before deleting rounds created by this user.
     await db.execute(
         "DELETE FROM arena_votes WHERE user_id=? OR round_id IN "
@@ -239,22 +254,47 @@ async def delete_user_data(user_id: int) -> None:
     ):
         await db.execute(f"DELETE FROM {table} WHERE {column}=?", (user_id,))
 
+    if remote_deleted is True:
+        for key in (
+            f"openrouter_oauth:{user_id}",
+            f"openrouter_pkce_verifier:{user_id}",
+            f"openrouter_pkce_challenge:{user_id}",
+            f"openrouter_auth:{user_id}",
+            f"openrouter_oauth_auto:{user_id}",
+        ):
+            await db.execute("DELETE FROM meta WHERE key=?", (key,))
+    return remote_deleted
+
 
 class DeleteConfirmView(ui.View):
     """Confirmation view for deleting all data."""
 
-    def __init__(self, uid: int):
+    def __init__(self, uid: int, bot=None):
         """__init__ command."""
         super().__init__(timeout=60)
         self.uid = uid
+        self.bot = bot
 
     @ui.button(label="yes", style=discord.ButtonStyle.danger)
     async def confirm(self, interaction: discord.Interaction, button: ui.Button):
-        # Delete all user-owned data from this bot's local database.
-        await delete_user_data(self.uid)
+        # Delete local data and attempt to remove the remote OAuth credential.
+        remote_deleted = await delete_user_data(self.uid, self.bot)
+        if remote_deleted is True:
+            message = (
+                " Your local bot data and remote OpenRouter OAuth credential have been deleted."
+            )
+        elif remote_deleted is False:
+            message = (
+                " Your local bot data was deleted, but the remote OAuth credential could not "
+                "be confirmed removed. Once the gateway is available, use /setup → OpenRouter "
+                "→ Disconnect OAuth to retry."
+            )
+        else:
+            message = (
+                " Your local bot data was deleted. Remote OAuth removal was not attempted."
+            )
         await interaction.response.edit_message(
-            content=icons.custom("check_circle", "✅")
-            + " Your local bot data has been permanently deleted. Revoke any remote OpenRouter OAuth connection separately.",
+            content=icons.custom("check_circle", "✅") + message,
             view=None,
         )
 
