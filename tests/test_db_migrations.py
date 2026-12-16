@@ -46,6 +46,8 @@ class UsageMigrationTests(unittest.TestCase):
                     self.assertIn("oauth_refresh_ciphertext", session_cols)
                     self.assertIn("oauth_refresh_nonce", session_cols)
                     self.assertIn("oauth_expires_at", session_cols)
+                    guild_cols = [r[1] for r in db._conn.execute("PRAGMA table_info(guild_settings)").fetchall()]
+                    self.assertIn("system_prompt", guild_cols)
                     template_tables = db._conn.execute(
                         "SELECT name FROM sqlite_master WHERE type='table' AND name='templates'"
                     ).fetchone()
