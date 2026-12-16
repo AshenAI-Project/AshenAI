@@ -11,6 +11,7 @@ sys.path.insert(0, str(ROOT))
 
 from scripts.extract_discord_assets import extract
 from core.media import image_extension
+from core.emoji_upload import payload_for_file
 
 
 class DiscordAssetExtractionTests(unittest.TestCase):
@@ -37,6 +38,25 @@ class DiscordAssetExtractionTests(unittest.TestCase):
             with zipfile.ZipFile(archive, "w") as bundle:
                 bundle.writestr("ai_too_big.png", b"x" * (256 * 1024 + 1))
             self.assertEqual(extract(archive, root / "out"), [])
+
+    def test_upload_payload_validates_emoji_images_and_names(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            good = root / "ai_wave.gif"
+            good.write_bytes(b"GIF89a" + b"x" * 8)
+            payload = payload_for_file(good)
+            self.assertEqual(payload["name"], "ai_wave")
+            self.assertTrue(payload["image"].startswith("data:image/gif;base64,"))
+
+            bad_image = root / "ai_bad.png"
+            bad_image.write_bytes(b"not a png")
+            with self.assertRaises(ValueError):
+                payload_for_file(bad_image)
+
+            bad_name = root / "ai-bad.gif"
+            bad_name.write_bytes(b"GIF89a" + b"x" * 8)
+            with self.assertRaises(ValueError):
+                payload_for_file(bad_name)
 
     def test_image_filename_matches_actual_signature(self):
         self.assertEqual(image_extension(b"\x89PNG\r\n\x1a\n"), "png")
