@@ -185,7 +185,7 @@ for _handler in _logging.getLogger().handlers:
 
 
 from bot import chat, games, reminders, webhooks
-from core import config, db, history, icons, qotd, status_extras
+from core import config, db, emoji_upload, history, icons, qotd, status_extras
 
 
 log = logging.getLogger("ashen")
@@ -201,14 +201,23 @@ async def on_app_command_error(
     user_id = getattr(user, "id", None)
     original = getattr(error, "original", error)
     status = getattr(original, "status", None)
-    log.exception(
-        "slash command failed command=%s user=%s error=%s status=%s",
-        command_name,
-        user_id,
-        type(original).__name__,
-        status,
-    )
-    message = "Something went wrong. Try again in a moment."
+    if isinstance(original, app_commands.CommandOnCooldown):
+        log.info(
+            "slash command cooldown command=%s user=%s retry_after=%.1f",
+            command_name,
+            user_id,
+            original.retry_after,
+        )
+        message = f"Please wait {original.retry_after:.1f}s before using this command again."
+    else:
+        log.exception(
+            "slash command failed command=%s user=%s error=%s status=%s",
+            command_name,
+            user_id,
+            type(original).__name__,
+            status,
+        )
+        message = "Something went wrong. Try again in a moment."
     try:
         if interaction.response.is_done():
             await interaction.followup.send(message, ephemeral=True)
@@ -234,6 +243,7 @@ class AshenBot(commands.Bot):
         self.maint_task = None
         self.qotd_task = None
         self.reminder_task = None
+        self.emoji_task = None
         self.nekos_client = Client()
 
     async def setup_hook(self):
@@ -247,6 +257,11 @@ class AshenBot(commands.Bot):
         config.master_key()  # fail fast with a clear message if MASTER_KEY is wrong
         await db.init()
         self.http_session = aiohttp.ClientSession()
+        # Prepare and upload the complete bundled emoji pack in the background.
+        # Startup and command registration must not wait on Discord's upload rate limits.
+        self.emoji_task = asyncio.create_task(
+            sync_discord_emoji(self), name="ashen-discord-emoji"
+        )
         self.add_dynamic_items(
             chat.RegenBtn,
             chat.ShorterBtn,
@@ -305,7 +320,12 @@ class AshenBot(commands.Bot):
     async def close(self):
         tasks = [
             task
-            for task in (self.maint_task, self.qotd_task, self.reminder_task)
+            for task in (
+                getattr(self, "maint_task", None),
+                getattr(self, "qotd_task", None),
+                getattr(self, "reminder_task", None),
+                getattr(self, "emoji_task", None),
+            )
             if task
         ]
         for task in tasks:
@@ -318,6 +338,30 @@ class AshenBot(commands.Bot):
         webhooks.clear_webhook_cache()
         db.close()
         await super().close()
+
+
+async def sync_discord_emoji(bot):
+    """Prepare the original emoji archive and sync every supported Discord emoji."""
+    from pathlib import Path
+    from scripts.extract_discord_assets import extract
+
+    archive = Path(__file__).resolve().parent / "website" / "ashenai-assets.zip"
+    asset_dir = emoji_upload.ASSETS
+    try:
+        if archive.is_file() and (not asset_dir.is_dir() or not any(asset_dir.iterdir())):
+            prepared = await asyncio.to_thread(extract, archive, asset_dir)
+            log.info("prepared %s Discord emoji assets from source archive", len(prepared))
+        count = await emoji_upload.sync(
+            session=bot.http_session,
+            token=config.DISCORD_TOKEN,
+            essentials=False,
+            force=True,
+        )
+        log.info("Discord emoji sync finished; %s emoji available", count)
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:
+        log.warning("Discord emoji sync failed safely: %s", type(exc).__name__)
 
 
 async def qotd_loop(bot):

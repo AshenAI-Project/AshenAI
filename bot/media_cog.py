@@ -42,7 +42,7 @@ class MediaCog(commands.Cog):
                 )
             await interaction.followup.send(
                 content=f"**Image generated** · {interaction.user.mention}\n{prompt[:900]}",
-                file=discord.File(io.BytesIO(data), filename="ashenai-image.png"),
+                file=discord.File(io.BytesIO(data), filename=f"ashenai-image.{media.image_extension(data)}"),
             )
         except media.MediaError as exc:
             await interaction.followup.send(str(exc), ephemeral=True)
@@ -74,7 +74,7 @@ class MediaCog(commands.Cog):
                 )
             await interaction.followup.send(
                 content="**AshenAI · Great Sage voice**",
-                file=discord.File(__import__("io").BytesIO(data), filename="ashenai-speech.mp3"),
+                file=discord.File(io.BytesIO(data), filename="ashenai-speech.mp3"),
             )
         except media.MediaError as exc:
             await interaction.followup.send(str(exc), ephemeral=True)

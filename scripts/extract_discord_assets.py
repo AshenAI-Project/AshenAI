@@ -7,18 +7,21 @@ No paths from the ZIP are trusted and unrelated website/provider art is ignored.
 from __future__ import annotations
 
 import argparse
+import re
 import zipfile
 from pathlib import Path, PurePosixPath
 
 SUPPORTED = {".png", ".gif", ".jpg", ".jpeg", ".webp"}
 MAX_FILE_BYTES = 256 * 1024
-MAX_TOTAL_BYTES = 20 * 1024 * 1024
+MAX_TOTAL_BYTES = 64 * 1024 * 1024
+EMOJI_NAME = re.compile(r"^ai_[A-Za-z0-9_]{1,29}$")
 
 
 def extract(source: Path, destination: Path) -> list[str]:
     destination.mkdir(parents=True, exist_ok=True)
     extracted: list[str] = []
     total = 0
+    seen: set[str] = set()
     with zipfile.ZipFile(source) as archive:
         for info in archive.infolist():
             member = PurePosixPath(info.filename)
@@ -27,7 +30,9 @@ def extract(source: Path, destination: Path) -> list[str]:
                 continue
             if member.is_absolute() or ".." in member.parts:
                 continue
-            if Path(name).suffix.lower() not in SUPPORTED:
+            if Path(name).suffix.lower() not in SUPPORTED or not EMOJI_NAME.fullmatch(Path(name).stem):
+                continue
+            if name in seen:
                 continue
             if info.file_size <= 0 or info.file_size > MAX_FILE_BYTES:
                 continue
@@ -42,6 +47,7 @@ def extract(source: Path, destination: Path) -> list[str]:
                 continue
             target.write_bytes(data)
             extracted.append(name)
+            seen.add(name)
             total += len(data)
     return extracted
 

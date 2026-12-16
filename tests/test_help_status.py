@@ -76,7 +76,7 @@ class HelpStatusTests(unittest.TestCase):
         embed = send.await_args.kwargs["embed"]
         self.assertEqual(
             [field.name for field in embed.fields],
-            ["Start", "Talk", "Fun", "Tune", "Account", "Apps", "Privacy"],
+            ["Start", "Talk", "Fun", "Tune", "Memory", "Server", "Media", "Account", "Apps", "Privacy"],
         )
         tune = next(f for f in embed.fields if f.name == "Tune")
         self.assertTrue(
@@ -84,6 +84,9 @@ class HelpStatusTests(unittest.TestCase):
             tune.value,
         )
         self.assertIn("/model", tune.value)
+        media = next(f for f in embed.fields if f.name == "Media")
+        self.assertIn("/imagine", media.value)
+        self.assertIn("/speak", media.value)
 
     def test_help_mentions_starter_and_mode(self):
         from bot.commands import AshenCog

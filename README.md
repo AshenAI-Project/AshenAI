@@ -28,7 +28,9 @@ A free Discord AI bot with personal BYOK and an optional capped global OpenRoute
 - **`/remember` `/notes`** — personal notes, optionally folded into your system prompt.
 - **`/arena` `/leaderboard` `/toolbox` `/qotd`** — side-by-side model battles the server votes on, points, one-shot fun prompts and a daily question.
 
-**Media** — `/imagine` creates an image from a prompt using the operator-configured Cloudflare Workers AI account. `/speak` turns text into an MP3 using one fixed masculine Great Sage-style voice (Deepgram Aura-2 Zeus); there are no voice-selection options, so the bot stays consistent. Both are optional and remain unavailable until the operator configures their credentials.\n\n**Code help** — `/explain-error`, `/review`, `/regex`, `/sql` open a modal and answer with the coder personality.
+**Media** — `/imagine` creates an image from a prompt using the operator-configured Cloudflare Workers AI account. `/speak` turns text into an MP3 using one fixed masculine Great Sage-style voice (Deepgram Aura-2 Zeus); there are no voice-selection options, so the bot stays consistent. Both are optional and remain unavailable until the operator configures their credentials.
+
+**Code help** — `/explain-error`, `/review`, `/regex`, `/sql` open a modal and answer with the coder personality.
 
 **Usage and money**
 
@@ -161,6 +163,10 @@ AshenAI works with your own API key. These guides walk you through getting a fre
 | [Mistral](website/guides/mistral.html)       | Mistral models with a free developer tier |
 
 See the [Provider guides](website/guides/index.html) hub page for the full set.
+
+## Discord visual assets
+
+The original `website/ashenai-assets.zip` is retained as the source pack. During Docker builds, `scripts/extract_discord_assets.py` safely selects supported `ai_*` emoji files, places them in `bot/assets/discord-emoji`, and ignores unrelated website/provider artwork. At startup, the bot prepares the archive on non-Docker hosts and syncs the full supported `ai_*` application-emoji pack in the background, then writes `data/emoji_map.json`; startup does not wait for Discord upload rate limits. If Discord credentials, permissions, or assets are unavailable, Unicode fallbacks remain active. To prepare assets locally, run `python scripts/extract_discord_assets.py website/ashenai-assets.zip` and then `python scripts/upload_emojis.py bot/assets/discord-emoji --essentials` (or omit `--essentials` to upload all recognized emoji).
 
 ## Emoji / icon cleanup
 

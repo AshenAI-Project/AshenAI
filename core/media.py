@@ -47,9 +47,22 @@ def decode_image_response(payload: Any) -> bytes:
         raise MediaError("The image provider returned an empty image.")
     if len(data) > MAX_IMAGE_BYTES:
         raise MediaError("The generated image is too large to send to Discord.")
-    if not (data.startswith(b"\x89PNG\r\n\x1a\n") or data.startswith(b"RIFF") or data.startswith(b"\xff\xd8\xff")):
+    if not (
+        data.startswith(b"\x89PNG\r\n\x1a\n")
+        or data.startswith(b"\xff\xd8\xff")
+        or (data.startswith(b"RIFF") and data[8:12] == b"WEBP")
+    ):
         raise MediaError("The image provider returned an unsupported image format.")
     return data
+
+
+def image_extension(data: bytes) -> str:
+    """Return the file extension matching a validated image signature."""
+    if data.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if data.startswith(b"RIFF") and data[8:12] == b"WEBP":
+        return "webp"
+    return "png"
 
 
 def validate_audio(data: bytes) -> bytes:
@@ -58,6 +71,10 @@ def validate_audio(data: bytes) -> bytes:
         raise MediaError("The speech provider returned empty audio.")
     if len(data) > MAX_AUDIO_BYTES:
         raise MediaError("The generated audio is too large to send to Discord.")
+    # Deepgram is requested to return MP3; reject HTML/JSON error bodies that
+    # happen to arrive with a successful HTTP status.
+    if not (data.startswith(b"ID3") or (len(data) >= 2 and data[0] == 0xFF and data[1] & 0xE0 == 0xE0)):
+        raise MediaError("The speech provider returned an unsupported audio format.")
     return data
 
 
