@@ -72,6 +72,12 @@ class BackendApiTests(unittest.IsolatedAsyncioTestCase):
         response = await self.client.get("/api/v1/dashboard/settings")
         self.assertEqual(response.status, 401)
 
+    async def test_server_settings_routes_require_login(self):
+        response = await self.client.get("/api/v1/servers/123/settings")
+        self.assertEqual(response.status, 401)
+        response = await self.client.put("/api/v1/servers/123/settings", json={"lore": "test"})
+        self.assertEqual(response.status, 401)
+
     async def test_template_routes_require_login(self):
         response = await self.client.get("/api/v1/templates")
         guilds_response = await self.client.get("/api/v1/servers")
