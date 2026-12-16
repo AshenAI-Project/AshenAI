@@ -66,6 +66,9 @@ async def oauth_start(request: web.Request) -> web.Response:
     state = secrets.token_urlsafe(32)
     verifier = secrets.token_urlsafe(48)
     now = int(time.time())
+    # Bound storage growth from abandoned login attempts and expired sessions.
+    await db.execute("DELETE FROM dashboard_oauth_states WHERE expires_at < ?", (now,))
+    await db.execute("DELETE FROM dashboard_sessions WHERE expires_at < ?", (now,))
     await db.execute(
         "INSERT INTO dashboard_oauth_states(state_hash, verifier, expires_at) VALUES(?,?,?)",
         (_digest(state), verifier, now + STATE_TTL),
