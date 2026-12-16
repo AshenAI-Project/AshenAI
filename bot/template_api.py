@@ -35,7 +35,7 @@ async def list_templates(request: web.Request) -> web.Response:
     user_id = int(session["discord_user_id"])
     rows = await db.fetchall(
         """SELECT t.template_id, t.owner_id, t.name, t.description, t.category, t.visibility,
-                  t.version, t.created_at, t.updated_at, COALESCE(s.status, '') AS submission_status,
+                  t.version, t.created_at, t.updated_at, t.remixed_from, COALESCE(s.status, '') AS submission_status,
                   COALESCE((SELECT AVG(r.rating) FROM template_reviews r WHERE r.template_id=t.template_id), 0) AS rating_average,
                   (SELECT COUNT(*) FROM template_reviews r WHERE r.template_id=t.template_id) AS rating_count,
                   (SELECT COUNT(*) FROM template_favorites f WHERE f.template_id=t.template_id) AS favorite_count,
@@ -53,7 +53,7 @@ async def list_templates(request: web.Request) -> web.Response:
             "name": row["name"], "description": row["description"],
             "category": row["category"], "visibility": row["visibility"],
             "version": int(row["version"]), "createdAt": int(row["created_at"]),
-            "updatedAt": int(row["updated_at"]), "submissionStatus": str(row["submission_status"] or ""),
+            "updatedAt": int(row["updated_at"]), "remixedFrom": row["remixed_from"], "submissionStatus": str(row["submission_status"] or ""),
             "ratingAverage": round(float(row["rating_average"] or 0), 2),
             "ratingCount": int(row["rating_count"] or 0),
             "favoriteCount": int(row["favorite_count"] or 0),
@@ -65,22 +65,47 @@ async def create_template(request: web.Request) -> web.Response:
     session = await _write_session(request)
     try:
         payload = await request.json()
+        if not isinstance(payload, dict) or set(payload) - {"template", "remixOf", "changelog"}:
+            raise web.HTTPBadRequest(text="Provide a template and optional remix attribution.")
         encoded = encode_template(payload.get("template"))
     except (json.JSONDecodeError, AttributeError, TypeError):
         raise web.HTTPBadRequest(text="A valid template JSON object is required.")
     except TemplateValidationError as exc:
         raise web.HTTPBadRequest(text=str(exc))
+    user_id = int(session["discord_user_id"])
+    remix_of = payload.get("remixOf")
+    source = None
+    if remix_of is not None:
+        if not isinstance(remix_of, str) or not remix_of or len(remix_of) > 128:
+            raise web.HTTPBadRequest(text="Invalid remix source.")
+        source = await db.fetchone(
+            "SELECT template_id, owner_id, name FROM templates WHERE template_id=? AND visibility='published'",
+            (remix_of,),
+        )
+        if not source:
+            raise web.HTTPNotFound(text="The published source template for this remix was not found.")
+        if int(source["owner_id"]) == user_id:
+            raise web.HTTPBadRequest(text="You cannot create a community remix of your own template.")
     normalized = json.loads(encoded)
     now = int(time.time())
     template_id = secrets.token_urlsafe(12)
     metadata = normalized["metadata"]
     await db.execute(
         """INSERT INTO templates(template_id, owner_id, name, description, category,
-               visibility, version, template_json, created_at, updated_at)
-           VALUES(?,?,?,?,?,'private',1,?,?,?)""",
-        (template_id, int(session["discord_user_id"]), metadata["name"],
-         metadata["description"], metadata["category"], encoded, now, now),
+               visibility, version, template_json, created_at, updated_at, remixed_from)
+           VALUES(?,?,?,?,?,'private',1,?,?,?,?)""",
+        (template_id, user_id, metadata["name"], metadata["description"],
+         metadata["category"], encoded, now, now, remix_of),
     )
+    if source:
+        await db.execute(
+            """INSERT INTO template_notifications(
+                   recipient_id, actor_id, template_id, source_template_id,
+                   notification_type, message, created_at
+               ) VALUES(?,?,?,?, 'remix', ?, ?)""",
+            (int(source["owner_id"]), user_id, template_id, remix_of,
+             f'Your template "{source["name"]}" was remixed.', now),
+        )
     await db.execute(
         "INSERT INTO template_versions(template_id, version, template_json, changelog, created_at) VALUES(?,1,?,'Created',?)",
         (template_id, encoded, now),
@@ -94,7 +119,7 @@ async def get_template(request: web.Request) -> web.Response:
     session = await _session(request)
     row = await db.fetchone(
         """SELECT template_id, owner_id, name, description, category, visibility,
-                  version, template_json, created_at, updated_at
+                  version, template_json, created_at, updated_at, remixed_from
            FROM templates WHERE template_id=?""",
         (request.match_info["template_id"],),
     )
@@ -105,6 +130,7 @@ async def get_template(request: web.Request) -> web.Response:
         "category": row["category"], "visibility": row["visibility"],
         "version": int(row["version"]), "config": json.loads(row["template_json"]),
         "createdAt": int(row["created_at"]), "updatedAt": int(row["updated_at"]),
+        "remixedFrom": row["remixed_from"],
     }})
 
 async def update_template(request: web.Request) -> web.Response:
@@ -660,3 +686,37 @@ async def review_template_report(request: web.Request) -> web.Response:
         (status, int(session["discord_user_id"]), now, report_id),
     )
     return web.json_response({"ok": True, "status": status})
+
+
+async def list_template_notifications(request: web.Request) -> web.Response:
+    session = await _session(request)
+    user_id = int(session["discord_user_id"])
+    rows = await db.fetchall(
+        """SELECT notification_id, actor_id, template_id, source_template_id,
+                  notification_type, message, created_at, read_at
+           FROM template_notifications WHERE recipient_id=?
+           ORDER BY created_at DESC LIMIT 50""",
+        (user_id,),
+    )
+    return web.json_response({"notifications": [
+        {"id": int(row["notification_id"]), "actorId": str(row["actor_id"]),
+         "templateId": row["template_id"], "sourceTemplateId": row["source_template_id"],
+         "type": row["notification_type"], "message": row["message"],
+         "createdAt": int(row["created_at"]), "read": row["read_at"] is not None}
+        for row in rows
+    ]})
+
+
+async def mark_template_notification_read(request: web.Request) -> web.Response:
+    session = await _write_session(request)
+    try:
+        notification_id = int(request.match_info["notification_id"])
+    except (TypeError, ValueError):
+        raise web.HTTPBadRequest(text="Invalid notification ID.")
+    result = await db.execute(
+        "UPDATE template_notifications SET read_at=? WHERE notification_id=? AND recipient_id=?",
+        (int(time.time()), notification_id, int(session["discord_user_id"])),
+    )
+    if not result:
+        raise web.HTTPNotFound(text="Notification not found.")
+    return web.json_response({"ok": True})
