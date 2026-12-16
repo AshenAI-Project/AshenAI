@@ -162,3 +162,22 @@ class HelpStatusTests(unittest.TestCase):
         self.assertIn("503", message)
         self.assertIn("openrouter/free", message)
         self.assertIn("Hint:", message)
+
+
+class AboutFeaturePageTests(unittest.TestCase):
+    def test_about_has_overview_categories_credits_and_links(self):
+        from bot.commands import AboutView
+
+        view = AboutView("Live stats")
+        labels = [item.label for item in view.children]
+        self.assertEqual(labels, ["Overview", "Categories", "Credits", "AshenAI", "Website"])
+        custom_ids = {item.custom_id for item in view.children if getattr(item, "custom_id", None)}
+        self.assertEqual(custom_ids, {"about:overview", "about:categories", "about:credits"})
+
+    def test_about_category_page_lists_core_feature_areas(self):
+        from bot.commands import AboutView
+
+        view = AboutView("Live stats")
+        categories_button = next(item for item in view.children if getattr(item, "custom_id", None) == "about:categories")
+        self.assertIsNotNone(categories_button)
+        self.assertEqual(categories_button.label, "Categories")
