@@ -42,7 +42,7 @@ The Worker is configured by `wrangler.toml`:
 
 The KV and D1 resources are bindings in `wrangler.toml`; they are not Worker secrets. Do not try to create secrets named `KV_NAMESPACE` or `DB_D1`.
 
-Set these two secrets in the Cloudflare Worker environment:
+Set these three secrets in the Cloudflare Worker environment:
 
 ```bash
 npx wrangler secret put OAUTH_SECRET
