@@ -13,7 +13,7 @@ import aiohttp
 from aiohttp import web
 
 from bot.dashboard_auth import current_session
-from core import db
+from core import config, db
 from core.templates import TemplateValidationError, discord_template_to_native, encode_template
 
 async def _session(request):
@@ -33,11 +33,12 @@ async def list_templates(request: web.Request) -> web.Response:
     session = await _session(request)
     user_id = int(session["discord_user_id"])
     rows = await db.fetchall(
-        """SELECT template_id, owner_id, name, description, category, visibility,
-                  version, created_at, updated_at
-           FROM templates
-           WHERE visibility='published' OR owner_id=?
-           ORDER BY CASE WHEN visibility='published' THEN 0 ELSE 1 END, updated_at DESC
+        """SELECT t.template_id, t.owner_id, t.name, t.description, t.category, t.visibility,
+                  t.version, t.created_at, t.updated_at, COALESCE(s.status, '') AS submission_status
+           FROM templates t
+           LEFT JOIN template_submissions s ON s.template_id=t.template_id
+           WHERE t.visibility='published' OR t.owner_id=?
+           ORDER BY CASE WHEN t.visibility='published' THEN 0 ELSE 1 END, t.updated_at DESC
            LIMIT 100""",
         (user_id,),
     )
@@ -47,7 +48,7 @@ async def list_templates(request: web.Request) -> web.Response:
             "name": row["name"], "description": row["description"],
             "category": row["category"], "visibility": row["visibility"],
             "version": int(row["version"]), "createdAt": int(row["created_at"]),
-            "updatedAt": int(row["updated_at"]),
+            "updatedAt": int(row["updated_at"]), "submissionStatus": str(row["submission_status"] or ""),
         } for row in rows
     ]})
 
@@ -209,3 +210,94 @@ async def import_discord_template(request: web.Request) -> web.Response:
         "source": {"type": "discord", "code": code},
         "warnings": warnings,
     }, status=201)
+
+
+async def submit_template(request: web.Request) -> web.Response:
+    session = await _write_session(request)
+    template_id = request.match_info["template_id"]
+    user_id = int(session["discord_user_id"])
+    row = await db.fetchone(
+        "SELECT visibility FROM templates WHERE template_id=? AND owner_id=?",
+        (template_id, user_id),
+    )
+    if not row:
+        raise web.HTTPNotFound(text="Private template not found.")
+    if row["visibility"] == "published":
+        raise web.HTTPConflict(text="This template is already published.")
+    now = int(time.time())
+    await db.execute(
+        """INSERT INTO template_submissions(template_id, submitted_by, status, review_note, submitted_at)
+           VALUES(?,?,'pending','',?)
+           ON CONFLICT(template_id) DO UPDATE SET submitted_by=excluded.submitted_by,
+               status='pending', review_note='', submitted_at=excluded.submitted_at,
+               reviewed_by=NULL, reviewed_at=NULL""",
+        (template_id, user_id, now),
+    )
+    return web.json_response({"ok": True, "templateId": template_id, "status": "pending"})
+
+
+async def _owner_session(request: web.Request):
+    session = await _write_session(request)
+    owner_id = int(config.OWNER_ID or 0)
+    if owner_id <= 0 or int(session["discord_user_id"]) != owner_id:
+        raise web.HTTPForbidden(text="Owner access is required.")
+    return session
+
+
+async def list_template_submissions(request: web.Request) -> web.Response:
+    await _session(request)
+    session = await current_session(request)
+    if int(config.OWNER_ID or 0) <= 0 or int(session["discord_user_id"]) != int(config.OWNER_ID):
+        raise web.HTTPForbidden(text="Owner access is required.")
+    rows = await db.fetchall(
+        """SELECT t.template_id, t.owner_id, t.name, t.description, t.category, t.version,
+                  s.submitted_at
+           FROM template_submissions s
+           JOIN templates t ON t.template_id=s.template_id
+           WHERE s.status='pending'
+           ORDER BY s.submitted_at ASC LIMIT 100"""
+    )
+    return web.json_response({"submissions": [
+        {"id": row["template_id"], "ownerId": str(row["owner_id"]), "name": row["name"],
+         "description": row["description"], "category": row["category"],
+         "version": int(row["version"]), "submittedAt": int(row["submitted_at"])}
+        for row in rows
+    ]})
+
+
+async def review_template_submission(request: web.Request) -> web.Response:
+    session = await _owner_session(request)
+    try:
+        payload = await request.json()
+    except (json.JSONDecodeError, ValueError, web.HTTPException):
+        raise web.HTTPBadRequest(text="A valid JSON request is required.")
+    if not isinstance(payload, dict) or set(payload) - {"action", "note"}:
+        raise web.HTTPBadRequest(text="Provide a review action and optional note.")
+    action = payload.get("action")
+    note = payload.get("note", "")
+    if action not in {"approve", "reject"}:
+        raise web.HTTPBadRequest(text="Review action must be approve or reject.")
+    if not isinstance(note, str) or len(note) > 500:
+        raise web.HTTPBadRequest(text="Review note must be text under 500 characters.")
+    template_id = request.match_info["template_id"]
+    row = await db.fetchone(
+        "SELECT status FROM template_submissions WHERE template_id=?",
+        (template_id,),
+    )
+    if not row or row["status"] != "pending":
+        raise web.HTTPNotFound(text="Pending template submission not found.")
+    now = int(time.time())
+    if action == "approve":
+        await db.execute(
+            "UPDATE templates SET visibility='published', updated_at=? WHERE template_id=?",
+            (now, template_id),
+        )
+        status = "approved"
+    else:
+        status = "rejected"
+    await db.execute(
+        """UPDATE template_submissions SET status=?, review_note=?, reviewed_by=?, reviewed_at=?
+           WHERE template_id=? AND status='pending'""",
+        (status, note.strip(), int(session["discord_user_id"]), now, template_id),
+    )
+    return web.json_response({"ok": True, "templateId": template_id, "status": status})
