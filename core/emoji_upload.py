@@ -97,9 +97,9 @@ def payload_for_file(path: Path) -> dict[str, str]:
     if not data or len(data) > MAX_EMOJI_BYTES:
         raise ValueError("Emoji images must be between 1 byte and 256 KiB")
     valid_signature = (
-        (suffix == ".png" and data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"))
+        (suffix == ".png" and data.startswith(b"\x89PNG\r\n\x1a\n"))
         or (suffix == ".gif" and data.startswith((b"GIF87a", b"GIF89a")))
-        or (suffix in {".jpg", ".jpeg"} and data.startswith(b"\\xff\\xd8\\xff"))
+        or (suffix in {".jpg", ".jpeg"} and data.startswith(b"\xff\xd8\xff"))
         or (suffix == ".webp" and data.startswith(b"RIFF") and data[8:12] == b"WEBP")
     )
     if not valid_signature:
