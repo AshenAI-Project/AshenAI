@@ -197,6 +197,50 @@ describe("gateway authentication (bot-to-Worker only)", () => {
     expect(await res.json()).toEqual({ error: "Unauthorized" });
   });
 
+  it("deletes only the authenticated user's OpenRouter OAuth credential", async () => {
+    let sql = "";
+    let bound: unknown[] = [];
+    const fakeD1 = {
+      prepare(statement: string) {
+        sql = statement;
+        return {
+          bind(...values: unknown[]) {
+            bound = values;
+            return { run: async () => ({ meta: { changes: 1 } }) };
+          },
+        };
+      },
+    };
+    const res = await worker.fetch(
+      new Request("https://gw/oauth/key?userId=12345", {
+        method: "DELETE",
+        headers: { Authorization: "Bearer gateway-secret" },
+      }),
+      { ...authorized, DB_D1: fakeD1 },
+      {} as any,
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ deleted: true });
+    expect(sql).toContain("DELETE FROM user_keys");
+    expect(sql).toContain("provider='openrouter'");
+    expect(bound).toEqual([12345]);
+  });
+
+  it("denies unauthenticated OAuth credential deletion before storage access", async () => {
+    const fakeD1 = {
+      prepare: vi.fn(() => {
+        throw new Error("storage must not be accessed");
+      }),
+    };
+    const res = await worker.fetch(
+      new Request("https://gw/oauth/key?userId=12345", { method: "DELETE" }),
+      { ...authorized, DB_D1: fakeD1 },
+      {} as any,
+    );
+    expect(res.status).toBe(401);
+    expect(fakeD1.prepare).not.toHaveBeenCalled();
+  });
+
   it("denies /oauth/start without auth", async () => {
     const res = await worker.fetch(
       new Request("https://gw/oauth/start?userId=1"),
