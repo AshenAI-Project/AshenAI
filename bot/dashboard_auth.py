@@ -140,9 +140,15 @@ async def oauth_callback(request: web.Request) -> web.Response:
     now = int(time.time())
     raw_session = secrets.token_urlsafe(48)
     await db.execute(
-        """INSERT INTO dashboard_sessions(token_hash, discord_user_id, csrf_token, created_at, expires_at)
-           VALUES(?,?,?,?,?)""",
-        (_digest(raw_session), user_id, secrets.token_urlsafe(32), now, now + SESSION_TTL),
+        """INSERT INTO dashboard_sessions(token_hash, discord_user_id, csrf_token, username, global_name, avatar_hash, created_at, expires_at)
+           VALUES(?,?,?,?,?,?,?,?)""",
+        (
+            _digest(raw_session), user_id, secrets.token_urlsafe(32),
+            str(profile.get("username", ""))[:80],
+            str(profile.get("global_name") or "")[:80],
+            str(profile.get("avatar") or "")[:128] or None,
+            now, now + SESSION_TTL,
+        ),
     )
     dashboard_origin = os.getenv("DASHBOARD_WEB_ORIGIN", "https://ashenai-website.pages.dev").strip().rstrip("/")
     if not dashboard_origin.startswith("https://"):
@@ -158,7 +164,7 @@ async def current_session(request: web.Request):
     if not raw:
         return None
     row = await db.fetchone(
-        """SELECT discord_user_id, csrf_token, expires_at FROM dashboard_sessions
+        """SELECT discord_user_id, csrf_token, username, global_name, avatar_hash, expires_at FROM dashboard_sessions
            WHERE token_hash=?""",
         (_digest(raw),),
     )
@@ -176,7 +182,17 @@ async def me(request: web.Request) -> web.Response:
     # Only public profile data is returned; no OAuth tokens or provider keys.
     return web.json_response({
         "authenticated": True,
-        "user": {"id": str(session["discord_user_id"])},
+        "user": {
+            "id": str(session["discord_user_id"]),
+            "username": str(session["username"]),
+            "globalName": str(session["global_name"]),
+            "avatarUrl": (
+                "https://cdn.discordapp.com/avatars/"
+                + str(session["discord_user_id"]) + "/"
+                + str(session["avatar_hash"]) + ".png?size=128"
+                if session["avatar_hash"] else None
+            ),
+        },
         "csrfToken": session["csrf_token"],
     })
 
