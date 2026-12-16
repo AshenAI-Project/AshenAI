@@ -18,6 +18,9 @@ def _int(name: str, default: int) -> int:
 DISCORD_TOKEN = os.getenv("DISCORD_TOKEN", "")
 MASTER_KEY_B64 = os.getenv("MASTER_KEY", "")
 BIFROST_URL = os.getenv("BIFROST_URL", "").strip().rstrip("/")
+# Separate Bifrost virtual key. Provider API keys remain in Authorization and
+# are passed through only when Bifrost allow_direct_keys is enabled.
+BIFROST_VIRTUAL_KEY = os.getenv("BIFROST_VIRTUAL_KEY", "").strip()
 DB_PATH = os.getenv("DB_PATH", "data/ashen.db")
 
 DAILY_REQUEST_CAP = _int("DAILY_REQUEST_CAP", 50)
@@ -38,12 +41,6 @@ STARTER_GLOBAL_DAILY = _int("STARTER_GLOBAL_DAILY", 200)
 STARTER_MODEL = os.getenv("STARTER_MODEL", "auto")
 STARTER_HISTORY = _int("STARTER_HISTORY", 6)
 STARTER_MAX_INPUT = _int("STARTER_MAX_INPUT", 1500)
-
-# --- Local SmolLM2 (optional, lazy-loaded, see docs/localai.md) ---
-# Runtime/model are provisioned outside requirements.txt (portable wheel +
-# GGUF on the server); bot startup never imports llama_cpp.
-LOCALAI_MODEL_PATH = os.getenv("LOCALAI_MODEL_PATH", "").strip()
-LOCALAI_DISABLED = os.getenv("LOCALAI_DISABLED", "0") == "1"
 
 DEV_GUILD_ID = _int("DEV_GUILD_ID", 0)
 OWNER_ID = _int("OWNER_ID", 0)
