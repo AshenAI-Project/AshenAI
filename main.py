@@ -349,7 +349,7 @@ async def sync_discord_emoji(bot):
     asset_dir = emoji_upload.ASSETS
     try:
         if archive.is_file() and (not asset_dir.is_dir() or not any(asset_dir.iterdir())):
-            prepared = extract(archive, asset_dir)
+            prepared = await asyncio.to_thread(extract, archive, asset_dir)
             log.info("prepared %s Discord emoji assets from source archive", len(prepared))
         count = await emoji_upload.sync(
             session=bot.http_session,
