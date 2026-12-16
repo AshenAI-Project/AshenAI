@@ -42,6 +42,7 @@ EXTENSIONS = [
     "bot.personality",
     "bot.profiles",
     "bot.privacy",
+    "bot.media",
 ]
 
 # Commands that must be reachable for the README's feature list to be true.
@@ -61,6 +62,8 @@ REQUIRED_COMMANDS = {
     "remember",
     "build-personality",
     "profile",
+    "imagine",
+    "speak",
 }
 
 

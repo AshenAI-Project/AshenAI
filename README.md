@@ -28,7 +28,7 @@ A free Discord AI bot with personal BYOK and an optional capped global OpenRoute
 - **`/remember` `/notes`** — personal notes, optionally folded into your system prompt.
 - **`/arena` `/leaderboard` `/toolbox` `/qotd`** — side-by-side model battles the server votes on, points, one-shot fun prompts and a daily question.
 
-**Code help** — `/explain-error`, `/review`, `/regex`, `/sql` open a modal and answer with the coder personality.
+**Media** — `/imagine` creates an image from a prompt using the operator-configured Cloudflare Workers AI account. `/speak` turns text into an MP3 using one fixed masculine Great Sage-style voice (Deepgram Aura-2 Zeus); there are no voice-selection options, so the bot stays consistent. Both are optional and remain unavailable until the operator configures their credentials.\n\n**Code help** — `/explain-error`, `/review`, `/regex`, `/sql` open a modal and answer with the coder personality.
 
 **Usage and money**
 
@@ -171,6 +171,6 @@ See the [Provider guides](website/guides/index.html) hub page for the full set.
 ## Known gaps, tracked rather than hidden:
 
 - The Bifrost bot-side integration is optional; its separate host, persistent volume, admin account and virtual key must be provisioned and tested before enabling `BIFROST_URL`.
-- Image generation and text-to-speech are not implemented yet; they are tracked in Phase 5. Video generation is intentionally out of scope.
+- Image generation and text-to-speech are implemented as optional commands; they require operator-owned Cloudflare Workers AI and Deepgram credentials and have not been live-provider verified. Provider free quotas and prices can change. Video generation is intentionally out of scope.
 - The Docker image is immutable and starts `python main.py` directly. Rebuild and redeploy the image to update code; mount `/data` persistently for SQLite.
 - Hosting/domain for og:image absolutization, `#welcome`/#`faq` lines, legal second-person review remain with the user.
