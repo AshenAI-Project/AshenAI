@@ -11,6 +11,12 @@ from bot import dashboard_auth
 
 
 class DashboardAuthHelperTests(unittest.TestCase):
+    def test_manage_guild_permission_filter(self):
+        self.assertTrue(dashboard_auth._can_manage_guild(1 << 5))
+        self.assertTrue(dashboard_auth._can_manage_guild(1 << 3))
+        self.assertFalse(dashboard_auth._can_manage_guild(1 << 10))
+        self.assertFalse(dashboard_auth._can_manage_guild("invalid"))
+
     def test_session_token_is_stored_as_sha256_digest(self):
         raw = "random-session-token"
         digest = dashboard_auth._digest(raw)
