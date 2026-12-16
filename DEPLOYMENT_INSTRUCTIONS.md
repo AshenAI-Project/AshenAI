@@ -8,7 +8,15 @@ This guide describes the current repository configuration. It does not deploy an
 - The OAuth Worker is deployed only by manually starting `.github/workflows/deploy-worker.yml` with the `production` environment approved. Configure required reviewers on that GitHub environment if human approval is required.
 - A Worker deployment replaces the live gateway. Before starting it, verify the required secrets, D1 migration state, callback URL, and rollback plan.
 
-## 1. Discord bot environment
+## 1. Wispbyte bot + backend API
+
+The Wispbyte server follows `resheeruu/AshenAI`, branch `main`, repository root `/`, and deploys on pushes to `main`. Keep the startup entry point as `main.py` and requirements file as `requirements.txt`. The API is started by the bot process on the allocated `PORT`; if the host does not inject `PORT`, it defaults to `9002`. Do not start `gateway_oauth.py` as a second process on the same port. The OpenRouter OAuth Worker remains a separate Cloudflare service.
+
+After a deploy, check the console for `AshenAI backend API listening on 0.0.0.0:<port>`, then test `GET /healthz` and `GET /readyz` on the Wispbyte server address. `/readyz` should become HTTP 200 after the bot connects to Discord. Do not configure the browser dashboard to call a plain HTTP IP address from an HTTPS page; attach a valid HTTPS custom domain or reverse proxy first. Wispbyte free servers may queue automatic deployments due to hourly deployment limits; verify the live commit in the Wispbyte GitHub tab before assuming the new API is running.
+
+The public API currently provides health/readiness only. Dashboard account endpoints remain disabled until Discord OAuth client credentials, secure sessions, CSRF protection and user-level authorization have been configured and tested.
+
+## 2. Discord bot environment
 
 Set these in the bot host's private environment configuration:
 
@@ -30,7 +38,7 @@ python scripts/gen_master_key.py
 
 Do not reuse `MASTER_KEY` as either Worker secret. Back up the master key securely: losing it makes locally encrypted provider credentials undecryptable.
 
-## 2. Cloudflare Worker configuration
+## 3. Cloudflare Worker configuration
 
 The Worker is configured by `wrangler.toml`:
 
@@ -57,7 +65,7 @@ npx wrangler secret put GATEWAY_AUTH_SECRET
 
 If using a custom Worker domain, set `OPENROUTER_OAUTH_REDIRECT_URI` in the `[vars]` section of `wrangler.toml` to the exact HTTPS callback URL registered with OpenRouter, ending in `/oauth/callback`. Otherwise the Worker derives the callback URL from its request origin.
 
-## 3. Initialize the D1 database
+## 4. Initialize the D1 database
 
 Before the first Worker deployment, apply the checked-in idempotent schema migration to the D1 database bound as `DB_D1`:
 
@@ -67,7 +75,7 @@ npx wrangler d1 execute ashenai-oauth-credentials --remote --file=migrations/202
 
 This is a remote database write. Run it only during an approved setup window, after confirming the target Cloudflare account and database. The migration uses `CREATE TABLE IF NOT EXISTS` and creates the `users`, `user_keys`, and `oauth_tickets` tables.
 
-## 4. Deploying the Worker
+## 5. Deploying the Worker
 
 The GitHub Actions workflow `.github/workflows/deploy-worker.yml` is manual-only (`workflow_dispatch`) and targets the `production` GitHub Environment. It requires repository secrets:
 
@@ -85,7 +93,7 @@ npx wrangler deploy
 
 Do not run the final command until the Worker secrets, KV/D1 bindings, callback URL, and rollback plan have been checked.
 
-## 5. OAuth flow and credential deletion
+## 6. OAuth flow and credential deletion
 
 1. A user chooses OpenRouter OAuth from `/setup`.
 2. The bot calls `/oauth/start` using the bot-to-Worker bearer secret.
@@ -95,7 +103,7 @@ Do not run the final command until the Worker secrets, KV/D1 bindings, callback 
 
 The bot's privacy deletion path calls the Worker DELETE endpoint to remove the user's remote OpenRouter credential. If the Worker is unavailable or the request is rejected, the bot reports that remote deletion could not be confirmed; local deletion does not imply remote deletion succeeded.
 
-## 6. Docker deployment
+## 7. Docker deployment
 
 The Docker image starts the bot directly with `python main.py`. It does not attempt to pull source code at runtime. Build and deploy a new image to update code.
 
@@ -103,7 +111,7 @@ The database path inside the image is `/data/ashen.db`; mount `/data` as persist
 
 The Docker Hub workflow publishes `xykel/ashenai:latest` and a commit-tagged image on pushes to `main`. It requires the repository secret `DOCKER_HUB_TOKEN` and the configured Docker Hub username.
 
-## 7. Post-deployment verification
+## 8. Post-deployment verification
 
 After an approved deployment:
 
