@@ -120,7 +120,8 @@ class PrivacyView(ui.View):
             "messages": [
                 {
                     "scope": r["scope"],
-                    "role": r["role"],\n                    "content": r["content"],
+                    "role": r["role"],
+                    "content": r["content"],
                     "created_at": r["created_at"],
                 }
                 for r in msg_rows
