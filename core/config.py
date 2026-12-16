@@ -21,6 +21,11 @@ BIFROST_URL = os.getenv("BIFROST_URL", "").strip().rstrip("/")
 # Separate Bifrost virtual key. Provider API keys remain in Authorization and
 # are passed through only when Bifrost allow_direct_keys is enabled.
 BIFROST_VIRTUAL_KEY = os.getenv("BIFROST_VIRTUAL_KEY", "").strip()
+
+# Optional media providers. These credentials belong to the operator, not end users.
+CLOUDFLARE_ACCOUNT_ID = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
+CLOUDFLARE_API_TOKEN = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
+DEEPGRAM_API_KEY = os.getenv("DEEPGRAM_API_KEY", "").strip()
 DB_PATH = os.getenv("DB_PATH", "data/ashen.db")
 
 DAILY_REQUEST_CAP = _int("DAILY_REQUEST_CAP", 50)
