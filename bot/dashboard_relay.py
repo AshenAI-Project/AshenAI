@@ -119,6 +119,7 @@ class DashboardRelay:
                 headers=headers,
                 data=body if method not in {"GET", "HEAD"} else None,
                 allow_redirects=False,
+                auto_decompress=False,
                 timeout=aiohttp.ClientTimeout(total=28, connect=5, sock_read=25),
             ) as response:
                 response_body = await response.read()
