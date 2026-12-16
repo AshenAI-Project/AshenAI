@@ -439,7 +439,10 @@ class SetupModelListTests(unittest.TestCase):
 
         defer.assert_awaited_once()
         record_event.assert_awaited_once()
-        self.assertIn("Pick your provider", send.await_args.args[0])
+        sent = send.await_args.kwargs
+        self.assertEqual(sent["embed"].title, "AshenAI • Setup")
+        self.assertIn("Choose a provider below", sent["embed"].description)
+        self.assertIsNotNone(sent["view"])
 
     def test_openrouter_picker_defers_before_db_lookup(self):
         from bot.commands import ProviderPicker
