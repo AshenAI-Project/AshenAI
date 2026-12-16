@@ -12,6 +12,7 @@ from bot.nekos import (
     ACTION_ALIASES,
     ACTION_PHRASES,
     ASH_ACTIONS,
+    ASH_ACTION_CATEGORIES,
     EMBER_COLOR,
     ash_help_text,
     build_gif_embed,
@@ -96,6 +97,31 @@ class ParseAshTriggerTests(unittest.TestCase):
         }
         self.assertTrue(required.issubset(ASH_ACTIONS))
 
+    def test_help_categories_cover_each_action_exactly_once(self):
+        categorized = [
+            action
+            for _title, _asset, _fallback, actions in ASH_ACTION_CATEGORIES
+            for action in actions
+        ]
+        self.assertEqual(set(categorized), set(ASH_ACTIONS))
+        self.assertEqual(len(categorized), len(set(categorized)))
+        self.assertEqual(len(ASH_ACTIONS), 78)
+
+    def test_help_text_uses_branded_categories_and_examples(self):
+        output = ash_help_text()
+        for title in (
+            "AshenAI • Reaction Actions",
+            "Affection & Care",
+            "Greetings & Social",
+            "Emotions & Expressions",
+            "Playful & Mischief",
+            "Action & Combat",
+            "Movement & Fun",
+            "Gestures & Reactions",
+            "ash hug @friend / hi",
+        ):
+            self.assertIn(title, output)
+
     def test_every_action_resolves_to_a_nekosbest_gif_category(self):
         from nekosbest.models import CATEGORIES
 
@@ -149,7 +175,7 @@ class GifEmbedTests(unittest.TestCase):
         message = self._message()
         embed = build_gif_embed("hug", "@friend", result, message=message)
 
-        self.assertEqual(embed.color.value, 0x6D28D9)
+        self.assertEqual(embed.color.value, 0xE8590C)
         self.assertEqual(EMBER_COLOR, 0x6D28D9)
         self.assertEqual(embed.author.name, "Ember hugs friend!!")
         self.assertEqual(
