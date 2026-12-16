@@ -172,5 +172,6 @@ See the [Provider guides](website/guides/index.html) hub page for the full set.
 ## Known gaps, tracked rather than hidden:
 
 - The Bifrost bot-side integration is optional; its separate host, persistent volume, admin account and virtual key must be provisioned and tested before enabling `BIFROST_URL`.
+- Image generation and text-to-speech are not implemented yet; they are tracked in Phase 5. Video generation is intentionally out of scope.
 - The Docker image is immutable and starts `python main.py` directly. Rebuild and redeploy the image to update code; mount `/data` persistently for SQLite.
 - Hosting/domain for og:image absolutization, `#welcome`/#`faq` lines, legal second-person review remain with the user.
