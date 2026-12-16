@@ -190,7 +190,7 @@ def search(
     for name in list(extra or []) + catalog(provider):
         if name in out:
             continue
-        if q and q not in name.lower():
+        if q and q not in name.lower() and q not in model_description(provider, name).lower():
             continue
         out.append(name)
         if len(out) >= limit:
