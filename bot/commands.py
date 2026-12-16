@@ -264,13 +264,13 @@ class SetupModelSearchModal(discord.ui.Modal):
         if not matches:
             await interaction.response.send_message("No matching models in the catalogue. You can still enter a custom model name in the private credential form.", ephemeral=True)
             return
-        embed = _brand_embed(
-            f"Model search · {provider_branding.get_provider_info(self.provider).get('name', self.provider)}",
-            f"Found **{len(matches)}** matching model(s). Select one below.",
-        )
-        embed.set_thumbnail(url=provider_branding.model_logo_url(matches[0], self.provider) or BRAND_ICON_URL)
+        result_embeds = []
+        for model in matches[:10]:
+            embed = _brand_embed(model, models.model_description(self.provider, model))
+            embed.set_thumbnail(url=provider_branding.model_logo_url(model, self.provider) or BRAND_ICON_URL)
+            result_embeds.append(embed)
         await interaction.response.send_message(
-            embed=embed,
+            embeds=result_embeds,
             view=SetupModelSelectView(self.bot, self.provider, self.owner_id, selected_model=matches[0], model_names=matches),
             ephemeral=True,
         )
@@ -456,10 +456,13 @@ class MediaModelSearchModal(discord.ui.Modal):
         if not matches:
             await interaction.response.send_message("No matching model is listed for this provider. Check its current model availability and try again.", ephemeral=True)
             return
-        embed = _brand_embed(f"{self.provider.title()} model search", f"Found **{len(matches)}** matching model(s). Select one below.")
-        embed.set_thumbnail(url=provider_branding.model_logo_url(matches[0][0], self.provider) or BRAND_ICON_URL)
+        result_embeds = []
+        for model, description in matches[:10]:
+            embed = _brand_embed(model, description)
+            embed.set_thumbnail(url=provider_branding.model_logo_url(model, self.provider) or BRAND_ICON_URL)
+            result_embeds.append(embed)
         await interaction.response.send_message(
-            embed=embed,
+            embeds=result_embeds,
             view=MediaModelSelectView(self.service, self.provider, self.owner_id, self.bot, [model for model, _ in matches]),
             ephemeral=True,
         )
@@ -550,14 +553,14 @@ class MediaProviderSearchModal(discord.ui.Modal):
             await interaction.response.send_message("No matching providers found in this category.", ephemeral=True)
             return
         first = registry[matches[0]]
-        embed = _brand_embed(
-            f"{'Image' if self.service == 'image' else 'Voice'} provider search",
-            "\n".join(f"• **{registry[key].name}** — {registry[key].description}" for key in matches)
-            + "\n\nSelect a provider to view its model and connection details.",
-        )
-        embed.set_thumbnail(url=first.logo_url or BRAND_ICON_URL)
+        result_embeds = []
+        for key in matches[:10]:
+            spec = registry[key]
+            embed = _brand_embed(spec.name, spec.description)
+            embed.set_thumbnail(url=spec.logo_url or BRAND_ICON_URL)
+            result_embeds.append(embed)
         await interaction.response.send_message(
-            embed=embed,
+            embeds=result_embeds,
             view=MediaProviderPicker(self.service, self.bot, self.owner_id, providers_list=matches),
             ephemeral=True,
         )
@@ -581,15 +584,14 @@ class ProviderSearchModal(discord.ui.Modal):
         if not matches:
             await interaction.response.send_message("No matching chat providers found. Try OpenAI, Gemini, Groq, or OpenRouter.", ephemeral=True)
             return
-        labels = [provider_branding.get_provider_info(provider).get("name", provider) for provider in matches]
-        embed = _brand_embed(
-            "Provider search results",
-            "\n".join(f"• **{label}**" for label in labels)
-            + "\n\nSelect a provider below to see its logo, model catalogue, and connection options.",
-        )
-        embed.set_thumbnail(url=provider_branding.logo_url(matches[0]) or BRAND_ICON_URL)
+        result_embeds = []
+        for provider in matches[:10]:
+            info = provider_branding.get_provider_info(provider)
+            embed = _brand_embed(info.get("name", provider), info.get("description", ""))
+            embed.set_thumbnail(url=provider_branding.logo_url(provider) or BRAND_ICON_URL)
+            result_embeds.append(embed)
         await interaction.response.send_message(
-            embed=embed,
+            embeds=result_embeds,
             view=ProviderPicker(self.bot, providers_list=matches, owner_id=self.owner_id),
             ephemeral=True,
         )
