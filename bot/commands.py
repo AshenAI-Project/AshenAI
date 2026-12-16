@@ -913,22 +913,22 @@ class AshenCog(commands.Cog):
             )
             return
         uid = interaction.user.id
-        for sql in (
-            "DELETE FROM user_keys WHERE user_id=?",
-            "DELETE FROM messages WHERE user_id=?",
-            "DELETE FROM usage WHERE user_id=?",
-            "DELETE FROM characters WHERE owner_id=?",
-            "DELETE FROM events WHERE user_id=?",
-            "DELETE FROM ratings WHERE user_id=?",
-            "DELETE FROM feedback WHERE user_id=?",
-            "DELETE FROM favorite_models WHERE user_id=?",
-            "DELETE FROM answer_meta WHERE user_id=?",
-            "DELETE FROM users WHERE user_id=?",
-        ):
-            await db.execute(sql, (uid,))
+        # Reuse the privacy center's complete deletion path so /deletedata and
+        # the button-based flow cannot drift apart.
+        from bot.privacy_cog import delete_user_data
+
+        remote_deleted = await delete_user_data(uid, self.bot)
+        if remote_deleted is True:
+            detail = " Local data and the remote OpenRouter OAuth credential were deleted."
+        elif remote_deleted is False:
+            detail = (
+                " Local data was deleted, but remote OAuth removal could not be confirmed. "
+                "Reconnect to the gateway and use /setup → OpenRouter → Disconnect OAuth."
+            )
+        else:
+            detail = " Local data was deleted; no remote OAuth removal was attempted."
         await interaction.response.send_message(
-            icons.custom_prefix("check_circle", "✅")
-            + "Everything about you was deleted.",
+            icons.custom_prefix("check_circle", "✅") + detail,
             ephemeral=True,
         )
 
