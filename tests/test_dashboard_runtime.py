@@ -27,6 +27,23 @@ class DashboardRuntimeIsolationTests(unittest.TestCase):
         self.assertNotEqual(headers["x-bf-vk"], "discord-vk")
         self.assertEqual(headers["Authorization"], "Bearer user-secret")
 
+    def test_bifrost_anthropic_uses_native_integration_endpoint(self):
+        with patch.object(dashboard_runtime.config, "BIFROST_URL", "https://bifrost.example"), patch.dict(os.environ, {"DASHBOARD_BIFROST_VIRTUAL_KEY": "dashboard-vk"}, clear=False):
+            url, headers, payload = dashboard_runtime._request_target("anthropic", "claude-sonnet-4-6", "anthropic-user-key")
+        self.assertEqual(url, "https://bifrost.example/anthropic/v1/messages")
+        self.assertEqual(headers["x-api-key"], "anthropic-user-key")
+        self.assertEqual(headers["x-bf-vk"], "dashboard-vk")
+        self.assertEqual(headers["x-bf-direct-key"], "true")
+        self.assertEqual(payload["model"], "claude-sonnet-4-6")
+
+    def test_bifrost_openai_compatible_route_keeps_provider_prefix(self):
+        with patch.object(dashboard_runtime.config, "BIFROST_URL", "https://bifrost.example"), patch.dict(os.environ, {"DASHBOARD_BIFROST_VIRTUAL_KEY": "dashboard-vk"}, clear=False):
+            url, headers, payload = dashboard_runtime._request_target("openrouter", "openrouter/free", "user-secret")
+        self.assertEqual(url, "https://bifrost.example/v1/chat/completions")
+        self.assertEqual(payload["model"], "openrouter/openrouter/free")
+        self.assertEqual(headers["Authorization"], "Bearer user-secret")
+        self.assertEqual(headers["x-bf-vk"], "dashboard-vk")
+
     def test_unknown_provider_is_rejected(self):
         with self.assertRaises(dashboard_runtime.DashboardProviderError):
             dashboard_runtime._request_target("unknown", "model", "user-secret")
