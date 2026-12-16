@@ -16,6 +16,7 @@ from bot.nekos import (
     EMBER_COLOR,
     ash_help_text,
     build_gif_embed,
+    download_reaction_gif,
     handle_ash_message,
     parse_ash_trigger,
     resolve_action,
@@ -302,6 +303,31 @@ class HandleAshMessageTests(unittest.TestCase):
         self.assertEqual(kwargs["username"], "AshenAI")
         self.assertIsInstance(kwargs["allowed_mentions"], discord.AllowedMentions)
         self.assertFalse(kwargs["allowed_mentions"].replied_user)
+
+    def test_full_media_attachment_is_sent_when_gif_download_succeeds(self):
+        result = SimpleNamespace(url="https://nekos.best/hug.gif")
+        client = SimpleNamespace(get_image=AsyncMock(return_value=result))
+        message = self._message("ash hug")
+        message.channel.send = AsyncMock()
+        with (
+            patch("bot.nekos.download_reaction_gif", AsyncMock(return_value=b"GIF89aDATA")),
+            patch("bot.nekos.send_webhook_or_reply", AsyncMock()) as fallback,
+        ):
+            asyncio.run(handle_ash_message(message, client, session=object()))
+
+        message.channel.send.assert_awaited_once()
+        kwargs = message.channel.send.await_args.kwargs
+        self.assertEqual(kwargs["embed"].image.url, "attachment://ashenai-reaction.gif")
+        self.assertEqual(kwargs["file"].filename, "ashenai-reaction.gif")
+        fallback.assert_not_awaited()
+
+    def test_gif_downloader_rejects_non_nekos_hosts_without_network(self):
+        session = SimpleNamespace(get=AsyncMock())
+        result = asyncio.run(
+            download_reaction_gif(session, "https://example.com/not-a-gif.gif")
+        )
+        self.assertIsNone(result)
+        session.get.assert_not_called()
 
     def test_result_list_is_accepted(self):
         result = SimpleNamespace(url="https://nekos.best/pat.gif")
