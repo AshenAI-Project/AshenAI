@@ -43,7 +43,7 @@ _PROVIDER_FALLBACK_EMOJI = provider_branding.PROVIDER_FALLBACK_EMOJI
 
 
 _RUNTIME_EMOJI_FILE = Path("provider_emojis.json")
-_EMOJI_ASSET_VERSION = "v5-lobehub-brand-refresh"
+_EMOJI_ASSET_VERSION = "v6-media-provider-brand-emojis"
 BRAND_ICON_URL = "https://ashenai-website.pages.dev/brand/ashenai-icon-on-dark-512.png"
 BRAND_FOOTER = "AshenAI • Your Ultimate AI Companion"
 
@@ -57,23 +57,13 @@ def _brand_embed(title: str, description: str | None = None) -> discord.Embed:
 
 
 def _media_provider_emoji(provider: str):
-    """Use the same provider-logo emoji style as chat setup, with clear fallbacks.
+    """Return the uploaded branded Discord emoji for a media provider.
 
-    Discord select options cannot render remote image URLs; they support Unicode
-    or uploaded custom Discord emojis. Prefer the uploaded provider logo and
-    use a recognizable service emoji for providers without a bundled logo yet.
+    Media selectors never use Unicode or generic fallback symbols. Google AI
+    Studio shares the bundled Gemini brand asset and application emoji.
     """
     aliases = {"google": "gemini"}
-    mapped = _provider_emoji(aliases.get(provider, provider))
-    if mapped:
-        return mapped
-    return {
-        "cloudflare": "☁️",
-        "zhipu": "🧠",
-        "aihorde": "🎨",
-        "deepgram": "🎙️",
-        "google": "🔴",
-    }.get(provider, "🤖")
+    return _provider_emoji(aliases.get(provider, provider))
 
 
 def _load_runtime_provider_emojis() -> dict[str, str]:
@@ -1486,9 +1476,15 @@ class AshenCog(commands.Cog):
             base = f"https://discord.com/api/v10/applications/{app_id}/emojis"
             ids: dict[str, str] = dict(_load_runtime_provider_emojis())
             assets = Path(__file__).parent / "assets" / "provider_logos"
+            supported_provider_logos = (
+                set(gateway.PROVIDERS)
+                | set(providers.catalog.IMAGE_PROVIDERS)
+                | set(providers.catalog.VOICE_PROVIDERS)
+                | {"gemini"}  # Google AI Studio uses the bundled Gemini brand asset.
+            )
             providers = sorted(
                 path.stem for path in assets.glob("*.png")
-                if path.is_file() and path.stem in gateway.PROVIDERS
+                if path.is_file() and path.stem in supported_provider_logos
             )
             if ids.get("_version") == _EMOJI_ASSET_VERSION and all(
                 provider in ids for provider in providers

@@ -65,6 +65,8 @@ class ProviderEmojiSyncTests(unittest.TestCase):
             output = Path(tmp) / "provider_emojis.json"
             with (
                 patch("bot.commands.gateway.PROVIDERS", ["openai"]),
+                patch("bot.commands.providers.catalog.IMAGE_PROVIDERS", {}),
+                patch("bot.commands.providers.catalog.VOICE_PROVIDERS", {}),
                 patch("bot.commands.config.DISCORD_TOKEN", "test-token"),
                 patch("bot.commands._RUNTIME_EMOJI_FILE", output),
                 patch(
@@ -105,6 +107,8 @@ class ProviderEmojiSyncTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with (
                 patch("bot.commands.gateway.PROVIDERS", ["openai"]),
+                patch("bot.commands.providers.catalog.IMAGE_PROVIDERS", {}),
+                patch("bot.commands.providers.catalog.VOICE_PROVIDERS", {}),
                 patch("bot.commands.config.DISCORD_TOKEN", "test-token"),
                 patch(
                     "bot.commands._RUNTIME_EMOJI_FILE",
@@ -129,6 +133,8 @@ class ProviderEmojiSyncTests(unittest.TestCase):
             output = Path(tmp) / "provider_emojis.json"
             with (
                 patch("bot.commands.gateway.PROVIDERS", ["openai", "future_provider"]),
+                patch("bot.commands.providers.catalog.IMAGE_PROVIDERS", {}),
+                patch("bot.commands.providers.catalog.VOICE_PROVIDERS", {}),
                 patch("bot.commands.config.DISCORD_TOKEN", "test-token"),
                 patch("bot.commands._RUNTIME_EMOJI_FILE", output),
                 patch(
@@ -154,6 +160,8 @@ class ProviderEmojiSyncTests(unittest.TestCase):
             output = Path(tmp) / "provider_emojis.json"
             with (
                 patch("bot.commands.gateway.PROVIDERS", ["openai"]),
+                patch("bot.commands.providers.catalog.IMAGE_PROVIDERS", {}),
+                patch("bot.commands.providers.catalog.VOICE_PROVIDERS", {}),
                 patch("bot.commands.config.DISCORD_TOKEN", "test-token"),
                 patch("bot.commands._RUNTIME_EMOJI_FILE", output),
                 patch("bot.commands._load_runtime_provider_emojis", return_value={}),
