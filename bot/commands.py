@@ -414,14 +414,16 @@ class FreeMediaCredentialModal(discord.ui.Modal):
 
 
 class MediaModelSelectView(discord.ui.View):
-    """The same provider → model → credentials flow used by the main setup."""
+    """Model picker with a private search step and provider branding."""
 
-    def __init__(self, service: str, provider: str, owner_id: int, bot):
+    def __init__(self, service: str, provider: str, owner_id: int, bot, model_names: list[str] | None = None):
         super().__init__(timeout=180)
         self.service, self.provider, self.owner_id, self.bot = service, provider, owner_id, bot
         choices = MEDIA_FREE_MODELS[service][provider]
+        if model_names is not None:
+            choices = [choice for choice in choices if choice[0] in model_names]
         self.select = discord.ui.Select(
-            placeholder="Choose a free model",
+            placeholder="Choose a model or voice",
             options=[
                 discord.SelectOption(label=model[:100], value=model, description=description[:100], default=index == 0)
                 for index, (model, description) in enumerate(choices)
@@ -429,6 +431,15 @@ class MediaModelSelectView(discord.ui.View):
         )
         self.select.callback = self.on_select
         self.add_item(self.select)
+        search_button = discord.ui.Button(label="Search models", style=discord.ButtonStyle.secondary, row=1)
+        search_button.callback = self.on_search
+        self.add_item(search_button)
+
+    async def on_search(self, interaction: discord.Interaction):
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
+            return
+        await interaction.response.send_modal(MediaModelSearchModal(self.service, self.provider, self.owner_id, self.bot))
 
     async def on_select(self, interaction: discord.Interaction):
         if interaction.user.id != self.owner_id:
@@ -436,6 +447,29 @@ class MediaModelSelectView(discord.ui.View):
             return
         model = self.select.values[0]
         await interaction.response.send_modal(FreeMediaCredentialModal(self.service, self.provider, model, self.bot))
+
+
+class MediaModelSearchModal(discord.ui.Modal):
+    def __init__(self, service: str, provider: str, owner_id: int, bot):
+        super().__init__(title="Search image or voice models")
+        self.service, self.provider, self.owner_id, self.bot = service, provider, owner_id, bot
+        self.query = discord.ui.TextInput(label="Model or voice name", min_length=1, max_length=80)
+        self.add_item(self.query)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        choices = MEDIA_FREE_MODELS[self.service][self.provider]
+        query = self.query.value.strip().lower()
+        matches = [(model, description) for model, description in choices if query in model.lower() or query in description.lower()]
+        if not matches:
+            await interaction.response.send_message("No matching model is listed for this provider. Check its current model availability and try again.", ephemeral=True)
+            return
+        embed = _brand_embed(f"{self.provider.title()} model search", f"Found **{len(matches)}** matching model(s). Select one below.")
+        embed.set_thumbnail(url=provider_branding.model_logo_url(matches[0][0], self.provider) or BRAND_ICON_URL)
+        await interaction.response.send_message(
+            embed=embed,
+            view=MediaModelSelectView(self.service, self.provider, self.owner_id, self.bot, [model for model, _ in matches]),
+            ephemeral=True,
+        )
 
 
 class MediaProviderPicker(discord.ui.View):
