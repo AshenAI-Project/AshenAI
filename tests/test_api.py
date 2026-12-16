@@ -107,6 +107,16 @@ class BackendApiTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(response.status, 401)
 
+    async def test_template_publishing_routes_require_login(self):
+        response = await self.client.post("/api/v1/templates/example/submit")
+        self.assertEqual(response.status, 401)
+        response = await self.client.get("/api/v1/owner/templates/submissions")
+        self.assertEqual(response.status, 401)
+        response = await self.client.post(
+            "/api/v1/owner/templates/example/review", json={"action": "approve"}
+        )
+        self.assertEqual(response.status, 401)
+
     async def test_template_routes_require_login(self):
         response = await self.client.get("/api/v1/templates")
         guilds_response = await self.client.get("/api/v1/servers")
