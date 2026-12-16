@@ -184,12 +184,74 @@ async def preview_template_ai(request: web.Request) -> web.Response:
         else:
             skipped_personas += 1
     warnings = []
+    # Create only missing objects. Existing objects are never edited or deleted.
+    safe_permissions = {
+        "view_channel", "send_messages", "read_message_history", "connect",
+        "speak", "add_reactions", "embed_links", "attach_files",
+        "use_application_commands", "send_messages_in_threads",
+    }
+    existing_roles = {role.name.casefold() for role in guild.roles}
+    for role_spec in template["server"].get("roles", []):
+        if role_spec["name"].casefold() in existing_roles:
+            continue
+        requested = set(role_spec.get("permissions", []))
+        if requested - safe_permissions:
+            warnings.append(f"Skipped role {role_spec['name']}: unsafe permissions requested.")
+            continue
+        permissions = discord.Permissions.none()
+        for permission_name in requested:
+            setattr(permissions, permission_name, True)
+        colour = discord.Colour(int((role_spec.get("color") or "#5865F2").lstrip("#"), 16))
+        created_role = await guild.create_role(
+            name=role_spec["name"], colour=colour, permissions=permissions,
+            reason=f"AshenAI template {template_id} installed by {user_id}",
+        )
+        snapshot["createdRoleIds"].append(str(created_role.id))
+        existing_roles.add(created_role.name.casefold())
+
+    category_map = {category.name.casefold(): category for category in guild.categories}
+    existing_channels = {channel.name.casefold() for channel in guild.channels}
+    for channel_spec in template["server"].get("channels", []):
+        channel_name = channel_spec["name"]
+        if channel_name.casefold() in existing_channels:
+            continue
+        category_name = channel_spec.get("category", "").strip()
+        category = category_map.get(category_name.casefold()) if category_name else None
+        if category_name and category is None:
+            category = await guild.create_category(
+                category_name,
+                reason=f"AshenAI template {template_id} installed by {user_id}",
+            )
+            snapshot["createdChannelIds"].append(str(category.id))
+            category_map[category_name.casefold()] = category
+        if channel_spec["type"] == "text":
+            created_channel = await guild.create_text_channel(
+                channel_name, category=category, topic=channel_spec.get("topic") or None,
+                reason=f"AshenAI template {template_id} installed by {user_id}",
+            )
+        elif channel_spec["type"] == "voice":
+            created_channel = await guild.create_voice_channel(
+                channel_name, category=category,
+                reason=f"AshenAI template {template_id} installed by {user_id}",
+            )
+        else:
+            continue
+        snapshot["createdChannelIds"].append(str(created_channel.id))
+        existing_channels.add(created_channel.name.casefold())
+    await db.execute(
+        "UPDATE template_installations SET snapshot_json=? WHERE installation_id=?",
+        (json.dumps(snapshot, separators=(",", ":")), installation_id),
+    )
     if skipped_personas:
         warnings.append(f"{skipped_personas} channel persona(s) reference channel IDs not found in this server and will be skipped.")
     if ai.get("features"):
         warnings.append("Feature toggles are not changed by this AI-settings installer.")
-    if template["server"].get("roles") or template["server"].get("channels"):
-        warnings.append("Roles and channels are not created by this installer.")
+    existing_role_names = {role.name.casefold() for role in guild.roles}
+    existing_channel_names = {channel.name.casefold() for channel in guild.channels}
+    missing_roles = [role["name"] for role in template["server"].get("roles", []) if role["name"].casefold() not in existing_role_names]
+    missing_channels = [channel["name"] for channel in template["server"].get("channels", []) if channel["name"].casefold() not in existing_channel_names]
+    if missing_roles or missing_channels:
+        warnings.append("Only missing roles and channels will be created. Existing objects are preserved.")
     if ai.get("provider") or ai.get("model"):
         warnings.append("Provider/model values are hints only; your personal credentials remain unchanged.")
     return web.json_response({
@@ -200,6 +262,8 @@ async def preview_template_ai(request: web.Request) -> web.Response:
             "systemPrompt": bool(ai.get("systemPrompt")),
             "lore": bool(ai.get("lore")),
             "channelPersonas": matching_personas,
+            "rolesToCreate": missing_roles,
+            "channelsToCreate": missing_channels,
         },
         "warnings": warnings,
         "requiresConfirmation": True,
@@ -247,6 +311,8 @@ async def apply_template_ai(request: web.Request) -> web.Response:
         "lore": old_lore["text"] if old_lore else None,
         "personas": old_personas,
         "personaChannelIds": [str(value) for value in applicable_personas],
+        "createdRoleIds": [],
+        "createdChannelIds": [],
     }
     installation_id = secrets.token_urlsafe(12)
     now = int(time.time())
@@ -284,7 +350,8 @@ async def apply_template_ai(request: web.Request) -> web.Response:
         warnings.append("Provider/model preferences are template hints only; your personal provider credentials were not changed.")
     return web.json_response({
         "ok": True, "installationId": installation_id,
-        "applied": ["defaultPersonality", "systemPrompt", "lore"] + (["channelPersonas"] if applicable_personas else []),
+        "applied": ["defaultPersonality", "systemPrompt", "lore"] + (["channelPersonas"] if applicable_personas else []) + (["roles"] if snapshot["createdRoleIds"] else []) + (["channels"] if snapshot["createdChannelIds"] else []),
+        "created": {"roleIds": snapshot["createdRoleIds"], "channelIds": snapshot["createdChannelIds"]},
         "warnings": warnings,
         "rollbackAvailable": True,
     })
