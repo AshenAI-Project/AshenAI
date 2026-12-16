@@ -244,6 +244,16 @@ CREATE TABLE IF NOT EXISTS template_installations(
   rolled_back_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_template_installations_guild ON template_installations(guild_id, created_at);
+CREATE TABLE IF NOT EXISTS template_submissions(
+  template_id TEXT PRIMARY KEY,
+  submitted_by INTEGER NOT NULL,
+  status TEXT NOT NULL CHECK(status IN ('pending','approved','rejected')),
+  review_note TEXT NOT NULL DEFAULT '',
+  submitted_at INTEGER NOT NULL,
+  reviewed_by INTEGER,
+  reviewed_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_template_submissions_status ON template_submissions(status, submitted_at);
 """
 
 _conn: sqlite3.Connection | None = None
