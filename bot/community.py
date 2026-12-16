@@ -15,6 +15,7 @@ from discord.ext import commands
 
 from bot import chat
 from bot.webhooks import DEFAULT_AVATAR_URL, send_webhook_or_channel
+from bot.onboarding import send_server_welcome
 from core import config, db, gateway, icons, personalities, qotd, toolbox
 
 log = logging.getLogger("ashen.community")
@@ -77,6 +78,29 @@ class CommunityCog(commands.Cog):
     def __init__(self, bot):
         """__init__ command."""
         self.bot = bot
+
+    @commands.Cog.listener()
+    async def on_guild_join(self, guild: discord.Guild):
+        """Send a branded onboarding card when AshenAI joins a server."""
+        try:
+            delivered = await send_server_welcome(guild)
+            log.info(
+                "server welcome %s guild=%s",
+                "sent" if delivered else "skipped",
+                getattr(guild, "id", "unknown"),
+            )
+        except (discord.Forbidden, discord.HTTPException) as exc:
+            log.warning(
+                "server welcome failed guild=%s status=%s",
+                getattr(guild, "id", "unknown"),
+                getattr(exc, "status", None),
+            )
+        except Exception as exc:  # noqa: BLE001 - onboarding must not break the bot
+            log.warning(
+                "server welcome failed guild=%s error=%s",
+                getattr(guild, "id", "unknown"),
+                type(exc).__name__,
+            )
 
     character = app_commands.Group(
         name="character", description="Create characters that speak with their own name"
