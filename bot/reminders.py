@@ -141,6 +141,47 @@ async def list_reminders(user_id: int) -> list[dict]:
     ]
 
 
+async def reminder_loop(bot) -> None:
+    """Deliver due reminders by DM and reschedule them after successful delivery."""
+    await bot.wait_until_ready()
+    while not bot.is_closed():
+        try:
+            for reminder in await get_due_reminders():
+                user_id = reminder["user_id"]
+                front = reminder["front"]
+                try:
+                    user = bot.get_user(user_id) or await bot.fetch_user(user_id)
+                    message = f"⏰ **Reminder:** {front}"
+                    if reminder["back"]:
+                        message += f"\\n{reminder['back']}"
+                    await user.send(message)
+                    await reset_reminder(
+                        user_id, front, reminder["interval_days"]
+                    )
+                except discord.NotFound:
+                    # The account no longer exists; this reminder cannot be delivered.
+                    await remove_reminder(user_id, front)
+                except discord.Forbidden:
+                    # Avoid retrying a blocked DM every minute; retain the reminder.
+                    await db.execute(
+                        "UPDATE reminders SET next_due=? WHERE user_id=? AND front=?",
+                        (int(time.time()) + 86400, user_id, front),
+                    )
+                    log.warning("reminder DM blocked user=%s", user_id)
+                except discord.HTTPException as exc:
+                    # Leave it due so a transient Discord failure is retried next cycle.
+                    log.warning(
+                        "reminder DM failed user=%s status=%s",
+                        user_id,
+                        getattr(exc, "status", None),
+                    )
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.exception("reminder scheduler failed")
+        await asyncio.sleep(60)
+
+
 async def setup(bot):
     """Add the RemindersCog to the bot."""
     await bot.add_cog(RemindersCog(bot))
