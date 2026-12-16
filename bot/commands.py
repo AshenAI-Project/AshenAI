@@ -162,11 +162,11 @@ class SetupModal(discord.ui.Modal):
                 self.bot.http_session, provider, model, key, test
             )
         except gateway.GatewayError as e:
-            await interaction.followup.send(
-                icons.custom("x_circle", "❌")
-                + f" Test failed, nothing was saved.\n{e.user_message}",
-                ephemeral=True,
+            embed = _brand_embed(
+                f"{icons.custom('x_circle', '❌')} Connection test failed",
+                f"Nothing was saved.\n\n{e.user_message}",
             )
+            await interaction.followup.send(embed=embed, ephemeral=True)
             return
         ct, nonce = vault.encrypt(key, uid, provider)
         now = int(time.time())
@@ -184,12 +184,15 @@ class SetupModal(discord.ui.Modal):
         )
         await chat.record_usage(uid, provider, model, usage, "success")
         await insights.record_event(uid, "setup_completed")
-        await interaction.followup.send(
-            icons.custom("check_circle", "✅")
-            + f" Key tested and saved (encrypted). You're set to **{provider_branding.provider_label(provider)} / {model}**.\n"
-            "The test used a few tokens on your provider account. Try `/chat` now.",
-            ephemeral=True,
+        embed = _brand_embed(
+            f"{icons.custom('check_circle', '✅')} Provider connected",
+            (
+                f"Your key was tested and saved encrypted. You're set to "
+                f"**{provider_branding.provider_label(provider)} / {model}**.\n\n"
+                "The test used a few tokens on your provider account. Try the chat command now."
+            ),
         )
+        await interaction.followup.send(embed=embed, ephemeral=True)
 
     async def on_error(self, interaction: discord.Interaction, error: Exception):
         log.error("setup modal failed: %s", type(error).__name__)
@@ -347,10 +350,11 @@ class FreeMediaCredentialModal(discord.ui.Modal):
             else:
                 log.warning("media provider connection test failed service=%s provider=%s type=%s", self.service, self.provider, type(exc).__name__)
                 detail = "The provider could not complete the test request. Check the key, account permissions, free-tier access, and try again."
-            await interaction.followup.send(
-                f"❌ **Connection test failed.** Nothing was saved.\n{detail}",
-                ephemeral=True,
+            embed = _brand_embed(
+                f"{icons.custom('x_circle', '❌')} Connection test failed",
+                f"Nothing was saved.\n\n{detail}",
             )
+            await interaction.followup.send(embed=embed, ephemeral=True)
             return
 
         try:
@@ -378,10 +382,15 @@ class FreeMediaCredentialModal(discord.ui.Modal):
             log.exception("media credential save failed user=%s type=%s", uid, type(exc).__name__)
             await interaction.followup.send("The connection worked, but secure saving failed. Your previous setup was left unchanged.", ephemeral=True)
             return
-        await interaction.followup.send(
-            f"✅ **Connection successful.** {self.provider.title()} · `{self.model}` is now selected for {self.service}.",
-            ephemeral=True,
+        embed = _brand_embed(
+            f"{icons.custom('check_circle', '✅')} Connection successful",
+            (
+                f"**{self.provider.title()}** · {self.model} is now selected for "
+                f"**{self.service}**.\n\n"
+                "Your Great Sage voice or image provider is ready to use."
+            ),
         )
+        await interaction.followup.send(embed=embed, ephemeral=True)
 
     async def on_error(self, interaction: discord.Interaction, error: Exception):
         log.error("media setup modal failed type=%s", type(error).__name__)
