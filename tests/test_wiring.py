@@ -240,7 +240,7 @@ class PersonalitySubmitTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["name"], "Coach")
         self.assertIn("Tone: warm and direct", rows[0]["custom_prompt"])
-        self.assertTrue(interaction.response.message[0].startswith("✅ **Coach**"))
+        self.assertTrue(interaction.response.message[0].startswith(" **Coach**"))
 
     async def test_personalities_are_per_user(self):
         for uid, name in ((1, "Mine"), (2, "Theirs")):
