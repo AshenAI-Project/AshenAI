@@ -907,6 +907,14 @@ async function oauthKey(request: Request, env: any): Promise<Response> {
       )
         .bind(userId)
         .run();
+      await env.DB_D1.prepare(
+        "DELETE FROM oauth_tickets WHERE user_id=?",
+      )
+        .bind(userId)
+        .run();
+      await env.DB_D1.prepare("DELETE FROM users WHERE user_id=?")
+        .bind(userId)
+        .run();
       return json({ deleted: (result.meta.changes ?? 0) > 0 });
     } catch (err) {
       return json({ error: (err as Error).message }, 500);
