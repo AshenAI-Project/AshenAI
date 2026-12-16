@@ -549,9 +549,12 @@ class ProviderPicker(discord.ui.View):
                 ephemeral=True,
             )
             return
+        embed = _brand_embed(
+            f"{icons.custom('logo_flame', '🔥')} AshenAI • {provider_branding.provider_label(provider)}",
+            "Choose a model below. You can edit the model name in the private API-key window.",
+        )
         await interaction.response.send_message(
-            f"Choose a model for **{provider_branding.provider_label(provider)}**. "
-            "You can edit it in the next window if needed.",
+            embed=embed,
             view=SetupModelSelectView(self.bot, provider, interaction.user.id),
             ephemeral=True,
         )
@@ -599,10 +602,12 @@ class OpenRouterPicker(discord.ui.View):
             self.add_item(disconnect)
 
     async def on_paste_key(self, interaction: discord.Interaction):
+        embed = _brand_embed(
+            "AshenAI • OpenRouter",
+            "Choose a model for **OpenRouter**. You can review or edit it in the next step.",
+        )
         await interaction.response.send_message(
-            "Choose a model for "
-            f"**{provider_branding.provider_label('openrouter')}**. "
-            "You can edit it in the next window if needed.",
+            embed=embed,
             view=SetupModelSelectView(self.bot, "openrouter", interaction.user.id),
             ephemeral=True,
         )
@@ -666,15 +671,14 @@ class OpenRouterPicker(discord.ui.View):
         # user's own key is actually used on the next /ask or /chat.
         await chat.mark_oauth_connected(uid)
 
-        embed = discord.Embed(
-            title="Connect your OpenRouter account",
-            description=(
+        embed = _brand_embed(
+            "AshenAI • Connect OpenRouter",
+            (
                 "1. Click **Sign in with OpenRouter**\n"
                 "2. Authorize AshenAI on the OpenRouter site\n"
                 "3. You'll be sent back to the gateway automatically\n\n"
                 "Your key is stored encrypted and is never shown in chat."
             ),
-            color=EMBER,
         )
         view = discord.ui.View(timeout=300)
         view.add_item(
