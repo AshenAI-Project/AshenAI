@@ -263,6 +263,37 @@ CREATE TABLE IF NOT EXISTS template_versions(
   PRIMARY KEY(template_id, version)
 );
 CREATE INDEX IF NOT EXISTS idx_template_versions_template ON template_versions(template_id, version DESC);
+CREATE TABLE IF NOT EXISTS template_favorites(
+  template_id TEXT NOT NULL,
+  user_id INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY(template_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_template_favorites_user ON template_favorites(user_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS template_reviews(
+  review_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  template_id TEXT NOT NULL,
+  user_id INTEGER NOT NULL,
+  rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5),
+  review_text TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  UNIQUE(template_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_template_reviews_template ON template_reviews(template_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS template_reports(
+  report_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  template_id TEXT NOT NULL,
+  reporter_id INTEGER NOT NULL,
+  reason TEXT NOT NULL,
+  details TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','dismissed','hidden')),
+  created_at INTEGER NOT NULL,
+  reviewed_by INTEGER,
+  reviewed_at INTEGER,
+  UNIQUE(template_id, reporter_id)
+);
+CREATE INDEX IF NOT EXISTS idx_template_reports_status ON template_reports(status, created_at DESC);
 """
 
 _conn: sqlite3.Connection | None = None
