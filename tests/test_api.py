@@ -94,6 +94,8 @@ class BackendApiTests(unittest.IsolatedAsyncioTestCase):
     async def test_server_template_install_routes_require_login(self):
         response = await self.client.get("/api/v1/servers/123/templates/installations")
         self.assertEqual(response.status, 401)
+        response = await self.client.post("/api/v1/servers/123/templates/example/preview-ai")
+        self.assertEqual(response.status, 401)
         response = await self.client.post("/api/v1/servers/123/templates/example/apply-ai", json={"confirm": True})
         self.assertEqual(response.status, 401)
         response = await self.client.post("/api/v1/servers/123/templates/rollback/example")
