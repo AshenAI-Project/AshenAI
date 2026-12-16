@@ -5,6 +5,11 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Avoid concurrent builds racing to overwrite the mutable :latest tag.
+concurrency:
+  group: docker-publish-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
