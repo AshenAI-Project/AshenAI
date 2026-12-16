@@ -75,18 +75,39 @@ class HelpStatusTests(unittest.TestCase):
 
         embed = send.await_args.kwargs["embed"]
         self.assertEqual(
-            [field.name for field in embed.fields],
-            ["Start", "Talk", "Fun", "Tune", "Memory", "Server", "Media", "Account", "Apps", "Privacy"],
+            [field.name.split(" ", 1)[-1] for field in embed.fields],
+            [
+                "AI & Conversation",
+                "Media & Creative",
+                "Settings & Profiles",
+                "Games & Challenges",
+                "Ash Actions",
+                "Server & Moderation",
+                "Memory & Privacy",
+                "Status & Insights",
+                "Support & Feedback",
+            ],
         )
-        tune = next(f for f in embed.fields if f.name == "Tune")
-        self.assertTrue(
-            all(line.startswith("`") for line in tune.value.splitlines()),
-            tune.value,
+        self.assertEqual(embed.title, "AshenAI | Command Center")
+        self.assertEqual(embed.color.value, 0xE8590C)
+        self.assertEqual(embed.thumbnail.url, "https://ashenai-website.pages.dev/brand/ashenai-icon-on-dark-512.png")
+        self.assertEqual(embed.image.url, "https://ashenai-website.pages.dev/brand/ashenai-social-preview-1200x630.png")
+        categories = {field.name.split(" ", 1)[-1]: field.value for field in embed.fields}
+        self.assertIn("/chat", categories["AI & Conversation"])
+        self.assertIn("/imagine", categories["Media & Creative"])
+        self.assertIn("/speak", categories["Media & Creative"])
+        self.assertIn("/profile create", categories["Settings & Profiles"])
+        self.assertIn("ash mine", categories["Games & Challenges"])
+        self.assertIn("ash help", categories["Ash Actions"])
+        self.assertIn("/keyguard", categories["Server & Moderation"])
+        self.assertIn("/privacy", categories["Memory & Privacy"])
+        self.assertIn("/feedback", categories["Support & Feedback"])
+        view = send.await_args.kwargs["view"]
+        self.assertEqual(
+            [item.label for item in view.children],
+            ["Website", "Commands", "Support"],
         )
-        self.assertIn("/model", tune.value)
-        media = next(f for f in embed.fields if f.name == "Media")
-        self.assertIn("/imagine", media.value)
-        self.assertIn("/speak", media.value)
+        self.assertTrue(all(item.url.startswith("https://") for item in view.children))
 
     def test_help_mentions_starter_and_mode(self):
         from bot.commands import AshenCog
@@ -99,9 +120,9 @@ class HelpStatusTests(unittest.TestCase):
         asyncio.run(AshenCog.help_cmd.callback(cog, interaction))
 
         embed = send.await_args.kwargs["embed"]
-        start = next(f for f in embed.fields if f.name == "Start")
-        self.assertIn("/starter", start.value)
-        self.assertIn("/mode", start.value)
+        settings = next(f for f in embed.fields if f.name.endswith("Settings & Profiles"))
+        self.assertIn("/starter", settings.value)
+        self.assertIn("/mode", settings.value)
 
     def test_status_defers_and_shows_failure_hint(self):
         from bot.commands import AshenCog
