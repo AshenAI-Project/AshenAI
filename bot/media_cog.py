@@ -74,7 +74,7 @@ class MediaCog(commands.Cog):
                 )
             await interaction.followup.send(
                 content="**AshenAI · Great Sage voice**",
-                file=discord.File(__import__("io").BytesIO(data), filename="ashenai-speech.mp3"),
+                file=discord.File(io.BytesIO(data), filename="ashenai-speech.mp3"),
             )
         except media.MediaError as exc:
             await interaction.followup.send(str(exc), ephemeral=True)
