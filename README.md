@@ -120,6 +120,10 @@ python3 -m http.server 8000    # open http://localhost:8000
 
 The invite and support links are already filled in; if either changes, edit the href attributes in `index.html` — there is no build step. The same files are mirrored in the [ashenai-website](https://github.com/resheeruu/ashenai-website) repository.
 
+### Authenticated dashboard
+
+The unified dashboard is deployed at https://ashenai-website.pages.dev/dashboard/. It provides personal provider-key management, a personal-key-only Playground, My Servers configuration, template creation/import, safe server-structure preview and installation, version history, community publishing review, and marketplace favorites/reviews/reports. Dashboard AI uses the signed-in user's own provider credentials; the bot's global free route is not exposed to dashboard users. The dashboard frontend is deployed, while authenticated API features require the updated AshenAI bot runtime and Cloudflare Worker configuration described in `ashenai-website/DASHBOARD_STATUS.md`.
+
 ## Tests
 
 ```bash
