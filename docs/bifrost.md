@@ -5,10 +5,18 @@ Set `BIFROST_URL` to enable Bifrost. The bot does not run a second gateway proce
 
 ## Required Bifrost security settings
 
-In the Bifrost deployment configuration, enable both settings:
+Use a dedicated Bifrost deployment for AshenAI. The following example keeps the dashboard protected while requiring a virtual key on inference requests and allowing per-request provider credentials:
 
 ```json
 {
+  "governance": {
+    "auth_config": {
+      "is_enabled": true,
+      "admin_username": "env.BIFROST_ADMIN_USERNAME",
+      "admin_password": "env.BIFROST_ADMIN_PASSWORD",
+      "disable_auth_on_inference": true
+    }
+  },
   "client": {
     "allow_direct_keys": true,
     "enforce_auth_on_inference": true,
@@ -17,11 +25,14 @@ In the Bifrost deployment configuration, enable both settings:
 }
 ```
 
-- `allow_direct_keys` permits AshenAI to pass the selected user's provider key with `x-bf-direct-key: true`.
-- `enforce_auth_on_inference` requires a Bifrost virtual key on inference requests.
-- `disable_content_logging` prevents message content from being retained in Bifrost's own request log store.
+Important distinction:
 
-Create a dedicated Bifrost virtual key for the AshenAI runtime. Allow only the providers AshenAI supports and the models it is intended to call. Store that virtual key as `BIFROST_VIRTUAL_KEY` in the AshenAI environment. Do not commit it to this repository.
+- `client.enforce_auth_on_inference` requires an inference credential; the request's `x-bf-vk` supplies the Bifrost virtual key.
+- `governance.auth_config.disable_auth_on_inference` skips the separate HTTP username/password auth check on inference routes. This is necessary because AshenAI uses `Authorization` for the caller's provider API key, not for Bifrost dashboard authentication.
+- `client.allow_direct_keys` permits AshenAI to pass that provider key with `x-bf-direct-key: true`.
+- `client.disable_content_logging` keeps request/response message content out of Bifrost's log store while preserving operational metadata.
+
+Do not turn off virtual-key enforcement. Create a dedicated Bifrost virtual key for AshenAI, restrict it to the providers/models AshenAI is allowed to call, and store it as `BIFROST_VIRTUAL_KEY` in the bot environment. Never commit it to the repository.
 
 Use HTTPS for a remotely reachable Bifrost instance. Keep the management API/dashboard private or protected by Bifrost dashboard authentication. Do not expose an unauthenticated public inference endpoint.
 
@@ -30,22 +41,22 @@ Use HTTPS for a remotely reachable Bifrost instance. Keep the management API/das
 For each inference request, AshenAI sends:
 
 - `x-bf-vk`: the AshenAI runtime's Bifrost virtual key.
-- `Authorization: Bearer <provider-key>`: the selected user's provider key, or the owner's global OpenRouter key for global free mode.
+- `Authorization: Bearer <provider-key>`: the selected Discord user's provider key, or the owner's global OpenRouter key for global free mode.
 - `x-bf-direct-key: true`: tells Bifrost to use that request's provider key instead of a Bifrost-managed provider-key pool.
 
-Bifrost's virtual key and the provider API key are separate credentials. Never put the provider key in `BIFROST_VIRTUAL_KEY`.
+The Bifrost virtual key and provider API key are separate credentials. Never put a provider key in `BIFROST_VIRTUAL_KEY`. Because the provider key is user-specific, do not configure Bifrost-managed provider-key pools or cross-provider fallback rules for this AshenAI path.
 
-## Free-only and BYOK policy
+## Public bot BYOK policy
 
-AshenAI remains responsible for provider selection and free-only enforcement:
+AshenAI is the public-facing service; users do not need their own Bifrost instance or Bifrost virtual key.
 
 1. A user's connected OpenRouter OAuth credential takes priority for their OpenRouter selection.
-2. Otherwise, an explicitly selected personal provider uses that user's saved BYOK key.
-3. Users without a personal provider use the owner's `OPENROUTER_API_KEY` with `openrouter/free`.
-4. OpenRouter models that are not marked free are redirected to the free route by AshenAI.
-5. Do not configure Bifrost provider-key pools or cross-provider fallback rules for the AshenAI runtime. Bifrost fallback attempts can discard a caller's direct key and use a gateway-managed provider key instead, which would break strict credential isolation.
+2. Otherwise, an explicitly selected personal provider uses that Discord user's saved BYOK key.
+3. Users without a personal provider can use the operator's optional `OPENROUTER_API_KEY` through OpenRouter's `openrouter/free` route, subject to AshenAI's existing global caps.
+4. A user's invalid or exhausted personal key must not silently fall back to another user's key or a shared paid provider pool.
+5. AshenAI remains responsible for free-only model selection and usage limits.
 
-Bifrost does not create free provider quotas or combine unrelated free-tier accounts. The single-key global free route is OpenRouter's `openrouter/free`; other providers' free tiers require their own credentials and remain subject to their own limits.
+Bifrost does not create free provider quotas or combine unrelated free-tier accounts. One OpenRouter key can access OpenRouter's eligible free route; other providers' free tiers require their own credentials and remain subject to their own limits.
 
 ## Environment
 
