@@ -227,3 +227,126 @@ async def synthesize_speech(session, text: str, api_key: str) -> bytes:
     except Exception as exc:
         log.warning("Deepgram TTS request failed error_type=%s", type(exc).__name__)
         raise MediaError("Deepgram speech generation is temporarily unavailable. Try again later.") from exc
+
+
+async def generate_zhipu_image(session, prompt: str, api_key: str) -> bytes:
+    """Use BigModel's explicitly free CogView-3-Flash image endpoint."""
+    if not api_key:
+        raise MediaError("Zhipu API key is missing.")
+    url = "https://open.bigmodel.cn/api/paas/v4/images/generations"
+    try:
+        async with session.post(
+            url,
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            json={"model": "cogview-3-flash", "prompt": prompt, "size": "1024x1024"},
+            timeout=120,
+        ) as response:
+            body = await _read_bounded(response, 1024 * 1024)
+            if response.status >= 400:
+                log.warning("Zhipu image HTTP failure status=%s", response.status)
+                raise MediaError(f"Zhipu free image generation failed (HTTP {response.status}).")
+            try:
+                payload = json.loads(body)
+                image_url = payload["data"][0]["url"]
+            except (ValueError, KeyError, IndexError, TypeError) as exc:
+                raise MediaError("Zhipu returned an unexpected image response.") from exc
+        from urllib.parse import urlparse
+        parsed = urlparse(image_url)
+        if parsed.scheme != "https" or not (parsed.hostname or "").endswith("bigmodel.cn"):
+            raise MediaError("Zhipu returned an untrusted image URL.")
+        async with session.get(image_url, timeout=60) as response:
+            if response.status >= 400:
+                raise MediaError(f"Zhipu image download failed (HTTP {response.status}).")
+            return decode_image_response(await _read_bounded(response, MAX_IMAGE_BYTES))
+    except MediaError:
+        raise
+    except Exception as exc:
+        log.warning("Zhipu image request failed error_type=%s", type(exc).__name__)
+        raise MediaError("Zhipu free image generation is temporarily unavailable.") from exc
+
+
+async def synthesize_cloudflare_aura(session, text: str, account_id: str, api_token: str) -> bytes:
+    """Use Cloudflare's free-allocation Aura-1 model with a fixed male Zeus speaker."""
+    if not account_id or not api_token:
+        raise MediaError("Cloudflare Workers AI credentials are missing.")
+    url = (
+        "https://api.cloudflare.com/client/v4/accounts/"
+        f"{account_id}/ai/run/@cf/deepgram/aura-1"
+    )
+    try:
+        async with session.post(
+            url,
+            headers={"Authorization": f"Bearer {api_token}", "Content-Type": "application/json"},
+            json={"text": text, "speaker": "zeus", "encoding": "mp3", "bit_rate": 128000},
+            timeout=90,
+        ) as response:
+            body = await _read_bounded(response, MAX_AUDIO_BYTES)
+            content_type = response.headers.get("Content-Type", "").lower()
+            if response.status >= 400:
+                log.warning("Cloudflare Aura TTS HTTP failure status=%s", response.status)
+                raise MediaError(f"Cloudflare free voice generation failed (HTTP {response.status}).")
+            if "json" in content_type or "text/" in content_type:
+                raise MediaError("Cloudflare returned an error instead of speech audio.")
+            return validate_audio(body)
+    except MediaError:
+        raise
+    except Exception as exc:
+        log.warning("Cloudflare Aura TTS request failed error_type=%s", type(exc).__name__)
+        raise MediaError("Cloudflare free voice generation is temporarily unavailable.") from exc
+
+
+async def synthesize_gemini_tts(session, text: str, api_key: str) -> bytes:
+    """Use Gemini Flash TTS on Google's explicitly free Standard tier; return WAV."""
+    if not api_key:
+        raise MediaError("Google AI Studio API key is missing.")
+    url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent"
+    payload = {
+        "contents": [{"parts": [{"text": text}]}],
+        "generationConfig": {
+            "responseModalities": ["AUDIO"],
+            "speechConfig": {
+                "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": "Orus"}}
+            },
+        },
+    }
+    try:
+        async with session.post(
+            url,
+            headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
+            json=payload,
+            timeout=90,
+        ) as response:
+            body = await _read_bounded(response, MAX_AUDIO_BYTES)
+            if response.status >= 400:
+                log.warning("Gemini TTS HTTP failure status=%s", response.status)
+                raise MediaError(f"Google free TTS failed (HTTP {response.status}).")
+            try:
+                result = json.loads(body)
+                part = result["candidates"][0]["content"]["parts"][0]["inlineData"]
+                raw = base64.b64decode(part["data"], validate=True)
+                mime = part.get("mimeType", "audio/L16;rate=24000")
+            except (ValueError, KeyError, IndexError, TypeError, binascii.Error) as exc:
+                raise MediaError("Google TTS returned an unexpected audio response.") from exc
+            if not raw or len(raw) > MAX_AUDIO_BYTES - 44:
+                raise MediaError("Google TTS returned empty or oversized audio.")
+            # Gemini TTS emits raw 16-bit PCM; Discord needs a playable container.
+            import io
+            import wave
+            rate = 24000
+            if "rate=" in mime:
+                try:
+                    rate = int(mime.split("rate=", 1)[1].split(";", 1)[0])
+                except ValueError:
+                    pass
+            output = io.BytesIO()
+            with wave.open(output, "wb") as wav:
+                wav.setnchannels(1)
+                wav.setsampwidth(2)
+                wav.setframerate(rate)
+                wav.writeframes(raw)
+            return output.getvalue()
+    except MediaError:
+        raise
+    except Exception as exc:
+        log.warning("Gemini TTS request failed error_type=%s", type(exc).__name__)
+        raise MediaError("Google free TTS is temporarily unavailable.") from exc
