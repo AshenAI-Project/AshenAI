@@ -101,6 +101,8 @@ def create_app(bot: object) -> web.Application:
         web.post("/api/v1/servers/{guild_id}/templates/{template_id}/apply-ai", server_api.apply_template_ai),
         web.post("/api/v1/servers/{guild_id}/templates/rollback/{installation_id}", server_api.rollback_template_ai),
         web.get("/api/v1/templates", template_api.list_templates),
+        web.get("/api/v1/templates/notifications", template_api.list_template_notifications),
+        web.post("/api/v1/templates/notifications/{notification_id}/read", template_api.mark_template_notification_read),
         web.get("/api/v1/templates/{template_id}/reviews", template_api.list_template_reviews),
         web.post("/api/v1/templates/{template_id}/reviews", template_api.save_template_review),
         web.post("/api/v1/templates/{template_id}/favorite", template_api.favorite_template),
