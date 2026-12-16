@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Template Review · AshenAI</title>
+<link rel="icon" href="../brand/ashenai-icon-512.svg"><link rel="stylesheet" href="css/dashboard.css">
+<style>
+.review-list{display:grid;gap:14px}.review-card{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:18px}.review-card h2{font-size:1rem;margin:0 0 8px}.review-meta{color:var(--muted);font-size:.82rem;margin:8px 0 14px}.review-actions{display:flex;gap:10px;flex-wrap:wrap}
+</style>
+</head>
+<body><div class="dashboard">
+<aside class="sidebar"><div class="sidebar-logo"><img src="../brand/ashenai-icon-512.svg" alt="" width="24" height="24"><span>AshenAI</span></div><nav>
+<div class="nav-section"><div class="nav-section-title">Main</div><a href="index.html" class="nav-item">Overview</a><a href="templates.html" class="nav-item">Template Marketplace</a><a href="template-studio.html" class="nav-item">Template Studio</a><a href="my-servers.html" class="nav-item">My Servers</a></div>
+<div class="nav-section"><div class="nav-section-title">Owner</div><a href="owner.html" class="nav-item">Owner Insights</a><a href="template-review.html" class="nav-item active">Template Review</a></div>
+</nav><div class="sidebar-footer">Owner-only moderation tools.</div></aside>
+<main class="main"><header class="header"><h1 class="header-title">Community Template Review</h1><div class="header-right"><a class="btn btn-secondary" href="templates.html">Marketplace</a></div></header>
+<div class="content"><div class="card"><div class="card-header"><div><h2 class="card-title">Pending submissions</h2><p class="form-hint">Templates remain private until approved. Review the configuration before publishing it to the community.</p></div><button class="btn btn-secondary" id="refresh" type="button">Refresh</button></div><div id="status" class="form-hint" role="status">Loading review queue…</div><div id="queue" class="review-list"></div></div></div>
+</main></div>
+<script>
+(() => {
+ "use strict";
+ const status=document.getElementById("status"),queue=document.getElementById("queue");
+ let csrf="";
+ const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ async function session(){const r=await fetch("/api/v1/me",{credentials:"include"});if(!r.ok)throw new Error("Sign in with the configured owner Discord account.");csrf=(await r.json()).csrfToken;}
+ async function load(){queue.innerHTML="";status.textContent="Loading pending submissions…";try{await session();const r=await fetch("/api/v1/owner/templates/submissions",{credentials:"include"});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.message||"Owner review access is unavailable.");const rows=data.submissions||[];status.textContent=rows.length?rows.length+" pending submission(s).":"No templates are waiting for review.";queue.innerHTML=rows.map(x=>'<article class="review-card"><h2>'+esc(x.name)+'</h2><p>'+esc(x.description||"No description.")+'</p><div class="review-meta">'+esc(x.category)+' · version '+esc(x.version)+' · creator '+esc(x.ownerId)+' · submitted '+new Date(x.submittedAt*1000).toLocaleString()+'</div><div class="review-actions"><button class="btn" data-action="approve" data-id="'+esc(x.id)+'">Approve & publish</button><button class="btn btn-secondary" data-action="reject" data-id="'+esc(x.id)+'">Reject</button><a class="btn btn-secondary" href="template-studio.html?id='+encodeURIComponent(x.id)+'">Inspect template</a></div></article>').join("");}catch(e){status.textContent=e.message;}}
+ queue.addEventListener("click",async event=>{const button=event.target.closest("button[data-action]");if(!button)return;const action=button.dataset.action,id=button.dataset.id;if(!confirm(action==="approve"?"Publish this template to the AshenAI community?":"Reject this template submission?"))return;let note="";if(action==="reject")note=prompt("Optional reason for the creator (max 500 characters):")||"";button.disabled=true;try{await session();const r=await fetch("/api/v1/owner/templates/"+encodeURIComponent(id)+"/review",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({action,note})});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.message||"Review action failed.");await load();}catch(e){status.textContent=e.message;button.disabled=false;}});
+ document.getElementById("refresh").addEventListener("click",load);load();
+})();
+</script></body></html>
