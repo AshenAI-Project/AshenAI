@@ -182,8 +182,19 @@ async def generate_image(session, prompt: str, account_id: str, api_token: str) 
     except MediaError:
         raise
     except Exception as exc:
-        log.warning("Workers AI image request failed error_type=%s", type(exc).__name__)
-        raise MediaError("Cloudflare image generation is temporarily unavailable. Try again later.") from exc
+        # Keep provider/network diagnostics in the private server log. Exception
+        # text is useful for DNS, TLS, connector and timeout failures; never log
+        # request headers or the API token.
+        log.exception(
+            "Workers AI image transport/read failure error_type=%s",
+            type(exc).__name__,
+        )
+        if isinstance(exc, TimeoutError):
+            raise MediaError("Cloudflare image generation timed out. Please try again.") from exc
+        raise MediaError(
+            "AshenAI could not connect to Cloudflare Workers AI. "
+            "The bot operator should check the server connection and provider logs."
+        ) from exc
 
 
 async def synthesize_speech(session, text: str, api_key: str) -> bytes:
