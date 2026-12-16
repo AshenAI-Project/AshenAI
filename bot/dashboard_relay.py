@@ -47,7 +47,7 @@ class DashboardRelay:
 
     async def start(self) -> None:
         if not self.secret:
-            log.warning("dashboard relay disabled: DASHBOARD_RELAY_SECRET is not configured")
+            log.warning("dashboard relay disabled: TUNNEL_UPDATE_SECRET is not configured")
             return
         os.environ["DASHBOARD_API_BASE_URL"] = WORKER_URL
         os.environ["DISCORD_OAUTH_REDIRECT_URI"] = DASHBOARD_ORIGIN + "/auth/discord/callback"
@@ -99,7 +99,7 @@ class DashboardRelay:
         try:
             method = str(payload.get("method", "GET")).upper()
             path = str(payload.get("path", "/"))
-            if not path.startswith("/") or path.startswith("//") or "\\x00" in path:
+            if not path.startswith("/") or path.startswith("//") or "\x00" in path:
                 raise ValueError("invalid request path")
             raw_headers = payload.get("headers", [])
             headers = {
