@@ -305,3 +305,27 @@ async def dashboard_keys(request: web.Request) -> web.Response:
             for row in rows
         ]
     })
+
+
+async def dashboard_settings(request: web.Request) -> web.Response:
+    session = await current_session(request)
+    if not session:
+        raise web.HTTPUnauthorized(text="Login required.")
+    row = await db.fetchone(
+        """SELECT provider, model, personality, custom_prompt, reply_length,
+                  reply_language, retention_days, monthly_token_budget
+           FROM users WHERE user_id=?""",
+        (int(session["discord_user_id"]),),
+    )
+    return web.json_response({
+        "settings": {
+            "provider": row["provider"] if row else None,
+            "model": row["model"] if row else None,
+            "personality": row["personality"] if row else "friendly",
+            "customPrompt": row["custom_prompt"] if row else None,
+            "replyLength": row["reply_length"] if row else None,
+            "replyLanguage": row["reply_language"] if row else None,
+            "retentionDays": row["retention_days"] if row else 30,
+            "monthlyTokenBudget": row["monthly_token_budget"] if row else None,
+        }
+    })
