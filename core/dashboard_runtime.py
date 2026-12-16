@@ -26,7 +26,7 @@ def _request_target(provider: str, model: str, api_key: str):
             if not virtual_key:
                 raise DashboardProviderError("Dashboard Bifrost is not configured. Add DASHBOARD_BIFROST_VIRTUAL_KEY.")
             return (
-                f"{config.BIFROST_URL.rstrip('/')}/v1/messages",
+                f"{config.BIFROST_URL.rstrip('/')}/anthropic/v1/messages",
                 {**headers, "x-api-key": api_key, "anthropic-version": "2023-06-01",
                  "x-bf-direct-key": "true", "x-bf-vk": virtual_key},
                 {"model": model, "max_tokens": 1, "messages": [{"role": "user", "content": "Reply OK."}]},
