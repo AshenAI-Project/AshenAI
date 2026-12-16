@@ -491,7 +491,20 @@ class MediaModelSearchModal(discord.ui.Modal):
 
 
 class MediaProviderPicker(discord.ui.View):
-    """Provider selector generated from the modular service catalogue."""
+    """Branded provider buttons with visible artwork and provider-logo emojis.
+
+    Discord select menus cannot render full provider images. The gallery embeds
+    sent with this view show each provider's logo; buttons use the matching
+    uploaded application emoji, with a recognizable fallback glyph.
+    """
+
+    _FALLBACK_MARKS = {
+        "cloudflare": "☁️",
+        "google": "✦",
+        "deepgram": "◉",
+        "zhipu": "✧",
+        "aihorde": "🎨",
+    }
 
     def __init__(self, service: str, bot, owner_id: int, providers_list: list[str] | None = None):
         super().__init__(timeout=180)
@@ -504,30 +517,43 @@ class MediaProviderPicker(discord.ui.View):
             "google": ("Google AI Studio", "https://aistudio.google.com/apikey"),
             "deepgram": ("Deepgram", "https://console.deepgram.com/"),
         }
-        options = [
-            discord.SelectOption(
-                label=spec.name[:100],
-                value=key,
-                description=spec.description[:100],
-                emoji=_provider_emoji(key),
-            )
-            for key, spec in registry.items()
+        available = [
+            (key, spec) for key, spec in registry.items()
             if providers_list is None or key in providers_list
         ]
-        self.select = discord.ui.Select(
-            placeholder="Choose an image provider" if service == "image" else "Choose a voice provider",
-            options=options,
-            row=0,
+        for index, (key, spec) in enumerate(available):
+            button = discord.ui.Button(
+                label=spec.name[:80],
+                style=discord.ButtonStyle.secondary,
+                emoji=_provider_emoji(key) or self._FALLBACK_MARKS.get(key, "✦"),
+                row=min(index, 4),
+            )
+
+            async def choose_provider(interaction: discord.Interaction, provider: str = key):
+                await self._open_provider(interaction, provider)
+
+            button.callback = choose_provider
+            self.add_item(button)
+
+        search_button = discord.ui.Button(
+            label="Search providers",
+            style=discord.ButtonStyle.secondary,
+            row=4,
         )
-        self.select.callback = self.on_select
-        self.add_item(self.select)
-        search_button = discord.ui.Button(label="Search providers", style=discord.ButtonStyle.secondary, row=1)
         search_button.callback = self.on_search
         self.add_item(search_button)
-        for key in registry:
+        link_row = 3 if len(available) <= 3 else 4
+        for key, _spec in available:
             if key in links:
                 label, url = links[key]
-                self.add_item(discord.ui.Button(label=label, style=discord.ButtonStyle.link, url=url, row=2))
+                self.add_item(
+                    discord.ui.Button(
+                        label=label,
+                        style=discord.ButtonStyle.link,
+                        url=url,
+                        row=link_row,
+                    )
+                )
 
     async def on_search(self, interaction: discord.Interaction):
         if interaction.user.id != self.owner_id:
@@ -535,19 +561,21 @@ class MediaProviderPicker(discord.ui.View):
             return
         await interaction.response.send_modal(MediaProviderSearchModal(self.service, self.owner_id, self.bot))
 
-    async def on_select(self, interaction: discord.Interaction):
+    async def _open_provider(self, interaction: discord.Interaction, provider: str):
         if interaction.user.id != self.owner_id:
             await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
             return
-        provider = self.select.values[0]
         service_label = "Image Generation" if self.service == "image" else "Great Sage Voice"
         registry = providers.catalog.IMAGE_PROVIDERS if self.service == "image" else providers.catalog.VOICE_PROVIDERS
-        spec = registry[provider]
+        spec = registry.get(provider)
+        if spec is None:
+            await interaction.response.send_message("That provider is no longer available. Reopen /setup and try again.", ephemeral=True)
+            return
         embed = _brand_embed(
             f"AshenAI • {service_label}",
             (
                 f"**{spec.name}**\n{spec.description}\n"
-                f"Choose a model below. You'll enter your credential privately and AshenAI will test it before saving. "
+                "Choose a model below. You'll enter your credential privately and AshenAI will test it before saving. "
                 "Credentials are encrypted and failed tests do not replace your saved setup."
             ),
         )
