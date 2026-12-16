@@ -283,6 +283,38 @@ MEDIA_FREE_MODELS = {
 }
 
 
+def _media_provider_gallery(service: str) -> list[discord.Embed]:
+    """Build a branded provider gallery so every image/voice option is visible."""
+    registry = (
+        providers.catalog.IMAGE_PROVIDERS
+        if service == "image"
+        else providers.catalog.VOICE_PROVIDERS
+    )
+    label = "Imagine" if service == "image" else "Great Sage Voice"
+    embeds: list[discord.Embed] = []
+    for key, spec in registry.items():
+        model_lines = "\\n".join(
+            f"• **{model}** — {description}"
+            for model, description in spec.models[:4]
+        )
+        card = discord.Embed(
+            title=spec.name,
+            description=(
+                f"{spec.description}\\n\\n"
+                f"**Available models**\\n{model_lines or 'Choose a model after selecting this provider.'}\\n\\n"
+                "Select this provider from the menu below to configure and test your own API key."
+            ),
+            color=EMBER,
+        )
+        card.set_author(name=f"AshenAI • {label} Providers", icon_url=BRAND_ICON_URL)
+        card.set_thumbnail(
+            url=spec.logo_url or provider_branding.logo_url(key) or BRAND_ICON_URL
+        )
+        card.set_footer(text="Provider logo belongs to its respective owner • AshenAI Setup")
+        embeds.append(card)
+    return embeds[:9]
+
+
 class FreeMediaCredentialModal(discord.ui.Modal):
     """Test a selected free media model before saving its credentials."""
 
@@ -643,7 +675,9 @@ class ProviderPicker(discord.ui.View):
             "Choose a free-tier provider, select its model, and test the connection before saving your key.",
         )
         await interaction.response.send_message(
-            embed=embed, view=MediaProviderPicker("image", self.bot, interaction.user.id), ephemeral=True,
+            embeds=[embed, *_media_provider_gallery("image")],
+            view=MediaProviderPicker("image", self.bot, interaction.user.id),
+            ephemeral=True,
         )
 
     async def on_voice_setup(self, interaction: discord.Interaction):
@@ -652,7 +686,9 @@ class ProviderPicker(discord.ui.View):
             "Choose a free-tier voice provider and model. AshenAI keeps the Great Sage voice style consistent within each provider.",
         )
         await interaction.response.send_message(
-            embed=embed, view=MediaProviderPicker("voice", self.bot, interaction.user.id), ephemeral=True,
+            embeds=[embed, *_media_provider_gallery("voice")],
+            view=MediaProviderPicker("voice", self.bot, interaction.user.id),
+            ephemeral=True,
         )
 
     async def on_error(
