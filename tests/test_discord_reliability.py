@@ -274,10 +274,10 @@ class SetupViewErrorTests(unittest.TestCase):
 
         send.assert_awaited_once()
         args, kwargs = send.await_args
-        message = args[0] if args else kwargs["content"]
+        self.assertFalse(args)
         self.assertTrue(kwargs["ephemeral"])
-        self.assertIn("again", message.lower())
-        self.assertNotIn("secret", message)
+        self.assertIn("again", kwargs["embed"].description.lower())
+        self.assertNotIn("secret", kwargs["embed"].description)
 
 
 class AppCommandErrorTests(unittest.TestCase):
