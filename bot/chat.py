@@ -348,8 +348,55 @@ def history_limit(setup: dict) -> int:
     return config.STARTER_HISTORY if setup.get("starter") else config.HISTORY_LIMIT
 
 
-async def load_setup(user_id: int) -> dict:
+async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
     from core.gateway import resolve_provider
+
+    # Server owner BYOK takes priority. Fallbacks are explicit per-server settings.
+    if guild_id is not None:
+        server = await db.fetchone(
+            """SELECT ai_provider, ai_model, ai_owner_id, allow_personal_fallback, allow_global_free
+               FROM guild_settings WHERE guild_id=?""",
+            (guild_id,),
+        )
+        if server and (server["ai_provider"] or server["allow_global_free"]):
+            provider = server["ai_provider"]
+            owner_id = server["ai_owner_id"]
+            if provider and owner_id:
+                try:
+                    key = await load_key(int(owner_id), provider)
+                except UserError:
+                    if server["allow_personal_fallback"]:
+                        return await load_setup(user_id)
+                    if not server["allow_global_free"]:
+                        raise UserError("This server's configured provider key is unavailable. Ask a server manager to reconnect it or enable an allowed fallback.")
+                    provider = None
+                else:
+                    user_row = await db.fetchone(
+                        "SELECT personality, custom_prompt FROM users WHERE user_id=?", (user_id,)
+                    )
+                    personality = user_row["personality"] if user_row and user_row["personality"] else None
+                    custom_prompt = user_row["custom_prompt"] if user_row and user_row["custom_prompt"] else None
+                    return {
+                        "provider": provider,
+                        "model": server["ai_model"],
+                        "system": personalities.get(personality, custom_prompt) if personality or custom_prompt else "",
+                        "key": key,
+                    }
+            if server["allow_global_free"]:
+                import os
+                global_key = os.getenv("OPENROUTER_API_KEY", config.OPENROUTER_API_KEY)
+                if not global_key:
+                    raise UserError("This server allows the shared free route, but the global OpenRouter key is not configured.")
+                user_row = await db.fetchone(
+                    "SELECT personality, custom_prompt FROM users WHERE user_id=?", (user_id,)
+                )
+                personality = user_row["personality"] if user_row and user_row["personality"] else None
+                custom_prompt = user_row["custom_prompt"] if user_row and user_row["custom_prompt"] else None
+                return {
+                    "provider": "openrouter", "model": "openrouter/free",
+                    "system": personalities.get(personality, custom_prompt) if personality or custom_prompt else "",
+                    "key": global_key,
+                }
 
     provider, model = await resolve_provider(user_id)
 
@@ -663,7 +710,11 @@ async def _answer(
         blocked = await limits.check(user_id)
         if blocked:
             raise UserError(blocked)
-        setup = await load_setup(user_id)
+        guild_id = None
+        if scope.startswith("ch:"):
+            channel = bot.get_channel(int(scope.split(":", 1)[1]))
+            guild_id = getattr(channel, "guild_id", None)
+        setup = await load_setup(user_id, guild_id)
         check_starter_input(setup, user_text)
     except UserError as e:
         await send(f"{icons.custom('warn', '⚠️')} {e}", ephemeral=True)
@@ -815,7 +866,13 @@ async def simple_reply(bot, user_id, scope, user_text, system) -> str:
     blocked = await limits.check(user_id)
     if blocked:
         raise UserError(blocked)
-    setup = await load_setup(user_id)
+    guild_id = None
+    if scope.startswith("char:"):
+        parts = scope.split(":")
+        if len(parts) > 1 and parts[1].isdigit():
+            channel = bot.get_channel(int(parts[1]))
+            guild_id = getattr(channel, "guild_id", None)
+    setup = await load_setup(user_id, guild_id)
     await history.add(user_id, scope, "user", user_text)
     msgs = [{"role": "system", "content": system}] + await history.recent(
         user_id, scope, config.HISTORY_LIMIT
