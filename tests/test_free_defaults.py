@@ -438,11 +438,12 @@ class SetupModelListTests(unittest.TestCase):
         defer.assert_awaited_once()
         record_event.assert_awaited_once()
         sent = send.await_args.kwargs
-        self.assertEqual(sent["embed"].title, "AshenAI • Setup")
-        self.assertIn("Pick a category from the menu below to get started", sent["embed"].description)
-        self.assertIn("**Provider**", sent["embed"].description)
-        self.assertIn("**Voice**", sent["embed"].description)
-        self.assertIn("**Imagine**", sent["embed"].description)
+        self.assertEqual(sent["embed"].title, "ASHENAI  /  SETUP")
+        self.assertIn("Choose a section below to configure your chat provider", sent["embed"].description)
+        self.assertEqual(
+            [field.name for field in sent["embed"].fields],
+            ["01  /  CHAT PROVIDER", "02  /  GREAT SAGE VOICE", "03  /  IMAGINE", "SECURITY"],
+        )
         self.assertEqual(len(sent["view"].children), 1)
         self.assertIsNotNone(sent["view"])
 
