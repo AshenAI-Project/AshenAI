@@ -52,6 +52,30 @@ def extract(source: Path, destination: Path) -> list[str]:
     return extracted
 
 
+def stage_animated_expressions(source: Path, destination: Path) -> list[str]:
+    """Stage valid animated expression GIFs with collision-free Discord names."""
+    destination.mkdir(parents=True, exist_ok=True)
+    staged: list[str] = []
+    if not source.is_dir():
+        return staged
+    for path in sorted(source.glob("ai_emoji_*.gif")):
+        expression = path.stem.removeprefix("ai_emoji_")
+        name = f"ai_animated_{expression}.gif"
+        if not EMOJI_NAME.fullmatch(Path(name).stem):
+            continue
+        data = path.read_bytes()
+        if not data or len(data) > MAX_FILE_BYTES:
+            continue
+        if not data.startswith((b"GIF87a", b"GIF89a")):
+            continue
+        target = destination / name
+        if target.is_file() and target.read_bytes() == data:
+            continue
+        target.write_bytes(data)
+        staged.append(name)
+    return staged
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("archive", type=Path)
