@@ -249,7 +249,9 @@ class AshenBot(commands.Bot):
         self.http_session = aiohttp.ClientSession()
         # Upload bundled application emoji once when the persistent map is absent.
         # Failure is cosmetic only; core.icons retains Unicode fallbacks.
-        await emoji_upload.sync(session=self.http_session, token=config.DISCORD_TOKEN)
+        await emoji_upload.sync(
+            session=self.http_session, token=config.DISCORD_TOKEN, essentials=True
+        )
         self.add_dynamic_items(
             chat.RegenBtn,
             chat.ShorterBtn,
