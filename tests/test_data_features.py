@@ -89,7 +89,7 @@ class DataFeatureTests(unittest.IsolatedAsyncioTestCase):
             user=SimpleNamespace(id=202), response=Response()
         )
         await ProfilesCog.profile_use.callback(
-            object.__new__(ProfilesCog), interaction, "use", "Work"
+            object.__new__(ProfilesCog), interaction, "Work"
         )
         row = await db.fetchone(
             "SELECT provider, model, personality, custom_prompt FROM users WHERE user_id=?",
