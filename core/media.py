@@ -47,7 +47,7 @@ def decode_image_response(payload: Any) -> bytes:
         raise MediaError("The image provider returned an empty image.")
     if len(data) > MAX_IMAGE_BYTES:
         raise MediaError("The generated image is too large to send to Discord.")
-    if not (data.startswith(b"\x89PNG\\r\\n\x1a\\n") or data.startswith(b"RIFF") or data.startswith(b"\xff\xd8\xff")):
+    if not (data.startswith(b"\x89PNG\r\n\x1a\n") or data.startswith(b"RIFF") or data.startswith(b"\xff\xd8\xff")):
         raise MediaError("The image provider returned an unsupported image format.")
     return data
 
