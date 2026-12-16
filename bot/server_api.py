@@ -126,6 +126,44 @@ async def _template_for_user(request: web.Request, user_id: int) -> tuple[str, d
     return template_id, config
 
 
+async def preview_template_ai(request: web.Request) -> web.Response:
+    session, guild = await _write_guild(request)
+    template_id, template = await _template_for_user(request, int(session["discord_user_id"]))
+    ai = template["ai"]
+    personality = ai.get("personality", "friendly")
+    if personality not in personalities.PRESETS:
+        raise web.HTTPBadRequest(text="This template uses an unsupported personality preset.")
+    matching_personas = 0
+    skipped_personas = 0
+    for channel_id in ai.get("channelPersonas", {}):
+        channel = guild.get_channel(int(channel_id))
+        if isinstance(channel, discord.TextChannel):
+            matching_personas += 1
+        else:
+            skipped_personas += 1
+    warnings = []
+    if skipped_personas:
+        warnings.append(f"{skipped_personas} channel persona(s) reference channel IDs not found in this server and will be skipped.")
+    if ai.get("features"):
+        warnings.append("Feature toggles are not changed by this AI-settings installer.")
+    if template["server"].get("roles") or template["server"].get("channels"):
+        warnings.append("Roles and channels are not created by this installer.")
+    if ai.get("provider") or ai.get("model"):
+        warnings.append("Provider/model values are hints only; your personal credentials remain unchanged.")
+    return web.json_response({
+        "templateId": template_id,
+        "server": {"id": str(guild.id), "name": guild.name},
+        "willApply": {
+            "defaultPersonality": personality,
+            "systemPrompt": bool(ai.get("systemPrompt")),
+            "lore": bool(ai.get("lore")),
+            "channelPersonas": matching_personas,
+        },
+        "warnings": warnings,
+        "requiresConfirmation": True,
+    })
+
+
 async def apply_template_ai(request: web.Request) -> web.Response:
     session, guild = await _write_guild(request)
     user_id = int(session["discord_user_id"])
