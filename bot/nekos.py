@@ -5,7 +5,9 @@ from __future__ import annotations
 import asyncio
 import io
 import logging
+import random
 import re
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import aiohttp
@@ -126,6 +128,54 @@ ASH_TRIGGER_RE = re.compile(
     r"^ash\s+(?P<action>[a-zA-Z]+)(?:\s+(?P<rest>.*))?$",
     re.IGNORECASE | re.DOTALL,
 )
+
+# Custom `ash hug` media: add local GIFs under assets/gifs/hug/ or HTTPS URLs below.
+HUG_GIF_DIR = Path(__file__).resolve().parent.parent / "assets" / "gifs" / "hug"
+HUG_GIF_URLS: tuple[str, ...] = (
+    # "https://your-cdn.example.com/your-hug.gif",
+)
+MAX_CUSTOM_HUG_GIF_BYTES = 8 * 1024 * 1024
+
+async def load_configured_hug_gif(session: aiohttp.ClientSession | None) -> bytes | None:
+    """Pick and validate one configured local or remote hug GIF."""
+    local_files = sorted(HUG_GIF_DIR.glob("*.gif")) if HUG_GIF_DIR.is_dir() else []
+    choices = [("file", path) for path in local_files if path.is_file()]
+    choices.extend(("url", url) for url in HUG_GIF_URLS if isinstance(url, str) and url.strip())
+    if not choices:
+        return None
+    kind, source = random.choice(choices)
+    if kind == "file":
+        try:
+            if source.stat().st_size > MAX_CUSTOM_HUG_GIF_BYTES:
+                return None
+            data = await asyncio.to_thread(source.read_bytes)
+        except OSError as exc:
+            log.warning("configured hug GIF read failed: %s", type(exc).__name__)
+            return None
+    else:
+        if session is None:
+            return None
+        parsed = urlsplit(source)
+        if parsed.scheme != "https" or not parsed.hostname:
+            return None
+        try:
+            timeout = aiohttp.ClientTimeout(total=12)
+            async with session.get(source, timeout=timeout, allow_redirects=False) as response:
+                if response.status != 200:
+                    return None
+                if response.content_length and response.content_length > MAX_CUSTOM_HUG_GIF_BYTES:
+                    return None
+                chunks = []
+                size = 0
+                async for chunk in response.content.iter_chunked(64 * 1024):
+                    size += len(chunk)
+                    if size > MAX_CUSTOM_HUG_GIF_BYTES:
+                        return None
+                    chunks.append(chunk)
+                data = b"".join(chunks)
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
+            return None
+    return data if data.startswith((b"GIF87a", b"GIF89a")) else None
 
 
 def parse_ash_trigger(content: str | None) -> tuple[str, str] | None:
@@ -497,24 +547,24 @@ async def handle_ash_message(
     category = resolve_action(action)
     log.info("ash GIF trigger accepted action=%s", action)
     try:
-        result = await client.get_image(category)
-        if isinstance(result, list):
-            if not result:
-                raise NotFound()
-            result = result[0]
-        if not getattr(result, "url", None):
-            await _reply(message, "The GIF service returned no GIF. Try again.")
-            return
-        log.info("ash GIF retrieved action=%s", action)
-        gif_bytes = (
-            await download_reaction_gif(session, result.url)
-            if session is not None
-            else None
-        )
-        attachment_url = "attachment://ashenai-reaction.gif" if gif_bytes else None
-        embed = build_gif_embed(
-            action, rest, result, message=message, image_url=attachment_url
-        )
+        # Prefer configured local/URL GIFs for hugs; keep nekos.best as fallback.
+        gif_bytes = await load_configured_hug_gif(session) if action == "hug" else None
+        if gif_bytes:
+            result = None
+            embed = build_gif_embed(action, rest, result, message=message, image_url="attachment://ashenai-reaction.gif")
+        else:
+            result = await client.get_image(category)
+            if isinstance(result, list):
+                if not result:
+                    raise NotFound()
+                result = result[0]
+            if not getattr(result, "url", None):
+                await _reply(message, "The GIF service returned no GIF. Try again.")
+                return
+            log.info("ash GIF retrieved action=%s", action)
+            gif_bytes = await download_reaction_gif(session, result.url) if session is not None else None
+            attachment_url = "attachment://ashenai-reaction.gif" if gif_bytes else None
+            embed = build_gif_embed(action, rest, result, message=message, image_url=attachment_url)
     except NotFound:
         await _reply(message, "I couldn't find a GIF for that action. Try again.")
         return
