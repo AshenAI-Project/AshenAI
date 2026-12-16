@@ -22,7 +22,7 @@ A free Discord AI bot with personal BYOK and an optional capped global OpenRoute
 
 **Study, games and fun (no AI cost unless noted)**
 
-- **`/quiz` `/trivia`** — unified five-minute multiple-choice quizzes with A–D buttons, scoring, auto-advance and auto-delete; `/trivia` uses `/quiz`, `/trivia` can omit the topic, and `count` selects **1–5** questions.
+- **`/quiz` `/trivia`** — unified five-minute multiple-choice quizzes with A–D buttons, scoring, auto-advance and auto-delete; `/trivia` can omit the topic, and `count` selects **1–5** questions.
 - **`ash <action> [@target / text]`** — reaction GIFs from `nekos.best`, case-insensitive; `ash help` lists all **78** actions: every nekos.best GIF category (`hug`, `pat`, `kiss`, `cuddle`, `dance`, `smug`, `cry`, `slap`, `bonk`, `poke`, `happy`, `laugh`, …) plus friendly aliases (`snuggle`, `pats`, `boop`, `greet`, `kill`, `bully`, `insult`, `lewd`, `grin`, `thinking`, …). Example: `ash hug @friend / hi`. Ember replies with a minimal GIF card; webhook persona delivery reuses one webhook per channel with normal reply fallback.
 - **`/remind` `/reminders`** — reminders that survive a restart.
 - **`/remember` `/notes`** — personal notes, optionally folded into your system prompt.
