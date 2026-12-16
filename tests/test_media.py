@@ -103,7 +103,7 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_image_provider_json_error_and_invalid_payload_are_safe(self):
         error = FakeSession(FakeResponse(b'{"success":false}', content_type="application/json"))
-        with self.assertRaisesRegex(MediaError, "could not complete"):
+        with self.assertRaisesRegex(MediaError, "could not generate"):
             await generate_image(error, "prompt", "account", "token")
 
         invalid = FakeSession(FakeResponse(b'{"result":{"image":"not-base64"}}', content_type="application/json"))
