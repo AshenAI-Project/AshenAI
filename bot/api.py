@@ -7,7 +7,7 @@ from collections.abc import Awaitable, Callable
 
 from aiohttp import web
 
-from bot import dashboard_auth
+from bot import dashboard_auth, template_api
 
 log = logging.getLogger("ashen.api")
 DEFAULT_ALLOWED_ORIGINS = {"https://ashenai-website.pages.dev", "https://resheeruu.github.io"}
@@ -65,7 +65,7 @@ async def api_info(request: web.Request) -> web.Response:
     return web.json_response({
         "name": "AshenAI API",
         "version": "v1",
-        "status": "oauth_backend_partial",
+        "status": "template_api_foundation",
         "authentication": "discord_oauth_pkce",
         "dashboard_data": "account_profile_usage_keys_settings",
         "health": "/healthz",
@@ -88,6 +88,11 @@ def create_app(bot: object) -> web.Application:
         web.get("/api/v1/dashboard/overview", dashboard_auth.dashboard_overview),
         web.get("/api/v1/dashboard/keys", dashboard_auth.dashboard_keys),
         web.get("/api/v1/dashboard/settings", dashboard_auth.dashboard_settings),
+        web.get("/api/v1/templates", template_api.list_templates),
+        web.post("/api/v1/templates", template_api.create_template),
+        web.get("/api/v1/templates/{template_id}", template_api.get_template),
+        web.put("/api/v1/templates/{template_id}", template_api.update_template),
+        web.delete("/api/v1/templates/{template_id}", template_api.delete_template),
         web.post("/api/v1/logout", dashboard_auth.logout),
         web.options("/{tail:.*}", lambda request: web.Response(status=204)),
     ])
