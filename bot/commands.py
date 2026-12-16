@@ -356,6 +356,18 @@ class MediaProviderPicker(discord.ui.View):
             )
         self.select.callback = self.on_select
         self.add_item(self.select)
+        if service == "image":
+            links = [
+                ("Cloudflare free API", "https://dash.cloudflare.com/"),
+                ("Zhipu free API", "https://open.bigmodel.cn/usercenter/apikeys"),
+            ]
+        else:
+            links = [
+                ("Cloudflare free API", "https://dash.cloudflare.com/"),
+                ("Google AI Studio API key", "https://aistudio.google.com/apikey"),
+            ]
+        for label, url in links:
+            self.add_item(discord.ui.Button(label=label, style=discord.ButtonStyle.link, url=url))
 
     async def on_select(self, interaction: discord.Interaction):
         provider = self.select.values[0]
