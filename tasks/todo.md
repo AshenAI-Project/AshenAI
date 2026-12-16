@@ -94,3 +94,22 @@ Each task: acceptance criteria, tests, and verification to be written before imp
 ## Checkpoint: Complete
 
 - [ ] All tasks checked; owner review done.
+
+
+## Phase 5 — Media capabilities (not implemented)
+
+### Task 11: Image generation
+
+- [ ] Audit current provider/API options for free or low-cost image generation.
+- [ ] Choose a provider only after checking terms, limits, privacy, and reliability.
+- [ ] Add an adapter, configuration, rate limits, and Discord attachment handling.
+- [ ] Add tests for success, invalid prompts, timeouts, provider errors, and oversized images.
+
+### Task 12: Single-voice text-to-speech
+
+- [ ] Audit current provider/API options for free or low-cost TTS.
+- [ ] Use one consistent male Great Sage-inspired voice; do not rotate voices.
+- [ ] Add an adapter, configuration, caching/limits, and Discord audio delivery.
+- [ ] Add tests for synthesis errors, timeouts, audio formats, and file-size limits.
+
+**Explicitly out of scope:** video generation.
