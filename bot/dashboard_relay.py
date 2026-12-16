@@ -40,7 +40,7 @@ class DashboardRelay:
 
     def __init__(self, session: aiohttp.ClientSession):
         self.session = session
-        self.secret = os.getenv("DASHBOARD_RELAY_SECRET", "").strip()
+        self.secret = (os.getenv("DASHBOARD_RELAY_SECRET") or os.getenv("TUNNEL_UPDATE_SECRET", "")).strip()
         self.task: asyncio.Task | None = None
         self._request_tasks: set[asyncio.Task] = set()
         self._stopping = False
