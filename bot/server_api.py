@@ -153,6 +153,24 @@ async def update_settings(request: web.Request) -> web.Response:
     return web.json_response({"ok": True, "serverId": str(guild.id)})
 
 
+def _ensure_structure_permissions(guild: discord.Guild, template: dict) -> None:
+    roles = template["server"].get("roles", [])
+    channels = template["server"].get("channels", [])
+    if not roles and not channels:
+        return
+    me = guild.me
+    if me is None:
+        raise web.HTTPServiceUnavailable(text="AshenAI's Discord member permissions are not available.")
+    perms = me.guild_permissions
+    missing = []
+    if roles and not perms.manage_roles:
+        missing.append("Manage Roles")
+    if channels and not perms.manage_channels:
+        missing.append("Manage Channels")
+    if missing:
+        raise web.HTTPForbidden(text="AshenAI needs " + " and ".join(missing) + " permission(s) to install this server structure.")
+
+
 async def _template_for_user(request: web.Request, user_id: int) -> tuple[str, dict]:
     template_id = request.match_info.get("template_id", "")
     row = await db.fetchone(
@@ -171,6 +189,7 @@ async def _template_for_user(request: web.Request, user_id: int) -> tuple[str, d
 async def preview_template_ai(request: web.Request) -> web.Response:
     session, guild = await _write_guild(request)
     template_id, template = await _template_for_user(request, int(session["discord_user_id"]))
+    _ensure_structure_permissions(guild, template)
     ai = template["ai"]
     personality = ai.get("personality", "friendly")
     if personality not in personalities.PRESETS:
@@ -207,6 +226,10 @@ async def preview_template_ai(request: web.Request) -> web.Response:
             reason=f"AshenAI template {template_id} installed by {user_id}",
         )
         snapshot["createdRoleIds"].append(str(created_role.id))
+        await db.execute(
+            "UPDATE template_installations SET snapshot_json=? WHERE installation_id=?",
+            (json.dumps(snapshot, separators=(",", ":")), installation_id),
+        )
         existing_roles.add(created_role.name.casefold())
 
     category_map = {category.name.casefold(): category for category in guild.categories}
@@ -223,6 +246,10 @@ async def preview_template_ai(request: web.Request) -> web.Response:
                 reason=f"AshenAI template {template_id} installed by {user_id}",
             )
             snapshot["createdChannelIds"].append(str(category.id))
+            await db.execute(
+                "UPDATE template_installations SET snapshot_json=? WHERE installation_id=?",
+                (json.dumps(snapshot, separators=(",", ":")), installation_id),
+            )
             category_map[category_name.casefold()] = category
         if channel_spec["type"] == "text":
             created_channel = await guild.create_text_channel(
@@ -237,6 +264,10 @@ async def preview_template_ai(request: web.Request) -> web.Response:
         else:
             continue
         snapshot["createdChannelIds"].append(str(created_channel.id))
+        await db.execute(
+            "UPDATE template_installations SET snapshot_json=? WHERE installation_id=?",
+            (json.dumps(snapshot, separators=(",", ":")), installation_id),
+        )
         existing_channels.add(created_channel.name.casefold())
     await db.execute(
         "UPDATE template_installations SET snapshot_json=? WHERE installation_id=?",
