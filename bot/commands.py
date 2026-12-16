@@ -475,7 +475,7 @@ class MediaModelSearchModal(discord.ui.Modal):
 class MediaProviderPicker(discord.ui.View):
     """Orange AshenAI provider drawer for free image and voice APIs."""
 
-    def __init__(self, service: str, bot, owner_id: int):
+    def __init__(self, service: str, bot, owner_id: int, providers_list: list[str] | None = None):
         super().__init__(timeout=180)
         self.service, self.bot, self.owner_id = service, bot, owner_id
         if service == "image":
@@ -500,14 +500,25 @@ class MediaProviderPicker(discord.ui.View):
                 ("Google AI Studio", "https://aistudio.google.com/apikey"),
                 ("Deepgram", "https://console.deepgram.com/"),
             ]
+        if providers_list is not None:
+            options = [option for option in options if option.value in providers_list]
         self.select = discord.ui.Select(
             placeholder="Choose an image provider" if service == "image" else "Choose a voice provider",
             options=options,
         )
         self.select.callback = self.on_select
         self.add_item(self.select)
+        search_button = discord.ui.Button(label="Search providers", style=discord.ButtonStyle.secondary, row=1)
+        search_button.callback = self.on_search
+        self.add_item(search_button)
         for label, url in links:
             self.add_item(discord.ui.Button(label=label, style=discord.ButtonStyle.link, url=url))
+
+    async def on_search(self, interaction: discord.Interaction):
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
+            return
+        await interaction.response.send_modal(MediaProviderSearchModal(self.service, self.owner_id, self.bot))
 
     async def on_select(self, interaction: discord.Interaction):
         if interaction.user.id != self.owner_id:
@@ -541,6 +552,34 @@ class MediaProviderPicker(discord.ui.View):
         await interaction.response.send_message(
             embed=embed,
             view=MediaModelSelectView(self.service, provider, self.owner_id, self.bot),
+            ephemeral=True,
+        )
+
+
+class MediaProviderSearchModal(discord.ui.Modal):
+    def __init__(self, service: str, owner_id: int, bot):
+        super().__init__(title="Search image or voice providers")
+        self.service, self.owner_id, self.bot = service, owner_id, bot
+        self.query = discord.ui.TextInput(label="Provider name or capability", min_length=1, max_length=80)
+        self.add_item(self.query)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        registry = providers.catalog.IMAGE_PROVIDERS if self.service == "image" else providers.catalog.VOICE_PROVIDERS
+        query = self.query.value.strip().lower()
+        matches = [key for key, spec in registry.items() if query in key.lower() or query in spec.name.lower() or query in spec.description.lower()]
+        if not matches:
+            await interaction.response.send_message("No matching providers found in this category.", ephemeral=True)
+            return
+        first = registry[matches[0]]
+        embed = _brand_embed(
+            f"{'Image' if self.service == 'image' else 'Voice'} provider search",
+            "\n".join(f"• **{registry[key].name}** — {registry[key].description}" for key in matches)
+            + "\n\nSelect a provider to view its model and connection details.",
+        )
+        embed.set_thumbnail(url=first.logo_url or BRAND_ICON_URL)
+        await interaction.response.send_message(
+            embed=embed,
+            view=MediaProviderPicker(self.service, self.bot, self.owner_id, providers_list=matches),
             ephemeral=True,
         )
 
