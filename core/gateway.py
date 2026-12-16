@@ -124,8 +124,15 @@ async def _lines(resp):
 # --- Model Catalog ---
 
 
-async def fetch_model_catalog(provider: str | None = None) -> dict[str, list[str]]:
-    """Fetch the live model catalog from OpenRouter."""
+async def fetch_model_catalog(
+    session: aiohttp.ClientSession, provider: str | None = None
+) -> dict[str, list[str]]:
+    """Fetch and group OpenRouter's live model catalog.
+
+    OpenRouter returns a {"data": [...]} envelope; model publishers are
+    inferred from each model ID's first path segment (for example,
+    "anthropic/claude-..." or "openai/gpt-...").
+    """
     if not config.OPENROUTER_API_KEY:
         return {}
     try:
@@ -140,18 +147,29 @@ async def fetch_model_catalog(provider: str | None = None) -> dict[str, list[str
         ) as resp:
             if resp.status != 200:
                 return {}
-            models_data = await resp.json()
+            payload = await resp.json()
+            entries = payload.get("data", []) if isinstance(payload, dict) else []
+            if not isinstance(entries, list):
+                return {}
+
             catalog: dict[str, list[str]] = {}
-            for model_info in models_data:
-                p_name = model_info.get("provider", "")
-                m_id = model_info.get("id", "")
-                if p_name and m_id:
-                    catalog.setdefault(p_name, []).append(m_id)
+            for model_info in entries:
+                if not isinstance(model_info, dict):
+                    continue
+                model_id = model_info.get("id")
+                if not isinstance(model_id, str) or not model_id.strip():
+                    continue
+                model_id = model_id.strip()
+                publisher = model_id.split("/", 1)[0] if "/" in model_id else "openrouter"
+                models_for_publisher = catalog.setdefault(publisher, [])
+                if model_id not in models_for_publisher:
+                    models_for_publisher.append(model_id)
+
             if provider:
                 return {provider: catalog.get(provider, [])}
             return catalog
     except Exception as e:
-        log.warning("Failed to fetch model catalog: %s", e)
+        log.warning("Failed to fetch model catalog: %s", type(e).__name__)
         return {}
 
 
