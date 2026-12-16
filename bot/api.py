@@ -65,10 +65,10 @@ async def api_info(request: web.Request) -> web.Response:
     return web.json_response({
         "name": "AshenAI API",
         "version": "v1",
-        "status": "oauth_backend_partial",
-        "templates": "personal_crud_v1",
+        "status": "dashboard_api_v1",
+        "templates": "curated_marketplace_and_personal_crud_v1",
         "authentication": "discord_oauth_pkce",
-        "dashboard_data": "account_profile_usage_keys_settings",
+        "dashboard_data": "discord_servers_personal_byok_playground_templates_server_settings",
         "health": "/healthz",
         "readiness": "/readyz",
         "login": "/auth/discord",
