@@ -250,8 +250,8 @@ MEDIA_FREE_MODELS = {
 class FreeMediaCredentialModal(discord.ui.Modal):
     """Test a selected free media model before saving its credentials."""
 
-    def __init__(self, service: str, provider: str, model: str):
-        self.service, self.provider, self.model = service, provider, model
+    def __init__(self, service: str, provider: str, model: str, bot):
+        self.service, self.provider, self.model, self.bot = service, provider, model, bot
         label = "Image Generation" if service == "image" else "Great Sage Voice"
         provider_name = {
             "cloudflare": "Cloudflare Workers AI",
@@ -390,7 +390,7 @@ class MediaModelSelectView(discord.ui.View):
             await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
             return
         model = self.select.values[0]
-        await interaction.response.send_modal(FreeMediaCredentialModal(self.service, self.provider, model))
+        await interaction.response.send_modal(FreeMediaCredentialModal(self.service, self.provider, model, self.bot))
 
 
 class MediaProviderPicker(discord.ui.View):
@@ -467,15 +467,23 @@ class ProviderPicker(discord.ui.View):
         self.add_item(voice_button)
 
     async def on_image_setup(self, interaction: discord.Interaction):
+        embed = discord.Embed(
+            title="AshenAI • Image Generation",
+            description="Choose a provider, select its free model, then test your API connection before saving.",
+            color=EMBER,
+        )
         await interaction.response.send_message(
-            "Choose a **free-only image provider**. Paid models and paid fallbacks are disabled.",
-            view=MediaProviderPicker("image", self.bot, interaction.user.id), ephemeral=True,
+            embed=embed, view=MediaProviderPicker("image", self.bot, interaction.user.id), ephemeral=True,
         )
 
     async def on_voice_setup(self, interaction: discord.Interaction):
+        embed = discord.Embed(
+            title="AshenAI • Great Sage Voice",
+            description="Choose a provider, select its free model, then test your API connection before saving.",
+            color=EMBER,
+        )
         await interaction.response.send_message(
-            "Choose a **free-only Great Sage voice provider**. Paid models and paid fallbacks are disabled.",
-            view=MediaProviderPicker("voice", self.bot, interaction.user.id), ephemeral=True,
+            embed=embed, view=MediaProviderPicker("voice", self.bot, interaction.user.id), ephemeral=True,
         )
 
     async def on_error(
