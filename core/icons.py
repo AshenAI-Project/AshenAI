@@ -84,6 +84,15 @@ def partial(name: str):
     return discord.PartialEmoji.from_str(markup)
 
 
+def expression(name: str, fallback: str = ""):
+    """Return an uploaded animated expression emoji, or its Unicode fallback.
+
+    Expression names map to the curated ai_animated_<name> Discord assets.
+    """
+    key = f"animated_{str(name).lower()}"
+    return emoji(key, fallback)
+
+
 def spark(values) -> str:
     """Render a small bar chart with custom emoji or ASCII levels."""
     if not values:
