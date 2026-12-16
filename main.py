@@ -334,8 +334,9 @@ class AshenBot(commands.Bot):
             task.cancel()
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
-        if self.api_runner:
-            await self.api_runner.cleanup()
+        api_runner = getattr(self, "api_runner", None)
+        if api_runner:
+            await api_runner.cleanup()
             self.api_runner = None
         if self.http_session:
             await self.http_session.close()
