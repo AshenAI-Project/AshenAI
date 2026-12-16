@@ -94,7 +94,7 @@ At the latest live inspection on 17 December 2026, the Worker secret list was em
 - `MASTER_KEY_B64`: exact same base64 string as the bot's `MASTER_KEY`.
 - `GATEWAY_AUTH_SECRET`: long random bearer secret matching the bot's `GATEWAY_AUTH_SECRET`.
 
-Use Cloudflare Worker Secrets or Wrangler secret commands. Never commit or echo the values. The Worker deployment workflow is manual-only and uses the protected `production` GitHub Environment. Do not deploy it on every push.
+Use Cloudflare Worker Secrets or Wrangler secret commands. Never commit or echo the values. The Worker deployment workflow is manual-only and uses the protected `production` GitHub Environment. Its preflight now checks that all three Worker secrets (`OAUTH_SECRET`, `MASTER_KEY_B64`, `GATEWAY_AUTH_SECRET`) exist and that the D1 tables are present before deploying. It intentionally refuses to deploy while any required secret is missing. Do not deploy it on every push.
 
 After setting secrets, verify OAuth start, callback, encrypted key retrieval, bot-side use and remote credential deletion with a test account. A deployed Worker with missing secrets is not a working OAuth service.
 
