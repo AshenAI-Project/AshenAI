@@ -54,7 +54,7 @@ class PrivacyCenterCog(commands.Cog):
 
         # First use date
         first_row = await db.fetchone(
-            "SELECT MIN(created_at) FROM usage WHERE user_id=?", (uid,)
+            "SELECT MIN(created_at) AS min FROM usage WHERE user_id=?", (uid,)
         )
         first_use_str = (
             time.strftime("%Y-%m-%d", time.gmtime(first_row["min"]))
