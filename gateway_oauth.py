@@ -20,6 +20,7 @@ import time
 import hashlib
 import base64
 import os
+import secrets
 import urllib.parse
 import asyncio
 
@@ -257,10 +258,14 @@ def _create_session(user_id: int, code_verifier: str) -> str:
 
 
 def _generate_state(user_id: int) -> str:
-    """Generate a cryptographically secure state token bound to user ID."""
-    secret = os.getenv("OAUTH_SECRET", b"default-oauth-secret-should-change").encode()
-    h = hashlib.sha256(secret + str(user_id).encode()).hexdigest()
-    return h[:32]
+    """Generate a unique, unpredictable, single-use OAuth state token.
+
+    The returned token is bound to user_id by the server-side session created
+    in _create_session. Never derive OAuth state deterministically from a
+    user ID or a fallback/default secret.
+    """
+    del user_id  # The server-side session binds the opaque state to its owner.
+    return secrets.token_urlsafe(32)
 
 
 def _get_and_remove_session(state: str) -> dict | None:
@@ -343,7 +348,7 @@ async def oauth_callback(request):
         "Content-Type": "application/json",
     }
 
-    timeout = asyncio.ClientTimeout(total=30)
+    timeout = aiohttp.ClientTimeout(total=30)
 
     async with aiohttp.ClientSession() as http_session:
         async with http_session.post(
