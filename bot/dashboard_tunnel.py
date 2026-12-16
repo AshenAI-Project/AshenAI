@@ -28,6 +28,18 @@ TUNNEL_URL_RE = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com", re.IGNOREC
 RELEASE_API = "https://api.github.com/repos/cloudflare/cloudflared/releases/latest"
 
 
+def _api_port() -> int:
+    """Use the same port precedence as bot.api.start_api."""
+    raw = os.getenv("PORT") or os.getenv("API_PORT") or "9002"
+    try:
+        port = int(raw)
+    except ValueError as exc:
+        raise RuntimeError("PORT/API_PORT must be a valid TCP port") from exc
+    if not 1 <= port <= 65535:
+        raise RuntimeError("PORT/API_PORT must be between 1 and 65535")
+    return port
+
+
 def _download_cloudflared() -> str:
     """Download the official latest cloudflared binary and verify GitHub's SHA-256 digest."""
     installed = shutil.which("cloudflared")
@@ -106,28 +118,26 @@ class DashboardTunnel:
         os.environ["DASHBOARD_ORIGINS"] = DASHBOARD_ORIGIN
         self.task = asyncio.create_task(self._run(), name="ashen-dashboard-tunnel")
 
-    async def _wait_for_origin(self, origin: str) -> bool:
-        """Do not publish a Quick Tunnel URL until its DNS and upstream are live."""
-        health_url = origin.rstrip("/") + "/healthz"
+    async def _wait_for_worker(self) -> bool:
+        """Verify the public gateway after publishing; avoid relying on container DNS for trycloudflare."""
+        health_url = WORKER_URL + "/healthz"
         for attempt in range(1, 25):
             try:
                 async with self.session.get(
                     health_url,
-                    timeout=aiohttp.ClientTimeout(total=6),
+                    timeout=aiohttp.ClientTimeout(total=8),
                     allow_redirects=False,
                 ) as response:
                     if response.status == 200:
                         payload = await response.json(content_type=None)
                         if isinstance(payload, dict) and payload.get("service") == "ashenai-api" and payload.get("status") == "ok":
-                            log.info("dashboard tunnel health check passed on attempt=%s", attempt)
+                            log.info("dashboard Worker health check passed attempt=%s", attempt)
                             return True
-                    log.info("dashboard tunnel health check pending status=%s attempt=%s", response.status, attempt)
+                    log.warning("dashboard Worker health check pending status=%s attempt=%s", response.status, attempt)
             except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as exc:
-                log.info(
-                    "dashboard tunnel DNS/upstream not ready attempt=%s error=%s detail=%s",
-                    attempt,
-                    type(exc).__name__,
-                    str(exc)[:180],
+                log.warning(
+                    "dashboard Worker health check error attempt=%s type=%s detail=%s",
+                    attempt, type(exc).__name__, str(exc)[:160],
                 )
             await asyncio.sleep(5)
         return False
@@ -186,16 +196,16 @@ class DashboardTunnel:
                     match = TUNNEL_URL_RE.search(message)
                     if match and not published:
                         origin = match.group(0).lower()
-                        log.info("Cloudflare Quick Tunnel URL discovered; validating before publishing")
-                        if not await self._wait_for_origin(origin):
-                            log.error("dashboard tunnel URL never became healthy; restarting cloudflared")
-                            self.process.terminate()
-                            break
+                        log.info("Cloudflare Quick Tunnel URL discovered; publishing origin before public health verification")
                         published = await self._publish_origin(origin)
                         if published:
-                            log.info("dashboard HTTPS tunnel connected and Worker origin updated")
+                            log.info("dashboard tunnel origin published to Worker")
+                            if await self._wait_for_worker():
+                                log.info("dashboard HTTPS tunnel connected and public Worker health verified")
+                            else:
+                                log.error("dashboard origin is published but Worker health did not pass; keeping tunnel alive for diagnosis")
                         else:
-                            log.warning("dashboard tunnel health passed but Worker origin update is pending")
+                            log.warning("dashboard tunnel origin update is pending; keeping tunnel alive")
                     if "error" in message.lower() or "failed" in message.lower():
                         log.warning("cloudflared: %s", message[:240])
                 code = await self.process.wait()
