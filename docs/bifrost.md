@@ -51,10 +51,10 @@ The Bifrost virtual key and provider API key are separate credentials. Never put
 AshenAI is the public-facing service; users do not need their own Bifrost instance or Bifrost virtual key.
 
 1. A user's connected OpenRouter OAuth credential takes priority for their OpenRouter selection.
-2. Otherwise, an explicitly selected personal provider uses that Discord user's saved BYOK key.
-3. Users without a personal provider can use the operator's optional `OPENROUTER_API_KEY` through OpenRouter's `openrouter/free` route, subject to AshenAI's existing global caps.
-4. A user's invalid or exhausted personal key must not silently fall back to another user's key or a shared paid provider pool.
-5. AshenAI remains responsible for free-only model selection and usage limits.
+2. Otherwise, AshenAI uses that Discord user's saved provider BYOK key, including a saved OpenRouter key in `openrouter/free` mode.
+3. Users without a personal provider/key can use the operator's optional `OPENROUTER_API_KEY` through OpenRouter's `openrouter/free` route, subject to AshenAI's existing global caps.
+4. If a personal provider is exhausted before a response starts, AshenAI may retry with that same user's own OpenRouter OAuth/key, then the operator's global OpenRouter free key if configured. The reply footer identifies the provider/model used.
+5. A user's invalid personal key must not silently fall back to another user's key or a shared paid provider pool. AshenAI remains responsible for free-only model selection and usage limits.
 
 Bifrost does not create free provider quotas or combine unrelated free-tier accounts. One OpenRouter key can access OpenRouter's eligible free route; other providers' free tiers require their own credentials and remain subject to their own limits.
 
