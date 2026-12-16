@@ -809,10 +809,10 @@ class AboutView(discord.ui.View):
     @discord.ui.button(label="Overview", style=discord.ButtonStyle.primary, custom_id="about:overview")
     async def overview(self, interaction: discord.Interaction, button: discord.ui.Button):
         embed = interaction.message.embeds[0] if interaction.message.embeds else discord.Embed(color=EMBER)
-        embed.title = "<:signal:1536386668720947300> About AshenAI"
+        embed.title = "About AshenAI"
         embed.description = self.overview_description
         embed.set_thumbnail(
-            url="https://ashenai-website.pages.dev/brand/ashenai-icon-on-dark-512.png"
+            url="attachment://ashenai-logo.png"
         )
         embed.set_footer(text="AshenAI • Your Ultimate AI Companion")
         await interaction.response.edit_message(embed=embed, view=self)
@@ -820,7 +820,7 @@ class AboutView(discord.ui.View):
     @discord.ui.button(label="Credits", style=discord.ButtonStyle.secondary, custom_id="about:credits")
     async def credits(self, interaction: discord.Interaction, button: discord.ui.Button):
         embed = discord.Embed(
-            title="AshenAI • Credits",
+            title=f"{icons.custom('animated_star_struck', '✨')} AshenAI • Credits",
             description=(
                 "**Development**\n"
                 "**Mr xYkel**\n"
@@ -1028,7 +1028,7 @@ class AshenCog(commands.Cog):
         installs_text = f"**{user_installs:,}**" if user_installs is not None else "**Unavailable**"
 
         embed = discord.Embed(
-            title="<:signal:1536386668720947300> About AshenAI",
+            title="About AshenAI",
             description=(
                 f"Servers: **{guild_count:,}**\n"
                 f"Users: **{user_count:,}**\n"
@@ -1039,13 +1039,14 @@ class AshenCog(commands.Cog):
             ),
             color=EMBER,
         )
-        embed.set_thumbnail(
-            url="https://ashenai-website.pages.dev/brand/ashenai-icon-on-dark-512.png"
-        )
+        logo_path = Path(__file__).resolve().parent.parent / "assets" / "ashenai-logo.png"
+        embed.set_thumbnail(url="attachment://ashenai-logo.png")
         embed.set_footer(text="AshenAI • Your Ultimate AI Companion")
+        logo_file = discord.File(str(logo_path), filename="ashenai-logo.png")
         await interaction.followup.send(
             embed=embed,
             view=AboutView(embed.description or ""),
+            file=logo_file,
             allowed_mentions=discord.AllowedMentions.none(),
         )
 
@@ -1060,7 +1061,7 @@ class AshenCog(commands.Cog):
             await insights.record_event(interaction.user.id, "setup_started")
         except Exception as exc:  # noqa: BLE001 - analytics must not block setup
             log.warning("setup event record failed: %s", type(exc).__name__)
-        logo_path = Path("assets/ashenai-logo.png")
+        logo_path = Path(__file__).resolve().parent.parent / "assets" / "ashenai-logo.png"
         embed = discord.Embed(
             title="AshenAI • Setup",
             description=(
