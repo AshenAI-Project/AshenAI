@@ -29,7 +29,14 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Run the test suite
-        run: python -m unittest discover -s tests -v
+        env:
+          # core.config is imported by test_bifrost_gateway before test_core's
+          # module-level test defaults run. Seed config before unittest imports.
+          DB_PATH: ${{ runner.temp }}/ashenai-tests.db
+          DAILY_REQUEST_CAP: "3"
+        run: |
+          export MASTER_KEY="$(python -c 'import base64,secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())')"
+          python -m unittest discover -s tests -v
 
   typescript-tests:
     runs-on: ubuntu-latest
