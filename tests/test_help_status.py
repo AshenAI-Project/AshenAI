@@ -165,19 +165,28 @@ class HelpStatusTests(unittest.TestCase):
 
 
 class AboutFeaturePageTests(unittest.TestCase):
-    def test_about_has_overview_categories_credits_and_links(self):
+    def test_about_has_overview_credits_and_two_links(self):
         from bot.commands import AboutView
-
-        view = AboutView("Live stats")
-        labels = [item.label for item in view.children]
-        self.assertEqual(labels, ["Overview", "Categories", "Credits", "AshenAI", "Website"])
+        stats = {"Servers": "3", "Users": "20", "User installs": "5", "Shards": "1", "Uptime": "1h", "Ping": "42 ms"}
+        view = AboutView(stats, "Live bot overview")
+        self.assertEqual([item.label for item in view.children], ["Overview", "Credits", "Add Bot", "Website"])
         custom_ids = {item.custom_id for item in view.children if getattr(item, "custom_id", None)}
-        self.assertEqual(custom_ids, {"about:overview", "about:categories", "about:credits"})
+        self.assertEqual(custom_ids, {"about:overview", "about:credits"})
 
-    def test_about_category_page_lists_core_feature_areas(self):
+    def test_about_stats_are_first_on_both_pages(self):
         from bot.commands import AboutView
+        stats = {"Servers": "3", "Users": "20", "User installs": "5", "Shards": "1", "Uptime": "1h", "Ping": "42 ms"}
+        view = AboutView(stats, "Live bot overview")
+        for page in ("overview", "credits"):
+            embed = view.build_embed(page)
+            self.assertEqual(embed.color.value, 0x2B2D31)
+            self.assertEqual([field.name for field in embed.fields[:6]], ["Servers", "Users", "User installs", "Shards", "Uptime", "Ping"])
 
-        view = AboutView("Live stats")
-        categories_button = next(item for item in view.children if getattr(item, "custom_id", None) == "about:categories")
-        self.assertIsNotNone(categories_button)
-        self.assertEqual(categories_button.label, "Categories")
+    def test_credits_show_development_and_maintainers(self):
+        from bot.commands import AboutView
+        embed = AboutView({}, "Live bot overview").build_embed("credits")
+        fields = {field.name: field.value for field in embed.fields}
+        self.assertIn("Mr xYkel", fields["Development"])
+        self.assertIn("Maintainers", fields["Development"])
+        self.assertNotIn("Categories", [item.label for item in AboutView({}, "").children])
+
