@@ -1,8 +1,0 @@
-name = "ashenai-dashboard-api"
-main = "workers/dashboard_proxy.js"
-compatibility_date = "2026-12-16"
-workers_dev = true
-
-[vars]
-DASHBOARD_ORIGIN_API = "http://78.154.103.46:9002"
-# DASHBOARD_PROXY_SECRET_B64 is a Worker secret; never commit its value.
