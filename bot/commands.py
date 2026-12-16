@@ -949,7 +949,7 @@ class UnifiedSetupView(discord.ui.View):
         registry = self._registry()
         for key, spec in registry.items():
             choices = MEDIA_FREE_MODELS[self.category].get(key, [])
-            model_notes = \n.join(
+            model_notes = "\n".join(
                 f"• **{model}** — {description}" for model, description in choices[:3]
             )
             card = discord.Embed(
