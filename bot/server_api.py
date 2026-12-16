@@ -186,117 +186,106 @@ async def _template_for_user(request: web.Request, user_id: int) -> tuple[str, d
     return template_id, config
 
 
-async def preview_template_ai(request: web.Request) -> web.Response:
-    session, guild = await _write_guild(request)
-    template_id, template = await _template_for_user(request, int(session["discord_user_id"]))
-    _ensure_structure_permissions(guild, template)
-    ai = template["ai"]
-    personality = ai.get("personality", "friendly")
-    if personality not in personalities.PRESETS:
-        raise web.HTTPBadRequest(text="This template uses an unsupported personality preset.")
+SAFE_ROLE_PERMISSIONS = {
+    "view_channel", "send_messages", "read_message_history", "connect",
+    "speak", "add_reactions", "embed_links", "attach_files",
+    "use_application_commands", "send_messages_in_threads",
+}
+
+
+def _build_structure_plan(guild: discord.Guild, template: dict) -> dict:
+    """Build a read-only Discord structure plan. This function never calls Discord APIs."""
+    warnings: list[str] = []
+    existing_roles = {role.name.casefold() for role in guild.roles}
+    roles_to_create = []
+    for role_spec in template["server"].get("roles", []):
+        name = role_spec["name"]
+        if name.casefold() in existing_roles:
+            continue
+        requested = set(role_spec.get("permissions", []))
+        if requested - SAFE_ROLE_PERMISSIONS:
+            warnings.append(f"Skipped role {name}: unsafe permissions requested.")
+            continue
+        roles_to_create.append(role_spec)
+        existing_roles.add(name.casefold())
+
+    existing_channel_names = {channel.name.casefold() for channel in guild.channels}
+    existing_category_names = {category.name.casefold() for category in guild.categories}
+    categories_to_create: list[str] = []
+    channels_to_create: list[dict] = []
+
+    for channel_spec in template["server"].get("channels", []):
+        name = channel_spec["name"]
+        kind = channel_spec.get("type", "text")
+        if kind == "category":
+            if name.casefold() not in existing_category_names and name.casefold() not in existing_channel_names:
+                categories_to_create.append(name)
+                existing_category_names.add(name.casefold())
+                existing_channel_names.add(name.casefold())
+            continue
+
+        category_name = (channel_spec.get("category") or "").strip()
+        if category_name and category_name.casefold() not in existing_category_names:
+            if category_name.casefold() not in existing_channel_names:
+                categories_to_create.append(category_name)
+                existing_category_names.add(category_name.casefold())
+                existing_channel_names.add(category_name.casefold())
+
+        if name.casefold() in existing_channel_names:
+            continue
+        channels_to_create.append(channel_spec)
+        existing_channel_names.add(name.casefold())
+
     matching_personas = 0
     skipped_personas = 0
-    for channel_id in ai.get("channelPersonas", {}):
+    for channel_id in template["ai"].get("channelPersonas", {}):
         channel = guild.get_channel(int(channel_id))
         if isinstance(channel, discord.TextChannel):
             matching_personas += 1
         else:
             skipped_personas += 1
-    warnings = []
-    # Create only missing objects. Existing objects are never edited or deleted.
-    safe_permissions = {
-        "view_channel", "send_messages", "read_message_history", "connect",
-        "speak", "add_reactions", "embed_links", "attach_files",
-        "use_application_commands", "send_messages_in_threads",
-    }
-    existing_roles = {role.name.casefold() for role in guild.roles}
-    for role_spec in template["server"].get("roles", []):
-        if role_spec["name"].casefold() in existing_roles:
-            continue
-        requested = set(role_spec.get("permissions", []))
-        if requested - safe_permissions:
-            warnings.append(f"Skipped role {role_spec['name']}: unsafe permissions requested.")
-            continue
-        permissions = discord.Permissions.none()
-        for permission_name in requested:
-            setattr(permissions, permission_name, True)
-        colour = discord.Colour(int((role_spec.get("color") or "#5865F2").lstrip("#"), 16))
-        created_role = await guild.create_role(
-            name=role_spec["name"], colour=colour, permissions=permissions,
-            reason=f"AshenAI template {template_id} installed by {user_id}",
-        )
-        snapshot["createdRoleIds"].append(str(created_role.id))
-        await db.execute(
-            "UPDATE template_installations SET snapshot_json=? WHERE installation_id=?",
-            (json.dumps(snapshot, separators=(",", ":")), installation_id),
-        )
-        existing_roles.add(created_role.name.casefold())
-
-    category_map = {category.name.casefold(): category for category in guild.categories}
-    existing_channels = {channel.name.casefold() for channel in guild.channels}
-    for channel_spec in template["server"].get("channels", []):
-        channel_name = channel_spec["name"]
-        if channel_name.casefold() in existing_channels:
-            continue
-        category_name = channel_spec.get("category", "").strip()
-        category = category_map.get(category_name.casefold()) if category_name else None
-        if category_name and category is None:
-            category = await guild.create_category(
-                category_name,
-                reason=f"AshenAI template {template_id} installed by {user_id}",
-            )
-            snapshot["createdChannelIds"].append(str(category.id))
-            await db.execute(
-                "UPDATE template_installations SET snapshot_json=? WHERE installation_id=?",
-                (json.dumps(snapshot, separators=(",", ":")), installation_id),
-            )
-            category_map[category_name.casefold()] = category
-        if channel_spec["type"] == "text":
-            created_channel = await guild.create_text_channel(
-                channel_name, category=category, topic=channel_spec.get("topic") or None,
-                reason=f"AshenAI template {template_id} installed by {user_id}",
-            )
-        elif channel_spec["type"] == "voice":
-            created_channel = await guild.create_voice_channel(
-                channel_name, category=category,
-                reason=f"AshenAI template {template_id} installed by {user_id}",
-            )
-        else:
-            continue
-        snapshot["createdChannelIds"].append(str(created_channel.id))
-        await db.execute(
-            "UPDATE template_installations SET snapshot_json=? WHERE installation_id=?",
-            (json.dumps(snapshot, separators=(",", ":")), installation_id),
-        )
-        existing_channels.add(created_channel.name.casefold())
-    await db.execute(
-        "UPDATE template_installations SET snapshot_json=? WHERE installation_id=?",
-        (json.dumps(snapshot, separators=(",", ":")), installation_id),
-    )
     if skipped_personas:
-        warnings.append(f"{skipped_personas} channel persona(s) reference channel IDs not found in this server and will be skipped.")
-    if ai.get("features"):
-        warnings.append("Feature toggles are not changed by this AI-settings installer.")
-    existing_role_names = {role.name.casefold() for role in guild.roles}
-    existing_channel_names = {channel.name.casefold() for channel in guild.channels}
-    missing_roles = [role["name"] for role in template["server"].get("roles", []) if role["name"].casefold() not in existing_role_names]
-    missing_channels = [channel["name"] for channel in template["server"].get("channels", []) if channel["name"].casefold() not in existing_channel_names]
-    if missing_roles or missing_channels:
-        warnings.append("Only missing roles and channels will be created. Existing objects are preserved.")
-    if ai.get("provider") or ai.get("model"):
-        warnings.append("Provider/model values are hints only; your personal credentials remain unchanged.")
+        warnings.append(
+            f"{skipped_personas} channel persona(s) reference channel IDs not found in this server and will be skipped."
+        )
+    if template["ai"].get("features"):
+        warnings.append("Feature toggles are not changed by this installer; configure supported features separately.")
+    if template["ai"].get("provider") or template["ai"].get("model"):
+        warnings.append("Provider/model values are hints only; personal credentials remain unchanged.")
+    if roles_to_create or channels_to_create or categories_to_create:
+        warnings.append("Only missing roles, categories and channels will be created. Existing objects are preserved.")
+
+    return {
+        "rolesToCreate": roles_to_create,
+        "categoriesToCreate": categories_to_create,
+        "channelsToCreate": channels_to_create,
+        "matchingPersonas": matching_personas,
+        "warnings": warnings,
+    }
+
+
+async def preview_template_ai(request: web.Request) -> web.Response:
+    """Return a read-only installation plan; never mutate Discord or the database."""
+    session, guild = await _write_guild(request)
+    template_id, template = await _template_for_user(request, int(session["discord_user_id"]))
+    _ensure_structure_permissions(guild, template)
+    personality = template["ai"].get("personality", "friendly")
+    if personality not in personalities.PRESETS:
+        raise web.HTTPBadRequest(text="This template uses an unsupported personality preset.")
+    plan = _build_structure_plan(guild, template)
     return web.json_response({
         "templateId": template_id,
         "server": {"id": str(guild.id), "name": guild.name},
         "willApply": {
             "defaultPersonality": personality,
-            "systemPrompt": bool(ai.get("systemPrompt")),
-            "lore": bool(ai.get("lore")),
-            "channelPersonas": matching_personas,
-            "rolesToCreate": missing_roles,
-            "channelsToCreate": missing_channels,
+            "systemPrompt": bool(template["ai"].get("systemPrompt")),
+            "lore": bool(template["ai"].get("lore")),
+            "channelPersonas": plan["matchingPersonas"],
+            "rolesToCreate": [item["name"] for item in plan["rolesToCreate"]],
+            "categoriesToCreate": plan["categoriesToCreate"],
+            "channelsToCreate": [item["name"] for item in plan["channelsToCreate"]],
         },
-        "warnings": warnings,
+        "warnings": plan["warnings"],
         "requiresConfirmation": True,
     })
 
@@ -312,6 +301,7 @@ async def apply_template_ai(request: web.Request) -> web.Response:
         raise web.HTTPBadRequest(text="Explicit confirmation is required before applying template settings.")
     template_id, template = await _template_for_user(request, user_id)
     _ensure_structure_permissions(guild, template)
+    plan = _build_structure_plan(guild, template)
     ai = template["ai"]
     personality = ai.get("personality", "friendly")
     if personality not in personalities.PRESETS:
@@ -345,6 +335,7 @@ async def apply_template_ai(request: web.Request) -> web.Response:
         "personaChannelIds": [str(value) for value in applicable_personas],
         "createdRoleIds": [],
         "createdChannelIds": [],
+        "status": "applying",
     }
     installation_id = secrets.token_urlsafe(12)
     now = int(time.time())
@@ -371,18 +362,97 @@ async def apply_template_ai(request: web.Request) -> web.Response:
                ON CONFLICT(channel_id) DO UPDATE SET text=excluded.text""",
             (channel_id, prompt),
         )
-    warnings = []
-    if skipped_personas:
+    warnings = list(plan["warnings"])
+    category_map = {category.name.casefold(): category for category in guild.categories}
+
+    async def persist_created(field: str, resource) -> None:
+        snapshot[field].append(str(resource.id))
+        try:
+            await db.execute(
+                "UPDATE template_installations SET snapshot_json=? WHERE installation_id=?",
+                (json.dumps(snapshot, separators=(",", ":")), installation_id),
+            )
+        except Exception:
+            snapshot[field].pop()
+            try:
+                await resource.delete(reason=f"AshenAI template {installation_id} snapshot persistence failed")
+            except Exception:
+                pass
+            raise
+
+    try:
+        for role_spec in plan["rolesToCreate"]:
+            requested = set(role_spec.get("permissions", []))
+            role_permissions = discord.Permissions.none()
+            for permission_name in requested:
+                setattr(role_permissions, permission_name, True)
+            colour = discord.Colour(int((role_spec.get("color") or "#5865F2").lstrip("#"), 16))
+            created_role = await guild.create_role(
+                name=role_spec["name"],
+                colour=colour,
+                permissions=role_permissions,
+                reason=f"AshenAI template {template_id} installed by {user_id}",
+            )
+            await persist_created("createdRoleIds", created_role)
+
+        for category_name in plan["categoriesToCreate"]:
+            created_category = await guild.create_category(
+                category_name,
+                reason=f"AshenAI template {template_id} installed by {user_id}",
+            )
+            await persist_created("createdChannelIds", created_category)
+            category_map[category_name.casefold()] = created_category
+
+        for channel_spec in plan["channelsToCreate"]:
+            category_name = (channel_spec.get("category") or "").strip()
+            category = category_map.get(category_name.casefold()) if category_name else None
+            if channel_spec["type"] == "text":
+                created_channel = await guild.create_text_channel(
+                    channel_spec["name"],
+                    category=category,
+                    topic=channel_spec.get("topic") or None,
+                    reason=f"AshenAI template {template_id} installed by {user_id}",
+                )
+            elif channel_spec["type"] == "voice":
+                created_channel = await guild.create_voice_channel(
+                    channel_spec["name"],
+                    category=category,
+                    reason=f"AshenAI template {template_id} installed by {user_id}",
+                )
+            else:
+                continue
+            await persist_created("createdChannelIds", created_channel)
+        snapshot["status"] = "applied"
+        await db.execute(
+            "UPDATE template_installations SET snapshot_json=? WHERE installation_id=?",
+            (json.dumps(snapshot, separators=(",", ":")), installation_id),
+        )
+    except Exception as exc:
+        snapshot["status"] = "partial"
+        try:
+            await db.execute(
+                "UPDATE template_installations SET snapshot_json=? WHERE installation_id=?",
+                (json.dumps(snapshot, separators=(",", ":")), installation_id),
+            )
+        except Exception:
+            pass
+        return web.json_response({
+            "ok": False,
+            "error": "partial_installation",
+            "message": "Discord installation stopped after a partial failure. Use the installation history to roll back created resources.",
+            "installationId": installation_id,
+            "created": {"roleIds": snapshot["createdRoleIds"], "channelIds": snapshot["createdChannelIds"]},
+            "rollbackAvailable": True,
+        }, status=502)
+
         warnings.append(f"{skipped_personas} channel persona(s) were skipped because their source channel IDs do not exist in this server.")
     if ai.get("features"):
         warnings.append("Feature toggles were not changed; each feature must be configured through its supported AshenAI settings.")
-    if template["server"].get("roles") or template["server"].get("channels"):
-        warnings.append("Discord roles and channels were not created. This action applies AI settings only.")
     if ai.get("provider") or ai.get("model"):
         warnings.append("Provider/model preferences are template hints only; your personal provider credentials were not changed.")
     return web.json_response({
         "ok": True, "installationId": installation_id,
-        "applied": ["defaultPersonality", "systemPrompt", "lore"] + (["channelPersonas"] if applicable_personas else []) + (["roles"] if snapshot["createdRoleIds"] else []) + (["channels"] if snapshot["createdChannelIds"] else []),
+        "applied": ["defaultPersonality", "systemPrompt", "lore"] + (["channelPersonas"] if applicable_personas else []) + (["roles"] if snapshot["createdRoleIds"] else []) + (["categories"] if snapshot["createdChannelIds"] else []) + (["channels"] if snapshot["createdChannelIds"] else []),
         "created": {"roleIds": snapshot["createdRoleIds"], "channelIds": snapshot["createdChannelIds"]},
         "warnings": warnings,
         "rollbackAvailable": True,
@@ -447,9 +517,10 @@ async def rollback_template_ai(request: web.Request) -> web.Response:
                    ON CONFLICT(channel_id) DO UPDATE SET text=excluded.text""",
                 (int(channel_id), old_prompt),
             )
+    snapshot["status"] = "rolled_back"
     await db.execute(
-        "UPDATE template_installations SET rolled_back_at=? WHERE installation_id=? AND guild_id=?",
-        (int(time.time()), installation_id, guild.id),
+        "UPDATE template_installations SET snapshot_json=?, rolled_back_at=? WHERE installation_id=? AND guild_id=?",
+        (json.dumps(snapshot, separators=(",", ":")), int(time.time()), installation_id, guild.id),
     )
     return web.json_response({"ok": True, "rolledBack": True})
 
@@ -459,12 +530,12 @@ async def list_template_installations(request: web.Request) -> web.Response:
         request, request.match_info["guild_id"]
     )
     rows = await db.fetchall(
-        """SELECT installation_id, template_id, created_at, rolled_back_at
+        """SELECT installation_id, template_id, snapshot_json, created_at, rolled_back_at
            FROM template_installations WHERE guild_id=? ORDER BY created_at DESC LIMIT 20""",
         (guild.id,),
     )
     return web.json_response({"installations": [
         {"id": row["installation_id"], "templateId": row["template_id"],
-         "createdAt": int(row["created_at"]), "rolledBack": row["rolled_back_at"] is not None}
+         "createdAt": int(row["created_at"]), "status": json.loads(row["snapshot_json"]).get("status", "applied"), "rolledBack": row["rolled_back_at"] is not None}
         for row in rows
     ]})
