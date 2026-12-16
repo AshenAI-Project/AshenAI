@@ -190,7 +190,7 @@ async def generate_image(session, prompt: str, account_id: str, api_token: str) 
             type(exc).__name__,
         )
         if isinstance(exc, TimeoutError):
-            raise MediaError("Cloudflare image generation timed out. Please try again.") from exc
+            raise MediaError("Cloudflare image generation is temporarily unavailable because the request timed out. Please try again.") from exc
         raise MediaError(
             "AshenAI could not connect to Cloudflare Workers AI. "
             "The bot operator should check the server connection and provider logs."
