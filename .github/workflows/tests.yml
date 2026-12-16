@@ -28,6 +28,11 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      - name: Verify bundled Discord emoji assets
+        run: |
+          python scripts/extract_discord_assets.py website/ashenai-assets.zip --out "$RUNNER_TEMP/discord-emoji"
+          test -n "$(find "$RUNNER_TEMP/discord-emoji" -type f -print -quit)"
+
       - name: Run the test suite
         env:
           # core.config is imported by test_bifrost_gateway before test_core's
