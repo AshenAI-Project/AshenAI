@@ -135,9 +135,10 @@ def _discord_template_code(value: object) -> str:
         return value
     try:
         parsed = urlsplit(value)
+        port = parsed.port
     except ValueError:
         raise web.HTTPBadRequest(text="Invalid Discord template URL.")
-    if parsed.scheme != "https" or parsed.username or parsed.password or parsed.port:
+    if parsed.scheme != "https" or parsed.username or parsed.password or port is not None:
         raise web.HTTPBadRequest(text="Only HTTPS Discord template links are supported.")
     host = (parsed.hostname or "").lower()
     parts = [part for part in parsed.path.split("/") if part]
