@@ -45,17 +45,17 @@ class IconRenderingTests(unittest.TestCase):
         icons._map = {"check": "<:ai_check:1234567890123>"}
 
         self.assertEqual(icons.custom("check", "✓"), "<:ai_check:1234567890123>")
-        self.assertEqual(icons.custom("x", "✕"), "✕")
+        self.assertEqual(icons.custom("x", "✕"), "")
         self.assertEqual(
             icons.custom_prefix("check", "✓"),
             "<:ai_check:1234567890123> ",
         )
-        self.assertEqual(icons.custom_prefix("x", "✕"), "✕ ")
+        self.assertEqual(icons.custom_prefix("x", "✕"), "")
         uploaded = icons.emoji("check", "✓")
         self.assertIsInstance(uploaded, discord.PartialEmoji)
         self.assertEqual(uploaded.name, "ai_check")
         self.assertEqual(uploaded.id, 1234567890123)
-        self.assertEqual(icons.emoji("x", "✕"), "✕")
+        self.assertIsNone(icons.emoji("x", "✕"))
 
     def test_animated_expression_helper_uses_uploaded_assets_and_fallback(self):
         icons._map = {
@@ -66,7 +66,7 @@ class IconRenderingTests(unittest.TestCase):
         self.assertIsInstance(uploaded, discord.PartialEmoji)
         self.assertTrue(uploaded.animated)
         self.assertEqual(uploaded.name, "ai_animated_happy")
-        self.assertEqual(icons.expression("missing", "🙂"), "🙂")
+        self.assertIsNone(icons.expression("missing", "🙂"))
 
     def test_animated_custom_emoji_markup_and_partial(self):
         icons._map = {"check": "<a:ai_check:1234567890123>"}
@@ -80,12 +80,12 @@ class IconRenderingTests(unittest.TestCase):
         self.assertEqual(uploaded.name, "ai_check")
         self.assertEqual(uploaded.id, 1234567890123)
 
-    def test_empty_map_preserves_original_unicode_fallbacks(self):
+    def test_empty_map_uses_no_unicode_fallbacks(self):
         icons._map = {}
 
-        self.assertEqual(icons.custom("check", "✓"), "✓")
-        self.assertEqual(icons.custom_prefix("check_circle", "✅"), "✅ ")
-        self.assertEqual(icons.emoji("x", "✕"), "✕")
+        self.assertEqual(icons.custom("check", "✓"), "")
+        self.assertEqual(icons.custom_prefix("check_circle", "✅"), "")
+        self.assertIsNone(icons.emoji("x", "✕"))
         self.assertEqual(
             insights.sparkline([0, 4, 8]),
             insights.BARS[0] + insights.BARS[4] + insights.BARS[7],
