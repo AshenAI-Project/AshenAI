@@ -349,7 +349,7 @@ class AshenBot(commands.Bot):
 async def sync_discord_emoji(bot):
     """Prepare the original emoji archive and sync every supported Discord emoji."""
     from pathlib import Path
-    from scripts.extract_discord_assets import extract
+    from scripts.extract_discord_assets import extract, stage_animated_expressions
 
     root = Path(__file__).resolve().parent
     archive = root / "website" / "ashenai-assets.zip"
@@ -360,20 +360,12 @@ async def sync_discord_emoji(bot):
             prepared = await asyncio.to_thread(extract, archive, asset_dir)
             log.info("prepared %s Discord emoji assets from source archive", len(prepared))
 
-        # Publish the curated animated expression pack alongside the static UI
-        # emoji. Give these a distinct namespace so they never collide with
-        # existing ai_emoji_* names uploaded by earlier versions.
-        asset_dir.mkdir(parents=True, exist_ok=True)
-        animated_count = 0
-        if animated_dir.is_dir():
-            for source in sorted(animated_dir.glob("ai_emoji_*.gif")):
-                expression_name = source.stem.removeprefix("ai_emoji_")
-                target = asset_dir / f"ai_animated_{expression_name}.gif"
-                source_bytes = source.read_bytes()
-                if not target.is_file() or target.read_bytes() != source_bytes:
-                    target.write_bytes(source_bytes)
-                    animated_count += 1
-        log.info("prepared %s animated AshenAI expression emoji", animated_count)
+        # Stage validated GIFs under a separate namespace so they never
+        # collide with any existing ai_emoji_* expression names.
+        animated_names = await asyncio.to_thread(
+            stage_animated_expressions, animated_dir, asset_dir
+        )
+        log.info("prepared %s animated AshenAI expression emoji", len(animated_names))
 
         count = await emoji_upload.sync(
             session=bot.http_session,
