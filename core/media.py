@@ -56,6 +56,15 @@ def decode_image_response(payload: Any) -> bytes:
     return data
 
 
+def image_extension(data: bytes) -> str:
+    """Return the file extension matching a validated image signature."""
+    if data.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if data.startswith(b"RIFF") and data[8:12] == b"WEBP":
+        return "webp"
+    return "png"
+
+
 def validate_audio(data: bytes) -> bytes:
     """Validate non-empty bounded audio bytes before creating a Discord file."""
     if not data:
