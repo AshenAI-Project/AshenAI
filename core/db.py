@@ -16,6 +16,9 @@ CREATE TABLE IF NOT EXISTS dashboard_sessions(
   token_hash TEXT PRIMARY KEY,
   discord_user_id TEXT NOT NULL,
   csrf_token TEXT NOT NULL,
+  username TEXT NOT NULL DEFAULT '',
+  global_name TEXT NOT NULL DEFAULT '',
+  avatar_hash TEXT,
   created_at INTEGER NOT NULL,
   expires_at INTEGER NOT NULL
 );
@@ -229,6 +232,9 @@ async def init() -> None:
     _conn.execute("PRAGMA foreign_keys=ON")
     _conn.executescript(SCHEMA)
     # Release 0.2+ migrations. Each runs only if the column is missing.
+    _add_column("dashboard_sessions", "username", "TEXT NOT NULL DEFAULT ''")
+    _add_column("dashboard_sessions", "global_name", "TEXT NOT NULL DEFAULT ''")
+    _add_column("dashboard_sessions", "avatar_hash", "TEXT")
     _add_column("guild_settings", "auto_thread", "INTEGER NOT NULL DEFAULT 0")
     _add_column("guild_settings", "qotd_channel_id", "INTEGER")
     _add_column("guild_settings", "qotd_index", "INTEGER NOT NULL DEFAULT 0")
