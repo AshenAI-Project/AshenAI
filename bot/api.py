@@ -87,6 +87,7 @@ def create_app(bot: object) -> web.Application:
         web.get("/api/v1/me", dashboard_auth.me),
         web.get("/api/v1/dashboard/overview", dashboard_auth.dashboard_overview),
         web.get("/api/v1/dashboard/keys", dashboard_auth.dashboard_keys),
+        web.get("/api/v1/dashboard/settings", dashboard_auth.dashboard_settings),
         web.post("/api/v1/logout", dashboard_auth.logout),
         web.options("/{tail:.*}", lambda request: web.Response(status=204)),
     ])
