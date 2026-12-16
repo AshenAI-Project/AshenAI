@@ -311,6 +311,7 @@ async def apply_template_ai(request: web.Request) -> web.Response:
     if not isinstance(payload, dict) or payload.get("confirm") is not True:
         raise web.HTTPBadRequest(text="Explicit confirmation is required before applying template settings.")
     template_id, template = await _template_for_user(request, user_id)
+    _ensure_structure_permissions(guild, template)
     ai = template["ai"]
     personality = ai.get("personality", "friendly")
     if personality not in personalities.PRESETS:
