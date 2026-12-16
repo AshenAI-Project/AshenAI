@@ -75,3 +75,44 @@ async def delete_key(request: web.Request) -> web.Response:
     if not changed:
         raise web.HTTPNotFound(text="Saved provider connection not found.")
     return web.json_response({"ok": True, "deleted": True})
+
+
+async def playground(request: web.Request) -> web.Response:
+    """Execute a dashboard Playground turn using only the signed-in user's saved key."""
+    session = await _write_session(request)
+    try:
+        payload = await request.json()
+    except (ValueError, web.HTTPException):
+        raise web.HTTPBadRequest(text="A valid JSON request is required.")
+    if not isinstance(payload, dict):
+        raise web.HTTPBadRequest(text="A Playground request is required.")
+    provider, model = payload.get("provider"), payload.get("model")
+    if not isinstance(provider, str) or provider not in (*gateway.OPENAI_COMPAT.keys(), "anthropic"):
+        raise web.HTTPBadRequest(text="Unsupported provider.")
+    if not isinstance(model, str) or not model.strip() or len(model) > 160:
+        raise web.HTTPBadRequest(text="Enter a valid model name.")
+    user_id = int(session["discord_user_id"])
+    row = await db.fetchone(
+        "SELECT ciphertext, nonce FROM user_keys WHERE user_id=? AND provider=?",
+        (user_id, provider),
+    )
+    if not row:
+        raise web.HTTPBadRequest(text="Add your own provider key before using the Playground.")
+    try:
+        api_key = vault.decrypt(row["ciphertext"], row["nonce"], user_id, provider)
+    except Exception:
+        raise web.HTTPServiceUnavailable(text="Your saved provider key could not be decrypted.")
+    timeout = aiohttp.ClientTimeout(total=47)
+    async with aiohttp.ClientSession(timeout=timeout) as client:
+        try:
+            answer, usage = await dashboard_runtime.complete_personal(
+                client, provider, model, api_key,
+                payload.get("systemPrompt", ""), payload.get("message", ""),
+            )
+        except dashboard_runtime.DashboardProviderError as exc:
+            raise web.HTTPBadRequest(text=str(exc))
+    await db.execute(
+        "UPDATE user_keys SET last_used=?, last_error=NULL WHERE user_id=? AND provider=?",
+        (int(time.time()), user_id, provider),
+    )
+    return web.json_response({"answer": answer, "provider": provider, "model": model, "usage": usage})
