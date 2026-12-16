@@ -76,10 +76,20 @@ class ProfilesCog(commands.Cog):
             )
             return
 
-        # Write the profile into the users row so the rest of the code picks it up
+        # Persist the complete profile so provider/model switches actually take effect.
         await db.execute(
-            "UPDATE users SET personality=?, custom_prompt=? WHERE user_id=?",
-            (row["personality"], row["custom_prompt"], uid),
+            "INSERT INTO users(user_id, provider, model, personality, custom_prompt, created_at) "
+            "VALUES(?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET "
+            "provider=excluded.provider, model=excluded.model, "
+            "personality=excluded.personality, custom_prompt=excluded.custom_prompt",
+            (
+                uid,
+                row["provider"],
+                row["model"],
+                row["personality"],
+                row["custom_prompt"],
+                int(time.time()),
+            ),
         )
         await interaction.response.send_message(
             icons.custom("refresh", "🔀")
