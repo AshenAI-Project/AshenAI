@@ -276,17 +276,10 @@ class SetupModelSearchModal(discord.ui.Modal):
         )
 
 
+# The provider catalogue is the single source of truth for media providers and models.
 MEDIA_FREE_MODELS = {
-    "image": {
-        "cloudflare": [("@cf/black-forest-labs/flux-1-schnell", "FLUX.1 Schnell · Free allocation")],
-        "zhipu": [("cogview-3-flash", "CogView-3-Flash · Free model")],
-        "aihorde": [("stable-diffusion", "Stable Diffusion · Community GPU queue")],
-    },
-    "voice": {
-        "cloudflare": [("@cf/deepgram/aura-1", "Aura-1 · Zeus voice")],
-        "google": [("gemini-3.8-flash-tts", "Gemini Flash TTS · Orus voice")],
-        "deepgram": [("aura-2-zeus-en", "Aura-2 Zeus · Great Sage male voice")],
-    },
+    "image": {key: list(spec.models) for key, spec in providers.catalog.IMAGE_PROVIDERS.items()},
+    "voice": {key: list(spec.models) for key, spec in providers.catalog.VOICE_PROVIDERS.items()},
 }
 
 
@@ -473,35 +466,33 @@ class MediaModelSearchModal(discord.ui.Modal):
 
 
 class MediaProviderPicker(discord.ui.View):
-    """Orange AshenAI provider drawer for free image and voice APIs."""
+    """Provider selector generated from the modular service catalogue."""
 
     def __init__(self, service: str, bot, owner_id: int, providers_list: list[str] | None = None):
         super().__init__(timeout=180)
         self.service, self.bot, self.owner_id = service, bot, owner_id
-        if service == "image":
-            options = [
-                discord.SelectOption(label="Cloudflare Workers AI", value="cloudflare", description="Free allocation · FLUX.1 Schnell", emoji=_media_provider_emoji("cloudflare")),
-                discord.SelectOption(label="Zhipu BigModel", value="zhipu", description="Free model · CogView-3-Flash", emoji=_media_provider_emoji("zhipu")),
-                discord.SelectOption(label="AI Horde", value="aihorde", description="Free community GPUs · queue-based", emoji=_media_provider_emoji("aihorde")),
-            ]
-            links = [
-                ("Cloudflare API", "https://dash.cloudflare.com/"),
-                ("Zhipu API", "https://open.bigmodel.cn/usercenter/apikeys"),
-                ("AI Horde", "https://aihorde.net/register"),
-            ]
-        else:
-            options = [
-                discord.SelectOption(label="Cloudflare Workers AI", value="cloudflare", description="Free allocation · Aura-1 Zeus", emoji=_media_provider_emoji("cloudflare")),
-                discord.SelectOption(label="Google AI Studio", value="google", description="Gemini Flash TTS · Orus voice", emoji=_media_provider_emoji("google")),
-                discord.SelectOption(label="Deepgram", value="deepgram", description="Aura-2 Zeus · Great Sage male voice", emoji=_media_provider_emoji("deepgram")),
-            ]
-            links = [
-                ("Cloudflare API", "https://dash.cloudflare.com/"),
-                ("Google AI Studio", "https://aistudio.google.com/apikey"),
-                ("Deepgram", "https://console.deepgram.com/"),
-            ]
-        if providers_list is not None:
-            options = [option for option in options if option.value in providers_list]
+        registry = providers.catalog.IMAGE_PROVIDERS if service == "image" else providers.catalog.VOICE_PROVIDERS
+        links = {
+            "cloudflare": ("Cloudflare API", "https://dash.cloudflare.com/"),
+            "zhipu": ("Zhipu API", "https://open.bigmodel.cn/usercenter/apikeys"),
+            "aihorde": ("AI Horde", "https://aihorde.net/register"),
+            "google": ("Google AI Studio", "https://aistudio.google.com/apikey"),
+            "deepgram": ("Deepgram", "https://console.deepgram.com/"),
+        }
+        options = [
+            discord.SelectOption(
+                label=spec.name[:100],
+                value=key,
+                description=spec.description[:100],
+                emoji=_media_provider_emoji(key),
+            )
+            for key, spec in registry.items()
+            if providers_list is None or key in providers_list
+        ]
+        for key in registry:
+            if key in links:
+                label, url = links[key]
+                self.add_item(discord.ui.Button(label=label, style=discord.ButtonStyle.link, url=url))
         self.select = discord.ui.Select(
             placeholder="Choose an image provider" if service == "image" else "Choose a voice provider",
             options=options,
@@ -526,28 +517,17 @@ class MediaProviderPicker(discord.ui.View):
             return
         provider = self.select.values[0]
         service_label = "Image Generation" if self.service == "image" else "Great Sage Voice"
-        provider_labels = {
-            "cloudflare": "Cloudflare Workers AI",
-            "zhipu": "Zhipu BigModel",
-            "aihorde": "AI Horde",
-            "google": "Google AI Studio",
-        }
-        provider_logos = {
-            "cloudflare": "https://cdn.simpleicons.org/cloudflare/F38020",
-            "zhipu": "https://cdn.simpleicons.org/zhipu/4B70F5",
-            "aihorde": "https://aihorde.net/favicon.ico",
-            "google": "https://cdn.simpleicons.org/google/4285F4",
-        }
+        registry = providers.catalog.IMAGE_PROVIDERS if self.service == "image" else providers.catalog.VOICE_PROVIDERS
+        spec = registry[provider]
         embed = _brand_embed(
             f"AshenAI • {service_label}",
             (
-                f"**{provider_labels.get(provider, provider.title())}**\n"
-                f"Choose the available free {self.service} model below. "
-                "You'll enter your key privately and AshenAI will test it before saving. "
-                "Credentials are encrypted and are not saved if the test fails."
+                f"**{spec.name}**\n{spec.description}\n"
+                f"Choose a model below. You'll enter your credential privately and AshenAI will test it before saving. "
+                "Credentials are encrypted and failed tests do not replace your saved setup."
             ),
         )
-        embed.set_thumbnail(url=provider_branding.logo_url(provider) or BRAND_ICON_URL)
+        embed.set_thumbnail(url=spec.logo_url or provider_branding.logo_url(provider) or BRAND_ICON_URL)
         embed.set_author(name="AshenAI Setup", icon_url=BRAND_ICON_URL)
         await interaction.response.send_message(
             embed=embed,
