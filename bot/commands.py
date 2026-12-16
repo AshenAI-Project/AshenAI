@@ -203,20 +203,9 @@ class SetupModal(discord.ui.Modal):
 
 
 class SetupModelSelectView(discord.ui.View):
-    """Model dropdown shown during /setup before the API-key modal.
+    """Model dropdown plus private text search for the full provider catalogue."""
 
-    Discord modals cannot contain dropdowns or autocomplete, so /setup first
-    asks the user to pick from this list; the key modal then opens with the
-    chosen model prefilled (and still editable for custom model names).
-    """
-
-    def __init__(
-        self,
-        bot,
-        provider: str,
-        owner_id: int,
-        selected_model: str | None = None,
-    ):
+    def __init__(self, bot, provider: str, owner_id: int, selected_model: str | None = None, model_names: list[str] | None = None):
         super().__init__(timeout=180)
         self.bot = bot
         self.provider = provider
@@ -224,24 +213,31 @@ class SetupModelSelectView(discord.ui.View):
         self.selected_model = selected_model or models.default_free_model(provider)
         self.select = discord.ui.Select(
             placeholder="Choose a model",
-            options=self.model_options(provider, self.selected_model),
+            options=self.model_options(provider, self.selected_model, model_names),
         )
         self.select.callback = self.on_select
         self.add_item(self.select)
+        search_button = discord.ui.Button(label="Search models", style=discord.ButtonStyle.secondary, row=1)
+        search_button.callback = self.on_search
+        self.add_item(search_button)
+
+    async def on_search(self, interaction: discord.Interaction):
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
+            return
+        await interaction.response.send_modal(SetupModelSearchModal(self.bot, self.provider, self.owner_id))
 
     @staticmethod
-    def model_options(
-        provider: str, selected_model: str | None = None
-    ) -> list[discord.SelectOption]:
+    def model_options(provider: str, selected_model: str | None = None, model_names: list[str] | None = None) -> list[discord.SelectOption]:
         ordered: list[str] = []
-        for model in models.free_models(provider) + models.catalog(provider):
+        source = model_names if model_names is not None else models.free_models(provider) + models.catalog(provider)
+        for model in source:
             if model not in ordered:
                 ordered.append(model)
         default = selected_model or models.default_free_model(provider)
         return [
             discord.SelectOption(
-                label=model[:100],
-                value=model[:100],
+                label=model[:100], value=model[:100],
                 description="Free" if models.is_free_model(provider, model) else None,
                 default=model == default,
             )
@@ -250,13 +246,33 @@ class SetupModelSelectView(discord.ui.View):
 
     async def on_select(self, interaction: discord.Interaction):
         if interaction.user.id != self.owner_id:
-            await interaction.response.send_message(
-                "Please use your own `/setup` menu.", ephemeral=True
-            )
+            await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
             return
         selected = self.select.values[0] if self.select.values else self.selected_model
-        await interaction.response.send_modal(
-            SetupModal(self.bot, self.provider, model=selected)
+        await interaction.response.send_modal(SetupModal(self.bot, self.provider, model=selected))
+
+
+class SetupModelSearchModal(discord.ui.Modal):
+    def __init__(self, bot, provider: str, owner_id: int):
+        super().__init__(title="Search chat models")
+        self.bot, self.provider, self.owner_id = bot, provider, owner_id
+        self.query = discord.ui.TextInput(label="Model name or keyword", min_length=1, max_length=80)
+        self.add_item(self.query)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        matches = models.search(self.provider, self.query.value.strip(), limit=25)
+        if not matches:
+            await interaction.response.send_message("No matching models in the catalogue. You can still enter a custom model name in the private credential form.", ephemeral=True)
+            return
+        embed = _brand_embed(
+            f"Model search · {provider_branding.get_provider_info(self.provider).get('name', self.provider)}",
+            f"Found **{len(matches)}** matching model(s). Select one below.",
+        )
+        embed.set_thumbnail(url=provider_branding.model_logo_url(matches[0], self.provider) or BRAND_ICON_URL)
+        await interaction.response.send_message(
+            embed=embed,
+            view=SetupModelSelectView(self.bot, self.provider, self.owner_id, selected_model=matches[0], model_names=matches),
+            ephemeral=True,
         )
 
 
@@ -495,11 +511,45 @@ class MediaProviderPicker(discord.ui.View):
         )
 
 
+class ProviderSearchModal(discord.ui.Modal):
+    def __init__(self, bot, owner_id: int):
+        super().__init__(title="Search AI chat providers")
+        self.bot, self.owner_id = bot, owner_id
+        self.query = discord.ui.TextInput(label="Provider name or capability", min_length=1, max_length=80)
+        self.add_item(self.query)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        query = self.query.value.strip().lower()
+        matches = [
+            provider for provider in gateway.PROVIDERS
+            if query in provider.lower()
+            or query in provider_branding.get_provider_info(provider).get("name", "").lower()
+            or query in provider_branding.get_provider_info(provider).get("description", "").lower()
+        ]
+        if not matches:
+            await interaction.response.send_message("No matching chat providers found. Try OpenAI, Gemini, Groq, or OpenRouter.", ephemeral=True)
+            return
+        labels = [provider_branding.get_provider_info(provider).get("name", provider) for provider in matches]
+        embed = _brand_embed(
+            "Provider search results",
+            "\n".join(f"• **{label}**" for label in labels)
+            + "\n\nSelect a provider below to see its logo, model catalogue, and connection options.",
+        )
+        embed.set_thumbnail(url=provider_branding.logo_url(matches[0]) or BRAND_ICON_URL)
+        await interaction.response.send_message(
+            embed=embed,
+            view=ProviderPicker(self.bot, providers_list=matches, owner_id=self.owner_id),
+            ephemeral=True,
+        )
+
+
 class ProviderPicker(discord.ui.View):
-    def __init__(self, bot):
+    def __init__(self, bot, providers_list: list[str] | None = None, owner_id: int | None = None):
         """__init__ command."""
         super().__init__(timeout=180)
         self.bot = bot
+        self.owner_id = owner_id
+        self.provider_keys = providers_list or gateway.PROVIDERS
         self.select = discord.ui.Select(
             placeholder="Choose your AI provider",
             options=[
@@ -509,11 +559,14 @@ class ProviderPicker(discord.ui.View):
                     emoji=_provider_emoji(p),
                     description=provider_branding.get_provider_info(p).get("description", "")[:100] or None,
                 )
-                for p in gateway.PROVIDERS
+                for p in self.provider_keys
             ],
         )
         self.select.callback = self.on_select
         self.add_item(self.select)
+        search_button = discord.ui.Button(label="Search providers", style=discord.ButtonStyle.secondary, row=1)
+        search_button.callback = self.on_search
+        self.add_item(search_button)
         image_button = discord.ui.Button(
             label="Set up Image API", style=discord.ButtonStyle.secondary,
             emoji=icons.emoji("image", "🖼️"),
@@ -526,6 +579,9 @@ class ProviderPicker(discord.ui.View):
         )
         voice_button.callback = self.on_voice_setup
         self.add_item(voice_button)
+
+    async def on_search(self, interaction: discord.Interaction):
+        await interaction.response.send_modal(ProviderSearchModal(self.bot, interaction.user.id))
 
     async def on_image_setup(self, interaction: discord.Interaction):
         embed = _brand_embed(
@@ -562,6 +618,9 @@ class ProviderPicker(discord.ui.View):
             log.exception("provider picker error reply failed")
 
     async def on_select(self, interaction: discord.Interaction):
+        if self.owner_id is not None and interaction.user.id != self.owner_id:
+            await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
+            return
         provider = self.select.values[0]
         if provider == "openrouter":
             # OpenRouter can be connected with a pasted API key or through the
@@ -586,6 +645,7 @@ class ProviderPicker(discord.ui.View):
             f"{icons.custom('logo_flame', '🔥')} AshenAI • {provider_branding.provider_label(provider)}",
             "Choose a model below. You can edit the model name in the private API-key window.",
         )
+        embed.set_thumbnail(url=provider_branding.logo_url(provider) or BRAND_ICON_URL)
         await interaction.response.send_message(
             embed=embed,
             view=SetupModelSelectView(self.bot, provider, interaction.user.id),
