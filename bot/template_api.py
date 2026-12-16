@@ -267,7 +267,7 @@ async def list_template_submissions(request: web.Request) -> web.Response:
         raise web.HTTPForbidden(text="Owner access is required.")
     rows = await db.fetchall(
         """SELECT t.template_id, t.owner_id, t.name, t.description, t.category, t.version,
-                  s.submitted_at
+                  t.template_json, s.submitted_at
            FROM template_submissions s
            JOIN templates t ON t.template_id=s.template_id
            WHERE s.status='pending'
@@ -276,7 +276,7 @@ async def list_template_submissions(request: web.Request) -> web.Response:
     return web.json_response({"submissions": [
         {"id": row["template_id"], "ownerId": str(row["owner_id"]), "name": row["name"],
          "description": row["description"], "category": row["category"],
-         "version": int(row["version"]), "submittedAt": int(row["submitted_at"])}
+         "version": int(row["version"]), "submittedAt": int(row["submitted_at"]), "config": json.loads(row["template_json"])}
         for row in rows
     ]})
 
