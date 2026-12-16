@@ -24,7 +24,7 @@ class TemplateEngagementTests(unittest.IsolatedAsyncioTestCase):
             "template_id": "tpl123", "owner_id": 1, "name": "Hub",
             "description": "", "category": "community", "visibility": "published",
             "version": 1, "created_at": 1, "updated_at": 1, "submission_status": "",
-            "remixed_from": None, "remixed_from": None, "rating_average": 4.5, "rating_count": 2, "favorite_count": 3, "is_favorited": 1,
+            "rating_average": 4.5, "rating_count": 2, "favorite_count": 3, "is_favorited": 1,
         }
         with patch.object(template_api, "_session", new=AsyncMock(return_value={"discord_user_id": "42"})), \
              patch.object(template_api.db, "fetchall", new=AsyncMock(return_value=[row])) as fetchall:
@@ -32,6 +32,7 @@ class TemplateEngagementTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(fetchall.await_args.args[1], (42, 42))
         payload = json.loads(response.text)
         self.assertEqual(payload["templates"][0]["ratingAverage"], 4.5)
+        self.assertIsNone(payload["templates"][0]["remixedFrom"])
         self.assertTrue(payload["templates"][0]["isFavorited"])
 
     async def test_save_review_upserts_rating_and_text(self):
