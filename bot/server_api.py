@@ -140,8 +140,6 @@ async def apply_template_ai(request: web.Request) -> web.Response:
     personality = ai.get("personality", "friendly")
     if personality not in personalities.PRESETS:
         raise web.HTTPBadRequest(text="This template uses an unsupported personality preset.")
-    if not guild.me or not guild.me.guild_permissions.manage_guild:
-        raise web.HTTPForbidden(text="AshenAI needs Manage Server permission to apply AI settings.")
     old_settings = await db.fetchone(
         "SELECT allowed_channel_id, keyguard, auto_thread, default_personality, system_prompt FROM guild_settings WHERE guild_id=?",
         (guild.id,),
