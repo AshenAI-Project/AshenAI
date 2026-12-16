@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
+import io
 import logging
 
 import discord
 from discord import app_commands
 from discord.ext import commands
 
-from bot import chat
 from core import config, media
 
 log = logging.getLogger("ashen.media")
@@ -42,7 +42,7 @@ class MediaCog(commands.Cog):
                 )
             await interaction.followup.send(
                 content=f"**Image generated** · {interaction.user.mention}\n{prompt[:900]}",
-                file=discord.File(__import__("io").BytesIO(data), filename="ashenai-image.png"),
+                file=discord.File(io.BytesIO(data), filename="ashenai-image.png"),
             )
         except media.MediaError as exc:
             await interaction.followup.send(str(exc), ephemeral=True)
