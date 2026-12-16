@@ -66,7 +66,16 @@ class MediaCog(commands.Cog):
         provider = await self._selected_provider(uid, "image")
         personal = await self._personal_secret(uid, f"media_image_{provider}")
         reserved = False
-        if provider == "zhipu":
+        if provider == "aihorde":
+            if not personal:
+                reserved = await self._reserve_global_use(uid, "image")
+                if not reserved:
+                    await interaction.followup.send(self._limit_message("image"), ephemeral=True)
+                    return
+            horde_key = personal or "0000000000"
+            generate = lambda: media.generate_ai_horde_image(self.bot.http_session, prompt.strip(), horde_key)
+            extension = None
+        elif provider == "zhipu":
             if not personal:
                 await interaction.followup.send("Connect a free Zhipu BigModel API key in /setup → Image Generation.", ephemeral=True)
                 return
