@@ -143,8 +143,8 @@ class SyncTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp) / "assets"
             folder.mkdir()
-            (folder / "ai_check.png").write_bytes(b"a")
-            (folder / "ai_x.png").write_bytes(b"b")
+            (folder / "ai_check.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"payload")
+            (folder / "ai_x.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"payload")
             out = Path(tmp) / "emoji_map.json"
             session = FakeSession(
                 items=[{"name": "ai_check", "id": "555", "animated": False}]
@@ -163,7 +163,7 @@ class SyncTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp) / "assets"
             folder.mkdir()
-            (folder / "ai_check.png").write_bytes(b"a")
+            (folder / "ai_check.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"payload")
             out = Path(tmp) / "emoji_map.json"
             session = FakeSession(create_status=500)
             loaded = asyncio.run(
