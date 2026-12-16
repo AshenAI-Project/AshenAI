@@ -6,6 +6,7 @@ import asyncio
 import io
 import logging
 import re
+from urllib.parse import urlsplit
 
 import aiohttp
 from typing import Any, ClassVar
@@ -406,11 +407,22 @@ async def download_reaction_gif(session: aiohttp.ClientSession, url: str) -> byt
     On CDN errors, oversized files, or non-GIF responses, callers retain the
     normal remote-image embed fallback.
     """
-    if not isinstance(url, str) or not url.startswith("https://"):
+    if not isinstance(url, str):
+        return None
+    parsed = urlsplit(url)
+    if parsed.scheme != "https" or not (
+        parsed.hostname == "nekos.best"
+        or (parsed.hostname and parsed.hostname.endswith(".nekos.best"))
+    ):
         return None
     try:
         timeout = aiohttp.ClientTimeout(total=12)
-        async with session.get(url, timeout=timeout, allow_redirects=True) as response:
+        async with session.get(url, timeout=timeout, allow_redirects=False) as response:
+            final_host = urlsplit(str(response.url)).hostname
+            if final_host != "nekos.best" and not (
+                final_host and final_host.endswith(".nekos.best")
+            ):
+                return None
             if response.status != 200:
                 return None
             if response.content_length and response.content_length > MAX_REACTION_GIF_BYTES:
@@ -529,7 +541,7 @@ async def handle_ash_message(
                 )
                 log.info("ash GIF delivered as full media attachment action=%s", action)
                 return
-            except (discord.Forbidden, discord.HTTPException, AttributeError, TypeError) as exc:
+            except Exception as exc:  # noqa: BLE001 - remote attachment must fall back cleanly
                 log.warning(
                     "ash GIF attachment delivery failed action=%s status=%s",
                     action,
