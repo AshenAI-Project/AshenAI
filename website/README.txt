@@ -70,3 +70,22 @@ Starter + share additions (Launch Plan D4/H1/G1)
                            https:// URLs once the site has a domain.
   commands.html            /starter and /mode cards (Setup & Account) and the
                            ash <action> card (Chat).
+
+Archive review — December 16, 2026
+----------------------------------
+
+The ZIP files in this folder are source/reference packs, not deployment inputs.
+
+- `ashenai-assets.zip` is the complete original AshenAI artwork export (icons,
+  provider badges, Discord emoji, PNG sizes, mappings, previews and generator
+  scripts). The live website currently uses the curated `ashen-icons.css` and
+  `ashen-sprite.svg`; do not copy every generated PNG into the live site
+  without a concrete use, because that would duplicate a large asset set.
+- `ashenai-website.zip` is an earlier visual-guide pack. Its bundled landing
+  page has placeholder `#invite` links. The maintained pages in this folder
+  are authoritative; do not replace `index.html` with the archive version.
+- The old `ashenai.zip` bot snapshot is superseded by the repository root
+  application and is not a supported deployment source.
+
+The maintained application is the Python bot at the repository root, with
+its Cloudflare Worker and website in their current top-level locations.
