@@ -940,9 +940,32 @@ class UnifiedSetupView(discord.ui.View):
         embed.set_author(name="AshenAI Setup", icon_url=BRAND_ICON_URL)
         return embed
 
+    async def build_embeds(self):
+        """Build the category card plus a compact branded logo gallery for media providers."""
+        embeds = [await self.build_embed()]
+        if self.category not in ("voice", "image"):
+            return embeds
+
+        registry = self._registry()
+        for key, spec in registry.items():
+            choices = MEDIA_FREE_MODELS[self.category].get(key, [])
+            model_notes = "\\n".join(
+                f"• **{model}** — {description}" for model, description in choices[:3]
+            )
+            card = discord.Embed(
+                title=spec.name,
+                description=f"{spec.description}\\n\\n{model_notes or 'Model options are listed in the provider selector.'}",
+                color=EMBER,
+            )
+            card.set_thumbnail(url=spec.logo_url or provider_branding.logo_url(key) or BRAND_ICON_URL)
+            card.set_author(name="AshenAI • Voice Providers" if self.category == "voice" else "AshenAI • Imagine Providers", icon_url=BRAND_ICON_URL)
+            card.set_footer(text="Provider logo belongs to its respective owner • AshenAI Setup")
+            embeds.append(card)
+        return embeds[:10]
+
     async def _edit(self, interaction):
         self._build()
-        await interaction.response.edit_message(embed=await self.build_embed(), view=self)
+        await interaction.response.edit_message(embeds=await self.build_embeds(), view=self)
 
     async def _owner(self, interaction):
         if interaction.user.id != self.owner_id:
@@ -1531,7 +1554,7 @@ class AshenCog(commands.Cog):
         view = UnifiedSetupView(self.bot, interaction.user.id)
         await interaction.response.defer(ephemeral=True)
         await interaction.followup.send(
-            embed=await view.build_embed(),
+            embeds=await view.build_embeds(),
             view=view,
             ephemeral=True,
         )
