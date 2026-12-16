@@ -43,7 +43,7 @@ class MediaCog(commands.Cog):
 
     async def _selected_provider(self, user_id: int, service: str) -> str:
         row = await db.fetchone("SELECT value FROM meta WHERE key=?", (f"media_provider:{service}:{user_id}",))
-        return str(row["value"]) if row and row["value"] else "cloudflare"
+        return str(row["value"]) if row and row["value"] else ("deepgram" if service == "voice" else "cloudflare")
 
     async def _selected_model(self, user_id: int, service: str, provider: str) -> str:
         row = await db.fetchone("SELECT value FROM meta WHERE key=?", (f"media_model:{service}:{user_id}",))
@@ -111,7 +111,7 @@ class MediaCog(commands.Cog):
                 if reserved:
                     await self._refund_global_use(uid, "image")
                 raise
-            ext = extension or media.image_extension(data)
+            ext = media.image_extension(data)
             await interaction.followup.send(content=f"**Image generated · {provider.title()}** · {interaction.user.mention}\n{prompt[:900]}", file=discord.File(io.BytesIO(data), filename=f"ashenai-image.{ext}"))
         except media.MediaError as exc:
             await interaction.followup.send(str(exc), ephemeral=True)
