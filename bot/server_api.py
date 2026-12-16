@@ -100,16 +100,26 @@ async def update_settings(request: web.Request) -> web.Response:
                 raise web.HTTPBadRequest(text="Choose a supported AI provider.")
             if not isinstance(model, str) or not model.strip() or len(model) > 160:
                 raise web.HTTPBadRequest(text="Enter a model ID for the selected server provider.")
-            key_row = await db.fetchone(
-                "SELECT 1 FROM user_keys WHERE user_id=? AND provider=?",
-                (int(_session["discord_user_id"]), provider),
+            current_provider = await db.fetchone(
+                "SELECT ai_provider, ai_model FROM guild_settings WHERE guild_id=?",
+                (guild.id,),
             )
-            if not key_row:
-                raise web.HTTPBadRequest(text="Connect and test your own provider key before assigning it to this server.")
-            await db.execute(
-                "UPDATE guild_settings SET ai_provider=?, ai_model=?, ai_owner_id=? WHERE guild_id=?",
-                (provider, model.strip(), int(_session["discord_user_id"]), guild.id),
+            unchanged = (
+                current_provider
+                and current_provider["ai_provider"] == provider
+                and current_provider["ai_model"] == model.strip()
             )
+            if not unchanged:
+                key_row = await db.fetchone(
+                    "SELECT 1 FROM user_keys WHERE user_id=? AND provider=?",
+                    (int(_session["discord_user_id"]), provider),
+                )
+                if not key_row:
+                    raise web.HTTPBadRequest(text="Connect and test your own provider key before assigning or changing this server provider.")
+                await db.execute(
+                    "UPDATE guild_settings SET ai_provider=?, ai_model=?, ai_owner_id=? WHERE guild_id=?",
+                    (provider, model.strip(), int(_session["discord_user_id"]), guild.id),
+                )
     for field, column in (("allowPersonalFallback", "allow_personal_fallback"), ("allowGlobalFree", "allow_global_free")):
         if field in payload:
             if not isinstance(payload[field], bool):
