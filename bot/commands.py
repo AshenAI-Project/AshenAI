@@ -28,6 +28,7 @@ from core import (
     models,
     personalities,
     provider_branding,
+    providers,
     starter,
     vault,
 )
@@ -155,9 +156,7 @@ class SetupModal(discord.ui.Modal):
         key, model = self.api_key.value.strip(), self.model.value.strip()
         test = [{"role": "user", "content": "Reply with the single word OK."}]
         try:
-            _, usage = await gateway.complete(
-                self.bot.http_session, provider, model, key, test
-            )
+            usage = await providers.chat.test_connection(self.bot.http_session, provider, model, key)
         except gateway.GatewayError as e:
             embed = _brand_embed(
                 f"{icons.custom('x_circle', '❌')} Connection test failed",
@@ -270,6 +269,7 @@ MEDIA_FREE_MODELS = {
     "voice": {
         "cloudflare": [("@cf/deepgram/aura-1", "Aura-1 · Zeus voice")],
         "google": [("gemini-3.8-flash-tts", "Gemini Flash TTS · Orus voice")],
+        "deepgram": [("aura-2-zeus-en", "Aura-2 Zeus · Great Sage male voice")],
     },
 }
 
@@ -285,6 +285,7 @@ class FreeMediaCredentialModal(discord.ui.Modal):
             "zhipu": "Zhipu BigModel",
             "aihorde": "AI Horde",
             "google": "Google AI Studio",
+            "deepgram": "Deepgram",
         }[provider]
         super().__init__(title=f"{label}: {provider_name}"[:45])
         self.account_id = None
@@ -301,7 +302,7 @@ class FreeMediaCredentialModal(discord.ui.Modal):
             self.add_item(self.account_id)
             self.add_item(self.api_key)
         elif provider != "aihorde":
-            label = "Zhipu BigModel API key" if provider == "zhipu" else "Google AI Studio API key"
+            label = {"zhipu": "Zhipu BigModel API key", "google": "Google AI Studio API key", "deepgram": "Deepgram API key"}[provider]
             self.api_key = discord.ui.TextInput(
                 label=label, min_length=8, max_length=300,
                 placeholder="Paste your free-tier API key",
@@ -326,23 +327,10 @@ class FreeMediaCredentialModal(discord.ui.Modal):
         # Never save credentials until the selected model has actually responded
         # with a valid image/audio payload.
         try:
-            from core import media
             if self.service == "image":
-                prompt = "A simple glowing orange geometric flame emblem on a dark background"
-                if self.provider == "cloudflare":
-                    account_id, token = secret.split("|", 1)
-                    await media.generate_image(self.bot.http_session, prompt, account_id, token)
-                elif self.provider == "zhipu":
-                    await media.generate_zhipu_image(self.bot.http_session, prompt, secret)
-                else:
-                    await media.generate_ai_horde_image(self.bot.http_session, prompt, secret or "0000000000")
+                await providers.image.test_connection(self.bot.http_session, self.provider, self.model, secret)
             else:
-                sample = "Hello. I am AshenAI, your Great Sage."
-                if self.provider == "cloudflare":
-                    account_id, token = secret.split("|", 1)
-                    await media.synthesize_cloudflare_aura(self.bot.http_session, sample, account_id, token)
-                else:
-                    await media.synthesize_gemini_tts(self.bot.http_session, sample, secret)
+                await providers.voice.test_connection(self.bot.http_session, self.provider, self.model, secret)
         except Exception as exc:
             from core.media import MediaError
             if isinstance(exc, MediaError):
@@ -454,11 +442,13 @@ class MediaProviderPicker(discord.ui.View):
         else:
             options = [
                 discord.SelectOption(label="Cloudflare Workers AI", value="cloudflare", description="Free allocation · Aura-1 Zeus", emoji=_media_provider_emoji("cloudflare")),
-                discord.SelectOption(label="Google AI Studio", value="google", description="Free tier · Gemini Flash TTS Orus", emoji=_media_provider_emoji("google")),
+                discord.SelectOption(label="Google AI Studio", value="google", description="Gemini Flash TTS · Orus voice", emoji=_media_provider_emoji("google")),
+                discord.SelectOption(label="Deepgram", value="deepgram", description="Aura-2 Zeus · Great Sage male voice", emoji=_media_provider_emoji("deepgram")),
             ]
             links = [
                 ("Cloudflare API", "https://dash.cloudflare.com/"),
                 ("Google AI Studio", "https://aistudio.google.com/apikey"),
+                ("Deepgram", "https://console.deepgram.com/"),
             ]
         self.select = discord.ui.Select(
             placeholder="Choose an image provider" if service == "image" else "Choose a voice provider",
@@ -496,7 +486,7 @@ class MediaProviderPicker(discord.ui.View):
                 "Credentials are encrypted and are not saved if the test fails."
             ),
         )
-        embed.set_thumbnail(url=provider_logos[provider])
+        embed.set_thumbnail(url=provider_branding.logo_url(provider) or BRAND_ICON_URL)
         embed.set_author(name="AshenAI Setup", icon_url=BRAND_ICON_URL)
         await interaction.response.send_message(
             embed=embed,
