@@ -107,78 +107,7 @@ PROVIDER_BRANDING = {
         "fallback_emoji": "🟪",
         "description": "Model routing platform",
     },
-    "groq": {
-        "name": "Groq",
-        "emoji": "",
-        "emoji_id": None,
-        "primary_color": "f55036",
-        "logo_url": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/dark/groq.png",
-        "fallback_emoji": "",
-        "description": "Fast inference API for open models",
-    },
-    "together": {
-        "name": "Together AI",
-        "emoji": "",
-        "emoji_id": None,
-        "primary_color": "000000",
-        "logo_url": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/together-color.png",
-        "fallback_emoji": "",
-        "description": "Hosted open models and inference API",
-    },
-    "cerebras": {
-        "name": "Cerebras",
-        "emoji": "",
-        "emoji_id": None,
-        "primary_color": "000000",
-        "logo_url": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/cerebras-color.png",
-        "fallback_emoji": "",
-        "description": "High-speed AI inference platform",
-    },
-    "gemini": {
-        "name": "Google Gemini",
-        "emoji": "",
-        "emoji_id": None,
-        "primary_color": "4285f4",
-        "logo_url": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/google-color.png",
-        "fallback_emoji": "",
-        "description": "Google Gemini models and API",
-    },
-    "deepgram": {
-        "name": "Deepgram",
-        "emoji": "",
-        "emoji_id": None,
-        "primary_color": "13ef93",
-        "logo_url": "https://cdn.simpleicons.org/deepgram",
-        "fallback_emoji": "",
-        "description": "Speech generation and voice API",
-    },
-    "cloudflare": {
-        "name": "Cloudflare Workers AI",
-        "emoji": "",
-        "emoji_id": None,
-        "primary_color": "f38020",
-        "logo_url": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/cloudflare-color.png",
-        "fallback_emoji": "",
-        "description": "Workers AI inference for image and voice",
-    },
-    "zhipu": {
-        "name": "Zhipu BigModel",
-        "emoji": "",
-        "emoji_id": None,
-        "primary_color": "4b70f5",
-        "logo_url": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/zai.png",
-        "fallback_emoji": "",
-        "description": "BigModel API and CogView image generation",
-    },
-    "aihorde": {
-        "name": "AI Horde",
-        "emoji": "",
-        "emoji_id": None,
-        "primary_color": "000000",
-        "logo_url": "https://aihorde.net/favicon.ico",
-        "fallback_emoji": "",
-        "description": "Volunteer-run community image generation queue",
-    },
+
 }
 
 
@@ -203,6 +132,17 @@ PROVIDER_LOGO_URLS = {
     "aihorde": "https://aihorde.net/favicon.ico",
 }
 
+PROVIDER_DETAILS = {
+    "groq": ("Groq", "Fast inference API for open models"),
+    "together": ("Together AI", "Hosted open models and inference API"),
+    "cerebras": ("Cerebras", "High-speed AI inference platform"),
+    "gemini": ("Google Gemini", "Google Gemini models and API"),
+    "deepgram": ("Deepgram", "Speech generation and voice API"),
+    "cloudflare": ("Cloudflare Workers AI", "Workers AI inference for image and voice"),
+    "zhipu": ("Zhipu BigModel", "BigModel API and CogView image generation"),
+    "aihorde": ("AI Horde", "Volunteer-run community image generation queue"),
+}
+
 def logo_url(provider: str) -> str | None:
     """Direct static provider logo URL used in setup embeds and search results."""
     key = (provider or "").strip().lower()
@@ -225,18 +165,19 @@ def model_logo_url(model: str, provider: str | None = None) -> str | None:
 
 def get_provider_info(provider: str) -> dict:
     """Get branding information for a provider."""
-    return PROVIDER_BRANDING.get(
-        provider.lower(),
-        {
-            "name": provider.title(),
-            "emoji": "⚪",
-            "emoji_id": None,
-            "primary_color": "unknown",
-            "logo_url": None,
-            "fallback_emoji": "⚪",
-            "description": "Unknown provider",
-        },
-    )
+    key = provider.lower()
+    if key in PROVIDER_BRANDING:
+        return PROVIDER_BRANDING[key]
+    name, description = PROVIDER_DETAILS.get(key, (provider.title(), "Unknown provider"))
+    return {
+        "name": name,
+        "emoji": "⚪",
+        "emoji_id": None,
+        "primary_color": "unknown",
+        "logo_url": PROVIDER_LOGO_URLS.get(key),
+        "fallback_emoji": "⚪",
+        "description": description,
+    }
 
 
 # Mapping of emoji names to Unicode characters for backward compatibility
