@@ -259,3 +259,19 @@ async def rollback_template_ai(request: web.Request) -> web.Response:
         (int(time.time()), installation_id, guild.id),
     )
     return web.json_response({"ok": True, "rolledBack": True})
+
+
+async def list_template_installations(request: web.Request) -> web.Response:
+    _session, guild = await dashboard_auth.authorize_manageable_guild(
+        request, request.match_info["guild_id"]
+    )
+    rows = await db.fetchall(
+        """SELECT installation_id, template_id, created_at, rolled_back_at
+           FROM template_installations WHERE guild_id=? ORDER BY created_at DESC LIMIT 20""",
+        (guild.id,),
+    )
+    return web.json_response({"installations": [
+        {"id": row["installation_id"], "templateId": row["template_id"],
+         "createdAt": int(row["created_at"]), "rolledBack": row["rolled_back_at"] is not None}
+        for row in rows
+    ]})
