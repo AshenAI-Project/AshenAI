@@ -784,6 +784,55 @@ class FeedbackModal(discord.ui.Modal):
             await interaction.response.send_message(msg, ephemeral=True)
 
 
+class AboutView(discord.ui.View):
+    """Two-page About drawer with project and website links."""
+
+    def __init__(self):
+        super().__init__(timeout=300)
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        return True
+
+    @discord.ui.button(label="Overview", style=discord.ButtonStyle.primary, custom_id="about:overview")
+    async def overview(self, interaction: discord.Interaction, button: discord.ui.Button):
+        embed = interaction.message.embeds[0] if interaction.message.embeds else discord.Embed(color=EMBER)
+        embed.title = "<:signal:1536386668720947300> About AshenAI"
+        embed.description = (
+            "AshenAI is an AI companion for Discord, bringing chat, creative tools, "
+            "image generation, and Great Sage voice features together in one place."
+        )
+        embed.set_thumbnail(
+            url="https://ashenai-website.pages.dev/brand/ashenai-icon-on-dark-512.png"
+        )
+        embed.set_footer(text="AshenAI • Your Ultimate AI Companion")
+        await interaction.response.edit_message(embed=embed, view=self)
+
+    @discord.ui.button(label="Credits", style=discord.ButtonStyle.secondary, custom_id="about:credits")
+    async def credits(self, interaction: discord.Interaction, button: discord.ui.Button):
+        embed = discord.Embed(
+            title="AshenAI • Credits",
+            description=(
+                "**Development**\n"
+                "**Mr xYkel**\n"
+                "Founder & Lead Maintainer"
+            ),
+            color=EMBER,
+        )
+        embed.set_thumbnail(
+            url="https://ashenai-website.pages.dev/brand/ashenai-icon-on-dark-512.png"
+        )
+        embed.set_footer(text="Built and maintained by Mr xYkel")
+        await interaction.response.edit_message(embed=embed, view=self)
+
+    @discord.ui.button(label="AshenAI", style=discord.ButtonStyle.link, url="https://discord.com/oauth2/authorize?client_id=1579022649714155532&permissions=8&integration_type=0&scope=applications.commands%20bot", row=1)
+    async def invite_link(self, interaction: discord.Interaction, button: discord.ui.Button):
+        pass
+
+    @discord.ui.button(label="Website", style=discord.ButtonStyle.link, url="https://ashenai-website.pages.dev", row=1)
+    async def website_link(self, interaction: discord.Interaction, button: discord.ui.Button):
+        pass
+
+
 # ---------------- the cog ----------------
 
 
@@ -943,7 +992,7 @@ class AshenCog(commands.Cog):
 
     # ----- about -----
 
-    @app_commands.command(name="about", description="Show AshenAI bot statistics and runtime information")
+    @app_commands.command(name="about", description="About AshenAI, live bot statistics, and credits")
     async def about_cmd(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=False, thinking=True)
         guild_count = len(self.bot.guilds)
@@ -956,8 +1005,7 @@ class AshenCog(commands.Cog):
         except Exception as exc:  # noqa: BLE001 - stats must not break /about
             log.warning("about user count unavailable: %s", type(exc).__name__)
 
-        # Discord exposes approximate user-install counts only on supported
-        # application metadata responses. Never substitute guild count or guess.
+        # Only display the install count when Discord actually supplies it.
         user_installs = None
         try:
             app_info = await self.bot.application_info()
@@ -973,18 +1021,29 @@ class AshenCog(commands.Cog):
         minutes, seconds = divmod(remainder, 60)
         uptime = f"{hours}h {minutes}m {seconds}s"
         ping_ms = max(0, round(float(getattr(self.bot, "latency", 0.0) or 0.0) * 1000))
-
         installs_text = f"**{user_installs:,}**" if user_installs is not None else "**Unavailable**"
-        message = (
-            "<:signal:1536386668720947300> **About AshenAI**\n"
-            f"Servers: **{guild_count:,}**\n"
-            f"Users: **{user_count:,}**\n"
-            f"User installs: {installs_text}\n"
-            f"Shards: **{shard_count:,}**\n"
-            f"Uptime: **{uptime}**\n"
-            f"Ping: **{ping_ms}ms**"
+
+        embed = discord.Embed(
+            title="<:signal:1536386668720947300> About AshenAI",
+            description=(
+                f"Servers: **{guild_count:,}**\n"
+                f"Users: **{user_count:,}**\n"
+                f"User installs: {installs_text}\n"
+                f"Shards: **{shard_count:,}**\n"
+                f"Uptime: **{uptime}**\n"
+                f"Ping: **{ping_ms}ms**"
+            ),
+            color=EMBER,
         )
-        await interaction.followup.send(message, allowed_mentions=discord.AllowedMentions.none())
+        embed.set_thumbnail(
+            url="https://ashenai-website.pages.dev/brand/ashenai-icon-on-dark-512.png"
+        )
+        embed.set_footer(text="AshenAI • Your Ultimate AI Companion")
+        await interaction.followup.send(
+            embed=embed,
+            view=AboutView(),
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
 
     # ----- setup & account -----
 
