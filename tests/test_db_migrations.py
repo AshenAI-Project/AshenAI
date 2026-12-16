@@ -43,6 +43,8 @@ class UsageMigrationTests(unittest.TestCase):
                     self.assertIn("avatar_hash", session_cols)
                     self.assertIn("oauth_access_ciphertext", session_cols)
                     self.assertIn("oauth_access_nonce", session_cols)
+                    self.assertIn("oauth_refresh_ciphertext", session_cols)
+                    self.assertIn("oauth_refresh_nonce", session_cols)
                     self.assertIn("oauth_expires_at", session_cols)
                     template_tables = db._conn.execute(
                         "SELECT name FROM sqlite_master WHERE type='table' AND name='templates'"
