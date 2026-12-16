@@ -1734,6 +1734,21 @@ class AshenCog(commands.Cog):
             inline=False,
         )
         e.add_field(
+            name="Memory",
+            value="`/remember`\n`/notes`\n`/remind`\n`/reminders`",
+            inline=False,
+        )
+        e.add_field(
+            name="Server",
+            value="`/lore`\n`/channelpersona`\n`/allowhere`\n`/autothread`\n`/serversetup`\n`/catchup`",
+            inline=False,
+        )
+        e.add_field(
+            name="Media",
+            value="`/imagine` — create an image\n`/speak` — Great Sage voice",
+            inline=False,
+        )
+        e.add_field(
             name="Account",
             value="`/usage`\n`/status`\n`/export`\n`/revoke`\n`/deletedata`",
             inline=False,
