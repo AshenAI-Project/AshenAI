@@ -40,7 +40,7 @@
   const term=document.getElementById("search").value.toLowerCase(),cat=document.getElementById("category").value.toLowerCase(),scope=document.getElementById("scope").value;
   const rows=items.filter(x=>(!term||(x.name+" "+x.description+" "+x.category).toLowerCase().includes(term))&&(!cat||x.category===cat)&&(scope==="all"||x.visibility===scope));
   status.textContent=rows.length+" template"+(rows.length===1?"":"s")+" available.";
-  grid.innerHTML=rows.map(x=>'<article class="template-card"><span class="tag">'+esc(x.category)+'</span><h2>'+esc(x.name)+'</h2><p>'+esc(x.description||"No description yet.")+'</p><div class="template-meta"><span>'+esc(x.visibility)+'</span><span>Version '+esc(x.version)+'</span></div><a class="btn btn-secondary" href="template-studio.html?id='+encodeURIComponent(x.id)+'">Customize</a></article>').join("");
+  grid.innerHTML=rows.map(x=>'<article class="template-card"><span class="tag">'+esc(x.category)+'</span><h2>'+esc(x.name)+'</h2><p>'+esc(x.description||"No description yet.")+'</p><div class="template-meta"><span>'+esc(x.visibility)+'</span><span>Version '+esc(x.version)+'</span></div><a class="btn btn-secondary" href="template-studio.html?' +(x.visibility==="published"?"clone=":"id=")+encodeURIComponent(x.id)+'">'+(x.visibility==="published"?"Use template":"Edit draft")</a></article>').join("");
   if(!rows.length)grid.innerHTML='<div class="empty-state">No templates match this search. Start from scratch and create your first template.</div>';
  }
  ["search","category","scope"].forEach(id=>document.getElementById(id).addEventListener("input",render));
