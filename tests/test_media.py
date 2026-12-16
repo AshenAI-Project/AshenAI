@@ -17,11 +17,23 @@ from core.media import (
 )
 
 
+class FakeContent:
+    def __init__(self, body):
+        self.body = body
+        self.requested = []
+
+    async def read(self, size=-1):
+        self.requested.append(size)
+        return self.body if size < 0 else self.body[:size]
+
+
 class FakeResponse:
     def __init__(self, body, status=200, content_type="image/png"):
         self.body = body
         self.status = status
         self.headers = {"Content-Type": content_type}
+        self.content_length = len(body)
+        self.content = FakeContent(body)
 
     async def read(self):
         return self.body
@@ -109,6 +121,24 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result, mp3)
         self.assertIn("aura-2-zeus-en", session.calls[0][0])
         self.assertEqual(session.calls[0][1]["json"], {"text": "Hello there"})
+
+
+    async def test_provider_responses_are_bounded_before_full_read(self):
+        from core.media import MAX_IMAGE_BYTES, MAX_AUDIO_BYTES
+
+        oversized_png = b"\\x89PNG\\r\\n\\x1a\\n" + b"x" * MAX_IMAGE_BYTES
+        image_response = FakeResponse(oversized_png)
+        image_session = FakeSession(image_response)
+        with self.assertRaisesRegex(MediaError, "too large"):
+            await generate_image(image_session, "prompt", "account", "token")
+        self.assertEqual(image_response.content.requested, [])
+
+        oversized_mp3 = b"ID3" + b"x" * MAX_AUDIO_BYTES
+        audio_response = FakeResponse(oversized_mp3, content_type="audio/mpeg")
+        audio_session = FakeSession(audio_response)
+        with self.assertRaisesRegex(MediaError, "too large"):
+            await synthesize_speech(audio_session, "text", "key")
+        self.assertEqual(audio_response.content.requested, [])
 
     async def test_speech_provider_http_invalid_and_timeout_failures(self):
         http_error = FakeSession(FakeResponse(b"error", status=429))
