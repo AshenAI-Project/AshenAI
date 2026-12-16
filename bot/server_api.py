@@ -111,7 +111,7 @@ async def update_settings(request: web.Request) -> web.Response:
             )
             if not unchanged:
                 key_row = await db.fetchone(
-                    "SELECT 1 FROM user_keys WHERE user_id=? AND provider=?",
+                    "SELECT 1 FROM user_keys WHERE user_id=? AND provider=? AND (last_error IS NULL OR last_error='')",
                     (int(_session["discord_user_id"]), provider),
                 )
                 if not key_row:
