@@ -1,5 +1,7 @@
 # AshenAI v2 implementation — task checklist
 
+> Status snapshot 2026-12-16: media generation and single-voice TTS are implemented. Historical test totals below are from the original phase checkpoints, not current CI totals.
+
 Source: see `tasks/plan.md` and the Obsidian note `ashenai-v2-source-study.md`.
 
 ## Phase 1 — Brand + UI
@@ -96,20 +98,22 @@ Each task: acceptance criteria, tests, and verification to be written before imp
 - [ ] All tasks checked; owner review done.
 
 
-## Phase 5 — Media capabilities (not implemented)
+## Phase 5 — Media capabilities (implemented)
 
-### Task 11: Image generation
+### Task 11: Image generation — DONE
 
-- [ ] Audit current provider/API options for free or low-cost image generation.
-- [ ] Choose a provider only after checking terms, limits, privacy, and reliability.
-- [ ] Add an adapter, configuration, rate limits, and Discord attachment handling.
-- [ ] Add tests for success, invalid prompts, timeouts, provider errors, and oversized images.
+- [x] Optional Cloudflare Workers AI FLUX.1 Schnell adapter.
+- [x] Operator configuration through `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`.
+- [x] Per-user command cooldown, bounded prompt, provider timeout and Discord attachment size validation.
+- [x] PNG/JPEG/WebP signature validation and correct attachment filename extension.
+- [x] Offline tests for provider success, provider errors, timeouts, malformed payloads and oversized images.
 
-### Task 12: Single-voice text-to-speech
+### Task 12: Single-voice text-to-speech — DONE
 
-- [ ] Audit current provider/API options for free or low-cost TTS.
-- [ ] Use one consistent male Great Sage-inspired voice; do not rotate voices.
-- [ ] Add an adapter, configuration, caching/limits, and Discord audio delivery.
-- [ ] Add tests for synthesis errors, timeouts, audio formats, and file-size limits.
+- [x] Deepgram Aura-2 Zeus fixed voice; no voice-selection catalog.
+- [x] Operator configuration through `DEEPGRAM_API_KEY`.
+- [x] Per-user command cooldown, bounded text, provider timeout and Discord MP3 delivery.
+- [x] MP3 signature validation and attachment size validation.
+- [x] Offline tests for provider success, HTTP errors, timeouts, invalid audio and oversized payloads.
 
-**Explicitly out of scope:** video generation.
+**Explicitly out of scope:** video generation. Provider credentials and live paid/quota calls remain operator-configured and are not verified by offline CI.
