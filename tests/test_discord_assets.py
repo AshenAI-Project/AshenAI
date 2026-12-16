@@ -1,0 +1,48 @@
+"""Offline tests for preparing the Discord emoji asset pack."""
+
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from scripts.extract_discord_assets import extract
+from core.media import image_extension
+
+
+class DiscordAssetExtractionTests(unittest.TestCase):
+    def test_extracts_only_supported_ai_emoji_and_flattens_paths(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            archive = root / "assets.zip"
+            destination = root / "out"
+            with zipfile.ZipFile(archive, "w") as bundle:
+                bundle.writestr("icons/ai_wave.gif", b"GIF89a" + b"x" * 8)
+                bundle.writestr("provider/openai.png", b"not-an-emoji")
+                bundle.writestr("nested/ai_check.png", b"png-data")
+                bundle.writestr("../ai_escape.png", b"bad-path")
+                bundle.writestr("ai_notes.svg", b"<svg/>")
+            names = extract(archive, destination)
+            self.assertEqual(set(names), {"ai_wave.gif", "ai_check.png"})
+            self.assertTrue((destination / "ai_wave.gif").is_file())
+            self.assertFalse((root / "ai_escape.png").exists())
+
+    def test_skips_oversized_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            archive = root / "large.zip"
+            with zipfile.ZipFile(archive, "w") as bundle:
+                bundle.writestr("ai_too_big.png", b"x" * (256 * 1024 + 1))
+            self.assertEqual(extract(archive, root / "out"), [])
+
+    def test_image_filename_matches_actual_signature(self):
+        self.assertEqual(image_extension(b"\\x89PNG\\r\\n\\x1a\\n"), "png")
+        self.assertEqual(image_extension(b"\\xff\\xd8\\xffdata"), "jpg")
+        self.assertEqual(image_extension(b"RIFFxxxxWEBPdata"), "webp")
+
+
+if __name__ == "__main__":
+    unittest.main()
