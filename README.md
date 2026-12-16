@@ -65,7 +65,7 @@ You need a bot application from the [Discord Developer Portal](https://discord.c
 | Credentials | Per-request caller key via direct-key passthrough | Per-request caller key |
 | Processes | Bot + separately hosted Bifrost | Bot only |
 
-Bifrost is optional. If enabled, use the hardened `bifrost/config.json`, require a dedicated virtual key, disable content logging, protect the dashboard, and keep its data directory persistent. See [Bifrost deployment and verification](docs/bifrost.md). Do not put users' provider keys into Bifrost's shared provider-key pool.
+Bifrost is optional. If enabled, use the hardened `bifrost/config.json`, require a dedicated virtual key, disable content logging, protect the dashboard, and keep its data directory persistent. See the [Bifrost deployment bundle](bifrost/README.md) for the pinned Docker Compose service and secret template, plus [Bifrost integration and verification](docs/bifrost.md). Do not put users' provider keys into Bifrost's shared provider-key pool.
 
 ## Folder layout
 
