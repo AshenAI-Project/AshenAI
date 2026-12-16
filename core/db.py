@@ -254,6 +254,15 @@ CREATE TABLE IF NOT EXISTS template_submissions(
   reviewed_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_template_submissions_status ON template_submissions(status, submitted_at);
+CREATE TABLE IF NOT EXISTS template_versions(
+  template_id TEXT NOT NULL,
+  version INTEGER NOT NULL CHECK(version > 0),
+  template_json TEXT NOT NULL,
+  changelog TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY(template_id, version)
+);
+CREATE INDEX IF NOT EXISTS idx_template_versions_template ON template_versions(template_id, version DESC);
 """
 
 _conn: sqlite3.Connection | None = None
@@ -324,6 +333,10 @@ async def init() -> None:
                ) VALUES(?,0,?,?,?,'published',1,?,?,?)""",
             (entry["id"], metadata["name"], metadata["description"], metadata["category"], normalized, now, now),
         )
+    _conn.execute(
+        """INSERT OR IGNORE INTO template_versions(template_id, version, template_json, changelog, created_at)
+           SELECT template_id, version, template_json, 'Initial version', created_at FROM templates"""
+    )
     _conn.commit()
 
 
