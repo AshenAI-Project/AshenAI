@@ -7,7 +7,7 @@ import sqlite3
 from . import config
 
 SCHEMA = """
-CREATE TABLE IF NOT EXISTS users(
+CREATE TABLE IF NOT EXISTS dashboard_oauth_states(\n  state_hash TEXT PRIMARY KEY,\n  verifier TEXT NOT NULL,\n  expires_at INTEGER NOT NULL\n);\nCREATE TABLE IF NOT EXISTS dashboard_sessions(\n  token_hash TEXT PRIMARY KEY,\n  discord_user_id TEXT NOT NULL,\n  csrf_token TEXT NOT NULL,\n  created_at INTEGER NOT NULL,\n  expires_at INTEGER NOT NULL\n);\nCREATE INDEX IF NOT EXISTS idx_dashboard_sessions_user ON dashboard_sessions(discord_user_id);\nCREATE TABLE IF NOT EXISTS users(
   user_id INTEGER PRIMARY KEY,
   provider TEXT,
   model TEXT,
