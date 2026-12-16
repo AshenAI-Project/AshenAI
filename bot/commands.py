@@ -790,6 +790,18 @@ class AboutView(discord.ui.View):
     def __init__(self, overview_description: str):
         super().__init__(timeout=300)
         self.overview_description = overview_description
+        self.add_item(discord.ui.Button(
+            label="AshenAI",
+            style=discord.ButtonStyle.link,
+            url="https://discord.com/oauth2/authorize?client_id=1579022649714155532&permissions=8&integration_type=0&scope=applications.commands%20bot",
+            row=1,
+        ))
+        self.add_item(discord.ui.Button(
+            label="Website",
+            style=discord.ButtonStyle.link,
+            url="https://ashenai-website.pages.dev",
+            row=1,
+        ))
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         return True
@@ -822,13 +834,7 @@ class AboutView(discord.ui.View):
         embed.set_footer(text="Built and maintained by Mr xYkel")
         await interaction.response.edit_message(embed=embed, view=self)
 
-    @discord.ui.button(label="AshenAI", style=discord.ButtonStyle.link, url="https://discord.com/oauth2/authorize?client_id=1579022649714155532&permissions=8&integration_type=0&scope=applications.commands%20bot", row=1)
-    async def invite_link(self, interaction: discord.Interaction, button: discord.ui.Button):
-        pass
 
-    @discord.ui.button(label="Website", style=discord.ButtonStyle.link, url="https://ashenai-website.pages.dev", row=1)
-    async def website_link(self, interaction: discord.Interaction, button: discord.ui.Button):
-        pass
 
 
 # ---------------- the cog ----------------
