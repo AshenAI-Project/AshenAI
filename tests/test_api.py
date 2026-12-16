@@ -63,7 +63,7 @@ class BackendApiTests(unittest.IsolatedAsyncioTestCase):
         payload = await response.json()
         self.assertEqual(payload["status"], "oauth_backend_partial")
         self.assertEqual(payload["authentication"], "discord_oauth_pkce")
-        self.assertEqual(payload["dashboard_data"], "account_usage_and_key_metadata")
+        self.assertEqual(payload["dashboard_data"], "account_profile_usage_keys_settings")
 
     async def test_cors_does_not_reflect_untrusted_origins(self):
         response = await self.client.get(
