@@ -1,13 +1,50 @@
-"""Regression tests for media payload validation; no network or API keys needed."""
+"""Regression tests for media payload validation and provider failure handling."""
 
+import asyncio
 import base64
+import json
 import sys
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from core.media import MediaError, decode_image_response, validate_audio
+from core.media import (
+    MediaError,
+    decode_image_response,
+    generate_image,
+    synthesize_speech,
+    validate_audio,
+)
+
+
+class FakeResponse:
+    def __init__(self, body, status=200, content_type="image/png"):
+        self.body = body
+        self.status = status
+        self.headers = {"Content-Type": content_type}
+
+    async def read(self):
+        return self.body
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *_args):
+        return False
+
+
+class FakeSession:
+    def __init__(self, response=None, error=None):
+        self.response = response
+        self.error = error
+        self.calls = []
+
+    def post(self, url, **kwargs):
+        self.calls.append((url, kwargs))
+        if self.error:
+            raise self.error
+        return self.response
 
 
 class MediaPayloadTests(unittest.TestCase):
@@ -37,6 +74,55 @@ class MediaPayloadTests(unittest.TestCase):
             validate_audio(b"not an mp3")
         with self.assertRaises(MediaError):
             validate_audio(b"x" * (8 * 1024 * 1024 + 1))
+
+
+class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
+    async def test_image_provider_returns_valid_png(self):
+        png = b"\x89PNG\r\n\x1a\n" + b"image-data"
+        session = FakeSession(FakeResponse(png))
+        result = await generate_image(session, "a small orange dragon", "account", "token")
+        self.assertEqual(result, png)
+        self.assertIn("/ai/run/@cf/black-forest-labs/flux-1-schnell", session.calls[0][0])
+        self.assertEqual(session.calls[0][1]["json"]["steps"], 4)
+
+    async def test_image_provider_json_error_and_invalid_payload_are_safe(self):
+        error = FakeSession(FakeResponse(b'{"success":false}', content_type="application/json"))
+        with self.assertRaisesRegex(MediaError, "could not complete"):
+            await generate_image(error, "prompt", "account", "token")
+
+        invalid = FakeSession(FakeResponse(b'{"result":{"image":"not-base64"}}', content_type="application/json"))
+        with self.assertRaises(MediaError):
+            await generate_image(invalid, "prompt", "account", "token")
+
+    async def test_image_provider_http_and_timeout_failures_are_normalized(self):
+        http_error = FakeSession(FakeResponse(b"unavailable", status=503))
+        with self.assertRaisesRegex(MediaError, "HTTP 503"):
+            await generate_image(http_error, "prompt", "account", "token")
+
+        timeout = FakeSession(error=asyncio.TimeoutError())
+        with self.assertRaisesRegex(MediaError, "temporarily unavailable"):
+            await generate_image(timeout, "prompt", "account", "token")
+
+    async def test_speech_provider_returns_mp3_and_uses_fixed_voice(self):
+        mp3 = b"ID3" + b"audio-data"
+        session = FakeSession(FakeResponse(mp3, content_type="audio/mpeg"))
+        result = await synthesize_speech(session, "Hello there", "deepgram-key")
+        self.assertEqual(result, mp3)
+        self.assertIn("aura-2-zeus-en", session.calls[0][0])
+        self.assertEqual(session.calls[0][1]["json"], {"text": "Hello there"})
+
+    async def test_speech_provider_http_invalid_and_timeout_failures(self):
+        http_error = FakeSession(FakeResponse(b"error", status=429))
+        with self.assertRaisesRegex(MediaError, "HTTP 429"):
+            await synthesize_speech(http_error, "Hello", "key")
+
+        invalid = FakeSession(FakeResponse(b"<html>error</html>", content_type="audio/mpeg"))
+        with self.assertRaisesRegex(MediaError, "unsupported audio"):
+            await synthesize_speech(invalid, "Hello", "key")
+
+        timeout = FakeSession(error=asyncio.TimeoutError())
+        with self.assertRaisesRegex(MediaError, "temporarily unavailable"):
+            await synthesize_speech(timeout, "Hello", "key")
 
 
 if __name__ == "__main__":
