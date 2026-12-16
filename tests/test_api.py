@@ -1,4 +1,4 @@
-"""Tests for the minimal public AshenAI backend API."""
+"""Tests for the authenticated AshenAI backend API."""
 import unittest
 
 from aiohttp.test_utils import TestClient, TestServer
@@ -41,22 +41,41 @@ class BackendApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status, 200)
         self.assertEqual((await response.json())["status"], "ready")
 
-    async def test_dashboard_data_is_not_exposed_without_authentication(self):
+    async def test_dashboard_identity_requires_login(self):
         response = await self.client.get("/api/v1/me")
-        self.assertEqual(response.status, 503)
-        self.assertEqual((await response.json())["error"], "dashboard_api_unavailable")
+        self.assertEqual(response.status, 401)
+        self.assertIn("Login required", await response.text())
 
-    async def test_api_info_is_explicit_about_authentication_boundary(self):
+    async def test_dashboard_overview_requires_login(self):
+        response = await self.client.get("/api/v1/dashboard/overview")
+        self.assertEqual(response.status, 401)
+
+    async def test_dashboard_keys_requires_login(self):
+        response = await self.client.get("/api/v1/dashboard/keys")
+        self.assertEqual(response.status, 401)
+
+    async def test_api_info_describes_partial_oauth_boundary(self):
         response = await self.client.get("/api/v1")
         payload = await response.json()
-        self.assertEqual(payload["status"], "readiness_only")
-        self.assertEqual(payload["authentication"], "discord_oauth_not_configured")
+        self.assertEqual(payload["status"], "oauth_backend_partial")
+        self.assertEqual(payload["authentication"], "discord_oauth_pkce")
+        self.assertEqual(payload["dashboard_data"], "account_profile_only")
 
     async def test_cors_does_not_reflect_untrusted_origins(self):
         response = await self.client.get(
             "/healthz", headers={"Origin": "https://attacker.invalid"}
         )
         self.assertNotIn("Access-Control-Allow-Origin", response.headers)
+
+    async def test_cors_allows_dashboard_origin_with_credentials(self):
+        response = await self.client.get(
+            "/healthz", headers={"Origin": "https://ashenai-website.pages.dev"}
+        )
+        self.assertEqual(
+            response.headers["Access-Control-Allow-Origin"],
+            "https://ashenai-website.pages.dev",
+        )
+        self.assertEqual(response.headers["Access-Control-Allow-Credentials"], "true")
 
 
 if __name__ == "__main__":
