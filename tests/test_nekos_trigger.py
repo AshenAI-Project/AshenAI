@@ -469,5 +469,34 @@ class HandleAshMessageTests(unittest.TestCase):
         self.assertIn("no gif", reply.await_args.args[1].lower())
 
 
+    def test_custom_hug_uses_configured_gif_attachment(self):
+        gif_bytes = b"GIF89aCUSTOM"
+        client = SimpleNamespace(get_image=AsyncMock())
+        message = self._message("ASH HUG")
+        message.channel.send = AsyncMock()
+        with (
+            patch("bot.nekos.load_configured_hug_gif", AsyncMock(return_value=gif_bytes)),
+            patch("bot.nekos.download_reaction_gif", AsyncMock()) as downloader,
+            patch("bot.nekos.send_webhook_or_reply", AsyncMock()) as fallback,
+        ):
+            asyncio.run(handle_ash_message(message, client, session=object()))
+        client.get_image.assert_not_awaited()
+        downloader.assert_not_awaited()
+        kwargs = message.channel.send.await_args.kwargs
+        self.assertEqual(kwargs["embed"].image.url, "attachment://ashenai-reaction.gif")
+        self.assertEqual(kwargs["file"].filename, "ashenai-reaction.gif")
+        self.assertIn("User shares a hug", kwargs["embed"].author.name)
+        fallback.assert_not_awaited()
+
+    def test_custom_hug_uses_mentioned_user_in_action_text(self):
+        gif_bytes = b"GIF89aCUSTOM"
+        client = SimpleNamespace(get_image=AsyncMock())
+        message = self._message("ash hug <@123>")
+        message.mentions = [SimpleNamespace(id=123, display_name="Friend", name="friend")]
+        message.channel.send = AsyncMock()
+        with patch("bot.nekos.load_configured_hug_gif", AsyncMock(return_value=gif_bytes)):
+            asyncio.run(handle_ash_message(message, client, session=object()))
+        self.assertIn("User hugs Friend", message.channel.send.await_args.kwargs["embed"].author.name)
+
 if __name__ == "__main__":
     unittest.main()
