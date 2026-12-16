@@ -59,6 +59,29 @@ async def get_settings(request: web.Request) -> web.Response:
     })
 
 
+def _validate_channel_personas(guild: discord.Guild, raw: object) -> dict[int, str]:
+    if not isinstance(raw, list) or len(raw) > 50:
+        raise web.HTTPBadRequest(text="Channel personas must be a list of up to 50 entries.")
+    normalized: dict[int, str] = {}
+    for item in raw:
+        if not isinstance(item, dict) or set(item) != {"channelId", "text"}:
+            raise web.HTTPBadRequest(text="Each channel persona needs only channelId and text.")
+        channel_id = item["channelId"]
+        prompt = item["text"]
+        if not isinstance(channel_id, str) or not channel_id.isdigit():
+            raise web.HTTPBadRequest(text="Channel persona contains an invalid channel ID.")
+        channel = guild.get_channel(int(channel_id))
+        if channel is None or not isinstance(channel, discord.TextChannel):
+            raise web.HTTPBadRequest(text="Channel personas can only target text channels in this server.")
+        if not isinstance(prompt, str) or len(prompt) > 1500:
+            raise web.HTTPBadRequest(text="Each channel persona must be text under 1,500 characters.")
+        if channel.id in normalized:
+            raise web.HTTPBadRequest(text="A channel can only have one persona.")
+        normalized[channel.id] = prompt.strip()
+    return normalized
+
+
+
 async def update_settings(request: web.Request) -> web.Response:
     _session, guild = await _write_guild(request)
     try:
@@ -67,9 +90,12 @@ async def update_settings(request: web.Request) -> web.Response:
         raise web.HTTPBadRequest(text="A valid JSON request is required.")
     if not isinstance(payload, dict) or not payload:
         raise web.HTTPBadRequest(text="At least one setting is required.")
-    allowed = {"allowedChannelId", "keyguard", "autoThread", "lore", "systemPrompt", "defaultPersonality", "aiProvider", "aiModel", "allowPersonalFallback", "allowGlobalFree"}
+    allowed = {"allowedChannelId", "keyguard", "autoThread", "lore", "systemPrompt", "defaultPersonality", "aiProvider", "aiModel", "allowPersonalFallback", "allowGlobalFree", "channelPersonas"}
     if set(payload) - allowed:
         raise web.HTTPBadRequest(text="Unsupported server setting.")
+    normalized_personas = None
+    if "channelPersonas" in payload:
+        normalized_personas = _validate_channel_personas(guild, payload["channelPersonas"])
     await db.execute("INSERT OR IGNORE INTO guild_settings(guild_id) VALUES(?)", (guild.id,))
     if "allowedChannelId" in payload:
         raw = payload["allowedChannelId"]
@@ -150,6 +176,19 @@ async def update_settings(request: web.Request) -> web.Response:
                ON CONFLICT(guild_id) DO UPDATE SET text=excluded.text""",
             (guild.id, lore),
         )
+    if normalized_personas is not None:
+        text_channel_ids = [channel.id for channel in guild.text_channels]
+        if text_channel_ids:
+            placeholders = ",".join("?" for _ in text_channel_ids)
+            await db.execute(
+                f"DELETE FROM channel_personas WHERE channel_id IN ({placeholders})",
+                tuple(text_channel_ids),
+            )
+        for channel_id, prompt in normalized_personas.items():
+            await db.execute(
+                "INSERT INTO channel_personas(channel_id, text) VALUES(?,?)",
+                (channel_id, prompt),
+            )
     return web.json_response({"ok": True, "serverId": str(guild.id)})
 
 
