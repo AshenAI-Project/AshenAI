@@ -96,6 +96,7 @@ def create_app(bot: object) -> web.Application:
         web.get("/api/v1/servers", dashboard_auth.dashboard_guilds),
         web.get("/api/v1/servers/{guild_id}/settings", server_api.get_settings),
         web.put("/api/v1/servers/{guild_id}/settings", server_api.update_settings),
+        web.get("/api/v1/servers/{guild_id}/templates/installations", server_api.list_template_installations),
         web.post("/api/v1/servers/{guild_id}/templates/{template_id}/apply-ai", server_api.apply_template_ai),
         web.post("/api/v1/servers/{guild_id}/templates/rollback/{installation_id}", server_api.rollback_template_ai),
         web.get("/api/v1/templates", template_api.list_templates),
