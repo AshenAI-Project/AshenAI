@@ -501,7 +501,12 @@ class ProviderPicker(discord.ui.View):
         self.select = discord.ui.Select(
             placeholder="Choose your AI provider",
             options=[
-                discord.SelectOption(label=p, value=p, emoji=_provider_emoji(p))
+                discord.SelectOption(
+                    label=provider_branding.get_provider_info(p).get("name", p.title())[:100],
+                    value=p,
+                    emoji=_provider_emoji(p),
+                    description=provider_branding.get_provider_info(p).get("description", "")[:100] or None,
+                )
                 for p in gateway.PROVIDERS
             ],
         )
