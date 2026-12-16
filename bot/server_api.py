@@ -9,7 +9,7 @@ import discord
 from aiohttp import web
 
 from bot import dashboard_auth
-from core import db, personalities
+from core import db, gateway, personalities
 from core.templates import TemplateValidationError, encode_template
 
 
@@ -43,6 +43,10 @@ async def get_settings(request: web.Request) -> web.Response:
             "lore": str(lore["text"]) if lore else "",
             "systemPrompt": str(settings["system_prompt"]) if settings and settings["system_prompt"] else "",
             "defaultPersonality": str(settings["default_personality"]) if settings and settings["default_personality"] else "",
+            "aiProvider": str(settings["ai_provider"]) if settings and settings["ai_provider"] else "",
+            "aiModel": str(settings["ai_model"]) if settings and settings["ai_model"] else "",
+            "allowPersonalFallback": bool(settings["allow_personal_fallback"]) if settings else False,
+            "allowGlobalFree": bool(settings["allow_global_free"]) if settings else False,
             "channelPersonas": [
                 {"channelId": str(row["channel_id"]), "text": str(row["text"])}
                 for row in channel_rows
@@ -63,7 +67,7 @@ async def update_settings(request: web.Request) -> web.Response:
         raise web.HTTPBadRequest(text="A valid JSON request is required.")
     if not isinstance(payload, dict) or not payload:
         raise web.HTTPBadRequest(text="At least one setting is required.")
-    allowed = {"allowedChannelId", "keyguard", "autoThread", "lore", "systemPrompt", "defaultPersonality"}
+    allowed = {"allowedChannelId", "keyguard", "autoThread", "lore", "systemPrompt", "defaultPersonality", "aiProvider", "aiModel", "allowPersonalFallback", "allowGlobalFree"}
     if set(payload) - allowed:
         raise web.HTTPBadRequest(text="Unsupported server setting.")
     await db.execute("INSERT OR IGNORE INTO guild_settings(guild_id) VALUES(?)", (guild.id,))
@@ -79,6 +83,34 @@ async def update_settings(request: web.Request) -> web.Response:
             channel_id = channel.id
         await db.execute("UPDATE guild_settings SET allowed_channel_id=? WHERE guild_id=?", (channel_id, guild.id))
     for field, column in (("keyguard", "keyguard"), ("autoThread", "auto_thread")):
+        if field in payload:
+            if not isinstance(payload[field], bool):
+                raise web.HTTPBadRequest(text=f"{field} must be true or false.")
+            await db.execute(f"UPDATE guild_settings SET {column}=? WHERE guild_id=?", (int(payload[field]), guild.id))
+    if "aiProvider" in payload or "aiModel" in payload:
+        provider = payload.get("aiProvider", "")
+        model = payload.get("aiModel", "")
+        if provider in (None, ""):
+            await db.execute(
+                "UPDATE guild_settings SET ai_provider=NULL, ai_model=NULL, ai_owner_id=NULL WHERE guild_id=?",
+                (guild.id,),
+            )
+        else:
+            if not isinstance(provider, str) or provider not in (*gateway.OPENAI_COMPAT.keys(), "anthropic"):
+                raise web.HTTPBadRequest(text="Choose a supported AI provider.")
+            if not isinstance(model, str) or not model.strip() or len(model) > 160:
+                raise web.HTTPBadRequest(text="Enter a model ID for the selected server provider.")
+            key_row = await db.fetchone(
+                "SELECT 1 FROM user_keys WHERE user_id=? AND provider=?",
+                (int(_session["discord_user_id"]), provider),
+            )
+            if not key_row:
+                raise web.HTTPBadRequest(text="Connect and test your own provider key before assigning it to this server.")
+            await db.execute(
+                "UPDATE guild_settings SET ai_provider=?, ai_model=?, ai_owner_id=? WHERE guild_id=?",
+                (provider, model.strip(), int(_session["discord_user_id"]), guild.id),
+            )
+    for field, column in (("allowPersonalFallback", "allow_personal_fallback"), ("allowGlobalFree", "allow_global_free")):
         if field in payload:
             if not isinstance(payload[field], bool):
                 raise web.HTTPBadRequest(text=f"{field} must be true or false.")
@@ -179,7 +211,7 @@ async def apply_template_ai(request: web.Request) -> web.Response:
     if personality not in personalities.PRESETS:
         raise web.HTTPBadRequest(text="This template uses an unsupported personality preset.")
     old_settings = await db.fetchone(
-        "SELECT allowed_channel_id, keyguard, auto_thread, default_personality, system_prompt FROM guild_settings WHERE guild_id=?",
+        "SELECT allowed_channel_id, keyguard, auto_thread, default_personality, system_prompt, ai_provider, ai_model, ai_owner_id, allow_personal_fallback, allow_global_free FROM guild_settings WHERE guild_id=?",
         (guild.id,),
     )
     old_lore = await db.fetchone("SELECT text FROM guild_lore WHERE guild_id=?", (guild.id,))
@@ -264,14 +296,18 @@ async def rollback_template_ai(request: web.Request) -> web.Response:
     if old:
         await db.execute(
             """UPDATE guild_settings SET allowed_channel_id=?, keyguard=?, auto_thread=?,
-                   default_personality=?, system_prompt=? WHERE guild_id=?""",
+                   default_personality=?, system_prompt=?, ai_provider=?, ai_model=?, ai_owner_id=?,
+                   allow_personal_fallback=?, allow_global_free=? WHERE guild_id=?""",
             (old.get("allowed_channel_id"), old.get("keyguard", 0), old.get("auto_thread", 0),
-             old.get("default_personality"), old.get("system_prompt"), guild.id),
+             old.get("default_personality"), old.get("system_prompt"), old.get("ai_provider"),
+             old.get("ai_model"), old.get("ai_owner_id"), old.get("allow_personal_fallback", 0),
+             old.get("allow_global_free", 0), guild.id),
         )
     else:
         await db.execute(
             """UPDATE guild_settings SET allowed_channel_id=NULL, keyguard=0, auto_thread=0,
-                   default_personality=NULL, system_prompt=NULL WHERE guild_id=?""",
+                   default_personality=NULL, system_prompt=NULL, ai_provider=NULL, ai_model=NULL, ai_owner_id=NULL,
+                   allow_personal_fallback=0, allow_global_free=0 WHERE guild_id=?""",
             (guild.id,),
         )
     if snapshot.get("lore") is None:
