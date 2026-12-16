@@ -74,6 +74,10 @@ async def delete_key(request: web.Request) -> web.Response:
     )
     if not changed:
         raise web.HTTPNotFound(text="Saved provider connection not found.")
+    await db.execute(
+        "UPDATE users SET provider=NULL, model=NULL WHERE user_id=? AND provider=?",
+        (int(session["discord_user_id"]), provider),
+    )
     return web.json_response({"ok": True, "deleted": True})
 
 
