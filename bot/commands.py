@@ -1103,9 +1103,9 @@ class AshenCog(commands.Cog):
         except Exception as exc:  # noqa: BLE001 - analytics must not block setup
             log.warning("setup event record failed: %s", type(exc).__name__)
         embed = _brand_embed(
-            f"{icons.custom('logo_flame', '🔥')} AshenAI • Setup",
+            "AshenAI • Setup",
             (
-                "**Connect your AI providers**\n"
+                f"{icons.custom('logo_flame', '🔥')} **Connect your AI providers**\n"
                 "Choose a provider, pick a model, enter your API key privately, "
                 "then complete a live connection test before anything is saved.\n\n"
                 f"{icons.custom('image', '🖼️')} **Image generation** · Free-tier providers\n"
