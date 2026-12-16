@@ -56,28 +56,18 @@ def _brand_embed(title: str, description: str | None = None) -> discord.Embed:
     return embed
 
 
-def _media_provider_emoji(provider: str):
-    """Return the uploaded branded Discord emoji for a media provider.
-
-    Media selectors never use Unicode or generic fallback symbols. Google AI
-    Studio shares the bundled Gemini brand asset and application emoji.
-    """
-    aliases = {"google": "gemini"}
-    return _provider_emoji(aliases.get(provider, provider))
-
-
 def _load_runtime_provider_emojis() -> dict[str, str]:
     """Emoji IDs created at runtime by _sync_provider_emojis (if any)."""
     return provider_branding.load_runtime_emojis(_RUNTIME_EMOJI_FILE)
 
 
 def _provider_emoji(provider: str):
-    """Custom Discord emoji for a provider when configured, otherwise no emoji.
+    """Resolve the same uploaded branded Discord emoji for every setup category.
 
-    Set `emoji_id` in core/provider_branding.py once a provider logo has been
-    uploaded as a Discord application/server emoji; that custom emoji then
-    replaces the fallback icon automatically.
+    Google AI Studio shares Gemini's branded application emoji. Missing assets
+    remain blank rather than substituting Unicode or generic symbols.
     """
+    provider = {"google": "gemini"}.get(provider, provider)
     emoji_id = provider_branding.get_provider_info(provider).get("emoji_id")
     if not emoji_id:
         emoji_id = _load_runtime_provider_emojis().get(provider)
@@ -519,7 +509,7 @@ class MediaProviderPicker(discord.ui.View):
                 label=spec.name[:100],
                 value=key,
                 description=spec.description[:100],
-                emoji=_media_provider_emoji(key),
+                emoji=_provider_emoji(key),
             )
             for key, spec in registry.items()
             if providers_list is None or key in providers_list
@@ -818,7 +808,7 @@ class UnifiedSetupView(discord.ui.View):
             discord.SelectOption(
                 label=spec.name[:100], value=key,
                 description=spec.description[:100],
-                emoji=_media_provider_emoji(key),
+                emoji=_provider_emoji(key),
                 default=key == self.provider,
             )
             for key, spec in list(self._registry().items())[:25]
