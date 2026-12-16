@@ -40,7 +40,7 @@ class BifrostConfigTests(unittest.TestCase):
     def test_pinned_compose_deployment_is_loopback_only_and_persistent(self):
         compose = (ROOT / "bifrost" / "docker-compose.yml").read_text()
         self.assertIn("maximhq/bifrost:v2.9.1", compose)
-        self.assertIn('127.0.0.1:${BIFROST_HOST_PORT:-8080}:8080', compose)
+        self.assertIn('${BIFROST_BIND_ADDRESS:-127.0.0.1}:${BIFROST_HOST_PORT:-8080}:8080', compose)
         self.assertIn("./data:/app/data", compose)
         self.assertIn("./config.json:/app/data/config.json:ro", compose)
         self.assertIn("http://127.0.0.1:8080/health", compose)
