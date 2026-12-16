@@ -43,7 +43,7 @@ _PROVIDER_FALLBACK_EMOJI = provider_branding.PROVIDER_FALLBACK_EMOJI
 
 
 _RUNTIME_EMOJI_FILE = Path("provider_emojis.json")
-_EMOJI_ASSET_VERSION = "v6-media-provider-brand-emojis"
+_EMOJI_ASSET_VERSION = "v7-media-provider-logo-assets"
 BRAND_ICON_URL = "https://ashenai-website.pages.dev/brand/ashenai-icon-on-dark-512.png"
 BRAND_FOOTER = "AshenAI • Your Ultimate AI Companion"
 
@@ -1456,14 +1456,10 @@ class AshenCog(commands.Cog):
             log.warning("app emoji sync failed: %s", type(exc).__name__)
 
     async def _sync_provider_emojis(self) -> None:
-        """Create or refresh provider-logo application emojis from bundled PNGs.
+        """Create custom provider-logo emojis for all setup selectors.
 
-        Runs in the background after login. When `_EMOJI_ASSET_VERSION` changes,
-        existing application emojis are re-created because Discord's Modify
-        Application Emoji endpoint can rename an emoji but cannot replace its
-        image. Their new IDs are stored in provider_emojis.json. Current caches
-        are reused. Any failure leaves the fallback icons in place and is logged
-        only by exception type/status.
+        Prefer bundled PNG assets. Media providers without a bundled image use
+        their catalogue logo URL, normalized to a transparent 128px PNG.
         """
         try:
             await self.bot.wait_until_ready()
@@ -1482,10 +1478,24 @@ class AshenCog(commands.Cog):
                 | set(providers.catalog.VOICE_PROVIDERS)
                 | {"gemini"}  # Google AI Studio uses the bundled Gemini brand asset.
             )
-            provider_logo_keys = sorted(
+            local_logo_keys = {
                 path.stem for path in assets.glob("*.png")
                 if path.is_file() and path.stem in supported_provider_logos
-            )
+            }
+            logo_sources: dict[str, str] = {}
+            for catalogue in (
+                providers.catalog.IMAGE_PROVIDERS,
+                providers.catalog.VOICE_PROVIDERS,
+            ):
+                for key, spec in catalogue.items():
+                    if key in supported_provider_logos and getattr(spec, "logo_url", None):
+                        logo_sources[key] = spec.logo_url
+            # PNG favicon endpoints for providers whose catalogue logo is SVG/ICO.
+            logo_sources.update({
+                "aihorde": "https://www.google.com/s2/favicons?domain=aihorde.net&sz=128",
+                "deepgram": "https://www.google.com/s2/favicons?domain=deepgram.com&sz=128",
+            })
+            provider_logo_keys = sorted(local_logo_keys | set(logo_sources))
             if ids.get("_version") == _EMOJI_ASSET_VERSION and all(
                 provider in ids for provider in provider_logo_keys
             ):
@@ -1508,11 +1518,48 @@ class AshenCog(commands.Cog):
                             ids[str(emoji["name"])] = str(emoji["id"])
             all_updated = True
             for provider in provider_logo_keys:
-                path = assets / f"{provider}.png"
-                image = (
-                    "data:image/png;base64,"
-                    + base64.b64encode(path.read_bytes()).decode()
-                )
+                if provider in local_logo_keys:
+                    image_bytes = (assets / f"{provider}.png").read_bytes()
+                else:
+                    logo_url = logo_sources.get(provider)
+                    if not logo_url or not logo_url.startswith("https://"):
+                        all_updated = False
+                        log.warning("provider logo source unavailable provider=%s", provider)
+                        continue
+                    try:
+                        async with session.get(
+                            logo_url,
+                            timeout=aiohttp.ClientTimeout(total=15),
+                            headers={"User-Agent": "AshenAI/1.0 provider-logo-sync"},
+                        ) as logo_resp:
+                            if logo_resp.status != 200:
+                                all_updated = False
+                                log.warning(
+                                    "provider logo download failed provider=%s status=%s",
+                                    provider, logo_resp.status,
+                                )
+                                continue
+                            raw_logo = await logo_resp.read()
+                        from PIL import Image
+                        with Image.open(io.BytesIO(raw_logo)) as source:
+                            source.load()
+                            logo = source.convert("RGBA")
+                            logo.thumbnail((112, 112), Image.Resampling.LANCZOS)
+                            canvas = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
+                            canvas.alpha_composite(
+                                logo, ((128 - logo.width) // 2, (128 - logo.height) // 2)
+                            )
+                            output = io.BytesIO()
+                            canvas.save(output, format="PNG", optimize=True)
+                            image_bytes = output.getvalue()
+                    except Exception as exc:  # noqa: BLE001 - one missing logo must not block other providers
+                        all_updated = False
+                        log.warning(
+                            "provider logo processing failed provider=%s error=%s",
+                            provider, type(exc).__name__,
+                        )
+                        continue
+                image = "data:image/png;base64," + base64.b64encode(image_bytes).decode()
                 existing_id = ids.get(provider)
                 if existing_id:
                     async with session.delete(

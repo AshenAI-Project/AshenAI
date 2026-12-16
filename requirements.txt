@@ -5,3 +5,4 @@ nekosbest==1.2.0
 # with --prefer-binary at startup to avoid source builds where wheels exist.
 cryptography>=42
 python-dotenv>=1.0
+Pillow>=10.0
