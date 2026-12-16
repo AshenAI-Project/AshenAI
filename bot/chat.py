@@ -553,11 +553,12 @@ async def stream_to_discord(
 ):
     """Edits `first` as text arrives; starts new messages when one fills up.
 
-    When `stop` is set the loop breaks early, the HTTP stream is closed (which
-    should make the provider stop generating) and the partial text is kept
-    with a short (stopped) note (guide A9).
+    When `stop` is set, close the provider stream and remove every Discord
+    message created for this in-progress answer. A cancelled response is not
+    added to conversation history.
     """
     cur, buf, full, usage, last, stopped = first, "", [], None, 0.0, False
+    sent_messages = [first]
     try:
         async for kind, val in agen:
             if stop is not None and stop.is_set():
@@ -580,9 +581,10 @@ async def stream_to_discord(
                     # code fence) as the buffer for the next split.
                     await cur.edit(content=parts[0])
                     for mid in parts[1:-1]:
-                        await send(mid)
+                        sent_messages.append(await send(mid))
                     buf = parts[-1]
                 cur = await send(icons.custom("dots", "…"))
+                sent_messages.append(cur)
                 last = time.monotonic()
             now = time.monotonic()
             if now - last >= EDIT_EVERY and buf.strip():
@@ -592,16 +594,21 @@ async def stream_to_discord(
         await (
             agen.aclose()
         )  # leaving the HTTP request makes the provider stop generating
-    if stopped and full:
-        final = (buf.strip() or icons.custom("dots", "…")) + " *(stopped)*"
-    elif stopped:
-        final = icons.custom("stop", "⏹️") + " Stopped before any text arrived."
-    else:
-        final = buf.strip() or (
-            "(The model returned an empty reply.)"
-            if not full
-            else icons.custom("dots", "…")
-        )
+    if stopped or (stop is not None and stop.is_set()):
+        # Remove the placeholder and every continuation chunk from this run.
+        # Best-effort deletion avoids leaving a stale "Thinking" indicator behind.
+        for message in reversed(sent_messages):
+            try:
+                await message.delete()
+            except (discord.HTTPException, AttributeError):
+                pass
+        return "", usage, None
+
+    final = buf.strip() or (
+        "(The model returned an empty reply.)"
+        if not full
+        else icons.custom("dots", "…")
+    )
     await cur.edit(content=final + footer, view=view)
     return "".join(full), usage, cur
 
@@ -681,7 +688,7 @@ async def _answer(
 
     if thinking is None:
         thinking = await send(
-            icons.custom("dots", "💭") + " Thinking" + icons.custom("dots", "…")
+            icons.custom("ai_dots", "<:ai_dots:1580214565113692170>") + " Thinking"
         )
     footer = f"\n-# {provider_branding.provider_label(provider)} / {model}"
     if has_lore:
@@ -768,6 +775,9 @@ async def _answer(
                 await history.pop_last(user_id, scope, "user")
             await report_gateway_error(send, thinking, e.user_message)
             return
+
+    if stop.is_set():
+        return
 
     if not one_shot:
         await history.add(user_id, scope, "assistant", text or "(empty)")
