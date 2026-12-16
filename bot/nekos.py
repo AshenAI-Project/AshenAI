@@ -129,38 +129,42 @@ ASH_TRIGGER_RE = re.compile(
     re.IGNORECASE | re.DOTALL,
 )
 
-# Custom `ash hug` media: add local GIFs under assets/gifs/hug/ or HTTPS URLs below.
-HUG_GIF_DIR = Path(__file__).resolve().parent.parent / "assets" / "gifs" / "hug"
-HUG_GIF_URLS: tuple[str, ...] = (
-    # "https://your-cdn.example.com/your-hug.gif",
-)
+# Custom GIF media for every `ash <action>` trigger.
+# Add local GIFs under assets/gifs/<action>/*.gif or assets/gifs/shared/*.gif.
+# HTTPS URLs can be configured per action in ASH_GIF_URLS; shared URLs work for all.
+ASH_GIF_ROOT = Path(__file__).resolve().parent.parent / "assets" / "gifs"
+ASH_GIF_URLS: dict[str, tuple[str, ...]] = {
+    # "hug": ("https://your-cdn.example.com/hug.gif",),
+    # "dance": ("https://your-cdn.example.com/dance.gif",),
+    # "shared": ("https://your-cdn.example.com/reaction.gif",),
+}
 MAX_CUSTOM_HUG_GIF_BYTES = 8 * 1024 * 1024
+# Backwards-compatible aliases for existing deployments that used hug-only config.
+HUG_GIF_DIR = ASH_GIF_ROOT / "hug"
+HUG_GIF_URLS: tuple[str, ...] = ASH_GIF_URLS.get("hug", ())
 
-async def load_configured_hug_gif(session: aiohttp.ClientSession | None) -> bytes | None:
-    """Pick and validate one configured local or remote hug GIF."""
-    local_files = sorted(HUG_GIF_DIR.glob("*.gif")) if HUG_GIF_DIR.is_dir() else []
-    choices = [("file", path) for path in local_files if path.is_file()]
-    choices.extend(("url", url) for url in HUG_GIF_URLS if isinstance(url, str) and url.strip())
-    if not choices:
-        return None
-    kind, source = random.choice(choices)
+
+async def _read_configured_gif_source(
+    kind: str, source: Path | str, session: aiohttp.ClientSession | None
+) -> bytes | None:
+    """Read one local or HTTPS GIF with size and signature validation."""
     if kind == "file":
         try:
             if source.stat().st_size > MAX_CUSTOM_HUG_GIF_BYTES:
                 return None
             data = await asyncio.to_thread(source.read_bytes)
         except OSError as exc:
-            log.warning("configured hug GIF read failed: %s", type(exc).__name__)
+            log.warning("configured ash GIF read failed: %s", type(exc).__name__)
             return None
     else:
         if session is None:
             return None
-        parsed = urlsplit(source)
+        parsed = urlsplit(str(source))
         if parsed.scheme != "https" or not parsed.hostname:
             return None
         try:
             timeout = aiohttp.ClientTimeout(total=12)
-            async with session.get(source, timeout=timeout, allow_redirects=False) as response:
+            async with session.get(str(source), timeout=timeout, allow_redirects=False) as response:
                 if response.status != 200:
                     return None
                 if response.content_length and response.content_length > MAX_CUSTOM_HUG_GIF_BYTES:
@@ -176,6 +180,41 @@ async def load_configured_hug_gif(session: aiohttp.ClientSession | None) -> byte
         except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
             return None
     return data if data.startswith((b"GIF87a", b"GIF89a")) else None
+
+
+async def load_configured_action_gif(
+    action: str, session: aiohttp.ClientSession | None
+) -> bytes | None:
+    """Randomly pick an action-specific or shared local/remote GIF."""
+    action = action.lower()
+    choices: list[tuple[str, Path | str]] = []
+    for folder in (ASH_GIF_ROOT / action, ASH_GIF_ROOT / "shared"):
+        if folder.is_dir():
+            choices.extend(("file", path) for path in folder.glob("*.gif") if path.is_file())
+    urls = (*ASH_GIF_URLS.get(action, ()), *ASH_GIF_URLS.get("shared", ()))
+    choices.extend(("url", url) for url in urls if isinstance(url, str) and url.strip())
+
+    # Retain the previous hug directory and URL tuple as migration fallbacks.
+    if action == "hug":
+        if HUG_GIF_DIR != ASH_GIF_ROOT / "hug" and HUG_GIF_DIR.is_dir():
+            choices.extend(("file", path) for path in HUG_GIF_DIR.glob("*.gif") if path.is_file())
+        choices.extend(("url", url) for url in HUG_GIF_URLS if isinstance(url, str) and url.strip())
+
+    if not choices:
+        return None
+    random.shuffle(choices)
+    for kind, source in choices:
+        data = await _read_configured_gif_source(kind, source, session)
+        if data:
+            return data
+    return None
+
+
+async def load_configured_hug_gif(
+    session: aiohttp.ClientSession | None,
+) -> bytes | None:
+    """Backward-compatible wrapper for older callers."""
+    return await load_configured_action_gif("hug", session)
 
 
 def parse_ash_trigger(content: str | None) -> tuple[str, str] | None:
@@ -547,8 +586,8 @@ async def handle_ash_message(
     category = resolve_action(action)
     log.info("ash GIF trigger accepted action=%s", action)
     try:
-        # Prefer configured local/URL GIFs for hugs; keep nekos.best as fallback.
-        gif_bytes = await load_configured_hug_gif(session) if action == "hug" else None
+        # Prefer configured action-specific/shared GIFs; keep nekos.best as fallback.
+        gif_bytes = await load_configured_action_gif(action, session)
         if gif_bytes:
             result = None
             embed = build_gif_embed(action, rest, result, message=message, image_url="attachment://ashenai-reaction.gif")
