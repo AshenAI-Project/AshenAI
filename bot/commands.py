@@ -864,63 +864,46 @@ class FeedbackModal(discord.ui.Modal):
 
 
 class AboutView(discord.ui.View):
-    """Branded About pages: live overview, feature categories, and credits."""
+    """Dark, stats-first About card with an Overview/Credits switcher."""
+    ADD_BOT_URL = (
+        "https://discord.com/oauth2/authorize?client_id=1579022649714155532"
+        "&permissions=8&integration_type=0&scope=applications.commands%20bot"
+    )
+    WEBSITE_URL = "https://ashenai-website.pages.dev"
 
-    def __init__(self, overview_description: str):
+    def __init__(self, stats: dict[str, str], overview_description: str):
         super().__init__(timeout=300)
+        self.stats = dict(stats)
         self.overview_description = overview_description
-        self.add_item(discord.ui.Button(
-            label="AshenAI", style=discord.ButtonStyle.link,
-            url="https://discord.com/oauth2/authorize?client_id=1579022649714155532&permissions=8&integration_type=0&scope=applications.commands%20bot",
-            row=1,
-        ))
-        self.add_item(discord.ui.Button(
-            label="Website", style=discord.ButtonStyle.link,
-            url="https://ashenai-website.pages.dev", row=1,
-        ))
+        self.add_item(discord.ui.Button(label="Add Bot", style=discord.ButtonStyle.link, url=self.ADD_BOT_URL, row=1))
+        self.add_item(discord.ui.Button(label="Website", style=discord.ButtonStyle.link, url=self.WEBSITE_URL, row=1))
 
-    async def interaction_check(self, interaction: discord.Interaction) -> bool:
-        return True
+    def build_embed(self, page: str = "overview") -> discord.Embed:
+        embed = discord.Embed(title="AshenAI", description="**LIVE STATISTICS**", color=0x2B2D31)
+        embed.set_thumbnail(url=BRAND_ICON_URL)
+        for label in ("Servers", "Users", "User installs", "Shards", "Uptime", "Ping"):
+            embed.add_field(name=label, value=f"**{self.stats.get(label, 'Unavailable')}**", inline=True)
+        if page == "credits":
+            embed.add_field(name="Development", value=(
+                "**Founder & Main Maintainer**\nMr xYkel\n\n"
+                "**Maintainers**\nAshenAI core maintainers and project contributors."
+            ), inline=False)
+            embed.add_field(name="AI & Media Providers", value=(
+                "OpenAI, Anthropic, Google, OpenRouter, Cloudflare Workers AI, Zhipu BigModel, and AI Horde."
+            ), inline=False)
+            embed.set_footer(text="AshenAI • Built and maintained by Mr xYkel")
+        else:
+            embed.add_field(name="Overview", value=self.overview_description, inline=False)
+            embed.set_footer(text=BRAND_FOOTER)
+        return embed
 
     @discord.ui.button(label="Overview", style=discord.ButtonStyle.primary, custom_id="about:overview", row=0)
     async def overview(self, interaction: discord.Interaction, button: discord.ui.Button):
-        embed = _brand_embed("About AshenAI", self.overview_description)
-        await interaction.response.edit_message(embed=embed, view=self)
-
-    @discord.ui.button(label="Categories", style=discord.ButtonStyle.secondary, custom_id="about:categories", row=0)
-    async def categories(self, interaction: discord.Interaction, button: discord.ui.Button):
-        embed = _brand_embed(
-            "AshenAI • Feature Overview",
-            (
-                "**AI & Conversation**\nChat, ask questions, compare models, and use AI-powered tools.\n\n"
-                "**Media & Creativity**\nGenerate images with /imagine and create spoken replies with /speak using the Great Sage voice.\n\n"
-                "**Providers & Models**\nConnect your own AI provider, choose models, and manage API credentials privately.\n\n"
-                "**Personalization**\nPersonality presets, profiles, styles, language, starter prompts, and response modes.\n\n"
-                "**Games & Challenges**\nMining, battles, lottery, hunting, slots, quizzes, trivia, and leaderboards.\n\n"
-                "**Server & Community**\nServer configuration, moderation tools, support, feedback, and community utilities.\n\n"
-                "**Memory & Privacy**\nSaved notes, reminders, data export, privacy controls, and deletion requests.\n\n"
-                "**Status & Insights**\nUsage, bot health, provider status, and activity insights."
-            ),
-        )
-        embed.set_thumbnail(url="https://ashenai-website.pages.dev/brand/ashenai-ember-mascot-on-dark-512.png")
-        await interaction.response.edit_message(embed=embed, view=self)
+        await interaction.response.edit_message(embed=self.build_embed("overview"), view=self)
 
     @discord.ui.button(label="Credits", style=discord.ButtonStyle.secondary, custom_id="about:credits", row=0)
     async def credits(self, interaction: discord.Interaction, button: discord.ui.Button):
-        embed = _brand_embed(
-            "AshenAI • Credits",
-            (
-                "**Founder & Lead Maintainer**\nMr xYkel\n\n"
-                "**AI & Media Providers**\nOpenAI, Anthropic, Google, OpenRouter, Cloudflare Workers AI, "
-                "Zhipu BigModel, and AI Horde. Provider availability depends on the configured service.\n\n"
-                "**Provider branding**\nProvider logo assets are sourced from the LobeHub Icons project; "
-                "see the bundled provider-logo attribution in the source repository.\n\n"
-                "**Project**\nBuilt for the AshenAI community."
-            ),
-        )
-        embed.set_footer(text="AshenAI • Built and maintained by Mr xYkel")
-        await interaction.response.edit_message(embed=embed, view=self)
-
+        await interaction.response.edit_message(embed=self.build_embed("credits"), view=self)
 
 # ---------------- the cog ----------------
 
@@ -1113,20 +1096,18 @@ class AshenCog(commands.Cog):
         ping_ms = max(0, round(float(getattr(self.bot, "latency", 0.0) or 0.0) * 1000))
         installs_text = f"**{user_installs:,}**" if user_installs is not None else "**Unavailable**"
 
-        live_overview = (
-            f"{icons.custom('logo_flame', '')} **Live bot overview**\n"
-            f"Servers: **{guild_count:,}**\n"
-            f"Users: **{user_count:,}**\n"
-            f"User installs: {installs_text}\n"
-            f"Shards: **{shard_count:,}**\n"
-            f"Uptime: **{uptime}**\n"
-            f"Latency: **{ping_ms} ms**\n\n"
-            "**AshenAI** is an all-in-one AI companion for conversation, creativity, "
-            "community tools, and interactive experiences."
-        )
-        embed = _brand_embed("About AshenAI", live_overview)
+        stats = {
+            "Servers": f"{guild_count:,}",
+            "Users": f"{user_count:,}",
+            "User installs": f"{user_installs:,}" if user_installs is not None else "Unavailable",
+            "Shards": f"{shard_count:,}",
+            "Uptime": uptime,
+            "Ping": f"{ping_ms} ms",
+        }
+        overview = "**AshenAI** is an all-in-one AI companion for conversation, creativity, community tools, and interactive experiences."
+        view = AboutView(stats, overview)
         await interaction.followup.send(
-            embed=embed, view=AboutView(live_overview),
+            embed=view.build_embed("overview"), view=view,
             allowed_mentions=discord.AllowedMentions.none(),
         )
 
