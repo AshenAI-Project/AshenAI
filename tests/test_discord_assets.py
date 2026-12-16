@@ -39,8 +39,8 @@ class DiscordAssetExtractionTests(unittest.TestCase):
             self.assertEqual(extract(archive, root / "out"), [])
 
     def test_image_filename_matches_actual_signature(self):
-        self.assertEqual(image_extension(b"\\x89PNG\\r\\n\\x1a\\n"), "png")
-        self.assertEqual(image_extension(b"\\xff\\xd8\\xffdata"), "jpg")
+        self.assertEqual(image_extension(b"\x89PNG\r\n\x1a\n"), "png")
+        self.assertEqual(image_extension(b"\xff\xd8\xffdata"), "jpg")
         self.assertEqual(image_extension(b"RIFFxxxxWEBPdata"), "webp")
 
 
