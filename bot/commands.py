@@ -57,13 +57,23 @@ def _brand_embed(title: str, description: str | None = None) -> discord.Embed:
 
 
 def _media_provider_emoji(provider: str):
-    """Use an uploaded provider emoji when available; otherwise show no emoji."""
+    """Use the same provider-logo emoji style as chat setup, with clear fallbacks.
+
+    Discord select options cannot render remote image URLs; they support Unicode
+    or uploaded custom Discord emojis. Prefer the uploaded provider logo and
+    use a recognizable service emoji for providers without a bundled logo yet.
+    """
     aliases = {"google": "gemini"}
     mapped = _provider_emoji(aliases.get(provider, provider))
     if mapped:
         return mapped
     return {
-        }.get(provider)
+        "cloudflare": "☁️",
+        "zhipu": "🧠",
+        "aihorde": "🎨",
+        "deepgram": "🎙️",
+        "google": "🔴",
+    }.get(provider, "🤖")
 
 
 def _load_runtime_provider_emojis() -> dict[str, str]:
