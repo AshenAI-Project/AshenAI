@@ -6,8 +6,9 @@ This directory contains the pinned, self-hosted Bifrost deployment definition us
 
 Requirements: Docker Engine and the Docker Compose plugin, plus a host with persistent disk and enough memory for Bifrost and its SQLite stores.
 
-1. Copy `.env.example` to `.env`.
+1. From the repository root, enter this directory and copy the example: `cd bifrost && cp .env.example .env`.
 2. Generate strong unique values for `BIFROST_ENCRYPTION_KEY`, `BIFROST_SETUP_TOKEN`, and `BIFROST_ADMIN_PASSWORD`. Keep the encryption key backed up securely; losing it can make encrypted Bifrost data unreadable.
+   Example generators: `openssl rand -hex 32` for the encryption secret, `openssl rand -base64 32` for the setup token, and another independent `openssl rand -base64 36` value for the admin password. Paste the generated values into `.env` (do not reuse one value for multiple purposes).
 3. Create the persistent directory and ensure the container's UID 1000 can write to it:
    ```bash
    mkdir -p data
