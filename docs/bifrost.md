@@ -1,5 +1,7 @@
 # Bifrost gateway setup
 
+The repository includes a pinned Docker Compose deployment bundle in [`bifrost/`](../bifrost/README.md). Prefer that bundle for a repeatable deployment; this document explains the bot integration contract and acceptance checks.
+
 AshenAI can call providers directly or through a separately hosted Bifrost gateway. Bifrost is optional: leave `BIFROST_URL` empty for direct-provider mode. The bot does not start or manage a Bifrost process.
 
 ## Architecture and credential boundaries
@@ -32,7 +34,7 @@ This repository includes `bifrost/config.json` with the production security sett
 - Per-request content logging overrides and object-storage retention are disabled.
 - Dashboard authentication is enabled with credentials supplied through environment variables. The inference path uses the dedicated `x-bf-vk`; `disable_auth_on_inference` avoids treating the provider's `Authorization` header as dashboard login credentials on compatible releases. Keep virtual-key enforcement enabled.
 
-Use Bifrost v2.9.1 or a later tested release. Pin the image version; do not use a floating `latest` tag. Official image: `maximhq/bifrost`.
+Use the pinned Bifrost v2.9.1 image supplied by [`bifrost/docker-compose.yml`](../bifrost/docker-compose.yml). It is the latest release verified in the repository's deployment contract as of 17 December 2026. Upgrade deliberately after reviewing official release notes; do not use a floating `latest` tag. Official image: `maximhq/bifrost`.
 
 ### Required environment variables on the Bifrost host
 
