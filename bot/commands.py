@@ -42,7 +42,7 @@ _PROVIDER_FALLBACK_EMOJI = provider_branding.PROVIDER_FALLBACK_EMOJI
 
 
 _RUNTIME_EMOJI_FILE = Path("provider_emojis.json")
-_EMOJI_ASSET_VERSION = "v4-lobehub-recreate"
+_EMOJI_ASSET_VERSION = "v5-lobehub-brand-refresh"
 
 
 def _load_runtime_provider_emojis() -> dict[str, str]:
@@ -902,8 +902,13 @@ class AshenCog(commands.Cog):
             headers = {"Authorization": f"Bot {token}"}
             base = f"https://discord.com/api/v10/applications/{app_id}/emojis"
             ids: dict[str, str] = dict(_load_runtime_provider_emojis())
+            assets = Path(__file__).parent / "assets" / "provider_logos"
+            providers = sorted(
+                path.stem for path in assets.glob("*.png")
+                if path.is_file() and path.stem in gateway.PROVIDERS
+            )
             if ids.get("_version") == _EMOJI_ASSET_VERSION and all(
-                provider in ids for provider in gateway.PROVIDERS
+                provider in ids for provider in providers
             ):
                 return
             async with session.get(base, headers=headers) as resp:
@@ -922,13 +927,9 @@ class AshenCog(commands.Cog):
                             and emoji.get("id")
                         ):
                             ids[str(emoji["name"])] = str(emoji["id"])
-            assets = Path(__file__).parent / "assets" / "provider_logos"
             all_updated = True
-            for provider in gateway.PROVIDERS:
+            for provider in providers:
                 path = assets / f"{provider}.png"
-                if not path.exists():
-                    all_updated = False
-                    continue
                 image = (
                     "data:image/png;base64,"
                     + base64.b64encode(path.read_bytes()).decode()
@@ -965,7 +966,7 @@ class AshenCog(commands.Cog):
                             provider,
                             resp.status,
                         )
-            if all_updated and all(provider in ids for provider in gateway.PROVIDERS):
+            if all_updated and all(provider in ids for provider in providers):
                 ids["_version"] = _EMOJI_ASSET_VERSION
             else:
                 ids.pop("_version", None)
