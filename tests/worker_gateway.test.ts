@@ -198,14 +198,14 @@ describe("gateway authentication (bot-to-Worker only)", () => {
   });
 
   it("deletes only the authenticated user's OpenRouter OAuth credential", async () => {
-    let sql = "";
-    let bound: unknown[] = [];
+    const statements: string[] = [];
+    const bindings: unknown[][] = [];
     const fakeD1 = {
       prepare(statement: string) {
-        sql = statement;
+        statements.push(statement);
         return {
           bind(...values: unknown[]) {
-            bound = values;
+            bindings.push(values);
             return { run: async () => ({ meta: { changes: 1 } }) };
           },
         };
@@ -221,9 +221,11 @@ describe("gateway authentication (bot-to-Worker only)", () => {
     );
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ deleted: true });
-    expect(sql).toContain("DELETE FROM user_keys");
-    expect(sql).toContain("provider='openrouter'");
-    expect(bound).toEqual([12345]);
+    expect(statements[0]).toContain("DELETE FROM user_keys");
+    expect(statements[0]).toContain("provider='openrouter'");
+    expect(statements[1]).toContain("DELETE FROM oauth_tickets");
+    expect(statements[2]).toContain("DELETE FROM users");
+    expect(bindings).toEqual([[12345], [12345], [12345]]);
   });
 
   it("denies unauthenticated OAuth credential deletion before storage access", async () => {
