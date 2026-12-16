@@ -1102,7 +1102,7 @@ class StopBtn(
             icons.custom("stop", "⏹️")
             + " Stopping"
             + icons.custom("dots", "…")
-            + " I'll keep what's written so far.",
+            + " Removing this in-progress response.",
             ephemeral=True,
         )
 
