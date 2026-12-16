@@ -143,21 +143,11 @@ EMOJI_FALLBACK_MAP = {
 def get_emoji_for_provider(provider: str) -> str:
     """Get the Unicode emoji for a provider, using fallback if needed."""
     info = get_provider_info(provider)
-    return info.get("emoji", "⚪")
+    return ""
 
 
 # Visible fallback icons for gateway providers without a custom emoji ID yet.
-PROVIDER_FALLBACK_EMOJI = {
-    "openai": "🟢",
-    "anthropic": "✳️",
-    "groq": "⚡",
-    "deepseek": "🐋",
-    "openrouter": "🔀",
-    "mistral": "🌬️",
-    "together": "🤝",
-    "cerebras": "🧠",
-    "gemini": "✨",
-}
+PROVIDER_FALLBACK_EMOJI = {}
 
 
 def load_runtime_emojis(path: str | Path = "provider_emojis.json") -> dict[str, str]:
@@ -184,5 +174,4 @@ def provider_label(provider: str) -> str:
             numeric_id = 0
         if numeric_id > 0:
             return f"<:{provider}:{numeric_id}> {provider}"
-    icon = PROVIDER_FALLBACK_EMOJI.get(provider) or info.get("emoji", "⚪")
-    return f"{icon} {provider}"
+    return provider
