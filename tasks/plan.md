@@ -54,27 +54,33 @@ These are operational checks, not claims that the integrations have already been
 ### Completed source slices
 - [x] Strict version-1 declarative template schema and validator; no executable fields or embedded provider credentials.
 - [x] Additive SQLite private-template storage and indexes.
-- [x] Authenticated private template list/create/read/update/delete endpoints with CSRF on mutations.
-- [x] Marketplace and Studio pages mirrored into the authoritative `ashenai-website` Pages repository.
-- [x] OAuth `guilds` scope and encrypted short-lived Discord access-token storage.
-- [x] Live guild discovery filtered by Manage Server/Administrator and AshenAI bot membership.
-- [x] Per-request Discord permission revalidation for existing server settings.
-- [x] Read/update existing allowed channel, Key Guard, auto-thread and server lore settings; no Discord resource creation/deletion.
+- [x] Authenticated private template CRUD with CSRF on mutations.
+- [x] Marketplace and Studio pages, including the readymade Discord-template importer, mirrored to the authoritative `ashenai-website` Pages repository.
+- [x] OAuth `guilds` scope, encrypted short-lived Discord access-token storage and live manageable-guild discovery.
+- [x] Per-request Discord permission revalidation for server operations.
 - [x] Personal provider add/test/save/delete endpoints using AES-GCM vault storage.
-- [x] Separate dashboard runtime. Direct mode uses only the supplied personal key; Bifrost mode requires `DASHBOARD_BIFROST_VIRTUAL_KEY` and does not reuse Discord's virtual key/global OpenRouter key.
-- [x] Personal-key-only Playground endpoint and Studio UI.
-- [x] Cloudflare Pages proxy allows PUT and DELETE for protected API mutations.
-- [x] Provider isolation and schema/API authorization tests added.
+- [x] Separate dashboard runtime: personal BYOK only; Bifrost requires `DASHBOARD_BIFROST_VIRTUAL_KEY`; no Discord virtual-key/global-key fallback.
+- [x] Personal-key-only Playground and AI template suggestion endpoint.
+- [x] Existing server settings API for personality, lore, allowed channel, Key Guard, auto-thread and server provider policy.
+- [x] Safe Discord structure planning and installation for missing roles, categories, text channels and voice channels.
+- [x] Preview is read-only; confirmation is required before installation. Bot permissions are rechecked at install time.
+- [x] Per-resource creation IDs are persisted to installation snapshots; partial failures are marked for rollback; rollback removes only resources created by that installation.
+- [x] Public Discord guild-template import via the documented Discord API. Import accepts a direct `discord.new`/Discord template URL or code, maps supported roles/channels/categories, strips elevated role permissions, and warns about unsupported channel types.
+- [x] Community submission queue and owner-only approve/reject workflow. Submitted templates remain private until approval; edits invalidate pending submissions; published templates cannot be modified in place.
+- [x] Owner review page and Studio submission controls mirrored into the Pages repository.
+- [x] Provider isolation, template validation, read-only preview, import conversion, publishing and API authorization tests.
 
 ### Not yet complete
-- [ ] Community template submission/review/publishing, favorites, ratings and reports.
-- [ ] Native Discord template URL import and documented Xenon/DiscordTemplates export adapters.
+- [ ] Xenon/DiscordTemplates gallery-page adapters. Current importer accepts the direct Discord template link exposed by a gallery; it does not scrape either gallery or use undocumented APIs.
 - [ ] Template version snapshots, changelog, remix and restore.
-- [ ] AI structured suggestions with per-change approval/rejection.
-- [ ] Full My Servers feature controls and channel-persona editing.
-- [ ] Preview-first Discord structure reconciliation, explicit destructive confirmation, snapshots and rollback.
+- [ ] Favorites, ratings, reviews and reports.
+- [ ] AI structured suggestions with per-change approval/rejection (current assistant returns a validated replacement draft for user review).
+- [ ] Complete My Servers controls for every supported bot feature and a more visual channel-persona editor.
 - [ ] Full live Discord OAuth, guild permission, provider and Playground browser verification.
 - [ ] Production rollout after explicit owner approval.
 
 ### Verification
-Latest observed GitHub Actions run at the server-settings API checkpoint: 406 Python tests executed; three failures remain in the existing provider-emoji sync tests (`test_cache_current_does_not_call_discord`, `test_unbundled_optional_provider_does_not_break_cache`, `test_version_change_recreates_application_emoji_with_new_image`). The newly added template, API-auth, migration and dashboard-runtime tests passed in that run. TypeScript Worker tests passed. Re-run CI after subsequent commits before release.
+- [x] GitHub Actions Tests workflow passed on commit `b0cac15d60a59b25c1907119927d0b48ba8cbc4c`.
+- [x] Docker image build passed on the same commit.
+- [x] Earlier test checkpoints passed after adding read-only preview, Discord import conversion, publishing routes and moderation tests.
+- [ ] Re-run CI after any subsequent changes; complete live Discord and production-host verification before release.
