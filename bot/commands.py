@@ -43,6 +43,30 @@ _PROVIDER_FALLBACK_EMOJI = provider_branding.PROVIDER_FALLBACK_EMOJI
 
 _RUNTIME_EMOJI_FILE = Path("provider_emojis.json")
 _EMOJI_ASSET_VERSION = "v5-lobehub-brand-refresh"
+BRAND_ICON_URL = "https://ashenai-website.pages.dev/brand/ashenai-icon-on-dark-512.png"
+BRAND_FOOTER = "AshenAI • Your Ultimate AI Companion"
+
+
+def _brand_embed(title: str, description: str | None = None) -> discord.Embed:
+    """Create a consistent AshenAI-orange embed using the official brand asset."""
+    embed = discord.Embed(title=title, description=description, color=EMBER)
+    embed.set_thumbnail(url=BRAND_ICON_URL)
+    embed.set_footer(text=BRAND_FOOTER)
+    return embed
+
+
+def _media_provider_emoji(provider: str):
+    """Prefer a bundled provider-logo emoji, with a clear Unicode fallback."""
+    aliases = {"google": "gemini"}
+    mapped = _provider_emoji(aliases.get(provider, provider))
+    if mapped:
+        return mapped
+    return {
+        "cloudflare": "☁️",
+        "zhipu": "🎨",
+        "aihorde": "🧩",
+        "google": "🔊",
+    }.get(provider, "✨")
 
 
 def _load_runtime_provider_emojis() -> dict[str, str]:
@@ -1026,9 +1050,10 @@ class AshenCog(commands.Cog):
         ping_ms = max(0, round(float(getattr(self.bot, "latency", 0.0) or 0.0) * 1000))
         installs_text = f"**{user_installs:,}**" if user_installs is not None else "**Unavailable**"
 
-        embed = discord.Embed(
-            title="About AshenAI",
-            description=(
+        embed = _brand_embed(
+            "About AshenAI",
+            (
+                f"{icons.custom('logo_flame', '🔥')} **Live overview**\n"
                 f"Servers: **{guild_count:,}**\n"
                 f"Users: **{user_count:,}**\n"
                 f"User installs: {installs_text}\n"
@@ -1036,16 +1061,10 @@ class AshenCog(commands.Cog):
                 f"Uptime: **{uptime}**\n"
                 f"Ping: **{ping_ms}ms**"
             ),
-            color=EMBER,
         )
-        logo_path = Path(__file__).resolve().parent.parent / "assets" / "ashenai-logo.png"
-        embed.set_thumbnail(url="attachment://ashenai-logo.png")
-        embed.set_footer(text="AshenAI • Your Ultimate AI Companion")
-        logo_file = discord.File(str(logo_path), filename="ashenai-logo.png")
         await interaction.followup.send(
             embed=embed,
             view=AboutView(embed.description or ""),
-            file=logo_file,
             allowed_mentions=discord.AllowedMentions.none(),
         )
 
@@ -1060,32 +1079,23 @@ class AshenCog(commands.Cog):
             await insights.record_event(interaction.user.id, "setup_started")
         except Exception as exc:  # noqa: BLE001 - analytics must not block setup
             log.warning("setup event record failed: %s", type(exc).__name__)
-        logo_path = Path(__file__).resolve().parent.parent / "assets" / "ashenai-logo.png"
-        embed = discord.Embed(
-            title="AshenAI • Setup",
-            description=(
-                "Configure your AI providers, Image Generation, and Great Sage Voice.\n"
-                "Choose a provider below, then select a model and test your connection before it is saved.\n"
-                "Image and voice options are restricted to free-tier models."
+        embed = _brand_embed(
+            f"{icons.custom('logo_flame', '🔥')} AshenAI • Setup",
+            (
+                "**Connect your AI providers**\n"
+                "Choose a provider, pick a model, enter your API key privately, "
+                "then complete a live connection test before anything is saved.\n\n"
+                f"{icons.custom('image', '🖼️')} **Image generation** · Free-tier providers\n"
+                f"{icons.custom('spark', '✨')} **Great Sage voice** · Free-tier providers\n\n"
+                "Your API key is encrypted after a successful test. Image and voice "
+                "providers are free-tier options; availability and quotas are set by each provider."
             ),
-            color=EMBER,
         )
-        embed.set_footer(text="AshenAI • Your Ultimate AI Companion")
-        if logo_path.is_file():
-            logo_file = discord.File(str(logo_path), filename="ashenai-logo.png")
-            embed.set_thumbnail(url="attachment://ashenai-logo.png")
-            await interaction.followup.send(
-                embed=embed,
-                view=ProviderPicker(self.bot),
-                file=logo_file,
-                ephemeral=True,
-            )
-        else:
-            await interaction.followup.send(
-                embed=embed,
-                view=ProviderPicker(self.bot),
-                ephemeral=True,
-            )
+        await interaction.followup.send(
+            embed=embed,
+            view=ProviderPicker(self.bot),
+            ephemeral=True,
+        )
 
     @app_commands.command(
         name="provider", description="Switch to a provider you already added a key for"
