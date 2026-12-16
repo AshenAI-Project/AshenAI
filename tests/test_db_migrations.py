@@ -41,6 +41,15 @@ class UsageMigrationTests(unittest.TestCase):
                     self.assertIn("username", session_cols)
                     self.assertIn("global_name", session_cols)
                     self.assertIn("avatar_hash", session_cols)
+                    template_tables = db._conn.execute(
+                        "SELECT name FROM sqlite_master WHERE type='table' AND name='templates'"
+                    ).fetchone()
+                    self.assertIsNotNone(template_tables)
+                    template_cols = [
+                        r[1] for r in db._conn.execute("PRAGMA table_info(templates)").fetchall()
+                    ]
+                    self.assertIn("template_json", template_cols)
+                    self.assertIn("owner_id", template_cols)
                     default = db._conn.execute(
                         "SELECT request_source FROM usage LIMIT 1"
                     ).fetchone()
