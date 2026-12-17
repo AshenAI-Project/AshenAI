@@ -18,7 +18,7 @@ from urllib.parse import urlencode
 import aiohttp
 from aiohttp import web
 
-from core import config, db, vault
+from core import config, credentials, db, vault
 
 log = logging.getLogger("ashen.openrouter_oauth")
 TOKEN_URL = "https://openrouter.ai/api/v1/auth/keys"
@@ -196,27 +196,17 @@ async def key(request: web.Request) -> web.Response:
     if user_id is None:
         raise web.HTTPBadRequest(text="Missing or invalid userId.")
     if request.method == "DELETE":
-        removed = await db.execute(
-            "DELETE FROM user_keys WHERE user_id=? AND provider='openrouter'", (user_id,)
-        )
+        removed = await credentials.remove_provider(user_id, "openrouter")
         await db.execute(
             "UPDATE users SET provider=NULL,model=NULL WHERE user_id=? AND provider='openrouter'",
             (user_id,),
         )
         await db.execute("DELETE FROM openrouter_oauth_sessions WHERE user_id=?", (user_id,))
         return web.json_response({"deleted": removed > 0})
-    row = await db.fetchone(
-        "SELECT ciphertext,nonce FROM user_keys WHERE user_id=? AND provider='openrouter'",
-        (user_id,),
-    )
-    if not row:
-        raise web.HTTPNotFound(text="No OpenRouter OAuth credential found.")
-    try:
-        api_key = vault.decrypt(row["ciphertext"], row["nonce"], user_id, "openrouter")
-    except Exception:
-        log.exception("OpenRouter OAuth credential decryption failed user_id=%s", user_id)
-        raise web.HTTPServiceUnavailable(text="The saved OpenRouter credential could not be decrypted.")
-    return web.json_response({"accessToken": api_key, "provider": "openrouter", "userId": user_id})
+    entries = await credentials.list_keys(user_id, "openrouter")
+    if not entries:
+        raise web.HTTPNotFound(text="No OpenRouter credential found.")
+    return web.json_response({"accessToken": entries[0]["key"], "provider": "openrouter", "userId": user_id})
 
 
 async def webhook(request: web.Request) -> web.Response:
