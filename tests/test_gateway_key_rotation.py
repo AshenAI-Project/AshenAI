@@ -16,7 +16,7 @@ class GatewayCredentialRotationTests(unittest.IsolatedAsyncioTestCase):
     async def test_rotates_to_next_key_before_any_output(self):
         attempts = []
 
-        async def fake_stream(session, provider, model, api_key, messages):
+        async def fake_stream(session, provider, model, api_key, messages, billing_mode="free"):
             attempts.append(api_key)
             if api_key == "bad-key":
                 raise gateway.GatewayError("rate limited", 429)
@@ -39,7 +39,7 @@ class GatewayCredentialRotationTests(unittest.IsolatedAsyncioTestCase):
     async def test_does_not_rotate_after_partial_output(self):
         attempts = []
 
-        async def fake_stream(session, provider, model, api_key, messages):
+        async def fake_stream(session, provider, model, api_key, messages, billing_mode="free"):
             attempts.append(api_key)
             yield "delta", "partial"
             raise gateway.GatewayError("upstream disconnected", 503)
@@ -57,7 +57,7 @@ class GatewayCredentialRotationTests(unittest.IsolatedAsyncioTestCase):
     async def test_skips_key_in_cooldown_and_uses_next_key(self):
         attempts = []
 
-        async def fake_stream(session, provider, model, api_key, messages):
+        async def fake_stream(session, provider, model, api_key, messages, billing_mode="free"):
             attempts.append(api_key)
             yield "delta", api_key
 
