@@ -61,7 +61,7 @@ class MediaCog(commands.Cog):
         try:
             entries = await credentials.list_keys(user_id, provider)
         except credentials.CredentialDecryptionError as exc:
-            raise media.MediaError(str(exc)) from exc
+            raise media.MediaError("Your saved media API key could not be decrypted. Run `/mediareset` for this provider, then reconnect it in `/setup`.") from exc
         return [entry["key"] for entry in entries] or None
 
     async def _run_with_credentials(self, provider: str, keys: list[str], operation):
