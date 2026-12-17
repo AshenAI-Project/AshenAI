@@ -274,6 +274,13 @@ class SetupModelSearchModal(discord.ui.Modal):
 
 
 # The provider catalogue is the single source of truth for media providers and models.
+def _is_configured_owner(user_id: int) -> bool:
+    try:
+        return bool(config.OWNER_ID) and int(config.OWNER_ID) == int(user_id)
+    except (TypeError, ValueError):
+        return False
+
+
 MEDIA_FREE_MODELS = {
     "image": {key: list(spec.models) for key, spec in providers.catalog.IMAGE_PROVIDERS.items()},
     "voice": {key: list(spec.models) for key, spec in providers.catalog.VOICE_PROVIDERS.items()},
@@ -459,9 +466,10 @@ class FreeMediaCredentialModal(discord.ui.Modal):
 class MediaModelSelectView(discord.ui.View):
     """Model picker with a private search step and provider branding."""
 
-    def __init__(self, service: str, provider: str, owner_id: int, bot, model_names: list[str] | None = None):
+    def __init__(self, service: str, provider: str, owner_id: int, bot, model_names: list[str] | None = None, *, global_default: bool = False):
         super().__init__(timeout=180)
         self.service, self.provider, self.owner_id, self.bot = service, provider, owner_id, bot
+        self.global_default = bool(global_default and _is_configured_owner(owner_id))
         choices = MEDIA_FREE_MODELS[service][provider]
         if model_names is not None:
             choices = [choice for choice in choices if choice[0] in model_names]
@@ -482,20 +490,27 @@ class MediaModelSelectView(discord.ui.View):
         if interaction.user.id != self.owner_id:
             await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
             return
-        await interaction.response.send_modal(MediaModelSearchModal(self.service, self.provider, self.owner_id, self.bot))
+        await interaction.response.send_modal(MediaModelSearchModal(
+            self.service, self.provider, self.owner_id, self.bot,
+            global_default=self.global_default,
+        ))
 
     async def on_select(self, interaction: discord.Interaction):
         if interaction.user.id != self.owner_id:
             await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
             return
         model = self.select.values[0]
-        await interaction.response.send_modal(FreeMediaCredentialModal(self.service, self.provider, model, self.bot))
+        await interaction.response.send_modal(FreeMediaCredentialModal(
+            self.service, self.provider, model, self.bot,
+            global_default=self.global_default,
+        ))
 
 
 class MediaModelSearchModal(discord.ui.Modal):
-    def __init__(self, service: str, provider: str, owner_id: int, bot):
+    def __init__(self, service: str, provider: str, owner_id: int, bot, *, global_default: bool = False):
         super().__init__(title="Search image or voice models")
         self.service, self.provider, self.owner_id, self.bot = service, provider, owner_id, bot
+        self.global_default = bool(global_default and _is_configured_owner(owner_id))
         self.query = discord.ui.TextInput(label="Model or voice name", min_length=1, max_length=80)
         self.add_item(self.query)
 
@@ -513,7 +528,10 @@ class MediaModelSearchModal(discord.ui.Modal):
             result_embeds.append(embed)
         await interaction.response.send_message(
             embeds=result_embeds,
-            view=MediaModelSelectView(self.service, self.provider, self.owner_id, self.bot, [model for model, _ in matches]),
+            view=MediaModelSelectView(
+                self.service, self.provider, self.owner_id, self.bot,
+                [model for model, _ in matches], global_default=self.global_default,
+            ),
             ephemeral=True,
         )
 
@@ -617,9 +635,10 @@ class MediaProviderPicker(discord.ui.View):
 
 
 class MediaProviderSearchModal(discord.ui.Modal):
-    def __init__(self, service: str, owner_id: int, bot):
+    def __init__(self, service: str, owner_id: int, bot, *, global_default: bool = False):
         super().__init__(title="Search image or voice providers")
         self.service, self.owner_id, self.bot = service, owner_id, bot
+        self.global_default = bool(global_default and _is_configured_owner(owner_id))
         self.query = discord.ui.TextInput(label="Provider name or capability", min_length=1, max_length=80)
         self.add_item(self.query)
 
@@ -634,6 +653,7 @@ class MediaProviderSearchModal(discord.ui.Modal):
             view=UnifiedSetupView(
                 self.bot, self.owner_id, providers_list=matches,
                 mode="category", category=self.service,
+                global_default=self.global_default,
             ),
             ephemeral=True,
         )
@@ -840,6 +860,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
         *,
         mode: str = "overview",
         category: str | None = None,
+        global_default: bool = False,
     ):
         super().__init__(timeout=300)
         self.bot = bot
@@ -847,6 +868,10 @@ class UnifiedSetupView(discord.ui.LayoutView):
         self.providers_list = providers_list
         self.mode = mode
         self.category = category
+        self.global_default = bool(
+            global_default and category in {"image", "voice"}
+            and _is_configured_owner(owner_id)
+        )
         # Every interactive component gets a per-view unique ID. Link buttons
         # intentionally use URL buttons, which Discord does not allow custom_id on.
         self._custom_prefix = f"ashenai:setup:{owner_id}:{uuid.uuid4().hex[:12]}"
@@ -955,6 +980,12 @@ class UnifiedSetupView(discord.ui.LayoutView):
             f"{meta['description']}\n\n"
             "Choose a provider below. Your key is tested before it is saved."
         )
+        if self.global_default:
+            body += (
+                "\n\n**Shared default mode is ON.** The configured owner’s tested key "
+                "will be encrypted and used as the default for everyone. Each user "
+                "gets a separate daily shared-use allowance."
+            )
         provider_select = self._provider_select()
         self.add_item(discord.ui.Container(
             discord.ui.TextDisplay(content=body),
@@ -975,7 +1006,17 @@ class UnifiedSetupView(discord.ui.LayoutView):
         )
         back.callback = self.on_back
         search.callback = self.on_search
-        self.add_item(discord.ui.ActionRow(back, search))
+        actions = [back, search]
+        if self.category in {"image", "voice"} and _is_configured_owner(self.owner_id):
+            shared_default = discord.ui.Button(
+                label="Shared default: ON" if self.global_default else "Make shared default",
+                style=discord.ButtonStyle.success if self.global_default else discord.ButtonStyle.secondary,
+                custom_id=self._custom_id("shared-default"),
+                emoji=icons.emoji("users"),
+            )
+            shared_default.callback = self.on_toggle_default
+            actions.append(shared_default)
+        self.add_item(discord.ui.ActionRow(*actions))
 
         link_definitions = {
             "ai": self.AI_LINKS,
@@ -1007,7 +1048,8 @@ class UnifiedSetupView(discord.ui.LayoutView):
         selected = interaction.data["values"][0]
         await interaction.response.edit_message(
             view=UnifiedSetupView(
-                self.bot, self.owner_id, mode="category", category=selected
+                self.bot, self.owner_id, mode="category", category=selected,
+                global_default=self.global_default,
             )
         )
 
@@ -1016,6 +1058,22 @@ class UnifiedSetupView(discord.ui.LayoutView):
             return
         await interaction.response.edit_message(
             view=UnifiedSetupView(self.bot, self.owner_id, mode="overview")
+        )
+
+    async def on_toggle_default(self, interaction: discord.Interaction):
+        if not await self._owner(interaction):
+            return
+        if not _is_configured_owner(interaction.user.id):
+            await interaction.response.send_message(
+                "Only the configured AshenAI owner can set shared media defaults.",
+                ephemeral=True,
+            )
+            return
+        await interaction.response.edit_message(
+            view=UnifiedSetupView(
+                self.bot, self.owner_id, mode="category", category=self.category,
+                global_default=not self.global_default,
+            )
         )
 
     async def on_search(self, interaction: discord.Interaction):
@@ -1027,7 +1085,10 @@ class UnifiedSetupView(discord.ui.LayoutView):
             )
         else:
             await interaction.response.send_modal(
-                MediaProviderSearchModal(self.category, self.owner_id, self.bot)
+                MediaProviderSearchModal(
+                    self.category, self.owner_id, self.bot,
+                    global_default=self.global_default,
+                )
             )
 
     async def on_provider(self, interaction: discord.Interaction):
@@ -1061,7 +1122,8 @@ class UnifiedSetupView(discord.ui.LayoutView):
 
         await interaction.response.send_message(
             view=MediaModelSelectView(
-                self.category, provider, interaction.user.id, self.bot
+                self.category, provider, interaction.user.id, self.bot,
+                global_default=self.global_default,
             ),
             ephemeral=True,
         )
