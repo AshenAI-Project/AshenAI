@@ -162,6 +162,14 @@ async def _stream_chat_impl(
     """Async generator of ("delta", text) and ("usage", (in, out)) events."""
     # Free-only mode: never send a paid OpenRouter model. Auto-switch to the
     # free route instead of failing, so OAuth/global users stay on free models.
+    if provider in models.FREE_MODELS and not models.is_free_model(provider, model):
+        free_model = models.default_free_model(provider)
+        if free_model:
+            log.warning(
+                "provider=%s model=%s is outside the free catalog; switching to %s",
+                provider, model, free_model,
+            )
+            model = free_model
     if (
         config.OPENROUTER_FREE_ONLY
         and provider == "openrouter"
