@@ -20,7 +20,7 @@ The authoritative website source now lives in this repository under `website/`. 
 | `core/vault.py` / credentials | AES-256-GCM encryption and credential handling. |
 | `core/gateway.py` | Direct provider adapters, retries, error normalization, concurrency/health/circuit logic. |
 | `bot/api.py` | Same-process web/API surface, health, readiness, OAuth and dashboard endpoints. |
-| `core/site_runtime.py` | Pinned website download, safe extraction, atomic swap and fallback. |
+| `core/site_runtime.py` | Local website fingerprinting, allow-listed staging and atomic swap. |
 
 ## 3. Discord chat flow
 
