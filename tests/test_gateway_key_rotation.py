@@ -26,7 +26,7 @@ class GatewayCredentialRotationTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(gateway, "_stream_chat_impl", side_effect=fake_stream):
             events = [
                 event async for event in gateway.stream_chat(
-                    object(), "openai", "model", ["bad-key", "good-key"], []
+                    object(), "openai", "model", ["bad-key", "good-key"], [], billing_mode="paid"
                 )
             ]
 
@@ -48,7 +48,7 @@ class GatewayCredentialRotationTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(gateway.GatewayError):
                 _ = [
                     event async for event in gateway.stream_chat(
-                        object(), "openai", "model", ["first-key", "second-key"], []
+                        object(), "openai", "model", ["first-key", "second-key"], [], billing_mode="paid"
                     )
                 ]
 
@@ -65,7 +65,7 @@ class GatewayCredentialRotationTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(gateway, "_stream_chat_impl", side_effect=fake_stream):
             events = [
                 event async for event in gateway.stream_chat(
-                    object(), "openai", "model", ["cooling-key", "healthy-key"], []
+                    object(), "openai", "model", ["cooling-key", "healthy-key"], [], billing_mode="paid"
                 )
             ]
 
