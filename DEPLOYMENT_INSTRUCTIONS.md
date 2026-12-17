@@ -34,7 +34,7 @@ Optional global provider credentials:
 - `DEEPGRAM_API_KEY`
 - `OWNER_ID`
 
-No external gateway URL, virtual key or gateway admin credentials are required.
+No external gateway URL, virtual key or gateway admin credentials are required. `GATEWAY_AUTH_SECRET` protects the local OAuth start route only.
 
 ## 3. Data preservation
 
