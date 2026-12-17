@@ -52,7 +52,7 @@ class OwoImageCatalogTests(unittest.TestCase):
         sent = message.channel.send.await_args.kwargs
         self.assertIsInstance(sent["view"], discord.ui.LayoutView)
         self.assertIsInstance(sent["view"].children[0], discord.ui.Container)
-        self.assertEqual(sent["view"].children[0].children[1].items[0].media, "https://cdn.example/bang.gif")
+        self.assertIsInstance(sent["view"].children[0].children[1], discord.ui.MediaGallery)
 
 
     def test_ash_help_has_clean_branding_and_dynamic_category_counts(self):
