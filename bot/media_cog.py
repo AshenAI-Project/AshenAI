@@ -31,15 +31,28 @@ class MediaCog(commands.Cog):
         label = "image generation" if service == "image" else "Great Sage voice generation"
         return f"You've used all **10 daily shared {label} uses**. Your allowance resets at **00:00 UTC**. Connect your own free-tier API key in /setup to use that provider's separate free allowance."
 
-    async def _personal_secret(self, user_id: int, provider: str) -> str | None:
-        row = await db.fetchone("SELECT ciphertext, nonce FROM user_keys WHERE user_id=? AND provider=?", (user_id, provider))
+    async def _decrypt_media_secret(self, owner_id: int, storage_provider: str, label: str) -> str | None:
+        row = await db.fetchone(
+            "SELECT ciphertext, nonce FROM user_keys WHERE user_id=? AND provider=?",
+            (owner_id, storage_provider),
+        )
         if not row:
             return None
         try:
-            return vault.decrypt(row["ciphertext"], row["nonce"], user_id, provider)
+            return vault.decrypt(row["ciphertext"], row["nonce"], owner_id, storage_provider)
         except Exception:
-            log.exception("personal media credential decrypt failed user=%s provider=%s", user_id, provider)
+            log.exception("%s media credential decrypt failed provider=%s", label, storage_provider)
             return None
+
+    async def _personal_secret(self, user_id: int, provider: str) -> str | None:
+        return await self._decrypt_media_secret(user_id, provider, "personal")
+
+    async def _global_secret(self, service: str, provider: str) -> str | None:
+        owner_id = int(config.OWNER_ID or 0)
+        if owner_id <= 0:
+            return None
+        storage_provider = f"global_media_{service}_{provider}"
+        return await self._decrypt_media_secret(owner_id, storage_provider, "global")
 
     async def _selected_provider(self, user_id: int, service: str) -> str:
         row = await db.fetchone("SELECT value FROM meta WHERE key=?", (f"media_provider:{service}:{user_id}",))
@@ -53,7 +66,10 @@ class MediaCog(commands.Cog):
                     (f"media_provider:voice:{user_id}",),
                 )
             return "deepgram"
-        return str(row["value"]) if row and row["value"] else "cloudflare"
+        if row and row["value"]:
+            return str(row["value"])
+        shared = await db.fetchone("SELECT value FROM meta WHERE key=?", (f"media_global_provider:{service}",))
+        return str(shared["value"]) if shared and shared["value"] else "cloudflare"
 
     async def _selected_model(self, user_id: int, service: str, provider: str) -> str:
         if service == "voice":
