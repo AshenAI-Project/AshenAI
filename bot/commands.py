@@ -1021,10 +1021,9 @@ class UnifiedSetupView(discord.ui.LayoutView):
         ))
 
         back = discord.ui.Button(
-            label="Back",
+            label="← Back",
             style=discord.ButtonStyle.secondary,
             custom_id=self._custom_id("back"),
-            emoji=icons.emoji("arrow_left"),
         )
         search = discord.ui.Button(
             label="Search providers",
