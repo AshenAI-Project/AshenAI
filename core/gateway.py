@@ -373,7 +373,7 @@ async def stream_chat(session, provider: str, model: str, api_key: str | list[st
     A different key is attempted only before the first output token is yielded;
     this prevents duplicated or mixed answers when a stream fails mid-response.
     """
-    if billing_mode != "paid" and not models.is_free_model(provider, model):
+    if billing_mode != "paid" and provider != "starter" and not models.is_free_model(provider, model):
         free_model = models.default_free_model(provider)
         if not free_model:
             raise GatewayError(
@@ -437,7 +437,7 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
         if not provider or not model or not keys:
             continue
         billing_mode = "paid" if route.get("billing_mode") == "paid" else "free"
-        if billing_mode == "free" and not models.is_free_model(provider, model):
+        if billing_mode == "free" and provider != "starter" and not models.is_free_model(provider, model):
             safe_model = models.default_free_model(provider)
             if not safe_model:
                 log.info("skipping provider=%s in free mode: no verified free model", provider)
