@@ -986,18 +986,43 @@ class UnifiedSetupView(discord.ui.View):
                 "SELECT value FROM meta WHERE key=?",
                 (f"media_model:{self.category}:{uid}",),
             )
-            active_provider = row["value"] if row else None
-            active_model = model_row["value"] if model_row else None
+            global_row = await db.fetchone(
+                "SELECT value FROM meta WHERE key=?",
+                (f"media_global_provider:{self.category}",),
+            )
+            global_model_row = await db.fetchone(
+                "SELECT value FROM meta WHERE key=?",
+                (f"media_global_model:{self.category}",),
+            )
+            active_provider = row["value"] if row else (
+                "deepgram" if self.category == "voice" else
+                (global_row["value"] if global_row else None)
+            )
+            active_model = model_row["value"] if model_row else (
+                "aura-2-zeus-en" if self.category == "voice" else
+                (global_model_row["value"] if global_model_row else None)
+            )
             storage = f"media_{self.category}_{self.provider}" if self.provider else ""
             key_row = await db.fetchone(
                 "SELECT 1 FROM user_keys WHERE user_id=? AND provider=?", (uid, storage)
             ) if self.provider else None
-            connected = bool(key_row) or (self.provider == "aihorde" and active_provider == "aihorde")
+            global_storage = f"global_media_{self.category}_{self.provider}" if self.provider else ""
+            global_key = await db.fetchone(
+                "SELECT 1 FROM user_keys WHERE user_id=? AND provider=?",
+                (int(config.OWNER_ID), global_storage),
+            ) if self.provider and config.OWNER_ID else None
+            env_default = (
+                self.provider == "cloudflare" and bool(config.CLOUDFLARE_ACCOUNT_ID and config.CLOUDFLARE_API_TOKEN)
+            ) or (self.provider == "deepgram" and bool(config.DEEPGRAM_API_KEY))
+            connected = bool(key_row or global_key or env_default or self.provider == "aihorde")
         active = (
             f"**Active:** {active_provider} · {active_model or 'model not selected'}"
             if active_provider else "**Active:** Not configured"
         )
-        key_status = "Credentials saved ••••••••" if connected else "API key: Not configured"
+        if self.category in ("voice", "image") and connected:
+            key_status = "Personal or shared credentials ready ••••••••"
+        else:
+            key_status = "Credentials saved ••••••••" if connected else "API key: Not configured"
         return active, key_status
 
     async def build_embed(self):
