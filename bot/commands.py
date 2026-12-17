@@ -1487,9 +1487,12 @@ class AboutPageSelect(discord.ui.Select):
 
 class AboutLayoutView(discord.ui.LayoutView):
     """Components V2 About panel with an owner-restricted page selector."""
+    # Least privilege: view/send/read, embeds/files, keyguard message deletion,
+    # server channel/role setup, persona webhooks, and public auto-threads.
+    ADD_BOT_PERMISSIONS = 310043077648
     ADD_BOT_URL = (
         "https://discord.com/oauth2/authorize?client_id=1579022649714155532"
-        "&permissions=310043077648&integration_type=0&scope=applications.commands%20bot"
+        f"&permissions={ADD_BOT_PERMISSIONS}&integration_type=0&scope=applications.commands%20bot"
     )
     WEBSITE_URL = "https://ashenai.freesrv.com"
 
