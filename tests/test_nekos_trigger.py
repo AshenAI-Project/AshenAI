@@ -396,7 +396,7 @@ class HandleAshMessageTests(unittest.TestCase):
             view = message.channel.send.await_args.kwargs["view"]
             self.assertIsInstance(view, AshHelpView)
             self.assertEqual(view.timeout, 300)
-            self.assertEqual(len(ASH_HELP_CATEGORIES), 9)
+            self.assertEqual(len(ASH_HELP_CATEGORIES), 10)
             self.assertEqual(len(view.children[0].children[1].children[0].options), 10)
             self.assertIn("99 ash actions", view.children[0].children[0].content)
             self.assertIn("ash headpat @friend", view.children[0].children[0].content)
