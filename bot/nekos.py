@@ -285,7 +285,7 @@ def _categorized_action_lines() -> list[str]:
 def ash_help_text() -> str:
     intro = (
         f"<:ai_logo_flame:1580214599481958410> **AshenAI • Ash Actions**\n"
-        f"Browse **{sum(len(actions) for _, _, _, actions in ASH_HELP_CATEGORIES)} commands across {len(ASH_HELP_CATEGORIES)} categories.**\n\n"
+        f"Browse **{len(ASH_ACTIONS)} commands across {len(ASH_HELP_CATEGORIES)} categories.**\n\n"
     )
     usage = (
         "\n\n**How to use**\n"
