@@ -17,6 +17,9 @@ class BifrostConfigTests(unittest.TestCase):
         client = self.config["client"]
         self.assertTrue(client["allow_direct_keys"])
         self.assertTrue(client["enforce_auth_on_inference"])
+        auth = self.config["governance"]["auth_config"]
+        self.assertTrue(auth["is_enabled"])
+        self.assertNotIn("disable_auth_on_inference", auth)
 
     def test_prompt_content_is_not_persisted_or_overridden_per_request(self):
         client = self.config["client"]
