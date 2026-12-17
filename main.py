@@ -516,7 +516,19 @@ def main():
             await db.init()
             bot.http_session = aiohttp.ClientSession()
             bot.api_runner = await backend_api.start_api(bot)
-            await bot.start(config.DISCORD_TOKEN)
+            try:
+                await bot.start(config.DISCORD_TOKEN)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                log.exception(
+                    "Discord startup failed; keeping the AshenAI HTTP API online error=%s",
+                    type(exc).__name__,
+                )
+                # Keep the public health/dashboard listener alive so a Discord
+                # authentication or gateway failure is visible as bot_ready=false
+                # instead of taking the whole Wispbyte web service offline.
+                await asyncio.Event().wait()
         finally:
             await bot.close()
 
