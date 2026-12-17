@@ -67,12 +67,8 @@ OPENROUTER_OAUTH_SCOPE = os.getenv("OPENROUTER_OAUTH_SCOPE", "read write")
 OPENROUTER_OAUTH_STATE_TTL = _int("OPENROUTER_OAUTH_STATE_TTL", 300)  # seconds
 OPENROUTER_OAUTH_VERIFIER_TTL = _int("OPENROUTER_OAUTH_VERIFIER_TTL", 600)
 
-# OAuth Gateway configuration
-OPENROUTER_OAUTH_GATEWAY_URL = os.getenv(
-    "OPENROUTER_OAUTH_GATEWAY_URL", ""
-)  # Public HTTPS URL for the OAuth callback gateway
-# Separate secret for bot-to-Worker calls; must match the Worker's
-# GATEWAY_AUTH_SECRET. Never exposed to Discord users.
+# Internal authentication for bot-to-local-API OpenRouter OAuth requests.
+# This is not a remote gateway credential and is never exposed to users.
 GATEWAY_AUTH_SECRET = os.getenv("GATEWAY_AUTH_SECRET", "")
 
 # OAuth storage in DB
