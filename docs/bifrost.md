@@ -14,7 +14,7 @@ For each inference request, AshenAI sends:
 - `Authorization: Bearer <provider-key>`: the selected user's own provider key, or the operator's optional global OpenRouter key for global free mode.
 - `x-bf-direct-key: true`: tells Bifrost to use the request's provider key instead of a Bifrost-managed provider-key pool.
 
-The virtual key and provider key are separate credentials. Never put a provider key in `BIFROST_VIRTUAL_KEY`. Register every native provider that AshenAI can route to in Bifrost's `providers` map, but keep each provider's `keys` array empty. This creates the provider configuration Bifrost needs for routing without storing a shared upstream credential. `allow_direct_keys: true` then lets each request bypass the empty registered-key pool and use only the provider key supplied by AshenAI. Do not add shared provider keys or cross-provider fallbacks for AshenAI's direct-key route. Bifrost must not substitute one Discord user's key for another user's request.
+The virtual key and provider key are separate credentials. Never put a provider key in `BIFROST_VIRTUAL_KEY`. Register every provider that AshenAI can route to in Bifrost's `providers` map, but keep each provider's `keys` array empty. Together AI is registered as an OpenAI-compatible custom provider with its official base URL and only chat-completion operations enabled. This creates the provider configuration Bifrost needs for routing without storing a shared upstream credential. `allow_direct_keys: true` then lets each request bypass the empty registered-key pool and use only the provider key supplied by AshenAI. Do not add shared provider keys or cross-provider fallbacks for AshenAI's direct-key route. Bifrost must not substitute one Discord user's key for another user's request.
 
 AshenAI's key selection is:
 
@@ -29,7 +29,7 @@ A rejected or exhausted personal key does **not** silently switch to the operato
 This repository includes `bifrost/config.json` with the production security settings:
 
 - `allow_direct_keys: true` — permits per-request provider keys.
-- `providers` contains keyless registrations (`keys: []`) for OpenRouter, OpenAI, Anthropic, Groq, DeepSeek, Mistral, Together, Cerebras and Gemini. These are provider registrations, not credential pools; the request's direct key is still supplied by AshenAI.
+- `providers` contains keyless registrations (`keys: []`) for OpenRouter, OpenAI, Anthropic, Groq, DeepSeek, Mistral, Cerebras and Gemini. Together is registered as a custom OpenAI-compatible provider at `https://api.together.xyz/v1`. These are provider registrations, not credential pools; the request's direct key is still supplied by AshenAI.
 - `enforce_auth_on_inference: true` — requires a valid Bifrost virtual key on every inference request.
 - `disable_content_logging: true` — stores operational metadata without prompt/response content.
 - Per-request content logging overrides and object-storage retention are disabled.
