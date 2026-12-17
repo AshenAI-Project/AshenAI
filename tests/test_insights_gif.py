@@ -95,7 +95,7 @@ class InsightsCommandGifTests(unittest.TestCase):
         self.assertIn("**Top Models**", text)
         self.assertIn("**openrouter/free** — 10 requests", text)
         self.assertNotIn("OpenRouter / openrouter/free", text)
-        self.assertIn("**Google / gemini/flash** — 1 request", text)
+        self.assertIn("**google / gemini/flash** — 1 request", text)
         self.assertNotIn("1 requests", text)
         self.assertIn("More than 1 in 5 requests failed.", text)
 
