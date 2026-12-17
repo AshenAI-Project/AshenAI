@@ -17,7 +17,7 @@ class OwoImageCatalogTests(unittest.TestCase):
         self.assertTrue({"waifu", "nsfw", "animal_cat", "waifu_insult", "eevee", "holo", "husbando", "kitsune", "okami", "senko", "shinobu", "shiro", "tail"}.issubset(nekos.OWO_ACTIONS))
         self.assertTrue(nekos.NEW_REACTION_ACTIONS.issubset(nekos.ASH_ACTIONS))
         self.assertTrue({"random", "combo", "rate", "vs"}.issubset(nekos.ASH_ACTIONS))
-        self.assertFalse(any("waifu.im" in endpoint for endpoint in str(nekos._fetch_owo_image).splitlines()))
+        self.assertNotIn("waifu.im", inspect.getsource(nekos._fetch_owo_image))
 
     def test_underscore_commands_parse(self):
         self.assertEqual(nekos.parse_ash_trigger("ash animal_cat"), ("animal_cat", ""))
@@ -71,6 +71,19 @@ class OwoImageCatalogTests(unittest.TestCase):
         for provider in ("nekos.best", "api.waifu.pics", "api.purrbot.site", "api.otakugifs.xyz", "kawaii.red"):
             self.assertIn(provider, source)
         self.assertIn("ClientTimeout(total=8)", inspect.getsource(nekos._get_json))
+        self.assertEqual(nekos._image_from_payload({"results": [{"url": "https://cdn.example/hug.gif"}]}, "results.0.url"), "https://cdn.example/hug.gif")
+
+    def test_ash_help_dropdown_is_components_v2_and_uses_animated_emoji(self):
+        view = nekos.AshHelpView(owner_id=123)
+        self.assertIsInstance(view, discord.ui.LayoutView)
+        self.assertEqual(view.timeout, 300)
+        self.assertIsInstance(view.children[0], discord.ui.Container)
+        select = view.children[0].children[1].children[0]
+        self.assertIsInstance(select, discord.ui.Select)
+        self.assertEqual(len(select.options), len(nekos.ASH_HELP_CATEGORIES) + 1)
+        heart = next(option for option in select.options if option.label == "Affection & Care")
+        self.assertEqual(heart.emoji.name, "ai_animated_heart_eyes")
+        self.assertTrue(heart.emoji.animated)
 
     def test_nsfw_text_channel_and_thread_parent_rules(self):
         text_channel = MagicMock(spec=discord.TextChannel)
