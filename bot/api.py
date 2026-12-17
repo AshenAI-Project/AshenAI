@@ -62,6 +62,7 @@ async def healthz(request: web.Request) -> web.Response:
     return web.json_response({
         "status": "ok",
         "service": "ashenai-api",
+        "gateway_engine": "ashenai-nexus",
         "bot_ready": bool(bot.is_ready()),
         "gateway_ready": gateway_ready,
         "gateway": gateway.health_snapshot(),
