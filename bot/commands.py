@@ -1015,6 +1015,18 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 info = provider_branding.get_provider_info(key)
                 label = info.get("name", key.title())
                 description = info.get("description", "") or "AI chat provider"
+                if key == "cohere":
+                    description = "Free trial · 1,000 API calls/month"
+                elif key == "cloudflare":
+                    description = "Free allocation · 10,000 Neurons/day"
+                elif key == "gemini":
+                    description = "Conditional free tier · project quotas apply"
+                elif key == "groq":
+                    description = "Free plan · model-specific quotas"
+                elif key == "openrouter":
+                    description = "Free models · dynamic openrouter/free routing"
+                elif key not in models.FREE_MODELS:
+                    description = "Paid BYOK API · provider charges may apply"
             else:
                 spec = registry[key]
                 label = spec.name
@@ -1116,7 +1128,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
             f"### {icons.custom(meta['icon'], '')} {meta['label']}\n"
             f"{meta['description']}\n\n"
             f"{instruction}"
-            + ("\n\n**Automatic failover:** AshenAI tries free models within the selected provider, then moves through your other connected providers in setup order. It never uses another user’s key." if self.category == "ai" else "")
+            + ("\n\n**Automatic failover:** AshenAI tries free models within the selected provider, then moves through your other connected free/trial providers in setup order. It never uses another user’s key. Providers without a free model catalog (such as OpenAI, Anthropic, DeepSeek, and Together) are paid BYOK and are not free fallbacks." if self.category == "ai" else "")
         )
         if self.global_default:
             body += (
