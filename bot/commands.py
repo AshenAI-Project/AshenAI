@@ -630,9 +630,11 @@ class MediaProviderSearchModal(discord.ui.Modal):
         if not matches:
             await interaction.response.send_message("No matching providers found in this category.", ephemeral=True)
             return
-        first = registry[matches[0]]
         await interaction.response.send_message(
-            view=UnifiedSetupView(self.bot, self.owner_id, mode="category", category=self.service),
+            view=UnifiedSetupView(
+                self.bot, self.owner_id, providers_list=matches,
+                mode="category", category=self.service,
+            ),
             ephemeral=True,
         )
 
@@ -899,7 +901,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
             keys = self.providers_list or list(registry)
         else:
             registry = providers.catalog.VOICE_PROVIDERS
-            keys = list(registry)
+            keys = self.providers_list or list(registry)
         select = discord.ui.Select(
             custom_id=self._custom_id(f"{category}:provider"),
             placeholder=meta["placeholder"],
