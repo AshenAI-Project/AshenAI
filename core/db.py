@@ -54,6 +54,21 @@ CREATE TABLE IF NOT EXISTS user_keys(
   created_at INTEGER NOT NULL,
   PRIMARY KEY(user_id, provider)
 );
+CREATE TABLE IF NOT EXISTS provider_credentials(
+  credential_id TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  provider TEXT NOT NULL,
+  ciphertext BLOB NOT NULL,
+  nonce BLOB NOT NULL,
+  key_version INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  last_used INTEGER,
+  last_error TEXT,
+  priority INTEGER NOT NULL DEFAULT 0,
+  enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1))
+);
+CREATE INDEX IF NOT EXISTS idx_provider_credentials_user_provider
+  ON provider_credentials(user_id, provider, enabled, priority DESC, created_at DESC);
 CREATE TABLE IF NOT EXISTS global_media_usage(
   user_id INTEGER NOT NULL,
   service TEXT NOT NULL,
@@ -372,6 +387,17 @@ async def init() -> None:
     _add_column("usage", "error_status", "INTEGER")
     _add_column("user_keys", "last_used", "INTEGER")
     _add_column("user_keys", "last_error", "TEXT")
+    # Copy legacy encrypted keys without decrypting or changing their AES-GCM AAD.
+    # The credential table intentionally supports multiple rows per user/provider.
+    _conn.execute(
+        """INSERT OR IGNORE INTO provider_credentials(
+               credential_id,user_id,provider,ciphertext,nonce,key_version,created_at,
+               last_used,last_error,priority,enabled
+           )
+           SELECT 'legacy:' || user_id || ':' || provider,user_id,provider,
+                  ciphertext,nonce,key_version,created_at,last_used,last_error,0,1
+           FROM user_keys"""
+    )
     _conn.commit()
     # Curated, read-only marketplace templates are inserted idempotently.
     from .builtin_templates import BUILTIN_TEMPLATES
