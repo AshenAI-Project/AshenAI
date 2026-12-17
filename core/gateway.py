@@ -373,6 +373,15 @@ async def stream_chat(session, provider: str, model: str, api_key: str | list[st
     A different key is attempted only before the first output token is yielded;
     this prevents duplicated or mixed answers when a stream fails mid-response.
     """
+    if billing_mode != "paid" and not models.is_free_model(provider, model):
+        free_model = models.default_free_model(provider)
+        if not free_model:
+            raise GatewayError(
+                f"{provider} has no verified free model. Choose a free-tier provider or explicitly enable Paid mode.",
+                402,
+            )
+        log.info("free mode blocked paid model provider=%s model=%s; using %s", provider, model, free_model)
+        model = free_model
     keys = list(dict.fromkeys(api_key if isinstance(api_key, list) else [api_key]))
     if not keys:
         raise GatewayError("No eligible provider credentials are configured.")
