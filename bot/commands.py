@@ -1525,12 +1525,22 @@ class AboutView(discord.ui.View):
         embed = discord.Embed(title="About AshenAI", color=0x2B2D31)
         embed.set_thumbnail(url=BRAND_ICON_URL)
         if page == "credits":
-            embed.description = (
-                "**Development**\n"
-                "**Founder & Main Maintainer:** Mr xYkel\n"
-                "**Maintainers:** AshenAI core maintainers and project contributors.\n\n"
-                "**AI & Media Providers**\n"
-                "OpenAI, Anthropic, Google, OpenRouter, Cloudflare Workers AI, Zhipu BigModel, and AI Horde."
+            embed.description = "📶 **Credits**"
+            embed.add_field(
+                name="Development",
+                value=(
+                    "👑 **Mr xYkel** — Founder & Main Maintainer\n"
+                    "💻 **AshenAI Core Team** — Maintainers and project contributors"
+                ),
+                inline=False,
+            )
+            embed.add_field(
+                name="AI & Media Providers",
+                value=(
+                    "OpenAI • Anthropic • Google • OpenRouter\n"
+                    "Cloudflare Workers AI • Zhipu BigModel • AI Horde"
+                ),
+                inline=False,
             )
             embed.set_footer(text="AshenAI • Built and maintained by Mr xYkel")
         else:
