@@ -35,8 +35,7 @@ jobs:
 
       - name: Run the test suite
         env:
-          # core.config is imported by test_bifrost_gateway before test_core's
-          # module-level test defaults run. Seed config before unittest imports.
+          # Seed an isolated test database and deterministic usage limits.
           DB_PATH: ${{ runner.temp }}/ashenai-tests.db
           DAILY_REQUEST_CAP: "3"
         run: |
