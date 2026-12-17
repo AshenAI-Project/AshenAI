@@ -1506,65 +1506,101 @@ class FeedbackModal(discord.ui.Modal):
             await interaction.response.send_message(msg, ephemeral=True)
 
 
-class AboutView(discord.ui.View):
-    """Compact, stats-first About card inspired by the clean Discord app profile layout."""
+class AboutPageSelect(discord.ui.Select):
+    def __init__(self, parent: "AboutLayoutView"):
+        self.parent_view = parent
+        options = [
+            discord.SelectOption(
+                label="Overview", value="overview",
+                default=parent.page == "overview",
+            ),
+            discord.SelectOption(
+                label="Credits", value="credits",
+                default=parent.page == "credits",
+            ),
+        ]
+        super().__init__(
+            placeholder="Overview" if parent.page == "overview" else "Credits",
+            min_values=1, max_values=1, options=options,
+            custom_id="about:page",
+        )
+
+    async def callback(self, interaction: discord.Interaction):
+        if interaction.user.id != self.parent_view.owner_id:
+            await interaction.response.send_message(
+                "Only the person who ran /about can change this menu.",
+                ephemeral=True,
+            )
+            return
+        updated = AboutLayoutView(
+            self.parent_view.stats,
+            self.parent_view.owner_id,
+            page=self.values[0],
+        )
+        await interaction.response.edit_message(view=updated)
+
+
+class AboutLayoutView(discord.ui.LayoutView):
+    """Components V2 About panel with an owner-restricted page selector."""
     ADD_BOT_URL = (
         "https://discord.com/oauth2/authorize?client_id=1579022649714155532"
         "&permissions=8&integration_type=0&scope=applications.commands%20bot"
     )
     WEBSITE_URL = "https://ashenai-website.pages.dev"
 
-    def __init__(self, stats: dict[str, str], overview_description: str):
+    def __init__(self, stats: dict[str, str], owner_id: int, page: str = "overview"):
         super().__init__(timeout=300)
         self.stats = dict(stats)
-        self.overview_description = overview_description
-        self.add_item(discord.ui.Button(label="Add AshenAI", style=discord.ButtonStyle.link, url=self.ADD_BOT_URL, row=1))
-        self.add_item(discord.ui.Button(label="Website", style=discord.ButtonStyle.link, url=self.WEBSITE_URL, row=1))
+        self.owner_id = int(owner_id)
+        self.page = page if page in ("overview", "credits") else "overview"
 
-    def build_embed(self, page: str = "overview") -> discord.Embed:
-        embed = discord.Embed(title="About AshenAI", color=0x2B2D31)
-        embed.set_thumbnail(url=BRAND_ICON_URL)
-        if page == "credits":
-            embed.description = f"{icons.custom('ai_chart', '')} **Credits**"
-            embed.add_field(
-                name="Development",
-                value=(
-                    f"{icons.custom('ai_crown', '')} **Mr xYkel** — Founder & Main Maintainer\n"
-                    f"{icons.custom('ai_code', '')} **AshenAI Core Team** — Maintainers and project contributors"
-                ),
-                inline=False,
-            )
-            embed.add_field(
-                name="AI & Media Providers",
-                value=(
-                    "OpenAI • Anthropic • Google • OpenRouter\n"
-                    "Cloudflare Workers AI • Zhipu BigModel • AI Horde"
-                ),
-                inline=False,
-            )
-            embed.set_footer(text="AshenAI • Built and maintained by Mr xYkel")
-        else:
-            embed.description = (
-                "**LIVE STATISTICS**\n"
+        if self.page == "overview":
+            ping = str(self.stats.get("Ping", "Unavailable")).removesuffix(" ms").removesuffix("ms")
+            content = (
+                f"### {icons.custom('chart', '')} About AshenAI\n"
                 f"Servers: **{self.stats.get('Servers', 'Unavailable')}**\n"
                 f"Users: **{self.stats.get('Users', 'Unavailable')}**\n"
                 f"User installs: **{self.stats.get('User installs', 'Unavailable')}**\n"
                 f"Shards: **{self.stats.get('Shards', 'Unavailable')}**\n"
                 f"Uptime: **{self.stats.get('Uptime', 'Unavailable')}**\n"
-                f"Ping: **{self.stats.get('Ping', 'Unavailable')}**\n\n"
-                "**Overview**\n"
-                f"{self.overview_description}"
+                f"Ping: **{ping}ms**"
             )
-            embed.set_footer(text=BRAND_FOOTER)
-        return embed
+        else:
+            owner_mention = f"https://discord.com/users/{self.owner_id}" if self.owner_id else "https://discord.com"
+            content = (
+                f"### {icons.custom('chart', '')} Credits\n\n"
+                "**Development**\n"
+                f"> **[xYkel]({owner_mention})** • {icons.custom('star_fill', '')} Founder & Main Developer\n\n"
+                "**AshenAI Core Team**\n"
+                "Maintainers and project contributors.\n\n"
+                "**AI & Media Providers**\n"
+                "OpenAI • Anthropic • Google • OpenRouter\n"
+                "Cloudflare Workers AI • Zhipu BigModel • AI Horde"
+            )
 
-    @discord.ui.button(label="Overview", style=discord.ButtonStyle.secondary, custom_id="about:overview", row=0)
-    async def overview(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.edit_message(embed=self.build_embed("overview"), view=self)
+        container = discord.ui.Container(
+            discord.ui.TextDisplay(content),
+            discord.ui.ActionRow(AboutPageSelect(self)),
+        )
+        self.add_item(container)
 
-    @discord.ui.button(label="Credits", style=discord.ButtonStyle.secondary, custom_id="about:credits", row=0)
-    async def credits(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.edit_message(embed=self.build_embed("credits"), view=self)
+        self.add_item(
+            discord.ui.ActionRow(
+                discord.ui.Button(
+                    label="Add AshenAI",
+                    style=discord.ButtonStyle.link,
+                    url=self.ADD_BOT_URL,
+                    emoji=icons.emoji("plus"),
+                ),
+                discord.ui.Button(
+                    label="Website",
+                    style=discord.ButtonStyle.link,
+                    url=self.WEBSITE_URL,
+                    emoji=icons.emoji("globe"),
+                ),
+            )
+        )
+
 
 # ---------------- the cog ----------------
 
@@ -1825,10 +1861,9 @@ class AshenCog(commands.Cog):
             "Uptime": uptime,
             "Ping": f"{ping_ms} ms",
         }
-        overview = "**AshenAI** is an all-in-one AI companion for conversation, creativity, community tools, and interactive experiences."
-        view = AboutView(stats, overview)
+        view = AboutLayoutView(stats, interaction.user.id)
         await interaction.followup.send(
-            embed=view.build_embed("overview"), view=view,
+            view=view,
             allowed_mentions=discord.AllowedMentions.none(),
         )
 
