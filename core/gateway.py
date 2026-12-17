@@ -52,7 +52,7 @@ def _explain(status: int, provider: str = "the provider", body: str = "") -> str
         if "model" in detail and ("not found" in detail or "does not exist" in detail): return "That model is not available through this provider. Check /model."
         return f"{provider} rejected the request. Check the selected model and try again."
     if status == 408: return f"{provider} timed out. AshenAI gateway will try an eligible fallback."
-    if status in (502, 503, 504): return f"{provider} is temporarily unavailable or overloaded (HTTP {status}). The AshenAI gateway will try an eligible fallback."
+    if status in (502, 503, 504): return f"{provider} is temporarily unavailable or overloaded (HTTP {status}). The AshenAI gateway will try an eligible fallback; use /model to switch if needed."
     if status >= 500: return f"{provider} had a server error (HTTP {status}). Try again soon."
     return f"Unexpected response from the provider (HTTP {status})."
 
