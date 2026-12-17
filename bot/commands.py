@@ -2542,7 +2542,7 @@ class AshenCog(commands.Cog):
         )
         def display_model_name(provider: str, model_name: str) -> str:
             # Avoid showing the provider twice when the model ID already includes it.
-            normalized = " / ".join(part.strip() for part in str(model_name).split("/"))
+            normalized = "/".join(part.strip() for part in str(model_name).split("/"))
             provider_key = str(provider).strip().lower()
             if normalized.lower().startswith(f"{provider_key}/"):
                 return normalized
