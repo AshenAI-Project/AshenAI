@@ -16,7 +16,7 @@ database_id = "c175b63e-cfe3-47ac-8a59-a57d65f3f525"
 [vars]
 # OpenRouter PKCE needs no client ID/secret: those names are intentionally
 # absent here so a deploy cannot overwrite dashboard secrets with empty vars.
-OPENROUTER_OAUTH_REDIRECT_URI = ""
+OPENROUTER_OAUTH_REDIRECT_URI = "https://ashenai.master-russel159.workers.dev/oauth/callback"
 OPENROUTER_OAUTH_SCOPE = "read write"
 
 # OAUTH_SECRET, MASTER_KEY_B64 and GATEWAY_AUTH_SECRET are set only as Worker
