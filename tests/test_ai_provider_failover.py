@@ -17,7 +17,7 @@ class ProviderCatalogTests(unittest.TestCase):
 
     def test_cloudflare_target_requires_account_id_and_token(self):
         url, model, headers = gateway._openai_target(
-            "cloudflare", "@cf/openai/gpt-oss-20b", "account123|secret-token"
+            "cloudflare", "@cf/zai-org/glm-4.7-flash", "account123|secret-token"
         )
         self.assertEqual(
             url,
