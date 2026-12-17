@@ -227,7 +227,6 @@ class UnifiedStatusTests(unittest.TestCase):
             patches[5],
             patches[6],
             patches[7],
-            patches[8],
         ):
             asyncio.run(
                 AshenCog.global_status_cmd.callback(
