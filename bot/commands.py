@@ -1028,7 +1028,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 if key == "cohere":
                     description = "Free trial · 1,000 API calls/month"
                 elif key == "cloudflare":
-                    description = "Free allocation · 10,000 Neurons/day"
+                    description = "Cloudflare account billing applies; Paid mode required"
                 elif key == "gemini":
                     description = "Conditional free tier · project quotas apply"
                 elif key == "groq":
