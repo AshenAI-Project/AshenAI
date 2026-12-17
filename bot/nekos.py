@@ -630,14 +630,14 @@ OWO_PICS_TAGS = frozenset({"awoo", "megumin", "trap", "waifu", "neko", "blush", 
 NEKOS_BEST_TAGS = frozenset({"baka", "bite", "blush", "cry", "cuddle", "dance", "facedesk", "handholding", "highfive", "hug", "kiss", "lick", "neko", "nom", "pat", "poke", "pout", "punch", "shrug", "slap", "sleepy", "smile", "smug", "stare", "thumbsup", "tickle", "wag", "waifu"})
 NEKOS_BEST_ENDPOINTS = {"facedesk": "facepalm", "handholding": "handhold", "sleepy": "sleep"}
 WAIFU_IM_TAGS = frozenset({"waifu", "neko", "megumin", "kemonomimi", "lewd"})
-AVAILABLE_IMAGE_TYPES = "Available Image Types:\n" + ", ".join(f"`{tag}`" for tag in ["animal_cat","animal_dog","awoo","baka","bang","banghead","bite","blush","capybara","clagwimoth","cry","cuddle","dab","dance","delet_this","deredere","discord_memes","facedesk","gaming","greet","handholding","highfive","hug","initial_d","insult","jojo","kemonomimi","kiss","lewd","lick","megumin","nani","neko","nom","otter","owo","pat","poi","poke","pout","punch","quokka","rem","roll","shrug","slap","sleepy","smile","smug","stare","sumfuk","teehee","thinking","thumbsup","tickle","trap","triggered","waifu","wag","waifu_insult","wasted","wombat","nsfw"]) + "\\n*Some types will not work on pic*"
+AVAILABLE_IMAGE_TYPES = "Available Image Types:\n" + ", ".join(f"`{tag}`" for tag in ["animal_cat","animal_dog","awoo","baka","bang","banghead","bite","blush","capybara","clagwimoth","cry","cuddle","dab","dance","delet_this","deredere","discord_memes","facedesk","gaming","greet","handholding","highfive","hug","initial_d","insult","jojo","kemonomimi","kiss","lewd","lick","megumin","nani","neko","nom","otter","owo","pat","poi","poke","pout","punch","quokka","rem","roll","shrug","slap","sleepy","smile","smug","stare","sumfuk","teehee","thinking","thumbsup","tickle","trap","triggered","waifu","wag","waifu_insult","wasted","wombat","nsfw"]) + chr(10) + "*Some types will not work on pic*"
 NSFW_CHANNEL_MESSAGE = "🔞 This command can only be used in an Age-Restricted (NSFW) channel."
 
 def load_custom_gifs() -> dict[str, list[str]]:
     global CUSTOM_GIFS
     try:
         if not CUSTOM_GIFS_PATH.exists():
-            CUSTOM_GIFS_PATH.write_text(json.dumps(CUSTOM_GIFS_STARTER, indent=2) + "\\n", encoding="utf-8")
+            CUSTOM_GIFS_PATH.write_text(json.dumps(CUSTOM_GIFS_STARTER, indent=2) + chr(10), encoding="utf-8")
         raw = json.loads(CUSTOM_GIFS_PATH.read_text(encoding="utf-8"))
         if not isinstance(raw, dict):
             raise ValueError("custom_gifs.json must contain an object")
