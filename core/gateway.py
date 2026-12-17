@@ -457,10 +457,10 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
     raise GatewayError("No configured provider has an available free model and working credential.", 503)
 
 
-async def complete(session, provider: str, model: str, api_key: str, messages: list):
+async def complete(session, provider: str, model: str, api_key: str, messages: list, billing_mode: str = "free"):
     """Non-streaming convenience: returns (full_text, usage_or_None)."""
     parts, usage = [], None
-    async for kind, val in stream_chat(session, provider, model, api_key, messages):
+    async for kind, val in stream_chat(session, provider, model, api_key, messages, billing_mode=billing_mode):
         if kind == "delta":
             parts.append(val)
         else:
