@@ -753,7 +753,7 @@ class ProviderPicker(discord.ui.View):
         provider = self.select.values[0]
         if provider == "openrouter":
             # OpenRouter can be connected with a pasted API key or through the
-            # OAuth gateway, so ask which one rather than opening the key modal.
+            # local OpenRouter OAuth connection, so ask which one rather than opening the key modal.
             # OAuth state lives in `meta` and decides whether Disconnect shows.
             await interaction.response.defer(ephemeral=True)
             row = await db.fetchone(
@@ -1251,7 +1251,7 @@ class OpenRouterPicker(discord.ui.View):
     """Second step of /setup once OpenRouter is picked.
 
     OpenRouter is the one provider that can be connected two ways: by pasting
-    an API key, or by letting the OAuth gateway obtain one for the user. The
+    an API key, or by connecting OpenRouter OAuth directly through AshenAI. The
     disconnect action only appears once OAuth state exists, so a first-time
     user sees exactly two choices.
     """
@@ -1328,8 +1328,7 @@ class OpenRouterPicker(discord.ui.View):
                     raise RuntimeError(f"AshenAI internal OAuth returned {resp.status}: {body}")
                 data = await resp.json()
         except Exception as exc:  # noqa: BLE001 - any failure is user-facing here
-            # Include the gateway status/body so a failing Worker is diagnosable
-            # from the console (it contains no secrets).
+            # Log only safe status details; credentials are never included.
             log.warning("oauth start failed for user %s: %s", uid, exc)
             await interaction.followup.send(
                 icons.custom_prefix("x_circle", "❌")
@@ -1389,8 +1388,7 @@ class OpenRouterPicker(discord.ui.View):
 
         if not removed:
             await interaction.response.send_message(
-                "The OAuth gateway URL is not configured, so I could not remove the remote credential. "
-                "Ask the bot owner to configure the gateway before disconnecting.",
+                "No local OpenRouter OAuth credential was found to remove.",
                 ephemeral=True,
             )
             return
@@ -2032,10 +2030,10 @@ class AshenCog(commands.Cog):
 
         remote_deleted = await delete_user_data(uid, self.bot)
         if remote_deleted is True:
-            detail = " Local data and the remote OpenRouter OAuth credential were deleted."
+            detail = " Local data and the OpenRouter OAuth credential were deleted."
         elif remote_deleted is False:
             detail = (
-                " Local data was deleted, but remote OAuth removal could not be confirmed. "
+                " Local data was deleted, but OpenRouter OAuth removal could not be confirmed. "
                 "Reconnect OpenRouter through /setup → OpenRouter → Connect with OAuth."
             )
         else:
