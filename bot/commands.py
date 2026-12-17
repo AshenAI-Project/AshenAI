@@ -2033,16 +2033,16 @@ class AshenCog(commands.Cog):
         # the button-based flow cannot drift apart.
         from bot.privacy_cog import delete_user_data
 
-        remote_deleted = await delete_user_data(uid, self.bot)
-        if remote_deleted is True:
+        oauth_deleted = await delete_user_data(uid, self.bot)
+        if oauth_deleted is True:
             detail = " Local data and the OpenRouter OAuth credential were deleted."
-        elif remote_deleted is False:
+        elif oauth_deleted is False:
             detail = (
                 " Local data was deleted, but OpenRouter OAuth removal could not be confirmed. "
                 "Reconnect OpenRouter through /setup → OpenRouter → Connect with OAuth."
             )
         else:
-            detail = " Local data was deleted; no remote OAuth removal was attempted."
+            detail = " Local data was deleted; no OpenRouter OAuth credential was present."
         await interaction.response.send_message(
             icons.custom_prefix("check_circle", "✅") + detail,
             ephemeral=True,
