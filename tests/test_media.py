@@ -190,9 +190,10 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result, mp3)
         self.assertIn("aura-2-zeus-en", session.calls[0][0])
         self.assertIn("speed=0.90", session.calls[0][0])
-        self.assertIn("bit_rate=48000", session.calls[0][0])
+        self.assertIn("model=aura-2-zeus-en", session.calls[0][0])
         self.assertNotIn("sample_rate=", session.calls[0][0])
-        self.assertNotIn("bit_rate=128000", session.calls[0][0])
+        self.assertNotIn("bit_rate=", session.calls[0][0])
+        self.assertNotIn("speed=", session.calls[0][0])
         self.assertEqual(session.calls[0][1]["json"], {"text": "Hello there"})
 
 
@@ -249,6 +250,29 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
         body = json.dumps({"err_code": "INVALID_AUTH", "err_msg": "Invalid credentials"}).encode()
         session = FakeSession(FakeResponse(body, status=401, content_type="application/json"))
         with self.assertRaisesRegex(MediaError, "API key or this project"):
+            await synthesize_speech(session, "Hello", "key")
+    async def test_deepgram_pins_great_sage_model_and_uses_provider_defaults(self):
+        session = FakeSession(FakeResponse(fake_mp3(), content_type="audio/mpeg"))
+        asyncio.run(synthesize_speech(session, "Hello", "key", model="retired-model-id"))
+        self.assertIn("model=aura-2-zeus-en", session.calls[0][0])
+        self.assertNotIn("retired-model-id", session.calls[0][0])
+        self.assertNotIn("speed=", session.calls[0][0])
+        self.assertNotIn("bit_rate=", session.calls[0][0])
+
+    async def test_deepgram_400_exposes_provider_reason_not_key_blame(self):
+        body = json.dumps({
+            "err_code": "Bad Request",
+            "err_msg": "No such model/language/tier combination found.",
+            "request_id": "dg-request-400",
+        }).encode()
+        session = FakeSession(FakeResponse(body, status=400, content_type="application/json"))
+        with self.assertRaisesRegex(MediaError, "No such model/language/tier combination"):
+            await synthesize_speech(session, "Hello", "key")
+
+    async def test_deepgram_403_identifies_model_access(self):
+        body = json.dumps({"err_code": "INSUFFICIENT_PERMISSIONS", "err_msg": "Project does not have access to the requested model."}).encode()
+        session = FakeSession(FakeResponse(body, status=403, content_type="application/json"))
+        with self.assertRaisesRegex(MediaError, "project does not have access"):
             await synthesize_speech(session, "Hello", "key")
 
         invalid = FakeSession(FakeResponse(b"<html>error</html>", content_type="audio/mpeg"))
