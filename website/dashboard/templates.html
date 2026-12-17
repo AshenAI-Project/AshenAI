@@ -20,30 +20,82 @@
 <div class="sidebar-footer">Not affiliated with Discord or any AI provider.</div></aside>
 <main class="main"><header class="header"><h1 class="header-title">Template Marketplace</h1><div class="header-right"><a class="btn" href="template-studio.html">Create template</a></div></header>
 <div class="content"><div class="card"><div class="card-header"><div><h2 class="card-title">Build your Discord community with AshenAI</h2><p class="form-hint">Browse published community templates and your private drafts. Every template can be customized before use.</p></div></div>
-<div class="market-tools"><input id="search" class="form-input" type="search" placeholder="Search templates"><select id="category" class="form-input"><option value="">All categories</option><option>gaming</option><option>community</option><option>anime</option><option>education</option><option>developer</option><option>professional</option><option>support</option><option>custom</option></select><select id="scope" class="form-input"><option value="all">All visible templates</option><option value="private">My private templates</option><option value="published">Published templates</option></select></div>
+<div id="creator-notifications" class="form-hint" role="status" style="margin:12px 0"></div><div class="market-tools"><a class="btn btn-secondary" href="https://xenon.bot/templates" target="_blank" rel="noopener noreferrer">Browse Xenon templates</a><a class="btn btn-secondary" href="https://discordtemplates.me" target="_blank" rel="noopener noreferrer">Browse DiscordTemplates.me</a></div><div class="form-hint">Found a template you like? Open its detail page and paste the URL into Import in Template Studio. Remixing a published template credits its original creator.</div><div class="market-tools"><input id="search" class="form-input" type="search" placeholder="Search templates"><select id="category" class="form-input"><option value="">All categories</option><option>gaming</option><option>community</option><option>anime</option><option>education</option><option>developer</option><option>professional</option><option>support</option><option>custom</option></select><select id="scope" class="form-input"><option value="all">All visible templates</option><option value="favorites">My favorites</option><option value="private">My private templates</option><option value="published">Published templates</option></select></div>
 <div id="status" class="form-hint" role="status">Loading your templates…</div><div id="grid" class="template-grid"></div></div>
 </div></main></div>
 <script>
 (() => {
  const grid=document.getElementById("grid"),status=document.getElementById("status");
- let items=[];
+ let items=[],csrf="";
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ async function api(path,options={}) {
+  const headers={...(options.headers||{})};
+  if(options.body)headers["Content-Type"]="application/json";
+  if(options.method&&options.method!=="GET")headers["X-CSRF-Token"]=csrf;
+  const r=await fetch(path,{...options,headers,credentials:"include",cache:"no-store"});
+  const body=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(body.message||body.error||"Request failed ("+r.status+").");
+  return body;
+ }
  async function load(){
   try{
-   const r=await fetch("/api/v1/templates",{credentials:"include"});
-   if(r.status===401){status.textContent="Sign in with Discord to access your templates.";return;}
-   if(!r.ok)throw new Error("Could not load templates ("+r.status+").");
-   items=(await r.json()).templates||[];render();
-  }catch(e){status.textContent=e.message+" Check that the dashboard API is available.";}
+   const me=await api("/api/v1/me");csrf=me.csrfToken||"";
+   const data=await api("/api/v1/templates");items=data.templates||[];render();await loadNotifications();
+  }catch(e){status.textContent=e.message.includes("401")?"Sign in with Discord to use the marketplace.":e.message+" Check that the dashboard API is available.";}
  }
+ async function loadNotifications(){
+  const box=document.getElementById("creator-notifications");
+  try{
+   const data=await api("/api/v1/templates/notifications");
+   const rows=data.notifications||[];
+   const unread=rows.filter(x=>!x.read);
+   if(!rows.length){box.textContent="Creator activity: no notifications yet.";return;}
+   box.innerHTML='<details '+(unread.length?'open':'')+'><summary>Creator activity · '+unread.length+' unread</summary>'+rows.map(x=>'<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><span>'+esc(x.message)+' <small>· '+new Date(x.createdAt*1000).toLocaleString()+'</small></span>'+(x.read?'':'<button class="btn btn-secondary" data-notification-read="'+x.id+'">Mark read</button>')+'</div>').join("")+'</details>';
+  }catch(e){box.textContent="Creator activity unavailable: "+e.message;}
+ }
+ document.getElementById("creator-notifications").addEventListener("click",async event=>{
+  const button=event.target.closest("button[data-notification-read]");if(!button)return;
+  button.disabled=true;
+  try{await api("/api/v1/templates/notifications/"+encodeURIComponent(button.dataset.notificationRead)+"/read",{method:"POST",body:"{}"});await loadNotifications();}
+  catch(e){button.disabled=false;status.textContent=e.message;}
+ });
  function render(){
   const term=document.getElementById("search").value.toLowerCase(),cat=document.getElementById("category").value.toLowerCase(),scope=document.getElementById("scope").value;
-  const rows=items.filter(x=>(!term||(x.name+" "+x.description+" "+x.category).toLowerCase().includes(term))&&(!cat||x.category===cat)&&(scope==="all"||x.visibility===scope));
+  const rows=items.filter(x=>(!term||(x.name+" "+x.description+" "+x.category).toLowerCase().includes(term))&&(!cat||x.category===cat)&&(scope==="all"||(scope==="favorites"?x.isFavorited:x.visibility===scope)));
   status.textContent=rows.length+" template"+(rows.length===1?"":"s")+" available.";
-  grid.innerHTML=rows.map(x=>'<article class="template-card"><span class="tag">'+esc(x.category)+'</span><h2>'+esc(x.name)+'</h2><p>'+esc(x.description||"No description yet.")+'</p><div class="template-meta"><span>'+esc(x.visibility)+'</span><span>Version '+esc(x.version)+'</span>'+(x.submissionStatus?'<span>'+esc(x.submissionStatus)+'</span>':'')+'</div><a class="btn btn-secondary" href="template-studio.html?' +(x.visibility==="published"?"clone=":"id=")+encodeURIComponent(x.id)+'">'+(x.visibility==="published"?"Use template":"Edit draft")</a></article>').join("");
+  grid.innerHTML=rows.map(x=>'<article class="template-card" data-id="'+esc(x.id)+'"><span class="tag">'+esc(x.category)+'</span>'+(x.remixedFrom?'<span class="tag">Community remix</span>':'')+'<h2>'+esc(x.name)+'</h2><p>'+esc(x.description||"No description yet.")+'</p><div class="template-meta"><span>'+esc(x.visibility)+'</span><span>Version '+esc(x.version)+'</span><span>★ '+Number(x.ratingAverage||0).toFixed(1)+' ('+Number(x.ratingCount||0)+')</span><span>♥ '+Number(x.favoriteCount||0)+'</span>'+(x.submissionStatus?'<span>'+esc(x.submissionStatus)+'</span>':'')+'</div>'+(x.visibility==="published"?'<div class="market-tools"><button class="btn btn-secondary" data-favorite="'+(x.isFavorited?"remove":"add")+'">'+(x.isFavorited?"♥ Saved":"♡ Save")+'</button><button class="btn btn-secondary" data-reviews>Reviews</button></div><details class="engagement"><summary>Rate, review or report</summary><div class="form-group"><label class="form-label">Your rating</label><select class="form-input" data-rating><option value="5">★★★★★ · Excellent</option><option value="4">★★★★ · Good</option><option value="3">★★★ · Average</option><option value="2">★★ · Poor</option><option value="1">★ · Bad</option></select></div><div class="form-group"><label class="form-label">Review (optional)</label><textarea class="form-input" data-review maxlength="1000" rows="2" placeholder="Share useful feedback"></textarea></div><button class="btn btn-secondary" data-submit-review>Submit review</button><div class="form-group"><label class="form-label">Report reason</label><select class="form-input" data-reason><option value="spam">Spam</option><option value="unsafe">Unsafe content</option><option value="impersonation">Impersonation</option><option value="harassment">Harassment</option><option value="other">Other</option></select></div><textarea class="form-input" data-details maxlength="500" rows="2" placeholder="Additional details (optional)"></textarea><button class="btn btn-secondary" data-report>Report template</button><div class="form-hint" data-engagement-status role="status"></div></details><div data-review-list></div>':'')+'<a class="btn btn-secondary" href="template-studio.html?'+(x.visibility==="published"?"clone=":"id=")+encodeURIComponent(x.id)+'">'+(x.visibility==="published"?"Customize & use":"Edit draft")+'</a></article>').join("");
   if(!rows.length)grid.innerHTML='<div class="empty-state">No templates match this search. Start from scratch and create your first template.</div>';
  }
+ grid.addEventListener("click",async event=>{
+  const card=event.target.closest(".template-card");if(!card)return;
+  const id=card.dataset.id,button=event.target.closest("button");if(!button)return;
+  const msg=card.querySelector("[data-engagement-status]");
+  button.disabled=true;
+  try{
+   if(button.hasAttribute("data-favorite")){
+    await api("/api/v1/templates/"+encodeURIComponent(id)+"/favorite",{method:button.dataset.favorite==="add"?"POST":"DELETE"});
+    await load();return;
+   }
+   if(button.hasAttribute("data-reviews")){
+    const data=await api("/api/v1/templates/"+encodeURIComponent(id)+"/reviews");
+    const box=card.querySelector("[data-review-list]");
+    box.innerHTML=data.reviews.length?'<div class="template-meta">Community reviews</div>'+data.reviews.map(r=>'<div class="template-meta" style="display:block;border-top:1px solid var(--line);padding:8px 0"><strong>'+("★".repeat(r.rating))+'</strong><div>'+esc(r.text||"No written comment.")+'</div><small>'+new Date(r.createdAt*1000).toLocaleDateString()+'</small></div>').join(""):'<p class="form-hint">No reviews yet. Be the first.</p>';
+    return;
+   }
+   if(button.hasAttribute("data-submit-review")){
+    const rating=Number(card.querySelector("[data-rating]").value),text=card.querySelector("[data-review]").value;
+    await api("/api/v1/templates/"+encodeURIComponent(id)+"/reviews",{method:"POST",body:JSON.stringify({rating,text})});
+    msg.textContent="Your review was saved.";await load();return;
+   }
+   if(button.hasAttribute("data-report")){
+    const reason=card.querySelector("[data-reason]").value,details=card.querySelector("[data-details]").value;
+    await api("/api/v1/templates/"+encodeURIComponent(id)+"/report",{method:"POST",body:JSON.stringify({reason,details})});
+    msg.textContent="Report submitted for owner review.";
+   }
+  }catch(e){if(msg)msg.textContent=e.message;else status.textContent=e.message;}
+  finally{button.disabled=false;}
+ });
  ["search","category","scope"].forEach(id=>document.getElementById(id).addEventListener("input",render));
  load();
 })();
-</script></body></html>
+</script><script src="shared-shell.js" defer></script></body></html>
