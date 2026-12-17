@@ -165,11 +165,11 @@ async def _stream_chat_impl(
     model: str,
     api_key: str,
     messages: list,
+    billing_mode: str = "free",
 ):
     """Async generator of ("delta", text) and ("usage", (in, out)) events."""
-    # Free-only mode: never send a paid OpenRouter model. Auto-switch to the
-    # free route instead of failing, so OAuth/global users stay on free models.
-    if provider in models.FREE_MODELS and not models.is_free_model(provider, model):
+    # The caller's explicit billing mode controls whether paid models are eligible.
+    if billing_mode != "paid" and provider in models.FREE_MODELS and not models.is_free_model(provider, model):
         free_model = models.default_free_model(provider)
         if free_model:
             log.warning(
@@ -178,7 +178,8 @@ async def _stream_chat_impl(
             )
             model = free_model
     if (
-        config.OPENROUTER_FREE_ONLY
+        billing_mode != "paid"
+        and config.OPENROUTER_FREE_ONLY
         and provider == "openrouter"
         and not models.is_free_model(provider, model)
     ):
@@ -203,7 +204,7 @@ async def _stream_chat_impl(
         # Try the selected model first, then the provider's free models when
         # the selected one is out of quota / overloaded. Retrying is only done
         # for a non-200 response before any streamed output has been yielded.
-        candidates = models.free_candidates(provider, model)
+        candidates = ([model] if billing_mode == "paid" else models.free_candidates(provider, model))
         last_status: int | None = None
         for candidate in candidates:
             url, body_model, headers = _openai_target(provider, candidate, api_key)
@@ -366,7 +367,7 @@ def reset_health() -> None:
     """Clear in-memory health state for deterministic tests."""
     _KEY_HEALTH.clear()
 
-async def stream_chat(session, provider: str, model: str, api_key: str | list[str], messages: list):
+async def stream_chat(session, provider: str, model: str, api_key: str | list[str], messages: list, billing_mode: str = "free"):
     """Try this user's eligible credentials in priority order.
 
     A different key is attempted only before the first output token is yielded;
@@ -385,7 +386,7 @@ async def stream_chat(session, provider: str, model: str, api_key: str | list[st
         started = time.monotonic()
         emitted = False
         try:
-            async for event in _stream_chat_impl(session, provider, model, key, messages):
+            async for event in _stream_chat_impl(session, provider, model, key, messages, billing_mode):
                 if event[0] == "delta" and event[1]:
                     emitted = True
                 yield event
@@ -426,11 +427,19 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
             keys = [keys]
         if not provider or not model or not keys:
             continue
+        billing_mode = "paid" if route.get("billing_mode") == "paid" else "free"
+        if billing_mode == "free" and not models.is_free_model(provider, model):
+            safe_model = models.default_free_model(provider)
+            if not safe_model:
+                log.info("skipping provider=%s in free mode: no verified free model", provider)
+                continue
+            log.info("free mode changed provider=%s model=%s to free model=%s", provider, model, safe_model)
+            model = safe_model
         if route_state is not None:
             route_state.update({"provider": provider, "model": model})
         emitted = False
         try:
-            async for event in stream_chat(session, provider, model, keys, messages):
+            async for event in stream_chat(session, provider, model, keys, messages, billing_mode=billing_mode):
                 if event[0] == "delta" and event[1]:
                     emitted = True
                 yield event
