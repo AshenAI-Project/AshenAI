@@ -228,9 +228,9 @@ class ModelsCommandTests(unittest.TestCase):
 
         interaction, defer, send = self._interaction()
         cog = object.__new__(AshenCog)
-        with patch(
-            "bot.commands.gateway.resolve_provider",
-            AsyncMock(return_value=("openrouter", "openrouter/free")),
+        with (
+            patch("bot.commands.gateway.resolve_provider", AsyncMock(return_value=("openrouter", "openrouter/free"))),
+            patch("core.ai_policy.get_mode", AsyncMock(return_value="free")),
         ):
             asyncio.run(AshenCog.model_cmd.callback(cog, interaction, None))
 
@@ -244,9 +244,9 @@ class ModelsCommandTests(unittest.TestCase):
 
         interaction, defer, send = self._interaction()
         cog = object.__new__(AshenCog)
-        with patch(
-            "bot.commands.gateway.resolve_provider",
-            AsyncMock(side_effect=RuntimeError("db busy")),
+        with (
+            patch("bot.commands.gateway.resolve_provider", AsyncMock(side_effect=RuntimeError("db busy"))),
+            patch("core.ai_policy.get_mode", AsyncMock(return_value="free")),
         ):
             asyncio.run(AshenCog.model_cmd.callback(cog, interaction, None))
 
@@ -271,6 +271,7 @@ class ModelsCommandTests(unittest.TestCase):
                 "bot.commands.db.fetchone",
                 AsyncMock(return_value={"provider": "groq"}),
             ),
+            patch("core.ai_policy.get_mode", AsyncMock(return_value="paid")),
         ):
             asyncio.run(
                 AshenCog.model_cmd.callback(cog, interaction, "openai/gpt-oss-20b")
@@ -291,12 +292,13 @@ class ModelsCommandTests(unittest.TestCase):
                 "bot.commands.db.fetchone",
                 AsyncMock(return_value={"provider": "openrouter"}),
             ),
+            patch("core.ai_policy.get_mode", AsyncMock(return_value="free")),
         ):
             asyncio.run(AshenCog.model_cmd.callback(cog, interaction, "openai/gpt-4o"))
 
         message = send.await_args.args[0]
-        self.assertIn("openrouter/free", message)
-        self.assertIn("openrouter/free", execute.await_args.args[1])
+        self.assertIn("not marked as free", message)
+        execute.assert_not_awaited()
 
 
 class SetupModelListTests(unittest.TestCase):
