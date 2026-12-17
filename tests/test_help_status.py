@@ -266,6 +266,52 @@ class SetupComponentsV2Tests(unittest.TestCase):
             self.assertFalse(any(ord(char) > 0xFFFF for char in content))
 
 
+    def test_single_card_setup_provider_model_and_confirmation_states(self):
+        import discord
+        from bot.commands import UnifiedSetupView
+
+        provider = UnifiedSetupView(object(), 123, mode="provider", category="ai")
+        self.assertEqual(len(provider.children), 2)
+        self.assertIsInstance(provider.children[0], discord.ui.Container)
+        self.assertEqual(
+            [button.label for button in provider.children[1].children],
+            ["← Back", "Search providers"],
+        )
+        self.assertEqual(
+            provider.children[0].children[1].children[0].placeholder,
+            "Choose your AI provider",
+        )
+
+        model = UnifiedSetupView(
+            object(), 123, mode="model", category="ai", provider="openai"
+        )
+        self.assertEqual(len(model.children), 2)
+        model_select = model.children[0].children[1].children[0]
+        self.assertEqual(model_select.placeholder, "Choose a model")
+        self.assertEqual(
+            [button.label for button in model.children[1].children],
+            ["← Back", "Search models", "Get OpenAI API Key"],
+        )
+
+        fixed_media = UnifiedSetupView(
+            object(), 123, mode="model", category="voice", provider="deepgram"
+        )
+        enter_key = fixed_media.children[0].children[1].children[0]
+        self.assertIsInstance(enter_key, discord.ui.Button)
+        self.assertEqual(enter_key.label, "Enter API Key")
+
+        done = UnifiedSetupView(
+            object(), 123, mode="done", category="ai",
+            provider="openai", selected_model="gpt-4o-mini",
+        )
+        self.assertEqual(len(done.children), 1)
+        confirmation = done.children[0].children[0].content
+        self.assertIn("OpenAI Connected", confirmation)
+        self.assertIn("gpt-4o-mini", confirmation)
+        self.assertIn("saved encrypted at rest", confirmation)
+
+
+
 class BotInvitePermissionTests(unittest.TestCase):
     def test_bot_invite_uses_feature_permissions_without_administrator(self):
         from pathlib import Path
