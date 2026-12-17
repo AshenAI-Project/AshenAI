@@ -235,127 +235,165 @@ def parse_ash_trigger(content: str | None) -> tuple[str, str] | None:
     return action, rest
 
 
-# Every accepted action appears in exactly one help category. Friendly aliases
-# remain visible so users can discover every supported trigger.
+# Every accepted action appears in exactly one branded help category.
 ASH_ACTION_CATEGORIES: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
-    ("Affection & Care", "animated_heart_eyes", "", (
-        "bite", "blowkiss", "blush", "carry", "cuddle", "feed",
-        "handhold", "handholding", "hug", "kiss", "lappillow", "lick",
-        "nom", "pat", "pats", "peck", "snuggle", "tickle",
+    ("Affection & Care", "animated_heart_eyes", "<a:ai_animated_heart_eyes:1582717471851413555>", (
+        "airkiss", "brofist", "comfort", "fluff", "glomp", "love", "nuzzle", "protect", "purr", "uwu",
+        "bite", "blowkiss", "blush", "carry", "cuddle", "feed", "handhold", "handholding", "hug",
+        "kiss", "lappillow", "lick", "nom", "pat", "pats", "peck", "snuggle", "tickle",
     )),
-    ("Greetings & Social", "animated_wink", "", (
+    ("Greetings & Social", "animated_wink", "<a:ai_animated_wink:1582717520945746021>", (
+        "celebrate", "cheers", "no", "ok", "party", "slowclap", "sorry", "yay",
         "clap", "greet", "handshake", "highfive", "salute", "wave",
     )),
-    ("Emotions & Expressions", "animated_smile", "", (
-        "angry", "baka", "bleh", "bored", "confused", "cry",
-        "deredere", "facepalm", "grin", "happy", "laugh", "lewd",
-        "lurk", "nope", "nya", "pout", "shocked", "sleepy", "smile",
-        "smug", "stare", "teehee", "think", "thinking", "thonking",
-        "triggered", "wink", "yawn", "sleep",
+    ("Emotions & Expressions", "animated_smile", "<a:ai_animated_smile:1582717503052845076>", (
+        "angrystare", "cool", "cringe", "disappointed", "drool", "evillaugh", "lonely", "mad",
+        "nervous", "nosebleed", "nyah", "peek", "puke", "sad", "scared", "scream", "shame",
+        "shy", "sigh", "sweat", "tired", "woah",
+        "angry", "baka", "bleh", "bored", "confused", "cry", "deredere", "facepalm", "grin",
+        "happy", "laugh", "lewd", "lurk", "nope", "nya", "pout", "shocked", "sleepy", "smile",
+        "smug", "stare", "teehee", "think", "thinking", "thonking", "triggered", "wink", "yawn", "sleep",
     )),
-    ("Playful & Mischief", "animated_silly", "", (
-        "boop", "bonk", "bully", "kabedon", "poke", "scoff",
-        "insult", "spin", "tableflip", "wag", "yeet",
+    ("Playful & Mischief", "animated_silly", "<a:ai_animated_silly:1582717499328167987>", (
+        "alarm", "chase", "coffee", "destroy", "dodge", "facedesk", "headbang", "hide", "money",
+        "pinch", "roll", "splash", "stomp", "wasted",
+        "boop", "bonk", "bully", "kabedon", "poke", "scoff", "insult", "spin", "tableflip", "wag", "yeet",
     )),
-    ("Action & Combat", "animated_rage", "", (
+    ("Action & Combat", "animated_rage", "<a:ai_animated_rage:1582717492890042490>", (
         "kick", "kill", "punch", "shoot", "slap",
     )),
-    ("Movement & Fun", "animated_happy", "", (
+    ("Movement & Fun", "animated_happy", "<a:ai_animated_happy:1582717468462415872>", (
         "dance", "run", "shake",
     )),
-    ("Gestures & Reactions", "animated_shrug", "", (
+    ("Gestures & Reactions", "animated_shrug", "<a:ai_animated_shrug:1582717497398919301>", (
         "hold", "nod", "shrug", "sip", "thumbs", "thumbsup",
+    )),
+    ("Ash Images & Waifu", "image", "<:ai_logo_flame:1580214599481958410>", (
+        "awoo", "eevee", "holo", "husbando", "kitsune", "megumin", "neko", "okami", "senko",
+        "shinobu", "shiro", "tail", "waifu",
+    )),
+    ("Avatar Overlays, Filters & Memes", "spark", "<:ai_logo_flame:1580214599481958410>", (
+        "trash", "heart", "sepia", "circle", "biden", "facts", "alert", "oogway", "simp", "simpcard",
+        "pass", "passed", "headpat", "triggered", "wanted", "jail", "drip", "clown", "horny",
+        "lgbt", "comrade", "gun", "uncover", "blur", "invert", "greyscale", "pixelate", "ship", "tweet", "quote",
     )),
 )
 
+def _category_emoji(asset: str, exact: str) -> str:
+    return exact or icons.custom(asset, "")
 
 def _categorized_action_lines() -> list[str]:
-    """Render the action catalog with AshenAI's uploaded expression emojis."""
     lines: list[str] = []
-    for title, asset, fallback, actions in ASH_ACTION_CATEGORIES:
-        emoji = icons.custom(asset, "")
-        rendered = " · ".join(f"`{action}`" for action in actions)
-        lines.append(f"{emoji} **{title}**\n{rendered}")
+    for title, asset, exact_emoji, actions in ASH_ACTION_CATEGORIES:
+        emoji = _category_emoji(asset, exact_emoji)
+        lines.append(f"{emoji} **{title}** — **{len(actions)} commands**")
     return lines
 
-
 def ash_help_text() -> str:
-    """Categorized `ash help` reply listing every accepted action."""
     intro = (
-        f"{icons.custom('logo_flame', '')} **AshenAI • Reaction Actions**\n"
-        f"Browse all **{len(ASH_ACTIONS)} actions** by category.\n\n"
+        f"<:ai_logo_flame:1580214599481958410> **AshenAI • Ash Actions**\\n"
+        f"Browse **{len(ASH_ACTIONS)} actions** by category.\\n\\n"
     )
-    catalog = "\n\n".join(_categorized_action_lines())
     usage = (
-        "\n\n**How to use**\n"
-        "`ash hug @friend / hi` — target a user and add a message.\n"
-        "`ash dance` — use an action without a target.\n"
-        "Type `ash help` any time to see this catalog."
+        "\\n\\n**How to use**\\n"
+        "`ash hug @friend / hi` — target a user and add a message.\\n"
+        "`ash dance` — use an action without a target.\\n"
+        "`ash help` — open the interactive action catalog."
     )
-    return intro + catalog + usage
+    return intro + "\\n".join(_categorized_action_lines()) + usage
 
-ASH_HELP_CATEGORIES = (
-    ("Avatar Overlays & GIFs", "animated_heart_eyes", tuple(AVATAR_CATEGORY_OVERLAYS)),
-    ("Filters, Ship & Memes", "spark", tuple(AVATAR_CATEGORY_MEMES)),
-    *((name, asset, actions) for name, asset, _fallback, actions in ASH_ACTION_CATEGORIES),
-)
-
+ASH_HELP_CATEGORIES = ASH_ACTION_CATEGORIES
 
 def _ash_help_overview() -> str:
-    counts = " | ".join(f"{name}: {len(actions)}" for name, _asset, actions in ASH_HELP_CATEGORIES)
-    return (
-        f"**AshenAI - {len(ASH_ACTIONS)} ash actions**\n"
-        f"{len(ASH_HELP_CATEGORIES)} categories: {counts}\n\n"
-        "**Examples**\n"
-        "`ash headpat @friend`  |  `ash ship @friend`  |  `ash hug @friend / hi`"
-    )
+    lines = [
+        "### <:ai_logo_flame:1580214599481958410> **AshenAI • Ash Actions**",
+        f"Browse **{len(ASH_ACTIONS)} commands** across **{len(ASH_HELP_CATEGORIES)} categories**.",
+        "",
+    ]
+    for name, asset, exact_emoji, actions in ASH_HELP_CATEGORIES:
+        lines.append(f"{_category_emoji(asset, exact_emoji)} **{name}** — **{len(actions)} commands**")
+    lines.extend(["", "**How to use**", "`ash hug @friend / hi` — target a user and add a message.",
+                 "`ash dance` — use an action without a target."])
+    return "\\n".join(lines)
 
+def _ash_category_content(category: str) -> str:
+    try:
+        name, asset, exact_emoji, actions = ASH_HELP_CATEGORIES[int(category)]
+    except (ValueError, IndexError):
+        return _ash_help_overview()
+    command_list = " · ".join(f"`ash {action}`" for action in actions)
+    examples = (
+        "\\n\\n**How to use**\\n"
+        "`ash {0} @friend` — target a user.\\n"
+        "`ash {1}` — run an action without a target."
+    ).format(actions[0], actions[-1])
+    return f"### {_category_emoji(asset, exact_emoji)} **{name}**\\n{command_list}{examples}"
 
 class AshHelpSelect(discord.ui.Select):
     def __init__(self, view: "AshHelpView"):
-        options = [discord.SelectOption(label="Overview", value="overview", default=view.category == "overview")]
-        for index, (name, asset, actions) in enumerate(ASH_HELP_CATEGORIES):
+        options = [discord.SelectOption(label="Overview", value="overview", default=view.category == "overview",
+                    emoji=discord.PartialEmoji(name="ai_logo_flame", id=1580214599481958410))]
+        for index, (name, asset, exact_emoji, actions) in enumerate(ASH_HELP_CATEGORIES):
             options.append(discord.SelectOption(
-                label=name[:100], value=str(index), description=f"{len(actions)} actions",
-                default=view.category == str(index), emoji=icons.emoji(asset),
+                label=name[:100], value=str(index), description=f"{len(actions)} commands",
+                default=view.category == str(index),
+                emoji=discord.PartialEmoji(name=exact_emoji.split(":")[1], id=int(exact_emoji.split(":")[2].rstrip(">")))
+                    if exact_emoji.startswith("<") else icons.emoji(asset),
             ))
-        super().__init__(
-            placeholder="Choose an action category...", min_values=1, max_values=1,
-            options=options, custom_id=f"ash_help:{view.owner_id}:{uuid.uuid4().hex[:10]}",
-        )
+        super().__init__(placeholder="Choose an Ash action category...", min_values=1, max_values=1,
+            options=options, custom_id=f"ash_help:{view.owner_id}:{uuid.uuid4().hex[:10]}")
         self.parent_view = view
 
     async def callback(self, interaction: discord.Interaction):
         view = self.parent_view
         if interaction.user.id != view.owner_id:
-            await interaction.response.send_message("This ash help menu belongs to another user. Run `ash help` to open your own.", ephemeral=True)
+            await interaction.response.send_message(
+                "This Ash help menu belongs to another user. Run `ash help` to open your own.", ephemeral=True)
             return
         selected = self.values[0]
-        await interaction.response.edit_message(view=AshHelpView(view.owner_id, selected))
-
+        if selected != "overview" and not selected.isdigit():
+            selected = "overview"
+        if selected.isdigit() and not 0 <= int(selected) < len(ASH_HELP_CATEGORIES):
+            selected = "overview"
+        try:
+            await interaction.response.edit_message(view=AshHelpView(view.owner_id, selected))
+        except discord.InteractionResponded:
+            log.warning("ash help select interaction already acknowledged user_id=%s", interaction.user.id)
+        except Exception as exc:
+            log.exception("ash help select failed user_id=%s category=%s error=%s",
+                          interaction.user.id, selected, type(exc).__name__)
+            if not interaction.response.is_done():
+                await interaction.response.send_message("That category could not be opened. Try `ash help` again.", ephemeral=True)
 
 class AshHelpView(discord.ui.LayoutView):
-    """Author-scoped Components V2 help card for all ash action categories."""
+    """Owner-scoped Components V2 help menu with immediate category switching."""
     def __init__(self, owner_id: int, category: str = "overview"):
         super().__init__(timeout=300)
         self.owner_id = int(owner_id)
-        self.category = category
-        if category == "overview":
-            content = _ash_help_overview()
-        else:
-            try:
-                name, asset, actions = ASH_HELP_CATEGORIES[int(category)]
-            except (ValueError, IndexError):
-                self.category = "overview"
-                content = _ash_help_overview()
-            else:
-                decoration = icons.custom(asset, "")
-                command_list = "  ".join(f"`ash {action}`" for action in actions)
-                content = f"{decoration + ' ' if decoration else ''}**{name}**\n{command_list}"
+        self.category = category if category == "overview" or (
+            category.isdigit() and 0 <= int(category) < len(ASH_HELP_CATEGORIES)) else "overview"
+        content = _ash_help_overview() if self.category == "overview" else _ash_category_content(self.category)
         self.add_item(discord.ui.Container(
-            discord.ui.TextDisplay(f"**AshenAI - Ash Actions**\n{content}"),
+            discord.ui.TextDisplay(content),
             discord.ui.ActionRow(AshHelpSelect(self)),
         ))
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message(
+                "This Ash help menu belongs to another user. Run `ash help` to open your own.", ephemeral=True)
+            return False
+        return True
+
+    async def on_error(self, interaction: discord.Interaction, error: Exception, item):
+        log.exception("ash help component callback failed error=%s", type(error).__name__)
+        try:
+            if interaction.response.is_done():
+                await interaction.followup.send("Ash help encountered an error. Run `ash help` again.", ephemeral=True)
+            else:
+                await interaction.response.send_message("Ash help encountered an error. Run `ash help` again.", ephemeral=True)
+        except discord.HTTPException:
+            pass
 
 
 def _truncate(value: Any, limit: int) -> str:
