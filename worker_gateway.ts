@@ -565,8 +565,10 @@ export function renderCallbackPage(
     kind === "success"
       ? `${BRAND_MARK}
 <h1>Connected to AshenAI</h1>
-<p>Your OpenRouter key is saved and encrypted. You can close this tab and return to Discord.</p>
-<p class="hint">Run <code>/setup</code> again to see the disconnect option.</p>`
+<p>Your OpenRouter key is saved and encrypted.</p>
+<p class="hint">Returning you to your AshenAI dashboard…</p>
+<p><a href="https://ashenai-website.pages.dev/dashboard/providers.html?connected=openrouter" style="color:#E8590C;font-weight:700">Return to dashboard now</a></p>
+<script>setTimeout(function(){window.location.replace("https://ashenai-website.pages.dev/dashboard/providers.html?connected=openrouter")},1800)</script>`
       : `${BRAND_MARK}
 <h1>Couldn't connect OpenRouter</h1>
 <p>${escapeHtml(reason) || "Something went wrong during authorization."}</p>
