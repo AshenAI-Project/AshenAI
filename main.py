@@ -495,7 +495,7 @@ def main():
         public_base = os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
         if not public_base.startswith("https://"):
             raise SystemExit("SINGLE_HOST_MODE requires PUBLIC_BASE_URL to be the HTTPS Wispbyte subdomain.")
-        api_port = int(os.getenv("PORT") or os.getenv("API_PORT") or "9002")
+        api_port = int(os.getenv("API_PORT") or os.getenv("PORT") or "9002")
         os.environ["API_HOST"] = "0.0.0.0"
         os.environ["ASHENAI_SITE_DIR"] = site_runtime.ensure_site()
         os.environ["DASHBOARD_API_BASE_URL"] = public_base
