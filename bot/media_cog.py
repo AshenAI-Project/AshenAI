@@ -90,25 +90,31 @@ class MediaCog(commands.Cog):
         return await self._decrypt_media_secret(owner_id, storage_provider, "global")
 
     async def _selected_provider(self, user_id: int, service: str) -> str:
-        row = await db.fetchone("SELECT value FROM meta WHERE key=?", (f"media_provider:{service}:{user_id}",))
-        # Great Sage is one fixed voice identity. Migrate legacy per-user voice
-        # selections to Deepgram rather than silently switching to another voice.
-        if service == "voice":
-            if row and row["value"] != "deepgram":
-                await db.execute(
-                    "INSERT INTO meta(key, value) VALUES(?, 'deepgram') "
-                    "ON CONFLICT(key) DO UPDATE SET value='deepgram'",
-                    (f"media_provider:voice:{user_id}",),
-                )
-            return "deepgram"
-        if row and row["value"]:
+        registry = (
+            providers.catalog.VOICE_PROVIDERS
+            if service == "voice"
+            else providers.catalog.IMAGE_PROVIDERS
+        )
+        row = await db.fetchone(
+            "SELECT value FROM meta WHERE key=?",
+            (f"media_provider:{service}:{user_id}",),
+        )
+        if row and row["value"] in registry:
             return str(row["value"])
-        shared = await db.fetchone("SELECT value FROM meta WHERE key=?", (f"media_global_provider:{service}",))
-        return str(shared["value"]) if shared and shared["value"] else "cloudflare"
+        shared = await db.fetchone(
+            "SELECT value FROM meta WHERE key=?",
+            (f"media_global_provider:{service}",),
+        )
+        if shared and shared["value"] in registry:
+            return str(shared["value"])
+        return "deepgram" if service == "voice" else "cloudflare"
 
     async def _selected_model(self, user_id: int, service: str, provider: str) -> str:
-        if service == "voice":
-            return "aura-2-zeus-en"
+        registry = (
+            providers.catalog.VOICE_PROVIDERS
+            if service == "voice"
+            else providers.catalog.IMAGE_PROVIDERS
+        )
         personal_provider = await db.fetchone(
             "SELECT value FROM meta WHERE key=?",
             (f"media_provider:{service}:{user_id}",),
@@ -131,7 +137,7 @@ class MediaCog(commands.Cog):
             )
             if shared and shared["value"]:
                 return str(shared["value"])
-        spec = providers.catalog.IMAGE_PROVIDERS.get(provider)
+        spec = registry.get(provider)
         return spec.models[0][0] if spec and spec.models else ""
 
     @app_commands.command(name="mediareset", description="Remove a personal free image or voice API key")
@@ -139,7 +145,9 @@ class MediaCog(commands.Cog):
         app_commands.Choice(name="Image · Cloudflare Workers AI", value="media_image_cloudflare"),
         app_commands.Choice(name="Image · Zhipu CogView-3-Flash", value="media_image_zhipu"),
         app_commands.Choice(name="Image · AI Horde", value="media_image_aihorde"),
-        app_commands.Choice(name="Voice · Great Sage (Deepgram Aura-2 Zeus)", value="media_voice_deepgram"),
+        app_commands.Choice(name="Voice · Deepgram Aura-2 Zeus", value="media_voice_deepgram"),
+        app_commands.Choice(name="Voice · Cloudflare Aura-1 Zeus", value="media_voice_cloudflare"),
+        app_commands.Choice(name="Voice · Google AI Studio Gemini TTS", value="media_voice_google"),
     ])
     async def mediareset_cmd(self, interaction: discord.Interaction, service: app_commands.Choice[str]):
         uid = interaction.user.id
@@ -236,10 +244,15 @@ class MediaCog(commands.Cog):
         if provider not in providers.catalog.VOICE_PROVIDERS:
             await interaction.followup.send("That voice provider is not enabled. Run /setup again.", ephemeral=True)
             return
-        if not personal and not shared and not config.DEEPGRAM_API_KEY:
-            await interaction.followup.send("Connect your Deepgram key in /setup → Great Sage Voice, or ask the operator to set a shared default.", ephemeral=True)
+        environment_key = config.DEEPGRAM_API_KEY if provider == "deepgram" else None
+        if not personal and not shared and not environment_key:
+            provider_name = providers.catalog.VOICE_PROVIDERS[provider].name
+            await interaction.followup.send(
+                f"Connect your {provider_name} key in /setup under Great Sage Voice, or ask the operator to set a shared default.",
+                ephemeral=True,
+            )
             return
-        fallback_credential = shared or config.DEEPGRAM_API_KEY
+        fallback_credential = shared or environment_key
         key_pool = personal or [fallback_credential]
         if not personal:
             reserved = await self._reserve_global_use(uid, "voice")
