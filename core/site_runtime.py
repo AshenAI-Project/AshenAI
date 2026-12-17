@@ -120,7 +120,11 @@ def _fallback_from_repository(site_dir: Path) -> bool:
 
 def ensure_site() -> str:
     """Return a ready static-site directory, updating it atomically when needed."""
-    site_dir = Path(os.getenv("ASHENAI_SITE_DIR", "/data/site"))
+    # /data is mounted read-only on Wispbyte. Keep generated website assets
+    # beside the application instead; the persistent SQLite database remains
+    # independently configured under DB_PATH (commonly /data/...).
+    default_site_dir = Path(__file__).resolve().parent.parent / ".ashenai" / "site"
+    site_dir = Path(os.getenv("ASHENAI_SITE_DIR") or default_site_dir)
     marker = site_dir.parent / ".ashenai-website-commit"
     if (site_dir / "index.html").is_file():
         try:
