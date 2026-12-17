@@ -638,7 +638,7 @@ async def handle_ash_message(
     action = match.group("action").lower()
     rest = (match.group("rest") or "").strip()
     if action == "help":
-        log.info("ash help card shown")
+        log.info("ash help requested user_id=%s channel_id=%s", getattr(message.author, "id", None), getattr(message.channel, "id", None))
         try:
             await message.channel.send(
                 view=AshHelpView(message.author.id),
@@ -646,8 +646,22 @@ async def handle_ash_message(
                 mention_author=False,
                 allowed_mentions=discord.AllowedMentions.none(),
             )
-        except discord.HTTPException:
-            await _reply(message, ash_help_text())
+            log.info("ash help Components V2 card sent")
+        except Exception as exc:  # noqa: BLE001 - always provide a usable help response
+            log.exception("ash help card failed; using text fallback error=%s", type(exc).__name__)
+            fallback = (
+                "**AshenAI - Ash Actions**\n"
+                f"**{len(ASH_ACTIONS)} actions** across {len(ASH_HELP_CATEGORIES)} categories.\n"
+                + "\n".join(
+                    f"**{name}** ({len(actions)}): " + ", ".join(actions)
+                    for name, _asset, actions in ASH_HELP_CATEGORIES
+                )
+                + "\n\nExamples: ash headpat @friend | ash ship @friend | ash hug @friend / hi"
+            )
+            try:
+                await _reply(message, fallback[:1900])
+            except Exception:
+                log.exception("ash help text fallback also failed")
         return
     if action in AVATAR_ACTIONS:
         await handle_avatar_action(message, action, rest, bot)
