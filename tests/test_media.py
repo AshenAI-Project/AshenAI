@@ -119,6 +119,29 @@ class GreatSageIdentityTests(unittest.IsolatedAsyncioTestCase):
         )
 
 
+    async def test_image_provider_uses_owner_shared_default_when_personal_is_unset(self):
+        from bot.media_cog import MediaCog
+
+        cog = MediaCog(object())
+        with patch("bot.media_cog.db.fetchone", new=AsyncMock(side_effect=[
+            None, {"value": "zhipu"},
+        ])):
+            provider = await cog._selected_provider(123, "image")
+        self.assertEqual(provider, "zhipu")
+
+    async def test_shared_credential_is_decrypted_with_owner_and_global_scope(self):
+        from bot.media_cog import MediaCog
+
+        cog = MediaCog(object())
+        row = {"ciphertext": b"cipher", "nonce": b"nonce"}
+        with patch("bot.media_cog.config.OWNER_ID", 987), \
+             patch("bot.media_cog.db.fetchone", new=AsyncMock(return_value=row)) as fetchone, \
+             patch("bot.media_cog.vault.decrypt", return_value="account|token") as decrypt:
+            secret = await cog._global_secret("image", "cloudflare")
+        self.assertEqual(secret, "account|token")
+        self.assertEqual(fetchone.await_args.args[1], (987, "global_media_image_cloudflare"))
+        decrypt.assert_called_once_with(b"cipher", b"nonce", 987, "global_media_image_cloudflare")
+
 class MediaPayloadTests(unittest.TestCase):
     def test_decodes_cloudflare_base64_image(self):
         png = b"\x89PNG\r\n\x1a\n" + b"image-data"
