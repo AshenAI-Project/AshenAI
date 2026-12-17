@@ -195,7 +195,7 @@ class SetupComponentsV2Tests(unittest.TestCase):
             select = container.children[1].children[0]
             expected = gateway.PROVIDERS if category == "ai" else list(providers.catalog.IMAGE_PROVIDERS)
             self.assertEqual([o.value for o in select.options], list(expected))
-            self.assertEqual([b.label for b in controls.children], ["← Back", "Search providers"])
+            self.assertEqual([b.label for b in controls.children], ["← Back", "Search providers", "Fallback order"])
             self.assertTrue(select.custom_id)
             self.assertTrue(all(b.custom_id for b in controls.children))
 
