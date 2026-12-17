@@ -142,6 +142,17 @@ class GreatSageIdentityTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(fetchone.await_args.args[1], (987, "global_media_image_cloudflare"))
         decrypt.assert_called_once_with(b"cipher", b"nonce", 987, "global_media_image_cloudflare")
 
+    async def test_global_image_model_is_used_only_for_its_selected_provider(self):
+        from bot.media_cog import MediaCog
+
+        cog = MediaCog(object())
+        with patch("bot.media_cog.db.fetchone", new=AsyncMock(side_effect=[
+            None, {"value": "zhipu"}, {"value": "cogview-3-flash"},
+        ])):
+            model = await cog._selected_model(123, "image", "zhipu")
+        self.assertEqual(model, "cogview-3-flash")
+
+
 class MediaPayloadTests(unittest.TestCase):
     def test_decodes_cloudflare_base64_image(self):
         png = b"\x89PNG\r\n\x1a\n" + b"image-data"
