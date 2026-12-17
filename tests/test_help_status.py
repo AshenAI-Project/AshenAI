@@ -180,33 +180,52 @@ class SetupComponentsV2Tests(unittest.TestCase):
         self.assertTrue(select.custom_id)
         self.assertTrue(actions.children[0].custom_id)
 
-    def test_all_category_pages_have_correct_provider_dropdown_and_links(self):
+    def test_category_pages_use_one_compact_back_search_row_without_link_clutter(self):
         import discord
         from bot.commands import UnifiedSetupView, gateway, providers
         expected = {
-            "ai": ("Choose your AI provider", gateway.PROVIDERS, ["OpenRouter", "Google AI Studio", "Groq", "OpenAI", "Anthropic"]),
-            "image": ("Choose an image provider", list(providers.catalog.IMAGE_PROVIDERS), ["Cloudflare API", "Zhipu API", "AI Horde"]),
-            "voice": ("Choose a voice provider", ["deepgram", "cloudflare", "google"], ["Deepgram", "Cloudflare API", "Google AI Studio"]),
+            "ai": ("Choose your AI provider", gateway.PROVIDERS),
+            "image": ("Choose an image provider", list(providers.catalog.IMAGE_PROVIDERS)),
+            "voice": ("Choose a voice provider", ["deepgram", "cloudflare", "google"]),
         }
-        for category, (placeholder, keys, links) in expected.items():
+        for category, (placeholder, keys) in expected.items():
             view = UnifiedSetupView(object(), 123, mode="category", category=category)
             self.assertIsInstance(view, discord.ui.LayoutView)
             self.assertEqual(view.timeout, 300)
-            self.assertEqual(len(view.children), 3)
-            container, controls, link_row = view.children
+            self.assertEqual(len(view.children), 2)
+            container, controls = view.children
             self.assertIsInstance(container, discord.ui.Container)
             self.assertIsInstance(container.children[0], discord.ui.TextDisplay)
             select = container.children[1].children[0]
             self.assertEqual(select.placeholder, placeholder)
             self.assertEqual([o.value for o in select.options], keys)
-            self.assertEqual([b.label for b in controls.children], ["← Back to Categories", "Search providers"])
-            self.assertEqual([b.label for b in link_row.children], links)
-            self.assertTrue(all(b.style == discord.ButtonStyle.link for b in link_row.children))
+            self.assertEqual([b.label for b in controls.children], ["Back", "Search providers"])
+            self.assertEqual(len(controls.children), 2)
+            self.assertEqual(controls.children[0].emoji, discord.PartialEmoji(name="arrow_left") if controls.children[0].emoji else None)
             self.assertTrue(select.custom_id)
             self.assertTrue(all(b.custom_id for b in controls.children))
             ids = [select.custom_id, *[b.custom_id for b in controls.children]]
             self.assertEqual(len(ids), len(set(ids)))
-            self.assertTrue(all(b.emoji is None or b.emoji.id for b in link_row.children))
+            self.assertFalse(any(child is not container and any(getattr(item, "style", None) == discord.ButtonStyle.link for item in getattr(child, "children", [])) for child in view.children))
+
+    def test_selected_provider_picker_shows_only_its_api_key_link(self):
+        import discord
+        from bot.commands import SetupModelSelectView, MediaModelSelectView, OpenRouterPicker
+        ai = SetupModelSelectView(object(), "groq", 123)
+        ai_links = [item for item in ai.children if isinstance(item, discord.ui.Button) and item.style == discord.ButtonStyle.link]
+        self.assertEqual(len(ai_links), 1)
+        self.assertEqual(ai_links[0].label, "Get Groq API Key")
+        self.assertEqual(ai_links[0].url, "https://console.groq.com/keys")
+
+        media = MediaModelSelectView("voice", "deepgram", 123, object())
+        media_links = [item for item in media.children if isinstance(item, discord.ui.Button) and item.style == discord.ButtonStyle.link]
+        self.assertEqual(len(media_links), 1)
+        self.assertEqual(media_links[0].label, "Get Deepgram API Key")
+
+        openrouter = OpenRouterPicker(object(), connected=False)
+        router_links = [item for item in openrouter.children if isinstance(item, discord.ui.Button) and item.style == discord.ButtonStyle.link]
+        self.assertEqual(len(router_links), 1)
+        self.assertEqual(router_links[0].label, "Get OpenRouter API Key")
 
     def test_voice_catalog_exposes_deepgram_cloudflare_and_google(self):
         from core.providers.catalog import VOICE_PROVIDERS
