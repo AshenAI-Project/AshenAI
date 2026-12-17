@@ -74,6 +74,18 @@ class BifrostGatewayTests(unittest.TestCase):
             with self.assertRaises(gateway.GatewayError):
                 gateway._anthropic_target("claude-sonnet-4-6", "sk-ant-user")
 
+    def test_anthropic_system_messages_are_separated_by_real_newlines(self):
+        messages = [
+            {"role": "system", "content": "persona prompt"},
+            {"role": "user", "content": "hello"},
+            {"role": "system", "content": "conversation context"},
+        ]
+
+        self.assertEqual(
+            gateway._anthropic_system(messages),
+            "persona prompt\nconversation context",
+        )
+
     def test_direct_anthropic_keeps_native_provider_endpoint(self):
         with (
             patch.object(gateway.config, "BIFROST_URL", ""),

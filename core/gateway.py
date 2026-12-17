@@ -284,8 +284,13 @@ def _anthropic_target(model: str, api_key: str):
     return ANTHROPIC_URL, model, headers
 
 
+def _anthropic_system(messages: list) -> str:
+    """Combine Anthropic system messages with actual line breaks."""
+    return "\n".join(m["content"] for m in messages if m["role"] == "system")
+
+
 async def _stream_anthropic(session, model, api_key, messages, timeout):
-    system = "\\n".join(m["content"] for m in messages if m["role"] == "system")
+    system = _anthropic_system(messages)
     turns = [m for m in messages if m["role"] != "system"]
     url, body_model, headers = _anthropic_target(model, api_key)
     payload = {"model": body_model, "max_tokens": 2048, "messages": turns, "stream": True}

@@ -29,3 +29,18 @@ OPENROUTER_OAUTH_SCOPE = "read write"
 
 # Production security: do not commit real secrets to version control
 # Use `npx wrangler secret put OAUTH_SECRET --account ID` etc.
+
+# Isolated resources for Cloudflare Workers Builds preview deployments.
+# These are intentionally separate from production OAuth storage.
+[previews.vars]
+OPENROUTER_OAUTH_REDIRECT_URI = "https://ashenai-preview.invalid/oauth/callback"
+OPENROUTER_OAUTH_SCOPE = "read write"
+
+[[previews.kv_namespaces]]
+binding = "KV_NAMESPACE"
+id = "2c357038bc50498aac7cf567168e231e"
+
+[[previews.d1_databases]]
+binding = "DB_D1"
+database_name = "ashenai-oauth-preview"
+database_id = "8ac58532-8aa1-44cf-a5f6-7a4bac65c6e0"
