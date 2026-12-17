@@ -107,9 +107,23 @@ class MediaCog(commands.Cog):
         app_commands.Choice(name="Voice · Great Sage (Deepgram Aura-2 Zeus)", value="media_voice_deepgram"),
     ])
     async def mediareset_cmd(self, interaction: discord.Interaction, service: app_commands.Choice[str]):
-        removed = await db.execute("DELETE FROM user_keys WHERE user_id=? AND provider=?", (interaction.user.id, service.value))
+        uid = interaction.user.id
+        removed = await db.execute(
+            "DELETE FROM user_keys WHERE user_id=? AND provider=?",
+            (uid, service.value),
+        )
+        service_name = "voice" if service.value.startswith("media_voice_") else "image"
+        await db.execute(
+            "DELETE FROM meta WHERE key IN (?, ?)",
+            (f"media_provider:{service_name}:{uid}", f"media_model:{service_name}:{uid}"),
+        )
         label = service.name.split(" · ", 1)[-1]
-        await interaction.response.send_message(f"Your personal **{label}** key was removed." if removed else f"You don't have a personal **{label}** key saved.", ephemeral=True)
+        await interaction.response.send_message(
+            f"Your personal **{label}** key and selection were reset. Shared defaults will be used when available."
+            if removed else
+            f"You had no personal **{label}** key saved. Your personal selection was reset.",
+            ephemeral=True,
+        )
 
     @app_commands.command(name="imagine", description="Generate an image using a free-only provider")
     @app_commands.describe(prompt="Describe the image you want AshenAI to create")
