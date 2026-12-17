@@ -366,6 +366,20 @@ async def complete(session, provider: str, model: str, api_key: str, messages: l
     return "".join(parts), usage
 
 
+async def run_media(provider: str, api_key: str, operation):
+    """Run image or speech work through the same per-credential gateway health layer."""
+    _check_circuit(provider, api_key)
+    started = time.monotonic()
+    try:
+        result = await operation()
+    except Exception as exc:
+        status = getattr(exc, "status", None)
+        _record_health(provider, api_key, False, status if isinstance(status, int) else 502, int((time.monotonic() - started) * 1000))
+        raise
+    _record_health(provider, api_key, True, None, int((time.monotonic() - started) * 1000))
+    return result
+
+
 # --- Centralized Provider Resolution ---
 
 
