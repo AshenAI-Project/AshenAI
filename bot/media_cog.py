@@ -40,9 +40,22 @@ class MediaCog(commands.Cog):
             return None
         try:
             return vault.decrypt(row["ciphertext"], row["nonce"], owner_id, storage_provider)
-        except Exception:
+        except Exception as exc:
             log.exception("%s media credential decrypt failed provider=%s", label, storage_provider)
-            return None
+            # A stored-but-unreadable key is not the same as a missing key.
+            # Fail closed so a user's broken personal key cannot silently spend
+            # the operator's shared quota or use an environment fallback.
+            if label == "personal":
+                message = (
+                    "Your saved media API key could not be decrypted. Run "
+                    "`/mediareset` for this provider, then reconnect it in `/setup`."
+                )
+            else:
+                message = (
+                    "AshenAI's shared media credential could not be decrypted. "
+                    "The bot owner must reset the shared provider key in `/setup`."
+                )
+            raise media.MediaError(message) from exc
 
     async def _personal_secret(self, user_id: int, provider: str) -> str | None:
         return await self._decrypt_media_secret(user_id, provider, "personal")
@@ -132,8 +145,12 @@ class MediaCog(commands.Cog):
         await interaction.response.defer(thinking=True)
         uid = interaction.user.id
         provider = await self._selected_provider(uid, "image")
-        personal = await self._personal_secret(uid, f"media_image_{provider}")
-        shared = None if personal else await self._global_secret("image", provider)
+        try:
+            personal = await self._personal_secret(uid, f"media_image_{provider}")
+            shared = None if personal else await self._global_secret("image", provider)
+        except media.MediaError as exc:
+            await interaction.followup.send(str(exc), ephemeral=True)
+            return
         reserved = False
         model = await self._selected_model(uid, "image", provider)
         if provider not in providers.catalog.IMAGE_PROVIDERS:
@@ -185,8 +202,12 @@ class MediaCog(commands.Cog):
         await interaction.response.defer(thinking=True)
         uid = interaction.user.id
         provider = await self._selected_provider(uid, "voice")
-        personal = await self._personal_secret(uid, f"media_voice_{provider}")
-        shared = None if personal else await self._global_secret("voice", provider)
+        try:
+            personal = await self._personal_secret(uid, f"media_voice_{provider}")
+            shared = None if personal else await self._global_secret("voice", provider)
+        except media.MediaError as exc:
+            await interaction.followup.send(str(exc), ephemeral=True)
+            return
         reserved = False
         model = await self._selected_model(uid, "voice", provider)
         if provider not in providers.catalog.VOICE_PROVIDERS:
