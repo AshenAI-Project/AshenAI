@@ -305,6 +305,9 @@ async def delete_user_data(user_id: int, bot=None) -> bool | None:
             oauth_deleted = await chat.delete_oauth_key(
                 user_id, getattr(bot, "http_session", None)
             )
+            # Absence of an OAuth key is not a failed privacy deletion.
+            if not oauth_deleted:
+                oauth_deleted = True
         except chat.UserError:
             oauth_deleted = False
             log.warning(
