@@ -1,0 +1,71 @@
+"""Dashboard AI must use the signed-in user's multi-key credential pool."""
+
+import unittest
+from unittest.mock import AsyncMock, patch
+
+from aiohttp import web
+
+from bot import provider_api
+from core import dashboard_runtime
+
+
+class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
+    async def test_playground_completion_rotates_to_backup_personal_key(self):
+        entries = [
+            {"id": "first", "key": "personal-key-1"},
+            {"id": "second", "key": "personal-key-2"},
+        ]
+        attempts = []
+
+        async def complete(_client, _provider, _model, key, _system, _message):
+            attempts.append(key)
+            if key == "personal-key-1":
+                raise dashboard_runtime.DashboardProviderError("Rate limited.", status=429)
+            return "answer from backup", {"inputTokens": 2, "outputTokens": 3}
+
+        with (
+            patch("bot.provider_api.credentials.list_keys", new=AsyncMock(return_value=entries)),
+            patch("bot.provider_api.dashboard_runtime.complete_personal", new=AsyncMock(side_effect=complete)),
+            patch("bot.provider_api.db.execute", new=AsyncMock()),
+        ):
+            answer, usage = await provider_api._complete_with_personal_keys(
+                object(), 123, "openai", "gpt-4o-mini", "", "hello"
+            )
+
+        self.assertEqual(attempts, ["personal-key-1", "personal-key-2"])
+        self.assertEqual(answer, "answer from backup")
+        self.assertEqual(usage, {"inputTokens": 2, "outputTokens": 3})
+
+    async def test_playground_never_falls_back_to_global_key(self):
+        with patch("bot.provider_api.credentials.list_keys", new=AsyncMock(return_value=[])):
+            with self.assertRaises(web.HTTPBadRequest):
+                await provider_api._complete_with_personal_keys(
+                    object(), 123, "openai", "gpt-4o-mini", "", "hello"
+                )
+
+    async def test_non_retryable_failure_does_not_try_another_key(self):
+        entries = [
+            {"id": "first", "key": "personal-key-1"},
+            {"id": "second", "key": "personal-key-2"},
+        ]
+        attempts = []
+
+        async def complete(_client, _provider, _model, key, _system, _message):
+            attempts.append(key)
+            raise dashboard_runtime.DashboardProviderError("Invalid request.", status=400)
+
+        with (
+            patch("bot.provider_api.credentials.list_keys", new=AsyncMock(return_value=entries)),
+            patch("bot.provider_api.dashboard_runtime.complete_personal", new=AsyncMock(side_effect=complete)),
+            patch("bot.provider_api.db.execute", new=AsyncMock()),
+        ):
+            with self.assertRaises(dashboard_runtime.DashboardProviderError):
+                await provider_api._complete_with_personal_keys(
+                    object(), 123, "openai", "gpt-4o-mini", "", "hello"
+                )
+
+        self.assertEqual(attempts, ["personal-key-1"])
+
+
+if __name__ == "__main__":
+    unittest.main()
