@@ -361,7 +361,7 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("model=flux-cliff-en", session.calls[0][0])
         self.assertNotIn("retired-model-id", session.calls[0][0])
         self.assertIn("speed=0.85", session.calls[0][0])
-        self.assertIn("expressivity=-1", session.calls[0][0])
+        self.assertIn("expressivity=0", session.calls[0][0])
         self.assertIn("encoding=mp3", session.calls[0][0])
 
     async def test_deepgram_400_exposes_provider_reason_not_key_blame(self):
