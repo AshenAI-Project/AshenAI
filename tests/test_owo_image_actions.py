@@ -73,13 +73,47 @@ class OwoImageCatalogTests(unittest.TestCase):
         self.assertIn("`ash airkiss`", nekos._ash_category_content("0"))
         self.assertIn("How to use", nekos._ash_category_content("0"))
 
-    def test_five_keyless_provider_fallbacks_are_configured(self):
-        import inspect
-        source = inspect.getsource(nekos._fetch_owo_image)
-        for provider in ("nekos.best", "api.waifu.pics", "api.purrbot.site", "api.otakugifs.xyz", "kawaii.red"):
-            self.assertIn(provider, source)
+    def test_provider_capabilities_are_separate_and_keyless(self):
+        self.assertIn("hug", nekos.PURRBOT_GIF_TAGS)
+        self.assertIn("airkiss", nekos.OTAKUGIFS_TAGS)
+        self.assertIn("neko", nekos.WAIFU_PICS_TAGS)
+        self.assertNotIn("nani", nekos.PURRBOT_GIF_TAGS)
         self.assertIn("ClientTimeout(total=8)", inspect.getsource(nekos._get_json))
         self.assertEqual(nekos._image_from_payload({"results": [{"url": "https://cdn.example/hug.gif"}]}, "results.0.url"), "https://cdn.example/hug.gif")
+        self.assertIsNone(nekos._image_from_payload({"url": "http://cdn.example/hug.gif"}))
+        self.assertIsNone(nekos._image_from_payload({"url": "https://user:pass@cdn.example/hug.gif"}))
+
+    def test_purrbot_uses_documented_v2_route_and_cdn(self):
+        async def run():
+            with patch("bot.nekos._get_json", new=AsyncMock(return_value={
+                "link": "https://cdn.purrbot.site/sfw/hug/gif/hug_001.gif"
+            })) as get_json:
+                result = await nekos._fetch_owo_image("hug", SimpleNamespace(closed=False))
+            self.assertEqual(result, "https://cdn.purrbot.site/sfw/hug/gif/hug_001.gif")
+            self.assertEqual(get_json.await_args.args[1], "https://api.waifu.pics/sfw/hug")
+            # The first provider is nekos.best; the next configured compatible provider is PurrBot.
+            self.assertEqual(get_json.await_args_list[1].args[1], "https://api.purrbot.site/v2/img/sfw/hug/gif")
+        asyncio.run(run())
+
+    def test_static_pic_never_uses_gif_only_provider_or_custom_gif(self):
+        async def run():
+            with patch("bot.nekos._get_json", new=AsyncMock()) as get_json:
+                result = await nekos._fetch_owo_image("hug", SimpleNamespace(closed=False), prefer_static=True)
+            self.assertIsNone(result)
+            get_json.assert_not_awaited()
+        asyncio.run(run())
+
+    def test_provider_cdn_host_is_checked(self):
+        async def run():
+            with patch("bot.nekos._get_json", new=AsyncMock(return_value={
+                "link": "https://attacker.example/hug.gif"
+            })):
+                result = await nekos._try_image_provider(
+                    SimpleNamespace(), "PurrBot", "https://api.purrbot.site/v2/img/sfw/hug/gif",
+                    "link", allowed_hosts={"cdn.purrbot.site"},
+                )
+            self.assertIsNone(result)
+        asyncio.run(run())
 
     def test_ash_help_dropdown_is_components_v2_and_uses_animated_emoji(self):
         view = nekos.AshHelpView(owner_id=123)
