@@ -129,7 +129,7 @@ def resolve_action(action: str) -> str:
 
 
 ASH_TRIGGER_RE = re.compile(
-    r"^ash\s+(?P<action>[a-zA-Z]+)(?:\s+(?P<rest>.*))?$",
+    r"^ash\s+(?P<action>[a-zA-Z_]+)(?:\s+(?P<rest>.*))?$",
     re.IGNORECASE | re.DOTALL,
 )
 
@@ -664,12 +664,14 @@ async def _get_json(session, url, *, params=None):
         if response.status != 200:
             raise RuntimeError(f"image API HTTP {response.status}")
         data = await response.json(content_type=None)
-        if not isinstance(data, dict):
+        if not isinstance(data, (dict, list)):
             raise ValueError("image API returned invalid JSON")
         return data
 
 def _image_from_payload(data, path="url"):
     value = data
+    if isinstance(value, list):
+        value = value[0] if value else None
     for part in path.split("."):
         value = value.get(part) if isinstance(value, dict) else None
     if isinstance(value, list):
@@ -771,7 +773,7 @@ async def handle_ash_message(
         return
     if action == "reloadgifs":
         try:
-            is_owner = await self.bot.is_owner(message.author)
+            is_owner = await bot.is_owner(message.author) if bot is not None else False
         except Exception:
             is_owner = False
         if not is_owner:
@@ -945,5 +947,6 @@ class NekosCog(commands.Cog):
 
 
 async def setup(bot):
+    load_custom_gifs()
     client = getattr(bot, "nekos_client", None) or Client()
     await bot.add_cog(NekosCog(bot, client))
