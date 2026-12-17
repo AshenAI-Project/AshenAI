@@ -711,6 +711,7 @@ async def _get_json(session, url, *, params=None):
             raise ValueError("image API returned invalid JSON")
         return data
 
+
 def _image_from_payload(data, path="url"):
     value = data
     if isinstance(value, list):
@@ -730,62 +731,112 @@ def _image_from_payload(data, path="url"):
     if not isinstance(value, str) or len(value) > 2048:
         return None
     parsed = urlsplit(value)
-    return value if parsed.scheme == "https" and parsed.hostname else None
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+        return None
+    return value
+
+
+# Provider capabilities are separate from OWO_CATEGORIES and follow documented routes.
+WAIFU_PICS_TAGS = frozenset({
+    "waifu", "neko", "shinobu", "megumin", "bully", "cuddle", "cry", "awoo",
+    "lick", "pat", "smug", "bonk", "yeet", "blush", "smile", "wave",
+    "highfive", "handhold", "nom", "bite", "glomp", "slap", "kill", "kick",
+    "happy", "wink", "poke", "dance", "cringe",
+})
+PURRBOT_GIF_TAGS = frozenset({
+    "angry", "bite", "blush", "comfy", "cry", "cuddle", "dance", "fluff",
+    "hug", "kiss", "lay", "lick", "pat", "poke", "pout", "slap", "smile",
+    "tail", "tickle",
+})
+PURRBOT_IMAGE_TAGS = frozenset({"eevee", "holo", "kitsune", "neko", "okami", "senko", "shiro"})
+OTAKUGIFS_TAGS = frozenset({
+    "airkiss", "angrystare", "bite", "bleh", "blush", "brofist", "celebrate",
+    "cheers", "clap", "confused", "cool", "cry", "cuddle", "dance", "drool",
+    "evillaugh", "facepalm", "handhold", "happy", "headbang", "hug", "huh",
+    "kiss", "laugh", "lick", "love", "mad", "nervous", "no", "nom",
+    "nosebleed", "nuzzle", "nyah", "pat", "peek", "pinch", "poke", "pout",
+    "punch", "roll", "run", "sad", "scared", "shout", "shrug", "shy",
+    "sigh", "sing", "sip", "slap", "sleep", "slowclap", "smack", "smile",
+    "smug", "sneeze", "sorry", "stare", "stop", "surprised", "sweat",
+    "thumbsup", "tickle", "tired", "wave", "wink", "woah", "yawn", "yay", "yes",
+})
+NEKOS_BEST_STATIC_TAGS = frozenset({"eevee", "holo", "okami", "senko", "shinobu", "shiro", "tail"})
+
+
+async def _try_image_provider(session, provider, url, path, *, allowed_hosts=None):
+    """Return a provider image URL only when its payload and host are valid."""
+    try:
+        payload = await _get_json(session, url)
+        image_url = _image_from_payload(payload, path)
+        if not image_url:
+            return None
+        if allowed_hosts:
+            host = urlsplit(image_url).hostname or ""
+            if not any(host == allowed or host.endswith("." + allowed) for allowed in allowed_hosts):
+                log.warning("ash image provider returned untrusted host provider=%s host=%s", provider, host)
+                return None
+        log.debug("ash image provider succeeded provider=%s", provider)
+        return image_url
+    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, RuntimeError, KeyError, TypeError) as exc:
+        log.debug("ash image provider failed provider=%s error=%s", provider, type(exc).__name__)
+    except Exception as exc:
+        log.debug("ash image provider unexpected failure provider=%s error=%s", provider, type(exc).__name__)
+    return None
+
 
 async def _fetch_owo_image(tag, session, *, nsfw=False, prefer_static=False):
-    """Fetch SFW anime media using a resilient five-provider, keyless fallback."""
+    """Fetch media through provider-specific, format-aware keyless fallbacks."""
     if session is None or getattr(session, "closed", True):
         return None
     if nsfw:
-        try:
-            return _image_from_payload(await _get_json(session, "https://api.waifu.pics/nsfw/waifu"))
-        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, RuntimeError):
-            return None
-    if tag == "animal_cat":
-        try:
-            return _image_from_payload(await _get_json(session, "https://api.thecatapi.com/v1/images/search"))
-        except Exception:
-            pass
-    if tag == "animal_dog":
-        try:
-            return _image_from_payload(await _get_json(session, "https://dog.ceo/api/breeds/image/random"), "message")
-        except Exception:
-            pass
-    if tag == "capybara":
-        try:
-            data = await _get_json(session, "https://api.capy.lol/v1/capybara", params={"json": "true"})
-            return _image_from_payload(data, "data.url") or _image_from_payload(data)
-        except Exception:
-            pass
-    if tag == "discord_memes":
-        try:
-            return _image_from_payload(await _get_json(session, "https://meme-api.com/gimme/discordapp"))
-        except Exception:
-            pass
+        # NSFW traffic is isolated and never falls through to an SFW provider.
+        return await _try_image_provider(session, "waifu.pics-nsfw",
+            "https://api.waifu.pics/nsfw/waifu", "url", allowed_hosts={"i.waifu.pics"})
+
+    specialized = {
+        "animal_cat": ("The Cat API", "https://api.thecatapi.com/v1/images/search", "url", {"cdn2.thecatapi.com"}),
+        "animal_dog": ("Dog CEO", "https://dog.ceo/api/breeds/image/random", "message", {"images.dog.ceo"}),
+        "capybara": ("Capybara API", "https://api.capy.lol/v1/capybara?json=true", "data.url", {"capy.lol"}),
+        "discord_memes": ("Meme API", "https://meme-api.com/gimme/discordapp", "url", None),
+    }
+    if tag in specialized:
+        provider, url, path, hosts = specialized[tag]
+        result = await _try_image_provider(session, provider, url, path, allowed_hosts=hosts)
+        if result:
+            return result
+        choices = CUSTOM_GIFS.get(tag, []) if not prefer_static else []
+        return random.choice(choices) if choices else None
+
     endpoint_tag = NEKOS_BEST_ENDPOINTS.get(tag, tag)
-    is_static = prefer_static or tag in {"awoo", "eevee", "holo", "husbando", "kitsune", "megumin",
-        "neko", "okami", "senko", "shinobu", "shiro", "tail", "waifu", "awoo"}
+    is_character_image = tag in NEKOS_BEST_STATIC_TAGS or tag in {"neko", "waifu", "husbando", "kitsune", "megumin"}
+    if prefer_static:
+        if tag in {"neko", "waifu"}:
+            result = await _try_image_provider(session, "nekos.best",
+                f"https://nekos.best/api/v2/{endpoint_tag}", "results.0.url", allowed_hosts={"nekos.best"})
+            if result:
+                return result
+        if tag in PURRBOT_IMAGE_TAGS:
+            result = await _try_image_provider(session, "PurrBot",
+                f"https://api.purrbot.site/v2/img/sfw/{tag}/img", "link", allowed_hosts={"cdn.purrbot.site"})
+            if result:
+                return result
+        return None
+
     providers = []
-    if tag in NEKOS_BEST_TAGS or tag in {"eevee", "holo", "okami", "senko", "shinobu", "shiro", "tail"}:
-        providers.append(("nekos.best", f"https://nekos.best/api/v2/{endpoint_tag}", "results.0.url"))
-    providers.append(("waifu.pics", f"https://api.waifu.pics/sfw/{tag}", "url"))
-    providers.append(("PurrBot", f"https://api.purrbot.site/v2/img/sfw/{tag}/{'img' if is_static else 'gif'}", "link"))
-    providers.append(("OtakuGIFs", f"https://api.otakugifs.xyz/gif?reaction={tag}", "url"))
-    providers.append(("Kawaii API", f"https://kawaii.red/api/{'img' if is_static else 'gif'}/{tag}?token=anonymous", "response"))
-    for provider, url, path in providers:
-        try:
-            payload = await _get_json(session, url)
-            image_url = _image_from_payload(payload, path)
-            if image_url:
-                log.debug("ash image provider succeeded provider=%s tag=%s", provider, tag)
-                return image_url
-        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, RuntimeError, KeyError, TypeError) as exc:
-            log.debug("ash image provider failed provider=%s tag=%s error=%s", provider, tag, type(exc).__name__)
-        except Exception as exc:
-            log.debug("ash image provider unexpected failure provider=%s tag=%s error=%s", provider, tag, type(exc).__name__)
+    if tag in NEKOS_BEST_TAGS or tag in NEKOS_BEST_STATIC_TAGS or is_character_image:
+        providers.append(("nekos.best", f"https://nekos.best/api/v2/{endpoint_tag}", "results.0.url", {"nekos.best"}))
+    if tag in WAIFU_PICS_TAGS:
+        providers.append(("waifu.pics", f"https://api.waifu.pics/sfw/{tag}", "url", {"i.waifu.pics"}))
+    if tag in PURRBOT_GIF_TAGS:
+        providers.append(("PurrBot", f"https://api.purrbot.site/v2/img/sfw/{tag}/gif", "link", {"cdn.purrbot.site"}))
+    if tag in OTAKUGIFS_TAGS:
+        providers.append(("OtakuGIFs", f"https://api.otakugifs.xyz/gif?reaction={tag}&format=gif", "url", {"cdn.otakugifs.xyz"}))
+    for provider, url, path, hosts in providers:
+        result = await _try_image_provider(session, provider, url, path, allowed_hosts=hosts)
+        if result:
+            return result
     choices = CUSTOM_GIFS.get(tag, [])
     return random.choice(choices) if choices else None
-
 def _owo_embed(tag, image_url, message, rest=""):
     author = _author_name(message)
     target = _target_from_rest(rest, message)
@@ -812,7 +863,7 @@ async def _handle_owo_image(message, tag, rest, session, *, nsfw=False, prefer_s
                 raise api_exc
             log.info("ash image API fallback to custom GIF tag=%s", tag)
             url = random.choice(fallback_urls)
-        if not url and not nsfw:
+        if not url and not nsfw and not prefer_static:
             fallback_urls = CUSTOM_GIFS.get(tag, [])
             url = random.choice(fallback_urls) if fallback_urls else None
         if not url:
