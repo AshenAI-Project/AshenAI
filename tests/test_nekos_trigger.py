@@ -348,7 +348,7 @@ class HandleAshMessageTests(unittest.TestCase):
         self.assertEqual(message.channel.send.await_count, 2)
         fallback = message.channel.send.await_args_list[1].kwargs
         self.assertIn("embed", fallback)
-        self.assertEqual(fallback["file"].filename, "pat.gif")
+        self.assertEqual(fallback["file"].filename, "User_pat.gif")
         self.assertFalse(fallback["allowed_mentions"].replied_user)
 
     def test_gif_downloader_rejects_non_nekos_hosts_without_network(self):
