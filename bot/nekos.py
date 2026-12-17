@@ -338,7 +338,7 @@ class AshHelpSelect(discord.ui.Select):
             options.append(discord.SelectOption(
                 label=name[:100], value=str(index), description=f"{len(actions)} commands",
                 default=view.category == str(index),
-                emoji=discord.PartialEmoji(name=exact_emoji.split(":")[1], id=int(exact_emoji.split(":")[2].rstrip(">")))
+                emoji=discord.PartialEmoji(name=exact_emoji.split(":")[1], id=int(exact_emoji.split(":")[2].rstrip(">")), animated=exact_emoji.startswith("<a:"))
                     if exact_emoji.startswith("<") else icons.emoji(asset),
             ))
         super().__init__(placeholder="Choose an Ash action category...", min_values=1, max_values=1,
@@ -723,7 +723,13 @@ def _image_from_payload(data, path="url"):
     if isinstance(value, list):
         value = value[0] if value else None
     for part in path.split("."):
-        value = value.get(part) if isinstance(value, dict) else None
+        if isinstance(value, dict):
+            value = value.get(part)
+        elif isinstance(value, list) and part.isdigit():
+            index = int(part)
+            value = value[index] if 0 <= index < len(value) else None
+        else:
+            value = None
     if isinstance(value, list):
         value = value[0] if value else None
     if isinstance(value, dict):
@@ -922,7 +928,7 @@ async def handle_ash_message(
             await handle_ash_message(
                 message.__class__(content=f"ash {chosen} {rest}".strip()) if False else
                 SimpleNamespace(content=f"ash {chosen} {rest}".strip(), author=message.author,
-                    mentions=members, channel=message.channel, reference=message.reference),
+                    mentions=members, channel=message.channel, reference=getattr(message, "reference", None)),
                 client, session, bot,
             )
             return
