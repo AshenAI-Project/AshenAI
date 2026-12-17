@@ -23,7 +23,7 @@ class ProviderCatalogTests(unittest.TestCase):
             url,
             "https://api.cloudflare.com/client/v4/accounts/account123/ai/v1/chat/completions",
         )
-        self.assertEqual(model, "@cf/openai/gpt-oss-20b")
+        self.assertEqual(model, "@cf/zai-org/glm-4.7-flash")
         self.assertEqual(headers["Authorization"], "Bearer secret-token")
 
     def test_cloudflare_rejects_malformed_credential(self):
