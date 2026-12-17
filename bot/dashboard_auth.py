@@ -29,7 +29,7 @@ DISCORD_ME = "https://discord.com/api/users/@me"
 
 
 def _public_base() -> str:
-    return os.getenv("DASHBOARD_API_BASE_URL", "").strip().rstrip("/")
+    return (os.getenv("DASHBOARD_API_BASE_URL") or os.getenv("PUBLIC_BASE_URL", "")).strip().rstrip("/")
 
 
 def _redirect_uri() -> str:
@@ -165,7 +165,7 @@ async def oauth_callback(request: web.Request) -> web.Response:
             oauth_ciphertext, oauth_nonce, refresh_ciphertext, refresh_nonce, oauth_expires_at, now, now + SESSION_TTL,
         ),
     )
-    dashboard_origin = os.getenv("DASHBOARD_WEB_ORIGIN", "https://ashenai-website.pages.dev").strip().rstrip("/")
+    dashboard_origin = os.getenv("DASHBOARD_WEB_ORIGIN") or os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
     if not dashboard_origin.startswith("https://"):
         raise web.HTTPServiceUnavailable(text="Dashboard web origin must use HTTPS.")
     response = web.HTTPFound(f"{dashboard_origin}/dashboard/")
