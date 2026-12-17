@@ -674,7 +674,8 @@ async def stream_to_discord(
         if not full
         else icons.custom("dots", "…")
     )
-    await cur.edit(content=final + footer, view=view)
+    footer_text = footer() if callable(footer) else footer
+    await cur.edit(content=final + footer_text, view=view)
     return "".join(full), usage, cur
 
 
@@ -773,12 +774,27 @@ async def _answer(
         pass
     t0 = time.monotonic()
     try:
+        route_state = {"provider": provider, "model": model}
+        route_list = [{
+            "provider": provider,
+            "model": model,
+            "keys": await load_keys(user_id, provider, key) if provider in gateway.PROVIDERS else [key],
+        }] + setup.get("fallbacks", [])
+        def routed_footer():
+            current_provider = route_state.get("provider", provider)
+            current_model = route_state.get("model", model)
+            value = f"\n-# {provider_branding.provider_label(current_provider)} / {current_model}"
+            if has_lore:
+                value += "\n-# " + icons.custom("doc", "📜") + " this server has custom instructions"
+            if warning:
+                value += f"\n-# {warning}"
+            return value
         async with bot.sem:
-            key_pool = await load_keys(user_id, provider, key) if provider in gateway.PROVIDERS else [key]
-            stream = gateway.stream_chat(bot.http_session, provider, model, key_pool, msgs)
+            stream = gateway.stream_chat_chain(bot.http_session, route_list, msgs, route_state)
             text, usage, last = await stream_to_discord(
-                thinking, send, stream, footer, None, stop
+                thinking, send, stream, routed_footer, None, stop
             )
+        provider, model = route_state.get("provider", provider), route_state.get("model", model)
     except gateway.GatewayError as e:
         await record_usage(
             user_id,
@@ -889,17 +905,29 @@ async def simple_reply(bot, user_id, scope, user_text, system) -> str:
     msgs = [{"role": "system", "content": system}] + await history.recent(
         user_id, scope, config.HISTORY_LIMIT
     )
+    route_state = {"provider": setup["provider"], "model": setup["model"]}
     try:
+        routes = [{
+            "provider": setup["provider"],
+            "model": setup["model"],
+            "keys": await load_keys(user_id, setup["provider"], setup["key"]) if setup["provider"] in gateway.PROVIDERS else [setup["key"]],
+        }] + setup.get("fallbacks", [])
+        parts, usage = [], None
         async with bot.sem:
-            text, usage = await gateway.complete(
-                bot.http_session, setup["provider"], setup["model"], setup["key"], msgs
-            )
+            async for kind, value in gateway.stream_chat_chain(
+                bot.http_session, routes, msgs, route_state
+            ):
+                if kind == "delta":
+                    parts.append(value)
+                elif kind == "usage":
+                    usage = value
+        text = "".join(parts)
     except gateway.GatewayError as e:
         await history.pop_last(user_id, scope, "user")
         await record_usage(
             user_id,
-            setup["provider"],
-            setup["model"],
+            route_state["provider"],
+            route_state["model"],
             None,
             "failed",
             error_status=e.status,
@@ -907,7 +935,7 @@ async def simple_reply(bot, user_id, scope, user_text, system) -> str:
         raise
     text = text.strip() or icons.custom("dots", "…")
     await history.add(user_id, scope, "assistant", text)
-    await record_usage(user_id, setup["provider"], setup["model"], usage, "success")
+    await record_usage(user_id, route_state["provider"], route_state["model"], usage, "success")
     return text
 
 
