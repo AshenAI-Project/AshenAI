@@ -262,7 +262,7 @@ class MediaCog(commands.Cog):
         generate = lambda credential: providers.voice.synthesize(
             self.bot.http_session, provider, model, text.strip(), credential
         )
-        filename = "ashenai-speech.wav" if provider == "google" else "ashenai-speech.mp3"
+        filename = "ashenai-speech.mp3"
         try:
             try:
                 async with self.bot.sem:
