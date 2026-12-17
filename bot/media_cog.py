@@ -51,10 +51,10 @@ class MediaCog(commands.Cog):
                     "`/mediareset` for this provider, then reconnect it in `/setup`."
                 )
             else:
-                message = (
-                    "AshenAI's shared media credential could not be decrypted. "
-                    "The bot owner must reset the shared provider key in `/setup`."
-                )
+                # Shared credentials are optional: an unreadable stored shared
+                # key must not suppress a valid environment-level fallback.
+                # The personal-key path above remains fail-closed.
+                return None
             raise media.MediaError(message) from exc
 
     async def _personal_secret(self, user_id: int, provider: str) -> str | None:
