@@ -74,12 +74,28 @@ class MediaCog(commands.Cog):
     async def _selected_model(self, user_id: int, service: str, provider: str) -> str:
         if service == "voice":
             return "aura-2-zeus-en"
-        row = await db.fetchone("SELECT value FROM meta WHERE key=?", (f"media_model:{service}:{user_id}",))
-        if row and row["value"]:
-            return str(row["value"])
-        shared = await db.fetchone("SELECT value FROM meta WHERE key=?", (f"media_global_model:{service}",))
-        if shared and shared["value"]:
-            return str(shared["value"])
+        personal_provider = await db.fetchone(
+            "SELECT value FROM meta WHERE key=?",
+            (f"media_provider:{service}:{user_id}",),
+        )
+        if personal_provider and personal_provider["value"] == provider:
+            row = await db.fetchone(
+                "SELECT value FROM meta WHERE key=?",
+                (f"media_model:{service}:{user_id}",),
+            )
+            if row and row["value"]:
+                return str(row["value"])
+        shared_provider = await db.fetchone(
+            "SELECT value FROM meta WHERE key=?",
+            (f"media_global_provider:{service}",),
+        )
+        if shared_provider and shared_provider["value"] == provider:
+            shared = await db.fetchone(
+                "SELECT value FROM meta WHERE key=?",
+                (f"media_global_model:{service}",),
+            )
+            if shared and shared["value"]:
+                return str(shared["value"])
         spec = providers.catalog.IMAGE_PROVIDERS.get(provider)
         return spec.models[0][0] if spec and spec.models else ""
 
