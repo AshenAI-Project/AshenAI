@@ -1026,7 +1026,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 label = info.get("name", key.title())
                 description = info.get("description", "") or "AI chat provider"
                 if key == "cohere":
-                    description = "Free trial · 1,000 API calls/month"
+                    description = "Trial or production key; Paid mode required"
                 elif key == "cloudflare":
                     description = "Cloudflare account billing applies; Paid mode required"
                 elif key == "gemini":
