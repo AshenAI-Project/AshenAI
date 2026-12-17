@@ -199,7 +199,7 @@ async def stream_chat(
         total=None, sock_connect=15, sock_read=config.REQUEST_TIMEOUT
     )
     try:
-        if provider == "anthropic" and not config.BIFROST_URL:
+        if provider == "anthropic":
             async for ev in _stream_anthropic(
                 session, model, api_key, messages, timeout
             ):
@@ -266,20 +266,34 @@ async def stream_chat(
         ) from exc
 
 
-async def _stream_anthropic(session, model, api_key, messages, timeout):
-    system = "\n".join(m["content"] for m in messages if m["role"] == "system")
-    turns = [m for m in messages if m["role"] != "system"]
-    payload = {"model": model, "max_tokens": 2048, "messages": turns, "stream": True}
-    if system:
-        payload["system"] = system
+def _anthropic_target(model: str, api_key: str):
+    """Build the native Anthropic Messages API target, directly or through Bifrost."""
     headers = {
         "x-api-key": api_key,
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
     }
+    if config.BIFROST_URL:
+        if not config.BIFROST_VIRTUAL_KEY:
+            raise GatewayError(
+                "The Bifrost gateway is missing its virtual key. Ask the bot owner to configure BIFROST_VIRTUAL_KEY."
+            )
+        headers["x-bf-direct-key"] = "true"
+        headers["x-bf-vk"] = config.BIFROST_VIRTUAL_KEY
+        return f"{config.BIFROST_URL}/anthropic/v1/messages", model, headers
+    return ANTHROPIC_URL, model, headers
+
+
+async def _stream_anthropic(session, model, api_key, messages, timeout):
+    system = "\\n".join(m["content"] for m in messages if m["role"] == "system")
+    turns = [m for m in messages if m["role"] != "system"]
+    url, body_model, headers = _anthropic_target(model, api_key)
+    payload = {"model": body_model, "max_tokens": 2048, "messages": turns, "stream": True}
+    if system:
+        payload["system"] = system
     parser = AnthropicParser()
     async with session.post(
-        ANTHROPIC_URL, json=payload, headers=headers, timeout=timeout
+        url, json=payload, headers=headers, timeout=timeout
     ) as resp:
         if resp.status != 200:
             body = _redact((await resp.text())[:300], api_key)
