@@ -58,11 +58,18 @@ class OwoImageCatalogTests(unittest.TestCase):
 
     def test_ash_help_has_clean_branding_and_dynamic_category_counts(self):
         text = nekos._ash_help_overview()
+        total = sum(len(actions) for _, _, _, actions in nekos.ASH_HELP_CATEGORIES)
         self.assertIn("AshenAI • Ash Actions", text)
         self.assertIn("Ash Images & Waifu", text)
         self.assertNotIn("OwO", text)
-        self.assertIn("commands", text)
-        self.assertIn("<a:ai_animated_heart_eyes:1582717471851413555>", nekos._ash_category_content("0"))
+        self.assertIn(f"Browse **{total} commands across {len(nekos.ASH_HELP_CATEGORIES)} categories.**", text)
+        self.assertIn(f"Browse **{total} commands across {len(nekos.ASH_HELP_CATEGORIES)} categories.**", nekos.ash_help_text())
+        self.assertIn("<a:ai_animated_heart_eyes:1582717471851413555> **Ash Images & Waifu**", text)
+        self.assertIn("<a:ai_animated_silly:1582717499328167987> **Avatar Overlays, Filters & Memes**", text)
+        self.assertNotIn("<:ai_logo_flame:1580214599481958410> **Ash Images & Waifu**", text)
+        self.assertNotIn("<:ai_logo_flame:1580214599481958410> **Avatar Overlays, Filters & Memes**", text)
+        self.assertIn("<a:ai_animated_heart_eyes:1582717471851413555>", nekos._ash_category_content(str(len(nekos.ASH_HELP_CATEGORIES) - 2)))
+        self.assertIn("<a:ai_animated_silly:1582717499328167987>", nekos._ash_category_content(str(len(nekos.ASH_HELP_CATEGORIES) - 1)))
         self.assertIn("`ash airkiss`", nekos._ash_category_content("0"))
         self.assertIn("How to use", nekos._ash_category_content("0"))
 
