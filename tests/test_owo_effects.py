@@ -43,7 +43,7 @@ class OwoEffectCatalogTests(unittest.TestCase):
         self.assertEqual(len(ASH_HELP_CATEGORIES), 10)
         select = view.children[0].children[1].children[0]
         self.assertEqual(select.placeholder, "Choose an action category...")
-        self.assertEqual(len(select.options), 10)
+        self.assertEqual(len(select.options), 11)
         self.assertIn("99 ash actions", view.children[0].children[0].content)
         self.assertIn("ash ship @friend", view.children[0].children[0].content)
 
