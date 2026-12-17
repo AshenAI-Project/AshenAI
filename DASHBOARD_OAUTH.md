@@ -1,99 +1,81 @@
-# AshenAI dashboard authentication and relay architecture
+# AshenAI dashboard and OAuth — single-host architecture
 
-**Last verified:** 17 December 2026
+**Target runtime:** one Wispbyte Python application. The Discord bot, website, dashboard API, Discord OAuth, OpenRouter OAuth, provider-key manager and SQLite database run on the same host.
 
-The dashboard has two separate Cloudflare Workers and two separate OAuth/security responsibilities. Do not confuse them.
+There is no required Cloudflare relay Worker, external OAuth Worker, Bifrost service, or separate gateway host.
 
-## 1. Browser-to-bot dashboard path
+## 1. Public origin
 
-The production dashboard is hosted at:
+Set the following environment variables to the same assigned Wispbyte HTTPS origin:
 
-- https://ashenai-website.pages.dev/dashboard/
+- `PUBLIC_BASE_URL`
+- `DASHBOARD_API_BASE_URL`
+- `DASHBOARD_WEB_ORIGIN`
 
-The website's Cloudflare Pages Functions forward same-origin `/auth/*` and `/api/*` requests to the dashboard proxy Worker:
+Example shape: `https://<assigned-wispbyte-subdomain>`
 
-- `ashenai-dashboard-api-proxy.master-russel159.workers.dev`
+Set `SINGLE_HOST_MODE=1`. AshenAI serves its static website, dashboard and API from that origin. The legacy relay is disabled. Browser CORS is limited to the configured public origin and any exact origins explicitly listed in `DASHBOARD_ORIGINS`.
 
-The proxy Worker uses a Durable Object binding named `DASHBOARD_RELAY` (class `DashboardRelay`). The bot initiates an outbound authenticated WebSocket to `/_internal/agent`. The Worker forwards browser API requests over that socket, and the bot relays them to its local aiohttp API on loopback. The API is not exposed as a public Wispbyte port.
+## 2. Discord dashboard login
 
-This is the active relay design. It does **not** use a Cloudflare Quick Tunnel or a temporary `trycloudflare.com` hostname.
-
-### Required shared relay secret
-
-The proxy Worker has a secret binding named `TUNNEL_UPDATE_SECRET`. The bot reads `DASHBOARD_RELAY_SECRET` first, then `TUNNEL_UPDATE_SECRET`. Configure the same high-entropy random value on both sides:
-
-- Cloudflare Worker `ashenai-dashboard-api-proxy`: secret `TUNNEL_UPDATE_SECRET`
-- Wispbyte bot environment: `DASHBOARD_RELAY_SECRET` (preferred) or `TUNNEL_UPDATE_SECRET`
-
-Do not commit this value or paste it into chat. The proxy Worker must reject unauthenticated relay sockets and origin updates.
-
-### Bot environment for Discord dashboard login
-
-Set these on Wispbyte:
+Required environment variables:
 
 - `DISCORD_CLIENT_ID`
 - `DISCORD_CLIENT_SECRET`
-- `MASTER_KEY` — base64-encoded 32-byte AES-GCM key used by the bot's encrypted credential vault.
-- `DASHBOARD_RELAY_SECRET` — shared with the proxy Worker.
-- `OWNER_ID` — Discord user ID authorized for owner-only template moderation.
+- `MASTER_KEY` — the existing base64-encoded 32-byte AES-256-GCM key.
+- `PUBLIC_BASE_URL`
+- `DASHBOARD_API_BASE_URL`
+- `DASHBOARD_WEB_ORIGIN`
 
-The bot sets the stable Pages API base URL and Discord callback/origin values when its relay starts. Register this exact Discord OAuth callback in the Discord Developer Portal:
+Register this callback in the Discord Developer Portal:
 
-`https://ashenai-website.pages.dev/auth/discord/callback`
+```
+https://<assigned-wispbyte-subdomain>/auth/discord/callback
+```
 
-Required Discord OAuth scopes: `identify` and `guilds`.
+Required OAuth scopes are `identify` and `guilds`. Dashboard sessions are opaque random tokens stored as hashes in SQLite. OAuth access/refresh tokens are encrypted at rest. Mutating requests require the session's CSRF token. Browser code never receives Discord OAuth tokens or provider API keys.
 
-## 2. Dashboard Discord OAuth and sessions
+## 3. OpenRouter OAuth
 
-Discord login is handled by the bot's aiohttp API, through the same-origin Pages proxy. The bot uses Authorization Code flow, opaque server-side sessions, encrypted OAuth access/refresh tokens, host-only secure cookies and CSRF-protected mutations.
+OpenRouter OAuth/PKCE is handled by the local AshenAI API:
 
-Server-management operations re-check the user's current Discord Manage Server/Administrator permission and confirm AshenAI is installed in the guild. Browser code never receives Discord OAuth access or refresh tokens.
+- Start: `GET /oauth/start` (internal bearer authentication required).
+- Callback: `GET /oauth/callback` (public HTTPS callback from OpenRouter).
+- Credential storage: local `user_keys` and multi-key credential tables in SQLite, encrypted with `MASTER_KEY`.
 
-The backend exposes:
+Register this callback with the OpenRouter OAuth flow:
 
-- `GET /auth/discord` and `GET /auth/discord/callback`
-- `GET /api/v1/me`
-- `GET /api/v1/servers`
-- `GET /api/v1/servers/{guild_id}/settings`
-- `PUT /api/v1/servers/{guild_id}/settings`
-- `POST /api/v1/logout`
-- Personal provider-key, Playground, template marketplace, import, review, notification, version, and installation endpoints under `/api/v1/*`.
+```
+https://<assigned-wispbyte-subdomain>/oauth/callback
+```
 
-Dashboard AI uses only the signed-in user's saved provider credential. It does not fall back to the Discord global OpenRouter key.
+Set `GATEWAY_AUTH_SECRET` to a long random value. It authenticates bot-to-local-API calls for OAuth start and key-management operations. It is not a Cloudflare Worker secret and must never be exposed to browser code, Discord messages, or logs.
 
-## 3. Separate OpenRouter OAuth Worker
+The bot calls the local API over loopback using Wispbyte's `PORT` (or `API_PORT`). The browser is redirected to OpenRouter and OpenRouter returns to the public same-host callback. The callback stores the encrypted key in the same SQLite database.
 
-The Worker named `ashenai` is a separate service for the bot's OpenRouter OAuth/PKCE credential flow. It is **not** the dashboard proxy Worker and does not handle Discord dashboard login.
+## 4. Provider keys and privacy
 
-Its deployed bindings are:
+- Each user can save up to five keys per provider.
+- Existing encrypted `user_keys` rows are copied into the multi-key table without decrypting or changing their ciphertext.
+- Chat, image generation and Great Sage TTS can rotate to another eligible key when an upstream request fails before a result is delivered.
+- A streamed chat answer is never restarted after partial output.
+- Keys are encrypted with AES-256-GCM and bound to the user/provider identity.
+- Personal keys are never silently shared with another user.
+- `/revoke`, OAuth disconnect and privacy deletion remove the matching multi-key records as well as legacy rows.
 
-- D1: `DB_D1` → `ashenai-oauth-credentials`
-- KV: `KV_NAMESPACE` → `ashenai-oauth-sessions`
+**Never rotate or replace `MASTER_KEY` during migration.** If the key changes, existing encrypted provider credentials and dashboard OAuth tokens cannot be decrypted. Back up `/data/ashen.db` and the exact `MASTER_KEY` separately before deployment.
 
-The D1 schema has been checked in the live account. It contains `users`, `user_keys`, and `oauth_tickets` (plus Cloudflare's internal `_cf_KV` table).
+## 5. Release verification
 
-### Required Worker secrets
+After deploying to Wispbyte:
 
-The current Worker secret inventory has not been re-checked in this source-only pass. Verify that all three secrets exist before relying on OpenRouter OAuth:
+1. Verify `GET /healthz` and `GET /readyz`.
+2. Complete Discord login and verify `GET /api/v1/me`.
+3. Add and remove personal provider keys from the dashboard.
+4. Save multiple keys for one provider and verify failover using controlled invalid/rate-limited test credentials.
+5. Complete OpenRouter OAuth and confirm the key is visible as a connected provider without exposing its value.
+6. Verify image generation and Great Sage TTS.
+7. Restart the service and verify the database, OAuth sessions and encrypted credentials remain usable.
+8. Only after these checks pass, retire legacy Cloudflare relay/OAuth resources and the old external gateway service.
 
-- `OAUTH_SECRET` — base64-encoded random 32-byte secret used for OAuth ticket signing.
-- `MASTER_KEY_B64` — a dedicated random 32-byte base64 key used only by this Worker. Keep it separate from the bot's local `MASTER_KEY`.
-- `GATEWAY_AUTH_SECRET` — high-entropy bot-to-Worker bearer secret; must exactly match the bot's `GATEWAY_AUTH_SECRET`.
-
-Never put secret values in `wrangler.toml`, GitHub source, issues, logs, or chat. Use the Cloudflare Worker Secrets interface or the documented Wrangler secret commands.
-
-The Worker is deployed as `ashenai.master-russel159.workers.dev`. Its deployment is manual-only via the protected production GitHub Environment. Do not deploy it on every push to `main`.
-
-## 4. Release verification
-
-Before calling the dashboard production-ready:
-
-1. Configure and verify the proxy Worker's `TUNNEL_UPDATE_SECRET` and the matching Wispbyte relay secret.
-2. Confirm the bot runtime starts the authenticated WebSocket relay and reports a connected state.
-3. Confirm `https://ashenai-website.pages.dev/auth/discord` reaches the bot API through Pages Functions and the relay.
-4. Complete Discord login using an owner-controlled test account.
-5. Confirm `/api/v1/me`, manageable server discovery, server settings read/write, personal provider save/test/delete, template preview/apply/rollback, and logout.
-6. Verify unauthorized origins, missing CSRF tokens, non-manageable guilds and non-member guilds are rejected.
-7. Configure the three OpenRouter Worker secrets separately, then test OAuth start, callback, key retrieval and remote key deletion.
-
-A successful Pages deployment or Worker deployment is not a substitute for these end-to-end checks.
+A green CI run is not proof of live Discord, OAuth, provider or persistent-volume operation.
