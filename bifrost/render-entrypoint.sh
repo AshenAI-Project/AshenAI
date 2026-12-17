@@ -15,6 +15,16 @@ if [ -z "${BIFROST_CONFIG_B64:-}" ]; then
 fi
 
 printf '%s' "$BIFROST_CONFIG_B64" | base64 -d > "$APP_DIR/config.json"
+
+# Keep the dashboard protected with its admin credentials, but let inference
+# authenticate through the required Bifrost virtual key (x-bf-vk). This is
+# needed because AshenAI also sends a provider key in Authorization.
+if grep -q '"disable_auth_on_inference"' "$APP_DIR/config.json"; then
+  sed -i 's/"disable_auth_on_inference"[[:space:]]*:[[:space:]]*false/"disable_auth_on_inference": true/g' "$APP_DIR/config.json"
+else
+  sed -i 's/"is_enabled"[[:space:]]*:[[:space:]]*true/"is_enabled": true, "disable_auth_on_inference": true/' "$APP_DIR/config.json"
+fi
+
 chmod 0600 "$APP_DIR/config.json"
 
 exec /app/main \
