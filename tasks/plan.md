@@ -2,7 +2,7 @@
 
 **Status snapshot:** 2026-12-17  
 **Repository:** `resheeruu/AshenAI`  
-**Runtime:** Python Discord bot + SQLite, Cloudflare OAuth Worker, static website, optional Bifrost gateway.
+**Runtime:** Python Discord bot + SQLite, same-host website/dashboard/OAuth, and the built-in AshenAI AI gateway.
 
 This file tracks current work. Historical phase reports and old test counts are not release evidence; use current source, CI and the deployment runbook.
 
@@ -20,26 +20,21 @@ This file tracks current work. Historical phase reports and old test counts are 
 - [x] CI coverage for Python, Worker typecheck/tests and bundled Discord asset extraction.
 - [x] Worker production releases changed to manual-only; D1 schema preflight added before manual deployment.
 
-## Bifrost gateway — integration complete, hosted rollout pending
+## Built-in AshenAI AI gateway — replacement implementation
 
-### Implemented
-- [x] Shared optional Bifrost gateway integration in `core/gateway.py`; direct-provider mode remains available when `BIFROST_URL` is empty.
-- [x] Discord inference sends the runtime virtual key separately from the selected caller's provider key and uses direct-key passthrough; it does not rely on Bifrost's shared provider-key pool.
-- [x] Dashboard inference uses a separate `DASHBOARD_BIFROST_VIRTUAL_KEY`; it fails closed if missing and never borrows the Discord virtual key or global OpenRouter key.
-- [x] Dashboard BYOK remains isolated to the authenticated account's saved provider key.
-- [x] Hardened `bifrost/config.json`: direct keys allowed, virtual-key enforcement enabled, content logging disabled, object-storage retention and per-request content overrides disabled, admin credentials and encryption/setup secrets referenced from environment.
-- [x] Added a pinned `maximhq/bifrost:v2.9.1` Docker Compose service with persistent `/app/data`, loopback-default/private-interface configurable host binding, read-only mounted config and health check.
-- [x] Added `bifrost/.env.example` and `bifrost/README.md` with deployment, secret, virtual-key and recovery instructions.
-- [x] Added regression tests for Bifrost header separation, missing virtual-key fail-closed behavior, dashboard/runtime credential isolation and the Compose security contract.
+### Architecture
+- [x] Direct provider adapters run inside the AshenAI Python process; no external gateway host or sidecar is needed.
+- [x] Chat and dashboard requests use direct provider URLs and the caller's selected personal credential.
+- [x] Per-credential health tracking uses one-way fingerprints; raw API keys and fingerprints are never exposed in health responses or logs.
+- [x] Circuit cooldowns isolate invalid, exhausted, rate-limited and temporarily unavailable credentials.
+- [x] Bounded model fallback, provider-safe errors and in-process gateway health are wired into API readiness and bot status.
+- [x] Same-host Wispbyte deployment docs no longer require a separate gateway process or virtual keys.
+- [ ] Finish end-to-end media routing and shared/personal key lifecycle tests.
+- [ ] Add explicit multi-key-per-provider management and user-facing key rotation controls.
+- [ ] Verify provider failover and recovery with controlled mock failures and live provider smoke tests.
+- [ ] Deploy to Wispbyte and verify health/readiness, Discord chat, dashboard, image generation, Great Sage TTS and restart persistence.
 
-### Required before production enablement
-- [ ] Deploy Bifrost on a separate host/service with persistent storage; the Wispbyte Free bot container is not assumed to host Bifrost.
-- [ ] Create separate `ashenai-runtime` and `ashenai-dashboard` virtual keys with provider/model allowlists and content logging disabled.
-- [ ] Configure `BIFROST_URL`, `BIFROST_VIRTUAL_KEY` and `DASHBOARD_BIFROST_VIRTUAL_KEY` in the bot host secrets; never commit their values.
-- [ ] Verify health, valid/invalid virtual-key rejection, streaming, provider errors, and two-user BYOK isolation against the hosted Bifrost service.
-- [ ] Only then enable Bifrost mode by setting `BIFROST_URL`; keep direct mode as a recovery path.
-
-Bifrost is a gateway, not a source of free provider quota. The operator's global OpenRouter free route remains an optional Discord-only fallback with AshenAI's shared caps; dashboard AI remains personal-BYOK-only.
+The gateway is an AshenAI subsystem, not a separately branded product. It must preserve per-user key isolation, keep the existing global fallback policy explicit, and never retry a non-idempotent request in a way that could duplicate a paid operation.
 
 ## Live infrastructure checkpoint — 2026-12-17
 
@@ -89,7 +84,7 @@ These are operational checks, not claims that the integrations have already been
 - [x] OAuth `guilds` scope, encrypted short-lived Discord access-token storage and live manageable-guild discovery.
 - [x] Per-request Discord permission revalidation for server operations.
 - [x] Personal provider add/test/save/delete endpoints using AES-GCM vault storage.
-- [x] Separate dashboard runtime: personal BYOK only; Bifrost requires `DASHBOARD_BIFROST_VIRTUAL_KEY`; no Discord virtual-key/global-key fallback.
+- [x] Separate dashboard runtime: personal BYOK only; no shared-key fallback or external gateway credential is required.
 - [x] Personal-key-only Playground and AI template suggestion endpoint.
 - [x] Existing server settings API for personality, lore, allowed channel, Key Guard, auto-thread, server provider policy and validated per-channel personas.
 - [x] My Servers settings UI for listing text channels and adding, editing or removing channel-specific AI personas.
