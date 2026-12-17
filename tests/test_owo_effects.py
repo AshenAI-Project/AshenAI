@@ -24,13 +24,13 @@ from bot.nekos import ASH_ACTIONS, ASH_HELP_CATEGORIES, ASH_REACTION_ACTIONS, As
 
 class OwoEffectCatalogTests(unittest.TestCase):
     def test_all_21_requested_canonical_effects_are_registered(self):
-        self.assertEqual(len(EFFECTS), 18)
-        self.assertEqual(len(AVATAR_CATEGORY_OVERLAYS), 14)
+        self.assertEqual(len(EFFECTS), 26)
+        self.assertEqual(len(AVATAR_CATEGORY_OVERLAYS), 23)
         self.assertEqual(len(AVATAR_CATEGORY_MEMES), 7)
-        self.assertEqual(len(AVATAR_CATEGORY_OVERLAYS) + len(AVATAR_CATEGORY_MEMES), 21)
+        self.assertEqual(len(AVATAR_CATEGORY_OVERLAYS) + len(AVATAR_CATEGORY_MEMES), 30)
         self.assertTrue(set(EFFECTS).issubset(AVATAR_ACTIONS))
         self.assertTrue({"ship", "tweet", "quote"}.issubset(AVATAR_ACTIONS))
-        self.assertEqual(ALIASES, {"pet": "headpat", "petpet": "headpat", "gray": "greyscale"})
+        self.assertEqual(ALIASES, {"pet": "headpat", "petpet": "headpat", "gray": "greyscale", "simp": "simpcard", "pass": "passed"})
 
     def test_existing_78_reaction_names_remain_registered(self):
         self.assertEqual(len(ASH_REACTION_ACTIONS), 78)
@@ -40,11 +40,11 @@ class OwoEffectCatalogTests(unittest.TestCase):
         view = AshHelpView(12345)
         self.assertIsInstance(view, discord.ui.LayoutView)
         self.assertEqual(view.timeout, 300)
-        self.assertEqual(len(ASH_HELP_CATEGORIES), 10)
+        self.assertEqual(len(ASH_HELP_CATEGORIES), 9)
         select = view.children[0].children[1].children[0]
-        self.assertEqual(select.placeholder, "Choose an action category...")
-        self.assertEqual(len(select.options), 11)
-        self.assertIn(f"{len(ASH_ACTIONS)} ash actions", view.children[0].children[0].content)
+        self.assertEqual(select.placeholder, "Choose an Ash action category...")
+        self.assertEqual(len(select.options), 10)
+        self.assertIn(f"Browse **{len(ASH_ACTIONS)} commands**", view.children[0].children[0].content)
         self.assertIn("ash ship @friend", view.children[0].children[0].content)
 
     def test_effect_card_uses_text_display_and_media_gallery(self):
