@@ -308,9 +308,10 @@ def _media_provider_gallery(service: str) -> list[discord.Embed]:
 class FreeMediaCredentialModal(discord.ui.Modal):
     """Test a selected free media model before saving its credentials."""
 
-    def __init__(self, service: str, provider: str, model: str, bot):
+    def __init__(self, service: str, provider: str, model: str, bot, *, global_default: bool = False):
         self.service, self.provider, self.model, self.bot = service, provider, model, bot
-        label = "Image Generation" if service == "image" else "Great Sage Voice"
+        self.global_default = global_default
+        label = "Shared Default" if global_default else ("Image Generation" if service == "image" else "Great Sage Voice")
         provider_name = {
             "cloudflare": "Cloudflare Workers AI",
             "zhipu": "Zhipu BigModel",
@@ -349,7 +350,14 @@ class FreeMediaCredentialModal(discord.ui.Modal):
     async def on_submit(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True, thinking=True)
         uid = interaction.user.id
-        storage_provider = f"media_{self.service}_{self.provider}"
+        if self.global_default and (not config.OWNER_ID or uid != int(config.OWNER_ID)):
+            await interaction.followup.send("Only the configured AshenAI owner can change shared media defaults.", ephemeral=True)
+            return
+        storage_user_id = int(config.OWNER_ID) if self.global_default else uid
+        storage_provider = (
+            f"global_media_{self.service}_{self.provider}"
+            if self.global_default else f"media_{self.service}_{self.provider}"
+        )
         secret = (
             self.account_id.value.strip() + "|" + self.api_key.value.strip()
             if self.provider == "cloudflare"
@@ -378,25 +386,37 @@ class FreeMediaCredentialModal(discord.ui.Modal):
 
         try:
             if secret:
-                ciphertext, nonce = vault.encrypt(secret, uid, storage_provider)
+                ciphertext, nonce = vault.encrypt(secret, storage_user_id, storage_provider)
                 now = int(time.time())
                 await db.execute(
                     "INSERT INTO user_keys(user_id, provider, ciphertext, nonce, key_version, created_at) "
                     "VALUES(?,?,?,?,?,?) ON CONFLICT(user_id, provider) DO UPDATE SET "
                     "ciphertext=excluded.ciphertext, nonce=excluded.nonce, "
                     "key_version=excluded.key_version, created_at=excluded.created_at",
-                    (uid, storage_provider, ciphertext, nonce, vault.KEY_VERSION, now),
+                    (storage_user_id, storage_provider, ciphertext, nonce, vault.KEY_VERSION, now),
                 )
-            await db.execute(
-                "INSERT INTO meta(key, value) VALUES(?, ?) "
-                "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-                (f"media_provider:{self.service}:{uid}", self.provider),
-            )
-            await db.execute(
-                "INSERT INTO meta(key, value) VALUES(?, ?) "
-                "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-                (f"media_model:{self.service}:{uid}", self.model),
-            )
+            if self.global_default:
+                await db.execute(
+                    "INSERT INTO meta(key, value) VALUES(?, ?) "
+                    "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                    (f"media_global_provider:{self.service}", self.provider),
+                )
+                await db.execute(
+                    "INSERT INTO meta(key, value) VALUES(?, ?) "
+                    "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                    (f"media_global_model:{self.service}", self.model),
+                )
+            else:
+                await db.execute(
+                    "INSERT INTO meta(key, value) VALUES(?, ?) "
+                    "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                    (f"media_provider:{self.service}:{uid}", self.provider),
+                )
+                await db.execute(
+                    "INSERT INTO meta(key, value) VALUES(?, ?) "
+                    "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                    (f"media_model:{self.service}:{uid}", self.model),
+                )
         except Exception as exc:
             log.exception("media credential save failed user=%s type=%s", uid, type(exc).__name__)
             embed = _brand_embed(
@@ -408,8 +428,9 @@ class FreeMediaCredentialModal(discord.ui.Modal):
         embed = _brand_embed(
             f"{icons.custom('check_circle', '✅')} Connection successful",
             (
-                f"**{self.provider.title()}** · {self.model} is now selected for "
-                f"**{self.service}**.\n\n"
+                f"**{self.provider.title()}** · {self.model} is now selected as "
+                f"{'the shared default for everyone' if self.global_default else 'your personal provider'} "
+                f"for **{self.service}**.\n\n"
                 "Your Great Sage voice or image provider is ready to use."
             ),
         )
