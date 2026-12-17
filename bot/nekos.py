@@ -298,7 +298,6 @@ ASH_HELP_CATEGORIES = (
     ("Avatar Overlays & GIFs", "animated_heart_eyes", tuple(AVATAR_CATEGORY_OVERLAYS)),
     ("Filters, Ship & Memes", "spark", tuple(AVATAR_CATEGORY_MEMES)),
     *((name, asset, actions) for name, asset, _fallback, actions in ASH_ACTION_CATEGORIES),
-    ("OwO Images & Waifu", "image", tuple(sorted(OWO_ACTIONS))),
 )
 
 
@@ -623,6 +622,7 @@ OWO_STATIC_CATEGORIES = frozenset(["animal_cat","animal_dog","awoo","capybara","
 OWO_CUSTOM_CATEGORIES = frozenset(["bang","banghead","clagwimoth","dab","delet_this","deredere","gaming","greet","initial_d","insult","jojo","lewd","nani","owo","poi","quokka","rem","roll","sumfuk","teehee","thinking","triggered","waifu_insult","wasted","wombat"])
 OWO_ACTIONS = OWO_CATEGORIES | {"waifu"}
 ASH_ACTIONS = ASH_ACTIONS | OWO_ACTIONS
+ASH_HELP_CATEGORIES = ASH_HELP_CATEGORIES + (("OwO Images & Waifu", "image", tuple(sorted(OWO_ACTIONS))),)
 CUSTOM_GIFS_PATH = Path(__file__).resolve().parent.parent / "custom_gifs.json"
 CUSTOM_GIFS_STARTER = {tag: [] for tag in sorted(OWO_CUSTOM_CATEGORIES)}
 CUSTOM_GIFS: dict[str, list[str]] = {}
