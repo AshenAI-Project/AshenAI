@@ -186,7 +186,7 @@ class SetupComponentsV2Tests(unittest.TestCase):
         expected = {
             "ai": ("Choose your AI provider", gateway.PROVIDERS),
             "image": ("Choose an image provider", list(providers.catalog.IMAGE_PROVIDERS)),
-            "voice": ("Choose a voice provider", ["deepgram", "cloudflare", "google"]),
+            "voice": ("Choose a voice provider", ["deepgram", "cloudflare"]),
         }
         for category, (placeholder, keys) in expected.items():
             view = UnifiedSetupView(object(), 123, mode="category", category=category)
@@ -227,12 +227,11 @@ class SetupComponentsV2Tests(unittest.TestCase):
         self.assertEqual(len(router_links), 1)
         self.assertEqual(router_links[0].label, "Get OpenRouter API Key")
 
-    def test_voice_catalog_exposes_deepgram_cloudflare_and_google(self):
+    def test_voice_catalog_exposes_only_the_two_zeus_backends(self):
         from core.providers.catalog import VOICE_PROVIDERS
-        self.assertEqual(set(VOICE_PROVIDERS), {"deepgram", "cloudflare", "google"})
+        self.assertEqual(set(VOICE_PROVIDERS), {"deepgram", "cloudflare"})
         self.assertIn("aura-2-zeus-en", [m for m, _ in VOICE_PROVIDERS["deepgram"].models])
         self.assertIn("@cf/deepgram/aura-1", [m for m, _ in VOICE_PROVIDERS["cloudflare"].models])
-        self.assertIn("gemini-3.8-flash-tts", [m for m, _ in VOICE_PROVIDERS["google"].models])
 
     def test_setup_layout_custom_ids_are_unique_between_views(self):
         first = self._view()
