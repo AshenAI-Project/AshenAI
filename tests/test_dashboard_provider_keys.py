@@ -1,4 +1,4 @@
-"""Dashboard AI must use the signed-in user's multi-key credential pool."""
+"""Dashboard AI must use only the signed-in user's saved provider keys."""
 
 import unittest
 from unittest.mock import AsyncMock, patch
@@ -10,6 +10,13 @@ from core import dashboard_runtime
 
 
 class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
+    def _db_patches(self, providers=None):
+        return (
+            patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value=None)),
+            patch("bot.provider_api.db.fetchall", new=AsyncMock(return_value=providers or [])),
+            patch("bot.provider_api.db.execute", new=AsyncMock()),
+        )
+
     async def test_playground_completion_rotates_to_backup_personal_key(self):
         entries = [
             {"id": "first", "key": "personal-key-1"},
@@ -25,12 +32,8 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch("bot.provider_api.credentials.list_keys", new=AsyncMock(return_value=entries)),
-            patch("bot.provider_api.db.fetchall", new=AsyncMock(return_value=[])),
-            patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value=None)),
-            patch("bot.provider_api.db.fetchall", new=AsyncMock(return_value=[])),
-            patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value=None)),
             patch("bot.provider_api.dashboard_runtime.complete_personal", new=AsyncMock(side_effect=complete)),
-            patch("bot.provider_api.db.execute", new=AsyncMock()),
+            *self._db_patches(),
         ):
             answer, usage, used_provider, used_model = await provider_api._complete_with_personal_keys(
                 object(), 123, "openai", "gpt-4o-mini", "", "hello", billing_mode="paid"
@@ -41,9 +44,11 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(usage, {"inputTokens": 2, "outputTokens": 3})
         self.assertEqual((used_provider, used_model), ("openai", "gpt-4o-mini"))
 
-    async def test_playground_never_falls_back_to_global_key(self):
-        with patch("bot.provider_api.credentials.list_keys", new=AsyncMock(return_value=[])),
-            patch("bot.provider_api.db.fetchall", new=AsyncMock(return_value=[])):
+    async def test_dashboard_never_falls_back_to_global_key(self):
+        with (
+            patch("bot.provider_api.credentials.list_keys", new=AsyncMock(return_value=[])),
+            *self._db_patches(),
+        ):
             with self.assertRaises(web.HTTPBadRequest):
                 await provider_api._complete_with_personal_keys(
                     object(), 123, "openai", "gpt-4o-mini", "", "hello", billing_mode="paid"
@@ -56,21 +61,54 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
         ]
         attempts = []
 
-        async def complete(_client, _provider, _model, key, _system, _message):
+        async def complete(_client, _provider, _model, key, _system, _message, billing_mode="free"):
             attempts.append(key)
             raise dashboard_runtime.DashboardProviderError("Invalid request.", status=400)
 
         with (
             patch("bot.provider_api.credentials.list_keys", new=AsyncMock(return_value=entries)),
             patch("bot.provider_api.dashboard_runtime.complete_personal", new=AsyncMock(side_effect=complete)),
-            patch("bot.provider_api.db.execute", new=AsyncMock()),
+            *self._db_patches(),
         ):
             with self.assertRaises(dashboard_runtime.DashboardProviderError):
                 await provider_api._complete_with_personal_keys(
-                    object(), 123, "openai", "gpt-4o-mini", "", "hello"
+                    object(), 123, "openai", "gpt-4o-mini", "", "hello", billing_mode="paid"
                 )
 
         self.assertEqual(attempts, ["personal-key-1"])
+
+    async def test_free_dashboard_fails_over_only_to_configured_free_provider(self):
+        entries_by_provider = {
+            "groq": [{"id": "groq-key", "key": "groq-personal-key"}],
+            "gemini": [{"id": "gemini-key", "key": "gemini-personal-key"}],
+        }
+        calls = []
+
+        async def list_keys(_user_id, provider):
+            return entries_by_provider.get(provider, [])
+
+        async def complete(_client, provider, model, key, _system, _message, billing_mode="free"):
+            calls.append((provider, model, key, billing_mode))
+            if provider == "groq":
+                raise dashboard_runtime.DashboardProviderError("Quota reached.", status=429)
+            return "fallback answer", {"inputTokens": 4, "outputTokens": 5}
+
+        with (
+            patch("bot.provider_api.credentials.list_keys", new=AsyncMock(side_effect=list_keys)),
+            patch("bot.provider_api.dashboard_runtime.complete_personal", new=AsyncMock(side_effect=complete)),
+            *self._db_patches([{"provider": "gemini"}]),
+        ):
+            answer, usage, provider, model = await provider_api._complete_with_personal_keys(
+                object(), 123, "groq", "openai/gpt-oss-120b", "", "hello", billing_mode="free"
+            )
+
+        self.assertEqual(answer, "fallback answer")
+        self.assertEqual(provider, "gemini")
+        self.assertEqual(model, "gemini-3.5-flash-lite")
+        self.assertEqual(calls, [
+            ("groq", "openai/gpt-oss-120b", "groq-personal-key", "free"),
+            ("gemini", "gemini-3.5-flash-lite", "gemini-personal-key", "free"),
+        ])
 
 
 if __name__ == "__main__":
