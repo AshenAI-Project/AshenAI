@@ -58,7 +58,8 @@ class InsightsCommandGifTests(unittest.TestCase):
             "top_model": "openrouter/free",
             "streak": 4,
             "models": [
-                {"provider": "openrouter", "model": "openrouter/free", "n": 10, "ok": 7, "failed": 3}
+                {"provider": "openrouter", "model": "openrouter/free", "n": 10, "ok": 7, "failed": 3},
+                {"provider": "google", "model": "gemini/flash", "n": 1, "ok": 1, "failed": 0},
             ],
         }
         series = [(f"2026-12-{day:02d}", day, 0) for day in range(1, 15)]
@@ -89,8 +90,11 @@ class InsightsCommandGifTests(unittest.TestCase):
         self.assertIsInstance(container.children[0], discord.ui.MediaGallery)
         self.assertIsInstance(container.children[1], discord.ui.TextDisplay)
         text = container.children[1].content
-        self.assertIn("**Most used:**", text)
-        self.assertIn("**Busiest hour:**", text)
+        self.assertIn("**Most used:** `openrouter/free`\\n**Busiest hour:**", text)
         self.assertIn("**Reported tokens:** `12,345`", text)
         self.assertIn("**Top Models**", text)
+        self.assertIn("**openrouter/free** — 10 requests", text)
+        self.assertNotIn("OpenRouter / openrouter/free", text)
+        self.assertIn("**Google / gemini/flash** — 1 request", text)
+        self.assertNotIn("1 requests", text)
         self.assertIn("More than 1 in 5 requests failed.", text)
