@@ -1,541 +1,106 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Commands - AshenAI</title>
-    <meta
-      name="description"
-      content="Complete list of AshenAI Discord bot commands."
-    />
-    <meta property="og:type" content="website" />
-    <meta
-      property="og:image"
-      content="brand/ashenai-social-preview-1200x630.png"
-    />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta
-      name="twitter:image"
-      content="brand/ashenai-social-preview-1200x630.png"
-    />
-    <link
-      rel="icon"
-      href="brand/ashenai-icon-512.svg"
-    />
-    <style>
-      :root {
-        --bg: #121212;
-        --card: #1e1e22;
-        --text: #e9ecef;
-        --muted: #adb5bd;
-        --line: #2b2d31;
-        --acc: #e8590c;
-        --soft: #26262b;
-        --ok: #51cf66;
-        --font: Inter, system-ui, "Segoe UI", Roboto, sans-serif;
-        --mono: ui-monospace, "SF Mono", Consolas, Menlo, monospace;
-      }
-      @media (prefers-color-scheme: light) {
-        :root:not([data-theme="dark"]) {
-          --bg: #fff9f4;
-          --card: #ffffff;
-          --text: #212529;
-          --muted: #495057;
-          --line: #e9ecef;
-          --soft: #fff1e6;
-          --ok: #237a36;
-        }
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-        background: var(--bg);
-        color: var(--text);
-        font: 16px/1.6 var(--font);
-      }
-      .container {
-        max-width: 900px;
-        margin: 0 auto;
-        padding: 40px 20px;
-      }
-      h1 {
-        font-size: 2rem;
-        margin-bottom: 0.5rem;
-      }
-      h2 {
-        font-size: 1.4rem;
-        margin-top: 2rem;
-        margin-bottom: 1rem;
-        color: var(--acc);
-      }
-      p {
-        color: var(--muted);
-      }
-      code {
-        font-family: var(--mono);
-        font-size: 0.9em;
-        background: var(--soft);
-        padding: 2px 6px;
-        border-radius: 4px;
-        color: var(--text);
-      }
-      .command-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
-        gap: 16px;
-        margin-top: 20px;
-      }
-      .command-card {
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 12px;
-        padding: 20px;
-      }
-      .command-name {
-        font-family: var(--mono);
-        font-size: 1.1rem;
-        font-weight: 600;
-        color: var(--acc);
-        margin-bottom: 8px;
-      }
-      .command-desc {
-        color: var(--muted);
-        font-size: 0.95rem;
-        margin-bottom: 12px;
-      }
-      .command-meta {
-        display: flex;
-        gap: 8px;
-        flex-wrap: wrap;
-      }
-      .badge {
-        display: inline-block;
-        padding: 2px 8px;
-        border-radius: 4px;
-        font-size: 0.75rem;
-        font-weight: 500;
-      }
-      .badge-private {
-        background: rgba(232, 89, 12, 0.2);
-        color: var(--acc);
-      }
-      .badge-public {
-        background: rgba(81, 207, 102, 0.2);
-        color: var(--ok);
-      }
-      .badge-admin {
-        background: rgba(255, 107, 107, 0.2);
-        color: #ff6b6b;
-      }
-      header {
-        background: var(--card);
-        border-bottom: 1px solid var(--line);
-        padding: 12px 20px;
-      }
-      .header-inner {
-        max-width: 900px;
-        margin: 0 auto;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-      }
-      .logo {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-weight: 700;
-        text-decoration: none;
-        color: var(--text);
-      }
-      .back-link {
-        color: var(--muted);
-        text-decoration: none;
-        font-size: 0.9rem;
-      }
-      .back-link:hover {
-        color: var(--acc);
-      }
-      .section-note {
-        background: var(--soft);
-        border-radius: 8px;
-        padding: 12px 16px;
-        margin-top: 12px;
-        font-size: 0.9rem;
-        color: var(--muted);
-      }
-      footer {
-        border-top: 1px solid var(--line);
-        margin-top: 24px;
-        padding: 24px 20px 40px;
-        color: var(--muted);
-        font-size: 0.85rem;
-        text-align: center;
-      }
-      footer a {
-        color: var(--muted);
-      }
-      footer p {
-        margin: 10px 0 0;
-      }
-    </style>
-  </head>
-  <body>
-    <header>
-      <div class="header-inner">
-        <a href="index.html" class="logo">
-          <img src="brand/ashenai-icon-512.svg" alt="" width="24" height="24" />
-          <span>AshenAI</span>
-        </a>
-        <a href="index.html" class="back-link">← Back to home</a>
-      </div>
-    </header>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Commands — AshenAI</title>
+  <meta name="description" content="Current slash-command and message-command reference for the AshenAI Discord bot.">
+  <link rel="canonical" href="https://ashenai.freesrv.com/commands.html">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://ashenai.freesrv.com/commands.html">
+  <meta property="og:image" content="https://ashenai.freesrv.com/brand/ashenai-social-preview-1200x630.png">
+  <link rel="icon" href="/brand/ashenai-icon-512.svg">
+  <link rel="stylesheet" href="/site-shell.css">
+  <style>
+    :root{--bg:#121212;--card:#1e1e22;--text:#e9ecef;--muted:#adb5bd;--line:#2b2d31;--acc:#e8590c;--soft:#26262b}
+    @media(prefers-color-scheme:light){:root:not([data-theme=dark]){--bg:#fff9f4;--card:#fff;--text:#212529;--muted:#495057;--line:#e9ecef;--soft:#fff1e6}}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 Inter,system-ui,"Segoe UI",sans-serif}
+    main{width:min(1060px,calc(100% - 40px));margin:0 auto;padding:42px 0 20px}
+    h1{font-size:clamp(2rem,5vw,2.7rem);line-height:1.12;margin:0 0 12px}
+    .intro{max-width:760px;color:var(--muted);margin:0 0 28px}
+    .notice{padding:14px 16px;border:1px solid var(--line);background:var(--soft);border-radius:12px;color:var(--muted);margin:22px 0 34px}
+    section{margin:34px 0}h2{font-size:1.35rem;margin:0 0 14px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
+    article{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:16px 18px;min-width:0}
+    article h3{font:650 1rem/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--acc);margin:0 0 7px;overflow-wrap:anywhere}
+    article p{font-size:.92rem;color:var(--muted);margin:0}
+    code{background:var(--soft);padding:2px 5px;border-radius:5px}
+    a{color:var(--acc)}
+    @media(max-width:520px){main{width:min(100% - 28px,1060px);padding-top:30px}article{padding:14px}}
+  </style>
+</head>
+<body>
+<main id="main">
+  <h1>AshenAI commands</h1>
+  <p class="intro">A reference to the commands currently implemented in the bot. The exact options shown by Discord can vary with your permissions, server context, and bot-owner access.</p>
+  <p class="notice"><strong>Privacy:</strong> Commands marked as personal are designed to reply privately where supported. Messages sent into a public channel remain visible to members who can view that channel. Server-management commands require the appropriate Discord permissions; owner controls are restricted to the bot owner.</p>
 
-    <div class="container">
-      <h1>Commands</h1>
-      <p>
-        Complete reference for all AshenAI commands. Private commands are only
-        visible to you.
-      </p>
+  <section><h2>Chat and model controls</h2><div class="grid">
+    <article><h3>/chat</h3><p>Chat with your selected AI model using channel-scoped conversation memory.</p></article>
+    <article><h3>/ask</h3><p>Ask a one-shot question without adding it to the conversation memory.</p></article>
+    <article><h3>/compare</h3><p>Send the same question to two models and compare their answers.</p></article>
+    <article><h3>@AshenAI message</h3><p>Mention the bot to start a chat in a channel where it is allowed to respond.</p></article>
+    <article><h3>/setup</h3><p>Choose a provider and model, test your API key, and save it encrypted.</p></article>
+    <article><h3>/provider</h3><p>Switch to a provider for which you already have a saved key.</p></article>
+    <article><h3>/model</h3><p>View or change the model used by your selected provider.</p></article>
+    <article><h3>/personality</h3><p>Choose a built-in personality or provide your own custom instructions.</p></article>
+    <article><h3>/reset</h3><p>Clear the current channel conversation history for your account.</p></article>
+    <article><h3>/profile create · /profile list · /profile use</h3><p>Save and switch between named provider, model, and personality combinations.</p></article>
+    <article><h3>/retention</h3><p>Choose how long your chat history is kept, including automatic daily cleanup.</p></article>
+    <article><h3>/budget</h3><p>Set or inspect an estimated monthly token budget and its stop threshold.</p></article>
+    <article><h3>/starter · /mode</h3><p>Check your daily shared starter allowance and switch between starter mode and your own key.</p></article>
+  </div></section>
 
-      <h2>Setup &amp; Account</h2>
-      <div class="command-grid">
-        <div class="command-card">
-          <div class="command-name">/setup</div>
-          <div class="command-desc">
-            Choose your provider and model, then enter your API key. The key is
-            tested before saving; provider logos identify supported services.
-          </div>
-          <div class="command-meta">
-            <span class="badge badge-private">Private</span>
-          </div>
-        </div>
-        <div class="command-card">
-          <div class="command-name">/starter</div>
-          <div class="command-desc">
-            Check your daily starter allowance: messages left today and shared
-            capacity. The starter may be off; then this says so.
-          </div>
-          <div class="command-meta">
-            <span class="badge badge-private">Private</span>
-          </div>
-        </div>
-        <div class="command-card">
-          <div class="command-name">/mode</div>
-          <div class="command-desc">
-            See whether your messages use the starter or your own key, and
-            switch between them.
-          </div>
-          <div class="command-meta">
-            <span class="badge badge-private">Private</span>
-          </div>
-        </div>
-        <div class="command-card">
-          <div class="command-name">/provider &lt;name&gt;</div>
-          <div class="command-desc">
-            Switch to a provider you already have a key for.
-          </div>
-          <div class="command-meta">
-            <span class="badge badge-private">Private</span>
-          </div>
-        </div>
-        <div class="command-card">
-          <div class="command-name">/model &lt;name&gt;</div>
-          <div class="command-desc">
-            Set the model you want to use. New models appear as providers
-            release them.
-          </div>
-          <div class="command-meta">
-            <span class="badge badge-private">Private</span>
-          </div>
-        </div>
-        <div class="command-card">
-          <div class="command-name">/revoke &lt;provider&gt;</div>
-          <div class="command-desc">
-            Delete your saved API key for a provider.
-          </div>
-          <div class="command-meta">
-            <span class="badge badge-private">Private</span>
-          </div>
-        </div>
-        <div class="command-card">
-          <div class="command-name">/deletedata confirm:DELETE</div>
-          <div class="command-desc">
-            Delete ALL your data: keys, history, usage, and characters. Cannot
-            be undone.
-          </div>
-          <div class="command-meta">
-            <span class="badge badge-private">Private</span>
-          </div>
-        </div>
-      </div>
+  <section><h2>Keys, privacy, and data</h2><div class="grid">
+    <article><h3>/revoke</h3><p>Delete a saved provider key.</p></article>
+    <article><h3>/deletedata</h3><p>Permanently delete your local AshenAI data and encrypted credentials after confirmation. Remote OAuth removal is attempted and any unconfirmed removal is reported.</p></article>
+    <article><h3>/privacy</h3><p>Open your privacy center to review stored-data counts and export or delete your data.</p></article>
+    <article><h3>/export</h3><p>Export the conversation in the current channel as a Markdown file.</p></article>
+    <article><h3>/keyguard</h3><p>Server administrators can enable or disable detection and removal of messages that look like pasted API keys.</p></article>
+  </div></section>
 
-      <h2>Chat</h2>
-      <div class="command-grid">
-        <div class="command-card">
-          <div class="command-name">/chat &lt;message&gt;</div>
-          <div class="command-desc">
-            Chat with AI with memory for this channel. Includes Regenerate,
-            Shorter, Continue, Delete buttons.
-          </div>
-          <div class="command-meta">
-            <span class="badge badge-public">Public</span>
-          </div>
-        </div>
-        <div class="command-card">
-          <div class="command-name">/ask &lt;question&gt;</div>
-          <div class="command-desc">
-            One-shot answer without memory. Good for quick questions.
-          </div>
-          <div class="command-meta">
-            <span class="badge badge-public">Public</span>
-          </div>
-        </div>
-        <div class="command-card">
-          <div class="command-name">/reset</div>
-          <div class="command-desc">
-            Forget this channel's conversation. The AI will start fresh.
-          </div>
-          <div class="command-meta">
-            <span class="badge badge-private">Private</span>
-          </div>
-        </div>
-        <div class="command-card">
-          <div class="command-name">@AshenAI &lt;message&gt;</div>
-          <div class="command-desc">
-            Mention the bot to chat. Works in any channel where the bot is
-            allowed.
-          </div>
-          <div class="command-meta">
-            <span class="badge badge-public">Public</span>
-          </div>
-        </div>
-        <div class="command-card">
-          <div class="command-name">ash &lt;action&gt;</div>
-          <div class="command-desc">
-            React with a GIF: 78 actions like hug, kiss, dance, bonk and
-            tableflip. Type ash help for the full list. Add @user or text after
-            the action to aim it.
-          </div>
-          <div class="command-meta">
-            <span class="badge badge-public">Public</span>
-          </div>
-        </div>
-      </div>
+  <section><h2>Images, voice, and reactions</h2><div class="grid">
+    <article><h3>/imagine</h3><p>Generate an image from a text prompt using a configured image provider.</p></article>
+    <article><h3>/speak</h3><p>Turn text into audio using AshenAI's consistent Great Sage voice.</p></article>
+    <article><h3>/mediareset</h3><p>Remove a personal image-generation or voice-provider credential.</p></article>
+    <article><h3>ash action</h3><p>Use a reaction GIF or avatar effect, for example <code>ash hug @friend</code>, <code>ash dance</code>, or <code>ash headpat</code>. Use <code>ash help</code> for accepted actions.</p></article>
+  </div></section>
 
-      <h2>Media</h2>
-      <div class="command-grid">
-        <div class="command-card">
-          <div class="command-name">/imagine &lt;prompt&gt;</div>
-          <div class="command-desc">
-            Generate one image from a text prompt. Requires the operator to
-            configure Cloudflare Workers AI; availability and quotas depend on
-            that account.
-          </div>
-          <div class="command-meta">
-            <span class="badge badge-private">Private</span>
-          </div>
-        </div>
-        <div class="command-card">
-          <div class="command-name">/speak &lt;text&gt;</div>
-          <div class="command-desc">
-            Turn text into an MP3 using AshenAI's one consistent Great Sage-style
-            voice. Requires the operator to configure Deepgram.
-          </div>
-          <div class="command-meta">
-            <span class="badge badge-private">Private</span>
-          </div>
-        </div>
-      </div>
+  <section><h2>Characters, games, and community</h2><div class="grid">
+    <article><h3>/character create · list · delete · say</h3><p>Create and manage personal characters, then have one speak in a channel with its own name and avatar.</p></article>
+    <article><h3>/character publish · install · report</h3><p>Share a character using a code, install a shared character, or report a shared character.</p></article>
+    <article><h3>/charmod list · approve · remove</h3><p>Bot-owner moderation tools for reviewing shared characters and reports.</p></article>
+    <article><h3>/quiz · /trivia</h3><p>Start a timed multiple-choice quiz with interactive answers and scoring.</p></article>
+    <article><h3>/arena</h3><p>Let two anonymous models answer a question, then let the server vote.</p></article>
+    <article><h3>/leaderboard</h3><p>View trivia points and arena wins for the current server.</p></article>
+    <article><h3>/toolbox</h3><p>Run a quick one-shot tool such as rewrite, explain, idea generation, or a gentle roast.</p></article>
+    <article><h3>/remember · /notes</h3><p>Save and list personal notes.</p></article>
+    <article><h3>/remind · /reminders</h3><p>Create and review personal reminders that persist across restarts.</p></article>
+    <article><h3>/style · /language</h3><p>Set your preferred reply length and language.</p></article>
+    <article><h3>/build-personality · /list-personalities</h3><p>Build a custom personality and list your saved personalities.</p></article>
+    <article><h3>/feedback</h3><p>Send a suggestion or bug report to the bot owner.</p></article>
+  </div></section>
 
-      <h2>Personality</h2>
-      <div class="command-grid">
-        <div class="command-card">
-          <div class="command-name">/personality &lt;name&gt;</div>
-          <div class="command-desc">
-            Set the AI's personality. Options: friendly, coder, teacher,
-            sarcastic, or custom.
-          </div>
-          <div class="command-meta">
-            <span class="badge badge-private">Private</span>
-          </div>
-        </div>
-      </div>
+  <section><h2>Server setup and administration</h2><div class="grid">
+    <article><h3>/serversetup</h3><p>Walk through the server's supported AshenAI settings with an interactive setup panel.</p></article>
+    <article><h3>/allowhere · /allowanywhere</h3><p>Restrict replies to the current channel or remove that restriction.</p></article>
+    <article><h3>/autothread</h3><p>Configure automatic threads for <code>/chat</code> so busy channels stay organized.</p></article>
+    <article><h3>/lore set · /lore clear</h3><p>Set or clear shared server context used by the bot.</p></article>
+    <article><h3>/channelpersona set · /channelpersona clear</h3><p>Give a channel its own AI style or remove that channel-specific style.</p></article>
+    <article><h3>/qotd set · /qotd off</h3><p>Configure or stop the daily question-of-the-day post.</p></article>
+  </div></section>
 
-      <h2>Quiz</h2>
-      <div class="command-grid">
-        <div class="command-card">
-          <div class="command-name">/quiz topic count</div>
-          <div class="command-desc">
-            Unified five-minute multiple-choice quiz. Answer A/B/C/D; `count`
-            selects 1–5 questions. Prompts auto-delete after five minutes.
-          </div>
-          <div class="command-meta">
-            <span class="badge badge-private">Private</span>
-          </div>
-        </div>
-        <div class="command-card">
-          <div class="command-name">/trivia topic count</div>
-          <div class="command-desc">
-            Same shared quiz as `/quiz`. Topic and count are optional; omitted
-            topic uses General knowledge.
-          </div>
-          <div class="command-meta">
-            <span class="badge badge-private">Private</span>
-          </div>
-        </div>
-      </div>
-
-      <h2>Compare</h2>
-      <div class="command-grid">
-        <div class="command-card">
-          <div class="command-name">/compare</div>
-          <div class="command-desc">
-            Compare two models side-by-side with the same question. Your model
-            vs another.
-          </div>
-          <div class="command-meta">
-            <span class="badge badge-public">Public</span>
-          </div>
-        </div>
-      </div>
-
-      <h2>Insights</h2>
-      <div class="command-grid">
-        <div class="command-card">
-          <div class="command-name">/status</div>
-          <div class="command-desc">
-            Bot uptime, requests, in-flight replies, gateway health, current
-            model, and recent-failure hint. Bot owners also see global
-            OpenRouter status; `/global_status` opens the same unified output
-            (owner only).
-          </div>
-          <div class="command-meta">
-            <span class="badge badge-private">Private</span>
-          </div>
-        </div>
-        <div class="command-card">
-          <div class="command-name">/usage</div>
-          <div class="command-desc">
-            See today's limits and 7-day usage. Shows requests and tokens.
-          </div>
-          <div class="command-meta">
-            <span class="badge badge-private">Private</span>
-          </div>
-        </div>
-        <div class="command-card">
-          <div class="command-name">/insights</div>
-          <div class="command-desc">
-            Detailed analytics: success rate, sparkline, most used model,
-            streak, tips.
-          </div>
-          <div class="command-meta">
-            <span class="badge badge-private">Private</span>
-          </div>
-        </div>
-        <div class="command-card">
-          <div class="command-name">/ownerstats</div>
-          <div class="command-desc">
-            Bot owner only: health, growth, setup funnel, memory usage.
-          </div>
-          <div class="command-meta">
-            <span class="badge badge-admin">Owner Only</span>
-          </div>
-        </div>
-      </div>
-
-      <h2>Server Admin</h2>
-      <div class="command-grid">
-        <div class="command-card">
-          <div class="command-name">/allowhere</div>
-          <div class="command-desc">
-            Restrict the bot to answer only in this channel.
-          </div>
-          <div class="command-meta">
-            <span class="badge badge-admin">Admin</span>
-          </div>
-        </div>
-        <div class="command-card">
-          <div class="command-name">/allowanywhere</div>
-          <div class="command-desc">
-            Allow the bot to answer in any channel (removes restriction).
-          </div>
-          <div class="command-meta">
-            <span class="badge badge-admin">Admin</span>
-          </div>
-        </div>
-        <div class="command-card">
-          <div class="command-name">/keyguard on|off</div>
-          <div class="command-desc">
-            Remove messages that look like pasted API keys. Off by default.
-          </div>
-          <div class="command-meta">
-            <span class="badge badge-admin">Admin</span>
-          </div>
-        </div>
-      </div>
-
-      <h2>Characters</h2>
-      <div class="command-grid">
-        <div class="command-card">
-          <div class="command-name">/character create</div>
-          <div class="command-desc">
-            Create a character with custom name, avatar, and personality.
-          </div>
-          <div class="command-meta">
-            <span class="badge badge-private">Private</span>
-          </div>
-        </div>
-        <div class="command-card">
-          <div class="command-name">/character list</div>
-          <div class="command-desc">List all your saved characters.</div>
-          <div class="command-meta">
-            <span class="badge badge-private">Private</span>
-          </div>
-        </div>
-        <div class="command-card">
-          <div class="command-name">/character delete</div>
-          <div class="command-desc">Delete a character you created.</div>
-          <div class="command-meta">
-            <span class="badge badge-private">Private</span>
-          </div>
-        </div>
-        <div class="command-card">
-          <div class="command-name">/character say</div>
-          <div class="command-desc">
-            Have a character speak through a webhook with their name and avatar.
-          </div>
-          <div class="command-meta">
-            <span class="badge badge-public">Public</span>
-          </div>
-        </div>
-      </div>
-
-      <h2>Help</h2>
-      <div class="command-grid">
-        <div class="command-card">
-          <div class="command-name">/help</div>
-          <div class="command-desc">
-            Show all commands with privacy information.
-          </div>
-          <div class="command-meta">
-            <span class="badge badge-private">Private</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="section-note">
-        <strong>Note:</strong> Private commands only show the reply to you.
-        Public commands show to everyone in the channel. Admin commands require
-        Manage Server permission.
-      </div>
-    </div>
-    <footer>
-      <a href="index.html">← Back to AshenAI</a> ·
-      <a href="commands.html">Commands</a> ·
-      <a href="status.html">Status</a>
-      <p>Not affiliated with Discord or any AI provider.</p>
-    </footer>
-  </body>
+  <section><h2>Insights, help, and owner tools</h2><div class="grid">
+    <article><h3>/status</h3><p>View bot uptime, request activity, in-flight replies, gateway health, current model, and recent failure hints.</p></article>
+    <article><h3>/usage · /topmodels · /insights</h3><p>Review daily limits, model usage, and your personal activity insights.</p></article>
+    <article><h3>/about</h3><p>See information about AshenAI, live bot statistics, and credits.</p></article>
+    <article><h3>/help</h3><p>Open the interactive command and feature guide in Discord.</p></article>
+    <article><h3>/explain-error · /review · /regex · /sql</h3><p>Get help understanding an error, reviewing code, explaining a regex, or drafting a SQL query.</p></article>
+    <article><h3>/ownerstats · /global_status</h3><p>Bot-owner-only health and global service information.</p></article>
+    <article><h3>/set_global_request_limit · /set_global_token_limit · /toggle_free_mode</h3><p>Bot-owner-only controls for shared request limits, token limits, and free-mode availability.</p></article>
+  </div></section>
+  <p class="notice">This reference is maintained against the bot's current command source. Discord may take a short time to show newly synchronized commands. Some actions are available only in servers or to users with the required permissions.</p>
+</main>
+<script src="/site-shell.js" defer></script>
+</body>
 </html>
