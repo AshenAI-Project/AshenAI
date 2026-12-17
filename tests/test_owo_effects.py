@@ -25,9 +25,9 @@ from bot.nekos import ASH_ACTIONS, ASH_HELP_CATEGORIES, ASH_REACTION_ACTIONS, As
 class OwoEffectCatalogTests(unittest.TestCase):
     def test_all_21_requested_canonical_effects_are_registered(self):
         self.assertEqual(len(EFFECTS), 26)
-        self.assertEqual(len(AVATAR_CATEGORY_OVERLAYS), 23)
+        self.assertEqual(len(AVATAR_CATEGORY_OVERLAYS), 24)
         self.assertEqual(len(AVATAR_CATEGORY_MEMES), 7)
-        self.assertEqual(len(AVATAR_CATEGORY_OVERLAYS) + len(AVATAR_CATEGORY_MEMES), 30)
+        self.assertEqual(len(AVATAR_CATEGORY_OVERLAYS) + len(AVATAR_CATEGORY_MEMES), 31)
         self.assertTrue(set(EFFECTS).issubset(AVATAR_ACTIONS))
         self.assertTrue({"ship", "tweet", "quote"}.issubset(AVATAR_ACTIONS))
         self.assertEqual(ALIASES, {"pet": "headpat", "petpet": "headpat", "gray": "greyscale", "simp": "simpcard", "pass": "passed"})
