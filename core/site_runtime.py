@@ -165,6 +165,6 @@ def ensure_site() -> str:
             raise
         if backup.exists():
             shutil.rmtree(backup)
-        marker.write_text(WEBSITE_COMMIT + "\\n", encoding="ascii")
+        marker.write_text(SITE_MARKER + "\\n", encoding="ascii")
     log.info("Prepared AshenAI website bundle at %s (commit %s with local provider-key UI)", site_dir, WEBSITE_COMMIT[:12])
     return str(site_dir)
