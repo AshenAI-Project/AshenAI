@@ -392,30 +392,17 @@ class HandleAshMessageTests(unittest.TestCase):
         self.assertNotIn("private-name", output)
         self.assertNotIn("https://", output)
 
-    def test_ash_dance_uses_dance_gif_and_shared_delivery(self):
-        result = SimpleNamespace(
-            url="https://nekos.best/dance.gif",
-            anime_name="Some Anime",
-            artist_name="Artist",
-            source_url="https://example.com/source",
-        )
+    def test_ash_dance_uses_dance_gif_and_components_v2_delivery(self):
+        result = SimpleNamespace(url="https://nekos.best/dance.gif", anime_name="Some Anime", artist_name="Artist", source_url="https://example.com/source")
         client = SimpleNamespace(get_image=AsyncMock(return_value=[result]))
         message = self._message("ASH DANCE @friend / let's go")
-        send = AsyncMock()
-        with patch("bot.nekos.send_webhook_or_reply", send):
-            asyncio.run(handle_ash_message(message, client))
-
+        asyncio.run(handle_ash_message(message, client))
         client.get_image.assert_awaited_once_with("dance")
-        embed = send.await_args.kwargs["embed"]
-        self.assertIsNone(embed.title)
-        self.assertIsNone(embed.description)
-        self.assertEqual(embed.author.name, "User dances with friend!!")
-        self.assertEqual(embed.image.url, result.url)
-        self.assertEqual(embed.fields, [])
-        self.assertIsNone(embed.thumbnail.url)
-        self.assertIsNone(embed.footer.text)
-        self.assertEqual(embed.color.value, 0xE8590C)
-        self.assertFalse(send.await_args.kwargs["allowed_mentions"].replied_user)
+        kwargs = message.channel.send.await_args.kwargs
+        self.assertIsInstance(kwargs["view"], discord.ui.LayoutView)
+        self.assertEqual(kwargs["view"].children[0].children[0].content, "User dances with friend!!")
+        self.assertNotIn("embed", kwargs)
+        self.assertFalse(kwargs["allowed_mentions"].replied_user)
 
     def test_gif_retrieval_and_delivery_errors_are_gracefully_contained(self):
         client = SimpleNamespace(get_image=AsyncMock(side_effect=RuntimeError("x")))
