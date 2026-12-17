@@ -13,7 +13,11 @@ def normalize_mode(value: str | None) -> str:
 
 async def get_mode(user_id: int) -> str:
     row = await db.fetchone("SELECT value FROM meta WHERE key=?", (f"ai_billing_mode:{int(user_id)}",))
-    return normalize_mode(row["value"] if row else None)
+    try:
+        value = row["value"] if row else None
+    except (KeyError, IndexError, TypeError):
+        value = None
+    return normalize_mode(value)
 
 
 async def set_mode(user_id: int, mode: str) -> str:
