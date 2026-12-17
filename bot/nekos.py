@@ -20,6 +20,7 @@ from core import icons
 from nekosbest import APIError, Client, ClientError, NotFound
 
 from bot.webhooks import DEFAULT_AVATAR_URL, send_webhook_or_reply
+from bot.owo_effects import AVATAR_ACTIONS, AVATAR_CATEGORY_MEMES, AVATAR_CATEGORY_OVERLAYS, EffectCard, handle_avatar_action
 
 log = logging.getLogger("ashen.nekos")
 
@@ -116,7 +117,8 @@ GIF_CATEGORIES: frozenset[str] = frozenset(
 )
 
 # Every name accepted after `ash`: all GIF categories plus the aliases.
-ASH_ACTIONS: frozenset[str] = GIF_CATEGORIES | frozenset(ACTION_ALIASES)
+ASH_REACTION_ACTIONS: frozenset[str] = GIF_CATEGORIES | frozenset(ACTION_ALIASES)
+ASH_ACTIONS: frozenset[str] = ASH_REACTION_ACTIONS | AVATAR_ACTIONS
 
 
 def resolve_action(action: str) -> str:
@@ -234,32 +236,32 @@ def parse_ash_trigger(content: str | None) -> tuple[str, str] | None:
 # Every accepted action appears in exactly one help category. Friendly aliases
 # remain visible so users can discover every supported trigger.
 ASH_ACTION_CATEGORIES: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
-    ("Affection & Care", "animated_heart_eyes", "💗", (
+    ("Affection & Care", "animated_heart_eyes", "", (
         "bite", "blowkiss", "blush", "carry", "cuddle", "feed",
         "handhold", "handholding", "hug", "kiss", "lappillow", "lick",
         "nom", "pat", "pats", "peck", "snuggle", "tickle",
     )),
-    ("Greetings & Social", "animated_wink", "👋", (
+    ("Greetings & Social", "animated_wink", "", (
         "clap", "greet", "handshake", "highfive", "salute", "wave",
     )),
-    ("Emotions & Expressions", "animated_smile", "✨", (
+    ("Emotions & Expressions", "animated_smile", "", (
         "angry", "baka", "bleh", "bored", "confused", "cry",
         "deredere", "facepalm", "grin", "happy", "laugh", "lewd",
         "lurk", "nope", "nya", "pout", "shocked", "sleepy", "smile",
         "smug", "stare", "teehee", "think", "thinking", "thonking",
         "triggered", "wink", "yawn", "sleep",
     )),
-    ("Playful & Mischief", "animated_silly", "🎭", (
+    ("Playful & Mischief", "animated_silly", "", (
         "boop", "bonk", "bully", "kabedon", "poke", "scoff",
         "insult", "spin", "tableflip", "wag", "yeet",
     )),
-    ("Action & Combat", "animated_rage", "⚡", (
+    ("Action & Combat", "animated_rage", "", (
         "kick", "kill", "punch", "shoot", "slap",
     )),
-    ("Movement & Fun", "animated_happy", "💃", (
+    ("Movement & Fun", "animated_happy", "", (
         "dance", "run", "shake",
     )),
-    ("Gestures & Reactions", "animated_shrug", "🤔", (
+    ("Gestures & Reactions", "animated_shrug", "", (
         "hold", "nod", "shrug", "sip", "thumbs", "thumbsup",
     )),
 )
@@ -269,7 +271,7 @@ def _categorized_action_lines() -> list[str]:
     """Render the action catalog with AshenAI's uploaded expression emojis."""
     lines: list[str] = []
     for title, asset, fallback, actions in ASH_ACTION_CATEGORIES:
-        emoji = icons.custom(asset, fallback)
+        emoji = icons.custom(asset, "")
         rendered = " · ".join(f"`{action}`" for action in actions)
         lines.append(f"{emoji} **{title}**\n{rendered}")
     return lines
@@ -289,6 +291,70 @@ def ash_help_text() -> str:
         "Type `ash help` any time to see this catalog."
     )
     return intro + catalog + usage
+
+ASH_HELP_CATEGORIES = (
+    ("Avatar Overlays & GIFs", "animated_pat", tuple(AVATAR_CATEGORY_OVERLAYS)),
+    ("Filters, Ship & Memes", "spark", tuple(AVATAR_CATEGORY_MEMES)),
+    *ASH_ACTION_CATEGORIES,
+)
+
+
+def _ash_help_overview() -> str:
+    counts = " | ".join(f"{name}: {len(actions)}" for name, _asset, actions in ASH_HELP_CATEGORIES)
+    return (
+        f"**AshenAI - {len(ASH_ACTIONS)} ash actions**\n"
+        f"{len(ASH_HELP_CATEGORIES)} categories: {counts}\n\n"
+        "**Examples**\n"
+        "`ash headpat @friend`  |  `ash ship @friend`  |  `ash hug @friend / hi`"
+    )
+
+
+class AshHelpSelect(discord.ui.Select):
+    def __init__(self, view: "AshHelpView"):
+        options = [discord.SelectOption(label="Overview", value="overview", default=view.category == "overview")]
+        for index, (name, asset, actions) in enumerate(ASH_HELP_CATEGORIES):
+            options.append(discord.SelectOption(
+                label=name[:100], value=str(index), description=f"{len(actions)} actions",
+                default=view.category == str(index), emoji=icons.emoji(asset),
+            ))
+        super().__init__(
+            placeholder="Choose an action category...", min_values=1, max_values=1,
+            options=options, custom_id=f"ash_help:{view.owner_id}:{uuid.uuid4().hex[:10]}",
+        )
+        self.parent_view = view
+
+    async def callback(self, interaction: discord.Interaction):
+        view = self.parent_view
+        if interaction.user.id != view.owner_id:
+            await interaction.response.send_message("This ash help menu belongs to another user. Run `ash help` to open your own.", ephemeral=True)
+            return
+        selected = self.values[0]
+        await interaction.response.edit_message(view=AshHelpView(view.owner_id, selected))
+
+
+class AshHelpView(discord.ui.LayoutView):
+    """Author-scoped Components V2 help card for all ash action categories."""
+    def __init__(self, owner_id: int, category: str = "overview"):
+        super().__init__(timeout=300)
+        self.owner_id = int(owner_id)
+        self.category = category
+        if category == "overview":
+            content = _ash_help_overview()
+        else:
+            try:
+                name, asset, actions = ASH_HELP_CATEGORIES[int(category)]
+            except (ValueError, IndexError):
+                self.category = "overview"
+                content = _ash_help_overview()
+            else:
+                decoration = icons.custom(asset, "")
+                command_list = "  ".join(f"`ash {action}`" for action in actions)
+                content = f"{decoration + ' ' if decoration else ''}**{name}**\n{command_list}"
+        self.add_item(discord.ui.Container(
+            discord.ui.TextDisplay(f"**AshenAI - Ash Actions**\n{content}"),
+            discord.ui.ActionRow(AshHelpSelect(self)),
+        ))
+
 
 def _truncate(value: Any, limit: int) -> str:
     return str(value).strip()[:limit]
@@ -570,8 +636,19 @@ async def handle_ash_message(
     action = match.group("action").lower()
     rest = (match.group("rest") or "").strip()
     if action == "help":
-        log.info("ash GIF help shown")
-        await _reply(message, ash_help_text())
+        log.info("ash help card shown")
+        try:
+            await message.channel.send(
+                view=AshHelpView(message.author.id),
+                reference=message,
+                mention_author=False,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+        except discord.HTTPException:
+            await _reply(message, ash_help_text())
+        return
+    if action in AVATAR_ACTIONS:
+        await handle_avatar_action(message, action, rest, bot or getattr(message, "bot", None))
         return
     if action not in ASH_ACTIONS:
         log.info("ash GIF unknown action action=%s", action)
