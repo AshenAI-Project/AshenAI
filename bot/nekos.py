@@ -618,8 +618,9 @@ async def handle_ash_message(
     message: discord.Message,
     client: Client,
     session: aiohttp.ClientSession | None = None,
+    bot=None,
 ) -> None:
-    """Handle one `ash <action>` message using the shared `nekosbest` client."""
+    """Handle one `ash <action>` message using the shared bot HTTP session."""
     if getattr(getattr(message, "author", None), "bot", False):
         return
     content = (getattr(message, "content", None) or "").strip()
@@ -648,7 +649,7 @@ async def handle_ash_message(
             await _reply(message, ash_help_text())
         return
     if action in AVATAR_ACTIONS:
-        await handle_avatar_action(message, action, rest, bot or getattr(message, "bot", None))
+        await handle_avatar_action(message, action, rest, bot)
         return
     if action not in ASH_ACTIONS:
         log.info("ash GIF unknown action action=%s", action)
@@ -724,7 +725,7 @@ async def handle_ash_message(
 
 
 class NekosCog(commands.Cog):
-    """Reaction-GIF trigger cog."""
+    """Reaction-GIF and avatar-effect trigger cog."""
 
     def __init__(self, bot, client: Client):
         self.bot = bot
@@ -736,7 +737,7 @@ class NekosCog(commands.Cog):
             return
         try:
             await handle_ash_message(
-                message, self.client, getattr(self.bot, "http_session", None)
+                message, self.client, getattr(self.bot, "http_session", None), self.bot
             )
         except Exception as exc:  # noqa: BLE001 - a GIF trigger must never break other listeners
             log.warning("ash GIF handler failed error=%s", type(exc).__name__)
