@@ -655,19 +655,29 @@ async def _reply(message: discord.Message, text: str) -> None:
 
 
 
-OWO_CATEGORIES = frozenset(["animal_cat","animal_dog","awoo","baka","bang","banghead","bite","blush","capybara","clagwimoth","cry","cuddle","dab","dance","delet_this","deredere","discord_memes","facedesk","gaming","greet","handholding","highfive","hug","initial_d","insult","jojo","kemonomimi","kiss","lewd","lick","megumin","nani","neko","nom","otter","owo","pat","poi","poke","pout","punch","quokka","rem","roll","shrug","slap","sleepy","smile","smug","stare","sumfuk","teehee","thinking","thumbsup","tickle","trap","triggered","waifu","wag","waifu_insult","wasted","wombat","nsfw"])
+NEW_REACTION_ACTIONS = frozenset({
+    "airkiss", "brofist", "comfort", "fluff", "glomp", "love", "nuzzle", "protect", "purr", "uwu",
+    "celebrate", "cheers", "no", "ok", "party", "slowclap", "sorry", "yay",
+    "angrystare", "cool", "cringe", "disappointed", "drool", "evillaugh", "lonely", "mad",
+    "nervous", "nosebleed", "nyah", "peek", "puke", "sad", "scared", "scream", "shame",
+    "shy", "sigh", "sweat", "tired", "woah",
+    "alarm", "chase", "coffee", "destroy", "dodge", "facedesk", "headbang", "hide", "money",
+    "pinch", "roll", "splash", "stomp", "wasted",
+})
+ASH_REACTION_ACTIONS = ASH_REACTION_ACTIONS | NEW_REACTION_ACTIONS
+OWO_CATEGORIES = frozenset(["animal_cat","animal_dog","awoo","baka","bang","banghead","bite","blush","capybara","clagwimoth","cry","cuddle","dab","dance","delet_this","deredere","discord_memes","facedesk","gaming","greet","handholding","highfive","hug","initial_d","insult","jojo","kemonomimi","kiss","lewd","lick","megumin","nani","neko","nom","otter","owo","pat","poi","poke","pout","punch","quokka","rem","roll","shrug","slap","sleepy","smile","smug","stare","sumfuk","teehee","thinking","thumbsup","tickle","trap","triggered","waifu","wag","waifu_insult","wasted","wombat","nsfw","eevee","holo","husbando","kitsune","okami","senko","shinobu","shiro","tail","airkiss","brofist","comfort","fluff","glomp","love","nuzzle","protect","purr","uwu","celebrate","cheers","no","ok","party","slowclap","sorry","yay","angrystare","cool","cringe","disappointed","drool","evillaugh","lonely","mad","nervous","nosebleed","nyah","peek","puke","sad","scared","scream","shame","shy","sigh","sweat","tired","woah","alarm","chase","coffee","destroy","dodge","headbang","hide","money","pinch","splash","stomp"])
 OWO_STATIC_CATEGORIES = frozenset(["animal_cat","animal_dog","awoo","capybara","delet_this","deredere","discord_memes","gaming","insult","kemonomimi","lewd","megumin","neko","nsfw","otter","owo","quokka","rem","trap","waifu","waifu_insult","wombat"])
 OWO_CUSTOM_CATEGORIES = frozenset(["bang","banghead","clagwimoth","dab","delet_this","deredere","gaming","greet","initial_d","insult","jojo","lewd","nani","owo","poi","quokka","rem","roll","sumfuk","teehee","thinking","triggered","waifu_insult","wasted","wombat"])
-OWO_ACTIONS = OWO_CATEGORIES | {"waifu"}
-ASH_ACTIONS = ASH_ACTIONS | OWO_ACTIONS
-ASH_HELP_CATEGORIES = ASH_HELP_CATEGORIES + (("OwO Images & Waifu", "image", tuple(sorted(OWO_ACTIONS))),)
+OWO_ACTIONS = OWO_CATEGORIES | {"waifu"} | NEW_REACTION_ACTIONS
+ASH_ACTIONS = ASH_ACTIONS | OWO_ACTIONS | {"random", "combo", "rate", "vs"}
+ASH_HELP_CATEGORIES = ASH_ACTION_CATEGORIES + (("Ash Images & Waifu", "image", "<:ai_logo_flame:1580214599481958410>", tuple(sorted({"awoo","eevee","holo","husbando","kitsune","megumin","neko","okami","senko","shinobu","shiro","tail","waifu"}))), ("Avatar Overlays, Filters & Memes", "spark", "<:ai_logo_flame:1580214599481958410>", tuple(sorted(AVATAR_ACTIONS | {"trash","heart","sepia","circle","biden","facts","alert","oogway","simp","simpcard","pass","passed"}))))
 CUSTOM_GIFS_PATH = Path(__file__).resolve().parent.parent / "custom_gifs.json"
 CUSTOM_GIFS_STARTER = {tag: [] for tag in sorted(OWO_CUSTOM_CATEGORIES)}
 CUSTOM_GIFS: dict[str, list[str]] = {}
 OWO_PICS_TAGS = frozenset({"awoo", "megumin", "trap", "waifu", "neko", "blush", "cry", "cuddle", "dance", "highfive", "hug", "kiss", "lick", "nom", "pat", "poke", "slap", "smile", "smug", "tickle"})
 NEKOS_BEST_TAGS = frozenset({"baka", "bite", "blush", "cry", "cuddle", "dance", "facedesk", "handholding", "highfive", "hug", "kiss", "lick", "neko", "nom", "pat", "poke", "pout", "punch", "shrug", "slap", "sleepy", "smile", "smug", "stare", "thumbsup", "tickle", "wag", "waifu"})
 NEKOS_BEST_ENDPOINTS = {"facedesk": "facepalm", "handholding": "handhold", "sleepy": "sleep"}
-WAIFU_IM_TAGS = frozenset({"waifu", "neko", "megumin", "kemonomimi", "lewd"})
+WAIFU_IM_TAGS = frozenset()
 AVAILABLE_IMAGE_TYPES = "Available Image Types:\n" + ", ".join(f"`{tag}`" for tag in ["animal_cat","animal_dog","awoo","baka","bang","banghead","bite","blush","capybara","clagwimoth","cry","cuddle","dab","dance","delet_this","deredere","discord_memes","facedesk","gaming","greet","handholding","highfive","hug","initial_d","insult","jojo","kemonomimi","kiss","lewd","lick","megumin","nani","neko","nom","otter","owo","pat","poi","poke","pout","punch","quokka","rem","roll","shrug","slap","sleepy","smile","smug","stare","sumfuk","teehee","thinking","thumbsup","tickle","trap","triggered","waifu","wag","waifu_insult","wasted","wombat","nsfw"]) + chr(10) + "*Some types will not work on pic*"
 NSFW_CHANNEL_MESSAGE = "🔞 This command can only be used in an Age-Restricted (NSFW) channel."
 
