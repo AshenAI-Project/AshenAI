@@ -111,7 +111,7 @@ cd website
 python3 -m http.server 8000    # open http://localhost:8000
 ```
 
-The offline fallback pages contain the official invite and support links. The `website/` directory in this repository is authoritative. Update its public pages, dashboard assets and guides in the same pull request as any related backend/API changes. Run `python3 website/scripts/check_site.py` before merging.
+The `website/` directory contains the authoritative public pages and assets. It is no longer a fallback copy. Update its public pages, dashboard assets and guides in the same pull request as any related backend/API changes. Run `python3 website/scripts/check_site.py` before merging.
 
 ### Authenticated dashboard
 
