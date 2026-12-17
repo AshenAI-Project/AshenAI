@@ -184,9 +184,21 @@ def create_app(bot: object) -> web.Application:
                 raise web.HTTPNotFound(text="AshenAI homepage is unavailable.")
             return web.FileResponse(index_file)
 
-        # Serve the real landing page at /. Enabling show_index exposes a
-        # directory listing instead of the homepage on aiohttp static routes.
+        async def dashboard_homepage(request: web.Request) -> web.FileResponse:
+            dashboard_index = site_dir / "dashboard" / "index.html"
+            if not dashboard_index.is_file():
+                raise web.HTTPNotFound(text="AshenAI dashboard is unavailable.")
+            return web.FileResponse(dashboard_index)
+
+        async def dashboard_redirect(request: web.Request) -> web.HTTPPermanentRedirect:
+            raise web.HTTPPermanentRedirect("/dashboard/")
+
+        # Explicitly serve directory entry points. aiohttp's static handler
+        # intentionally returns 403 for directories when show_index=False;
+        # dashboard/ must serve its index.html rather than expose a listing.
         app.router.add_get("/", homepage)
+        app.router.add_get("/dashboard", dashboard_redirect)
+        app.router.add_get("/dashboard/", dashboard_homepage)
         app.router.add_static("/", str(site_dir), show_index=False, append_version=False)
         log.info("AshenAI website mounted from %s", site_dir)
     else:
