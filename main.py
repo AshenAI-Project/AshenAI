@@ -257,10 +257,9 @@ class AshenBot(commands.Bot):
             bool(config.DEV_GUILD_ID),
             bool(config.OWNER_ID),
         )
-        config.master_key()  # fail fast with a clear message if MASTER_KEY is wrong
-        await db.init()
-        self.api_runner = await backend_api.start_api(self)
-        self.http_session = aiohttp.ClientSession()
+        # The database and HTTP API are initialized in main() before Discord
+        # login, so the public website/API can report health even if Discord is
+        # temporarily unavailable.
         if os.getenv("SINGLE_HOST_MODE", "").strip().lower() not in {"1", "true", "yes"}:
             self.dashboard_relay = dashboard_relay.DashboardRelay(self.http_session)
             await self.dashboard_relay.start()
@@ -507,8 +506,21 @@ def main():
         config.OPENROUTER_OAUTH_GATEWAY_URL = os.environ["OPENROUTER_OAUTH_GATEWAY_URL"]
         log.info("single-host stack ready: website, dashboard API, OAuth and AshenAI shares one Wispbyte server")
 
-    bot = AshenBot()
-    bot.run(config.DISCORD_TOKEN, log_handler=None)
+    async def run() -> None:
+        bot = AshenBot()
+        try:
+            # Start persistent services before attempting Discord authentication.
+            # This keeps /healthz and the dashboard listener available when the
+            # Discord gateway is temporarily unavailable or the token is rejected.
+            config.master_key()  # fail fast with a clear message if MASTER_KEY is wrong
+            await db.init()
+            bot.http_session = aiohttp.ClientSession()
+            bot.api_runner = await backend_api.start_api(bot)
+            await bot.start(config.DISCORD_TOKEN)
+        finally:
+            await bot.close()
+
+    asyncio.run(run())
 
 
 if __name__ == "__main__":
