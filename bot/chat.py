@@ -305,7 +305,7 @@ async def configured_provider_fallbacks(user_id: int, primary_provider: str, bil
     order_row = await db.fetchone("SELECT value FROM meta WHERE key=?", (order_key,))
     try:
         ordered = json.loads(order_row["value"]) if order_row and order_row["value"] else []
-    except (TypeError, ValueError):
+    except (KeyError, TypeError, ValueError):
         ordered = []
     if not isinstance(ordered, list):
         ordered = []
