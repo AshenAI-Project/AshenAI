@@ -2607,37 +2607,16 @@ class AshenCog(commands.Cog):
             if summary["busiest_hour"] is None
             else f'{summary["busiest_hour"]:02d}:00 UTC'
         )
-        def display_model_name(provider: str, model_name: str) -> str:
-            # Avoid showing the provider twice when the model ID already includes it.
-            normalized = "/".join(part.strip() for part in str(model_name).split("/"))
-            provider_key = str(provider).strip().lower()
-            provider_prefix = f"{provider_key}/"
-            while normalized.lower().startswith(provider_prefix + provider_prefix):
-                normalized = normalized[len(provider_prefix):]
-            if normalized.lower().startswith(provider_prefix):
-                return normalized
-            provider_key = str(provider).strip().lower()
-            provider_name = provider_branding.provider_label(str(provider))
-            if provider_name.strip().lower() == provider_key:
-                provider_name = {
-                    "openai": "OpenAI",
-                    "google": "Google",
-                    "openrouter": "OpenRouter",
-                    "deepseek": "DeepSeek",
-                    "mistral": "Mistral AI",
-                }.get(provider_key, provider_key.title())
-            return f"{provider_name} / {normalized}"
-
         if summary["models"]:
             top_models_list = "\n".join(
-                f"- **{display_model_name(str(model['provider']), str(model['model']))}** "
+                f"- **{_provider_model_label(str(model['provider']), str(model['model']))}** "
                 f"— {model['n']:,} request{'s' if model['n'] != 1 else ''}"
                 for model in summary["models"][:5]
             )
         else:
             top_models_list = "No model activity yet."
         breakdown = (
-            f"**Most used:** `{most_used_model}`\n"
+            f"**Most used:** `{_normalize_model_id(most_used_model)}`\n"
             f"**Busiest hour:** `{busiest_hour}` • "
             f"**Reported tokens:** `{summary['tokens']:,}`\n\n"
             f"**Top Models**\n{top_models_list}"
