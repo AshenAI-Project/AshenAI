@@ -38,6 +38,24 @@ class SingleHostRuntimeTests(unittest.TestCase):
             self.assertFalse((Path(temp) / "escape.txt").exists())
 
 
+    def test_repository_fallback_uses_current_site_and_includes_dashboard_runtime(self):
+        source = Path(site_runtime.__file__).resolve().parent.parent / "website"
+        with tempfile.TemporaryDirectory() as temp:
+            destination = Path(temp) / "site"
+            self.assertTrue(site_runtime._fallback_from_repository(destination))
+            self.assertEqual(
+                (destination / "index.html").read_text(encoding="utf-8"),
+                (source / "index.html").read_text(encoding="utf-8"),
+            )
+            for relative in (
+                "site-shell.js",
+                "site-shell.css",
+                "dashboard/api.js",
+                "dashboard/config.js",
+                "dashboard/shared-shell.js",
+            ):
+                self.assertTrue((destination / relative).is_file(), relative)
+
     def test_openrouter_user_id_validation(self):
         self.assertEqual(openrouter_oauth._user_id("123456789"), 123456789)
         self.assertIsNone(openrouter_oauth._user_id(None))
