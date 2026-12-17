@@ -119,16 +119,16 @@ Text/card actions: `tweet`, `quote`, `ship`.
 
 Endpoint aliases: `facedesk -> facepalm`, `handholding -> handhold`, `sleepy -> sleep`.
 
-The generic provider loop currently does **not** maintain explicit allowlists for waifu.pics, PurrBot, OtakuGIFs, or Kawaii. It probes each service for the requested tag and treats errors or missing URL fields as a miss. Therefore the source's `OWO_CATEGORIES` is a command-input catalogue, not a verified provider compatibility catalogue.
+The router now keeps provider capability sets separate from `OWO_CATEGORIES`. PurrBot uses its documented `/v2/img/sfw/{tag}/gif` and `/img` paths; OtakuGIFs is restricted to its published reaction list; waifu.pics is restricted to a conservative explicit tag set; nekos.best uses its existing endpoint allowlist. Kawaii is no longer probed because a current, trustworthy API contract could not be verified. Provider-returned media URLs are checked against the provider's expected CDN host before use. The command-input catalogue remains broader than any individual provider's compatibility set.
 
 ## 5. Known engineering gaps to close before expanding provider coverage
 
 1. Add per-provider tag allowlists backed by provider documentation or live capability endpoints; never infer support from AshenAI's accepted tags.
 2. Add provider health/latency/error metrics and a bounded short-lived capability cache.
-3. Route static images only to providers with documented image support; do not assume a GIF endpoint also supports images.
-4. Add explicit fallback policy for specialized animal/meme routes rather than returning immediately after the first provider fails.
+3. Static `ash pic` requests now use only known static-image routes and never fall back to a GIF-only provider or custom GIF.
+4. Specialized animal/meme routes remain isolated to their matching source and configured custom media; they do not substitute unrelated anime reactions.
 5. Keep NSFW isolated from SFW providers, enforce the age-restricted channel check before every network request, and define an intentional NSFW fallback policy.
-6. Test URL host allowlists and MIME/signature/size validation consistently for every provider. The current generic JSON resolver accepts any HTTPS hostname; the later media download path should enforce a per-provider CDN allowlist before fetching bytes.
+6. Continue extending CDN validation as providers change their delivery hosts; the image router now validates HTTPS URLs and provider-specific CDN hosts for the anime providers.
 7. Add mocked tests for every provider's request URL, response schema, timeout, malformed payload, unsupported tag, and fallback ordering.
 8. Make `ash help` list actual accepted actions and explain the separate `ash gif` / `ash pic` catalogues, without inflating category counts with utility commands.
 
