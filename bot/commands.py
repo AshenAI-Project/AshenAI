@@ -1030,7 +1030,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 elif key == "cloudflare":
                     description = "Cloudflare account billing applies; Paid mode required"
                 elif key == "gemini":
-                    description = "Conditional free tier · project quotas apply"
+                    description = "Free-tier project only; paid-billed projects can charge"
                 elif key == "groq":
                     description = "Free plan · model-specific quotas"
                 elif key == "openrouter":
