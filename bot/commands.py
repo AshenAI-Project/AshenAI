@@ -126,6 +126,45 @@ def scope_for(channel_id: int) -> str:
 # ---------------- /setup ----------------
 
 
+# Official key-creation pages. Only the currently selected provider is shown.
+_PROVIDER_KEY_URLS = {
+    "openrouter": "https://openrouter.ai/keys",
+    "google": "https://aistudio.google.com/apikey",
+    "gemini": "https://aistudio.google.com/apikey",
+    "groq": "https://console.groq.com/keys",
+    "openai": "https://platform.openai.com/api-keys",
+    "anthropic": "https://console.anthropic.com/settings/keys",
+    "deepseek": "https://platform.deepseek.com/api_keys",
+    "mistral": "https://console.mistral.ai/api-keys/",
+    "cohere": "https://dashboard.cohere.com/api-keys",
+    "xai": "https://console.x.ai/",
+    "together": "https://api.together.ai/settings/api-keys",
+    "cerebras": "https://cloud.cerebras.ai/platform/",
+    "meta": "https://llama.developer.meta.com/",
+    "cloudflare": "https://dash.cloudflare.com/profile/api-tokens",
+    "zhipu": "https://open.bigmodel.cn/usercenter/apikeys",
+    "aihorde": "https://aihorde.net/register",
+    "deepgram": "https://console.deepgram.com/",
+}
+
+
+def _provider_key_link(provider: str) -> discord.ui.Button | None:
+    """Build one official API-key link for the provider the user selected."""
+    key = (provider or "").strip().lower()
+    url = _PROVIDER_KEY_URLS.get(key)
+    if not url:
+        return None
+    if key in {"google", "gemini"}:
+        name = "Google AI Studio"
+    else:
+        name = provider_branding.get_provider_info(key).get("name", key.title())
+    return discord.ui.Button(
+        label=f"Get {name} API Key"[:80],
+        style=discord.ButtonStyle.link,
+        url=url,
+    )
+
+
 class SetupModal(discord.ui.Modal):
     def __init__(self, bot, provider: str, model: str | None = None):
         """__init__ command."""
@@ -217,6 +256,9 @@ class SetupModelSelectView(discord.ui.View):
         search_button = discord.ui.Button(label="Search models", style=discord.ButtonStyle.secondary, row=1)
         search_button.callback = self.on_search
         self.add_item(search_button)
+        key_link = _provider_key_link(provider)
+        if key_link is not None:
+            self.add_item(key_link)
 
     async def on_search(self, interaction: discord.Interaction):
         if interaction.user.id != self.owner_id:
@@ -485,6 +527,9 @@ class MediaModelSelectView(discord.ui.View):
         search_button = discord.ui.Button(label="Search models", style=discord.ButtonStyle.secondary, row=1)
         search_button.callback = self.on_search
         self.add_item(search_button)
+        key_link = _provider_key_link(provider)
+        if key_link is not None:
+            self.add_item(key_link)
 
     async def on_search(self, interaction: discord.Interaction):
         if interaction.user.id != self.owner_id:
@@ -814,23 +859,6 @@ class ProviderPicker(discord.ui.View):
 class UnifiedSetupView(discord.ui.LayoutView):
     """Category-driven Components V2 setup menu with private owner-scoped controls."""
 
-    AI_LINKS = (
-        ("OpenRouter", "https://openrouter.ai/keys", "openrouter"),
-        ("Google AI Studio", "https://aistudio.google.com/apikey", "gemini"),
-        ("Groq", "https://console.groq.com/keys", "groq"),
-        ("OpenAI", "https://platform.openai.com/api-keys", "openai"),
-        ("Anthropic", "https://console.anthropic.com/settings/keys", "anthropic"),
-    )
-    IMAGE_LINKS = (
-        ("Cloudflare API", "https://dash.cloudflare.com/", "cloudflare"),
-        ("Zhipu API", "https://open.bigmodel.cn/usercenter/apikeys", "zhipu"),
-        ("AI Horde", "https://aihorde.net/register", "aihorde"),
-    )
-    VOICE_LINKS = (
-        ("Deepgram", "https://console.deepgram.com/", "deepgram"),
-        ("Cloudflare API", "https://dash.cloudflare.com/", "cloudflare"),
-        ("Google AI Studio", "https://aistudio.google.com/apikey", "google"),
-    )
     CATEGORY_META = {
         "ai": {
             "label": "AI Chat Providers",
@@ -993,7 +1021,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
         ))
 
         back = discord.ui.Button(
-            label="← Back to Categories",
+            label="Back",
             style=discord.ButtonStyle.secondary,
             custom_id=self._custom_id("back"),
             emoji=icons.emoji("arrow_left"),
@@ -1006,7 +1034,8 @@ class UnifiedSetupView(discord.ui.LayoutView):
         )
         back.callback = self.on_back
         search.callback = self.on_search
-        actions = [back, search]
+        # Keep the two primary actions together for a compact mobile layout.
+        self.add_item(discord.ui.ActionRow(back, search))
         if self.category in {"image", "voice"} and _is_configured_owner(self.owner_id):
             shared_default = discord.ui.Button(
                 label="Shared default: ON" if self.global_default else "Make shared default",
@@ -1015,24 +1044,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 emoji=icons.emoji("users"),
             )
             shared_default.callback = self.on_toggle_default
-            actions.append(shared_default)
-        self.add_item(discord.ui.ActionRow(*actions))
-
-        link_definitions = {
-            "ai": self.AI_LINKS,
-            "image": self.IMAGE_LINKS,
-            "voice": self.VOICE_LINKS,
-        }[self.category]
-        links = [
-            discord.ui.Button(
-                label=label,
-                style=discord.ButtonStyle.link,
-                url=url,
-                emoji=_provider_emoji(provider_key) or icons.emoji(provider_key),
-            )
-            for label, url, provider_key in link_definitions
-        ]
-        self.add_item(discord.ui.ActionRow(*links))
+            self.add_item(discord.ui.ActionRow(shared_default))
 
     async def _owner(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.owner_id:
@@ -1171,6 +1183,10 @@ class OpenRouterPicker(discord.ui.View):
         )
         oauth.callback = self.on_oauth
         self.add_item(oauth)
+
+        key_link = _provider_key_link("openrouter")
+        if key_link is not None:
+            self.add_item(key_link)
 
         if connected:
             disconnect = discord.ui.Button(
