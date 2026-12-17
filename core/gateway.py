@@ -42,10 +42,38 @@ class GatewayError(Exception):
         self.status = status
 
 
+def _is_bifrost_error(body: str) -> bool:
+    """Return true only when Bifrost explicitly identifies its own error."""
+    try:
+        payload = json.loads(body)
+    except (TypeError, ValueError):
+        return False
+    if not isinstance(payload, dict):
+        return False
+    if payload.get("is_bifrost_error") is True:
+        return True
+    error = payload.get("error")
+    return isinstance(error, dict) and error.get("is_bifrost_error") is True
+
+
 def _explain(status: int, provider: str = "the provider", body: str = "") -> str:
     """User-safe explanation with a concrete next step, no raw response bodies."""
     if status in (401, 403):
-        return "The provider rejected your API key. Re-enter it with `/setup`."
+        if _is_bifrost_error(body):
+            return (
+                "AshenAI’s Bifrost gateway rejected the request authentication. "
+                "The bot owner needs to check the Bifrost virtual key and direct-key settings."
+            )
+        if provider == "openrouter":
+            return (
+                "OpenRouter rejected the credential AshenAI sent. If you connected "
+                "with OAuth, reconnect using `/setup` → OpenRouter → Connect with OAuth. "
+                "If you use a pasted key, replace it there. Never share your key in chat."
+            )
+        return (
+            f"{provider} rejected the credential AshenAI sent. Check that provider's "
+            "connection in `/setup`; never share your key in chat."
+        )
     if status == 402:
         return "The provider says your account has no credit or billing. Check your provider dashboard."
     if status == 404:
