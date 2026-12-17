@@ -6,9 +6,11 @@ import os
 from pathlib import Path
 from collections.abc import Awaitable, Callable
 
+import aiohttp
 from aiohttp import web
 
 from bot import dashboard_auth, openrouter_oauth, provider_api, server_api, template_api
+from core import config
 
 log = logging.getLogger("ashen.api")
 DEFAULT_ALLOWED_ORIGINS = {"https://ashenai-website.pages.dev", "https://resheeruu.github.io"}
@@ -50,16 +52,46 @@ async def _security_middleware(request: web.Request, handler: Callable[[web.Requ
     return response
 
 
+async def _gateway_ready() -> bool | None:
+    if not config.BIFROST_URL:
+        return None
+    try:
+        timeout = aiohttp.ClientTimeout(total=2)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.get(config.BIFROST_URL.rstrip("/") + "/health") as response:
+                return response.status == 200
+    except (aiohttp.ClientError, TimeoutError):
+        return False
+
+
 async def healthz(request: web.Request) -> web.Response:
     bot = request.app["bot"]
-    return web.json_response({"status": "ok", "service": "ashenai-api", "bot_ready": bool(bot.is_ready())})
+    gateway_ready = await _gateway_ready()
+    return web.json_response({
+        "status": "ok",
+        "service": "ashenai-api",
+        "bot_ready": bool(bot.is_ready()),
+        "gateway_ready": gateway_ready,
+    })
 
 
 async def readyz(request: web.Request) -> web.Response:
     bot = request.app["bot"]
-    if bot.is_closed() or not bot.is_ready():
-        return web.json_response({"status": "not_ready", "service": "ashenai-api"}, status=503)
-    return web.json_response({"status": "ready", "service": "ashenai-api", "bot_ready": True})
+    gateway_ready = await _gateway_ready()
+    single_host = os.getenv("SINGLE_HOST_MODE", "").strip().lower() in {"1", "true", "yes"}
+    if bot.is_closed() or not bot.is_ready() or (single_host and gateway_ready is not True):
+        return web.json_response({
+            "status": "not_ready",
+            "service": "ashenai-api",
+            "bot_ready": bool(bot.is_ready()),
+            "gateway_ready": gateway_ready,
+        }, status=503)
+    return web.json_response({
+        "status": "ready",
+        "service": "ashenai-api",
+        "bot_ready": True,
+        "gateway_ready": gateway_ready,
+    })
 
 
 async def api_info(request: web.Request) -> web.Response:
