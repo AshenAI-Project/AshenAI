@@ -871,7 +871,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 label=label[:100],
                 value=key,
                 description=description[:100] or None,
-                emoji=_provider_emoji(key),
+                emoji=_provider_emoji(key) or icons.emoji(key),
             ))
         return options
 
