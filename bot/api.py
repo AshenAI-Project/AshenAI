@@ -193,12 +193,19 @@ def create_app(bot: object) -> web.Application:
         async def dashboard_redirect(request: web.Request) -> web.HTTPPermanentRedirect:
             raise web.HTTPPermanentRedirect("/dashboard/")
 
+        async def guides_homepage(request: web.Request) -> web.FileResponse:
+            guides_index = site_dir / "guides" / "index.html"
+            if not guides_index.is_file():
+                raise web.HTTPNotFound(text="AshenAI provider guides are unavailable.")
+            return web.FileResponse(guides_index)
+
         # Explicitly serve directory entry points. aiohttp's static handler
         # intentionally returns 403 for directories when show_index=False;
-        # dashboard/ must serve its index.html rather than expose a listing.
+        # never expose a directory listing.
         app.router.add_get("/", homepage)
         app.router.add_get("/dashboard", dashboard_redirect)
         app.router.add_get("/dashboard/", dashboard_homepage)
+        app.router.add_get("/guides/", guides_homepage)
         app.router.add_static("/", str(site_dir), show_index=False, append_version=False)
         log.info("AshenAI website mounted from %s", site_dir)
     else:
