@@ -25,6 +25,12 @@ OPENAI_COMPAT = {
     "cerebras": "https://api.cerebras.ai/v1",
     "gemini": "https://generativelanguage.googleapis.com/v1beta/openai",
     "cohere": "https://api.cohere.ai/compatibility/v1",
+    "xai": "https://api.x.ai/v1",
+    "fireworks": "https://api.fireworks.ai/inference/v1",
+    "deepinfra": "https://api.deepinfra.com/v1/openai",
+    "sambanova": "https://api.sambanova.ai/v1",
+    "nvidia": "https://integrate.api.nvidia.com/v1",
+    "huggingface": "https://router.huggingface.co/v1",
 }
 PROVIDERS = list(OPENAI_COMPAT) + ["anthropic", "cloudflare"]
 ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
