@@ -326,33 +326,8 @@ async def dashboard_keys(request: web.Request) -> web.Response:
         for row in rows
     ]
 
-    # OpenRouter OAuth credentials live in the dedicated gateway database,
-    # not the bot's local user_keys table. Query the gateway with the same
-    # server-to-server credential used by chat so the website reflects the
-    # exact connection made from Discord without exposing the key to browsers.
-    oauth_status = "not_connected"
-    gateway_url = (config.OPENROUTER_OAUTH_GATEWAY_URL or "").rstrip("/")
-    if gateway_url and config.GATEWAY_AUTH_SECRET:
-        try:
-            timeout = aiohttp.ClientTimeout(total=10)
-            async with aiohttp.ClientSession(timeout=timeout) as client:
-                async with client.get(
-                    f"{gateway_url}/oauth/key",
-                    params={"userId": str(int(session["discord_user_id"]))},
-                    headers={"Authorization": f"Bearer {config.GATEWAY_AUTH_SECRET}"},
-                ) as response:
-                    if response.status == 200:
-                        payload = await response.json(content_type=None)
-                        token = payload.get("accessToken") if isinstance(payload, dict) else None
-                        if isinstance(token, str) and len(token) >= 8:
-                            oauth_status = "connected"
-                    elif response.status == 404:
-                        oauth_status = "not_connected"
-                    else:
-                        oauth_status = "unavailable"
-        except Exception as exc:
-            log.warning("dashboard OpenRouter OAuth status check failed: %s", type(exc).__name__)
-            oauth_status = "unavailable"
+    # OpenRouter OAuth credentials are stored in the same encrypted SQLite database.
+    oauth_status = "connected" if any(item["provider"] == "openrouter" for item in keys) else "not_connected"
 
     if oauth_status == "connected" and not any(item["provider"] == "openrouter" for item in keys):
         keys.append({
