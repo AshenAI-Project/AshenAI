@@ -270,13 +270,29 @@ async def handle_avatar_action(message, action: str, rest: str, bot) -> bool:
 
         data = await _fetch_image(session, url)
         view = EffectCard(caption, f"attachment://{filename}")
-        await message.channel.send(
-            view=view,
-            file=discord.File(io.BytesIO(data), filename=filename),
-            allowed_mentions=discord.AllowedMentions.none(),
-            reference=message,
-            mention_author=False,
-        )
+        try:
+            await message.channel.send(
+                view=view,
+                file=discord.File(io.BytesIO(data), filename=filename),
+                allowed_mentions=discord.AllowedMentions.none(),
+                reference=message,
+                mention_author=False,
+            )
+        except Exception as delivery_error:  # noqa: BLE001 - keep a standard embed fallback
+            log.warning(
+                "ash avatar Components V2 delivery failed action=%s error=%s; trying embed fallback",
+                canonical,
+                type(delivery_error).__name__,
+            )
+            embed = discord.Embed(description=caption[:2000])
+            embed.set_image(url=f"attachment://{filename}")
+            await message.channel.send(
+                embed=embed,
+                file=discord.File(io.BytesIO(data), filename=filename),
+                allowed_mentions=discord.AllowedMentions.none(),
+                reference=message,
+                mention_author=False,
+            )
     except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError, ValueError, discord.HTTPException) as exc:
         log.warning("ash avatar effect failed action=%s error=%s", canonical, type(exc).__name__)
         try:

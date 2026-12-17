@@ -316,6 +316,41 @@ class HandleAshMessageTests(unittest.TestCase):
         self.assertEqual(kwargs["file"].filename, "ashenai-reaction.gif")
         fallback.assert_not_awaited()
 
+    def test_components_v2_failure_falls_back_to_embed_with_gif_attachment(self):
+        client = SimpleNamespace(get_image=AsyncMock())
+        message = self._message("ash dance")
+        message.channel.send = AsyncMock(side_effect=[RuntimeError("components unavailable"), None])
+        gif_bytes = b"GIF89aCUSTOM"
+        with (
+            patch("bot.nekos.load_configured_action_gif", AsyncMock(return_value=gif_bytes)),
+            patch("bot.nekos.send_webhook_or_reply", AsyncMock()) as reply,
+        ):
+            asyncio.run(handle_ash_message(message, client, session=object()))
+
+        self.assertEqual(message.channel.send.await_count, 2)
+        fallback = message.channel.send.await_args_list[1].kwargs
+        self.assertIn("embed", fallback)
+        self.assertEqual(fallback["file"].filename, "ashenai-reaction.gif")
+        reply.assert_not_awaited()
+
+    def test_avatar_effect_components_v2_failure_falls_back_to_embed(self):
+        from bot.owo_effects import handle_avatar_action
+
+        message = self._message("ash headpat")
+        message.channel.send = AsyncMock(side_effect=[RuntimeError("components unavailable"), None])
+        bot = SimpleNamespace(http_session=SimpleNamespace(closed=False))
+        with (
+            patch("bot.owo_effects._fetch_image", AsyncMock(return_value=b"GIF89aCUSTOM")),
+            patch("bot.owo_effects.avatar_url", return_value="https://cdn.discordapp.com/avatars/42/a.png"),
+        ):
+            asyncio.run(handle_avatar_action(message, "headpat", "", bot))
+
+        self.assertEqual(message.channel.send.await_count, 2)
+        fallback = message.channel.send.await_args_list[1].kwargs
+        self.assertIn("embed", fallback)
+        self.assertEqual(fallback["file"].filename, "User_pat.gif")
+        self.assertFalse(fallback["allowed_mentions"].replied_user)
+
     def test_gif_downloader_rejects_non_nekos_hosts_without_network(self):
         session = SimpleNamespace(get=AsyncMock())
         result = asyncio.run(

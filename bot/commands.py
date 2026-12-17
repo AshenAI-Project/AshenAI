@@ -372,7 +372,6 @@ class FreeMediaCredentialModal(discord.ui.Modal):
             "cloudflare": "Cloudflare Workers AI",
             "zhipu": "Zhipu BigModel",
             "aihorde": "AI Horde",
-            "google": "Google AI Studio",
             "deepgram": "Deepgram",
         }[provider]
         super().__init__(title=f"{label}: {provider_name}"[:45])
@@ -390,7 +389,7 @@ class FreeMediaCredentialModal(discord.ui.Modal):
             self.add_item(self.account_id)
             self.add_item(self.api_key)
         elif provider != "aihorde":
-            label = {"zhipu": "Zhipu BigModel API key", "google": "Google AI Studio API key", "deepgram": "Deepgram API key"}[provider]
+            label = {"zhipu": "Zhipu BigModel API key", "deepgram": "Deepgram API key"}[provider]
             self.api_key = discord.ui.TextInput(
                 label=label, min_length=8, max_length=300,
                 placeholder="Paste your free-tier API key",
@@ -591,7 +590,6 @@ class MediaProviderPicker(discord.ui.View):
 
     _FALLBACK_MARKS = {
         "cloudflare": "☁️",
-        "google": "✦",
         "deepgram": "◉",
         "zhipu": "✧",
         "aihorde": "🎨",
@@ -605,7 +603,6 @@ class MediaProviderPicker(discord.ui.View):
             "cloudflare": ("Cloudflare API", "https://dash.cloudflare.com/"),
             "zhipu": ("Zhipu API", "https://open.bigmodel.cn/usercenter/apikeys"),
             "aihorde": ("AI Horde", "https://aihorde.net/register"),
-            "google": ("Google AI Studio", "https://aistudio.google.com/apikey"),
             "deepgram": ("Deepgram", "https://console.deepgram.com/"),
         }
         available = [
@@ -932,7 +929,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
         definitions = (
             ("ai", "AI Chat Providers", "Connect OpenAI, Gemini, OpenRouter, Groq, and more", "chat"),
             ("image", "Image Generation", "Set up Cloudflare, Zhipu BigModel, or AI Horde", "image"),
-            ("voice", "Great Sage Voice", "Configure Deepgram, Cloudflare Aura, or Gemini TTS", "spark"),
+            ("voice", "Great Sage Voice", "Configure Deepgram Aura-2 Zeus or Cloudflare Aura-1 Zeus", "spark"),
         )
         return [
             discord.SelectOption(
@@ -974,7 +971,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 "Pick a category from the menu below to get started.\n\n"
                 f"{icons.custom('chat', '')} **AI Chat Providers**, Connect OpenRouter, Gemini, Groq, DeepSeek, OpenAI, and more.\n"
                 f"{icons.custom('image', '')} **Image Generation**, Create images with Cloudflare Workers AI, Zhipu, or AI Horde.\n"
-                f"{icons.custom('spark', '')} **Great Sage Voice**, Set up Deepgram, Cloudflare Aura, or Google AI Studio for /speak.\n"
+                f"{icons.custom('spark', '')} **Great Sage Voice**, Set up Deepgram Aura-2 Zeus or Cloudflare Aura-1 Zeus for /speak.\n"
                 f"{icons.custom('lock', '')} **Encrypted & Private**, Keys are tested before saving and stored encrypted at rest.\n\n"
                 "Select a category below to get started."
             )

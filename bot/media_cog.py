@@ -147,7 +147,7 @@ class MediaCog(commands.Cog):
         app_commands.Choice(name="Image · AI Horde", value="media_image_aihorde"),
         app_commands.Choice(name="Voice · Deepgram Aura-2 Zeus", value="media_voice_deepgram"),
         app_commands.Choice(name="Voice · Cloudflare Aura-1 Zeus", value="media_voice_cloudflare"),
-        app_commands.Choice(name="Voice · Google AI Studio Gemini TTS", value="media_voice_google"),
+        app_commands.Choice(name="Legacy voice key · Google (remove only)", value="media_voice_google"),
     ])
     async def mediareset_cmd(self, interaction: discord.Interaction, service: app_commands.Choice[str]):
         uid = interaction.user.id
@@ -262,7 +262,7 @@ class MediaCog(commands.Cog):
         generate = lambda credential: providers.voice.synthesize(
             self.bot.http_session, provider, model, text.strip(), credential
         )
-        filename = "ashenai-speech.wav" if provider == "google" else "ashenai-speech.mp3"
+        filename = "ashenai-speech.mp3"
         try:
             try:
                 async with self.bot.sem:
