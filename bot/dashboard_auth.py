@@ -16,7 +16,7 @@ from urllib.parse import urlencode
 import aiohttp
 from aiohttp import web
 
-from core import config, credentials, db, vault
+from core import config, db, vault
 
 log = logging.getLogger("ashen.dashboard_auth")
 COOKIE_NAME = "__Host-ashen_session"
@@ -253,8 +253,12 @@ async def dashboard_overview(request: web.Request) -> web.Response:
         (user_id, seven_days),
     )
     keys = await db.fetchall(
-        "SELECT provider, created_at, last_used, last_error FROM user_keys WHERE user_id=? ORDER BY provider",
-        (user_id,),
+        """SELECT provider, created_at, last_used, last_error FROM user_keys WHERE user_id=?
+           UNION ALL
+           SELECT provider, created_at, last_used, last_error FROM provider_credentials
+           WHERE user_id=? AND enabled=1
+           ORDER BY provider""",
+        (user_id, user_id),
     )
     total_week = int(week["requests"] or 0) if week else 0
     successful_week = int(week["successes"] or 0) if week else 0
