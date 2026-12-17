@@ -36,6 +36,12 @@ from core import (
 log = logging.getLogger("ashen.commands")
 EMBER = 0xE8590C
 
+# Discord custom-emoji asset keys; resolve through core.icons at render time.
+ICON_STATS = "chart"
+ICON_CROWN = "star_fill"
+ICON_ADD = "plus"
+ICON_WEB = "globe"
+
 PROVIDER_CHOICES = [app_commands.Choice(name=p, value=p) for p in gateway.PROVIDERS]
 
 
@@ -1557,7 +1563,7 @@ class AboutLayoutView(discord.ui.LayoutView):
         if self.page == "overview":
             ping = str(self.stats.get("Ping", "Unavailable")).removesuffix(" ms").removesuffix("ms")
             content = (
-                f"### {icons.custom('chart', '')} About AshenAI\n"
+                f"### {icons.custom(ICON_STATS, '')} About AshenAI\n"
                 f"Servers: **{self.stats.get('Servers', 'Unavailable')}**\n"
                 f"Users: **{self.stats.get('Users', 'Unavailable')}**\n"
                 f"User installs: **{self.stats.get('User installs', 'Unavailable')}**\n"
@@ -1570,7 +1576,7 @@ class AboutLayoutView(discord.ui.LayoutView):
             content = (
                 f"### {icons.custom('chart', '')} Credits\n\n"
                 "**Development**\n"
-                f"> **[xYkel]({owner_mention})** • {icons.custom('star_fill', '')} Founder & Main Developer\n\n"
+                f"> **[xYkel]({owner_mention})** • {icons.custom(ICON_CROWN, '')} Founder & Main Developer\n\n"
                 "**AshenAI Core Team**\n"
                 "Maintainers and project contributors.\n\n"
                 "**AI & Media Providers**\n"
@@ -1590,13 +1596,13 @@ class AboutLayoutView(discord.ui.LayoutView):
                     label="Add AshenAI",
                     style=discord.ButtonStyle.link,
                     url=self.ADD_BOT_URL,
-                    emoji=icons.emoji("plus"),
+                    emoji=icons.emoji(ICON_ADD),
                 ),
                 discord.ui.Button(
                     label="Website",
                     style=discord.ButtonStyle.link,
                     url=self.WEBSITE_URL,
-                    emoji=icons.emoji("globe"),
+                    emoji=icons.emoji(ICON_WEB),
                 ),
             )
         )
