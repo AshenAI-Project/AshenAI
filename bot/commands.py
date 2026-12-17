@@ -961,7 +961,7 @@ class UnifiedSetupView(discord.ui.View):
             active_provider = row["provider"] if row else None
             active_model = row["model"] if row else None
             key_row = await db.fetchone(
-                "SELECT 1 FROM user_keys WHERE user_id=? AND provider=?", (uid, self.provider)
+                "SELECT 1 FROM user_keys WHERE user_id=? AND provider=? UNION ALL SELECT 1 FROM provider_credentials WHERE user_id=? AND provider=? AND enabled=1 LIMIT 1", (uid, self.provider, uid, self.provider)
             ) if self.provider else None
             oauth_row = await db.fetchone(
                 "SELECT 1 FROM meta WHERE key=?", (f"openrouter_oauth:{uid}",)
@@ -1004,12 +1004,12 @@ class UnifiedSetupView(discord.ui.View):
             )
             storage = f"media_{self.category}_{self.provider}" if self.provider else ""
             key_row = await db.fetchone(
-                "SELECT 1 FROM user_keys WHERE user_id=? AND provider=?", (uid, storage)
+                "SELECT 1 FROM user_keys WHERE user_id=? AND provider=? UNION ALL SELECT 1 FROM provider_credentials WHERE user_id=? AND provider=? AND enabled=1 LIMIT 1", (uid, storage, uid, storage)
             ) if self.provider else None
             global_storage = f"global_media_{self.category}_{self.provider}" if self.provider else ""
             global_key = await db.fetchone(
-                "SELECT 1 FROM user_keys WHERE user_id=? AND provider=?",
-                (int(config.OWNER_ID), global_storage),
+                "SELECT 1 FROM user_keys WHERE user_id=? AND provider=? UNION ALL SELECT 1 FROM provider_credentials WHERE user_id=? AND provider=? AND enabled=1 LIMIT 1",
+                (int(config.OWNER_ID), global_storage, int(config.OWNER_ID), global_storage),
             ) if self.provider and config.OWNER_ID else None
             env_default = (
                 self.provider == "cloudflare" and bool(config.CLOUDFLARE_ACCOUNT_ID and config.CLOUDFLARE_API_TOKEN)
@@ -1160,8 +1160,8 @@ class UnifiedSetupView(discord.ui.View):
             # Keep an existing manually saved key intact. Otherwise start the
             # browser OAuth flow immediately when OpenRouter is selected.
             existing_key = await db.fetchone(
-                "SELECT 1 FROM user_keys WHERE user_id=? AND provider='openrouter'",
-                (self.owner_id,),
+                "SELECT 1 FROM user_keys WHERE user_id=? AND provider='openrouter' UNION ALL SELECT 1 FROM provider_credentials WHERE user_id=? AND provider='openrouter' AND enabled=1 LIMIT 1",
+                (self.owner_id, self.owner_id),
             )
             if existing_key:
                 await self._edit(interaction)
@@ -2002,6 +2002,10 @@ class AshenCog(commands.Cog):
     ):
         n = await db.execute(
             "DELETE FROM user_keys WHERE user_id=? AND provider=?",
+            (interaction.user.id, provider.value),
+        )
+        n += await db.execute(
+            "DELETE FROM provider_credentials WHERE user_id=? AND provider=?",
             (interaction.user.id, provider.value),
         )
         label = provider_branding.provider_label(provider.value)
