@@ -1003,8 +1003,8 @@ class UnifiedSetupView(discord.ui.LayoutView):
             else "Choose a provider below. Your key is tested before it is saved."
         )
         body = (
-            f"### {icons.custom(meta['icon'], '')} {meta['label']}\\n"
-            f"{meta['description']}\\n\\n"
+            f"### {icons.custom(meta['icon'], '')} {meta['label']}\n"
+            f"{meta['description']}\n\n"
             f"{instruction}"
         )
         if self.global_default:
