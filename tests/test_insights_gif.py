@@ -58,7 +58,7 @@ class InsightsCommandGifTests(unittest.TestCase):
             "top_model": "openrouter/free",
             "streak": 4,
             "models": [
-                {"provider": "openrouter", "model": "openrouter/free", "n": 10, "ok": 7, "failed": 3},
+                {"provider": "openrouter", "model": "openrouter/openrouter/free", "n": 10, "ok": 7, "failed": 3},
                 {"provider": "google", "model": "gemini/flash", "n": 1, "ok": 1, "failed": 0},
             ],
         }
