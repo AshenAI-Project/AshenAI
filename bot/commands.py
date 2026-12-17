@@ -739,6 +739,17 @@ class ProviderPicker(discord.ui.View):
                 "SELECT 1 FROM meta WHERE key=?",
                 (f"openrouter_oauth:{interaction.user.id}",),
             )
+            # OAuth completion happens in the browser. Verify the remote
+            # credential on the next /setup visit before showing Connected.
+            try:
+                oauth_key = await chat.load_oauth_key(interaction.user.id)
+                if oauth_key:
+                    await chat.mark_oauth_connected(interaction.user.id)
+                    row = {"connected": True}
+                else:
+                    row = None
+            except chat.UserError:
+                row = None
             embed = _brand_embed(
                 "AshenAI • OpenRouter",
                 "Choose how you'd like to connect your OpenRouter account. You can paste a key or use the secure OAuth flow.",
@@ -1233,9 +1244,8 @@ class OpenRouterPicker(discord.ui.View):
             )
             return
 
-        # Mark OAuth connected and auto-select OpenRouter free mode so the
-        # user's own key is actually used on the next /ask or /chat.
-        await chat.mark_oauth_connected(uid)
+        # Do not mark the account connected until the callback has persisted
+        # a credential. The /setup provider picker verifies it on return.
 
         embed = _brand_embed(
             "AshenAI • Connect OpenRouter",
