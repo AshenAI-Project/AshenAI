@@ -91,7 +91,10 @@ async def channel_allowed(guild_id, channel_id) -> bool:
 
 async def load_keys(user_id: int, provider: str, preferred: str | None = None) -> list[str]:
     """Return this user's eligible provider keys, preferred credential first."""
-    entries = await credentials.list_keys(user_id, provider)
+    try:
+        entries = await credentials.list_keys(user_id, provider)
+    except credentials.CredentialDecryptionError as exc:
+        raise UserError(str(exc)) from exc
     keys = [entry["key"] for entry in entries]
     if preferred and preferred not in keys:
         keys.insert(0, preferred)
