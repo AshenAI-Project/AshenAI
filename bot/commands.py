@@ -52,7 +52,7 @@ _PROVIDER_FALLBACK_EMOJI = provider_branding.PROVIDER_FALLBACK_EMOJI
 
 _RUNTIME_EMOJI_FILE = Path("provider_emojis.json")
 _EMOJI_ASSET_VERSION = "v7-media-provider-logo-assets"
-BRAND_ICON_URL = "https://ashenai-website.pages.dev/brand/ashenai-icon-on-dark-512.png"
+BRAND_ICON_URL = "https://ashenai.freesrv.com/brand/ashenai-icon-on-dark-512.png"
 BRAND_FOOTER = "AshenAI • Your Ultimate AI Companion"
 
 
@@ -1455,7 +1455,7 @@ class AboutLayoutView(discord.ui.LayoutView):
         "https://discord.com/oauth2/authorize?client_id=1579022649714155532"
         "&permissions=8&integration_type=0&scope=applications.commands%20bot"
     )
-    WEBSITE_URL = "https://ashenai-website.pages.dev"
+    WEBSITE_URL = "https://ashenai.freesrv.com"
 
     def __init__(self, stats: dict[str, str], owner_id: int, page: str = "overview"):
         super().__init__(timeout=300)
@@ -2959,11 +2959,11 @@ class AshenCog(commands.Cog):
 
 class HelpLayoutView(discord.ui.LayoutView):
     """Interactive Components V2 command center."""
-    WEBSITE_URL = "https://ashenai-website.pages.dev"
-    COMMANDS_URL = "https://ashenai-website.pages.dev/commands.html"
+    WEBSITE_URL = "https://ashenai.freesrv.com"
+    COMMANDS_URL = "https://ashenai.freesrv.com/commands.html"
     SUPPORT_URL = "https://discord.gg/q98Cx96pA"
     # Existing /help hero artwork is a PNG, not an animated GIF.
-    BANNER_URL = "https://ashenai-website.pages.dev/brand/ashenai-social-preview-1200x630.png"
+    BANNER_URL = "https://ashenai.freesrv.com/brand/ashenai-social-preview-1200x630.png"
     CATEGORIES = {
         "ai": ("AI & Conversation", "chat", "Chat, questions, model comparisons, and battles.",
             "`/chat` remembered channel chat\n`/ask` one-shot question\n`/compare` compare two models\n`/arena` anonymous model face-off\nMention AshenAI or message it directly in DMs."),
