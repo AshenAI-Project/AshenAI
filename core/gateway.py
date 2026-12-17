@@ -42,8 +42,42 @@ class GatewayError(Exception):
         self.status = status
 
 
+def _bifrost_error_type(body: str) -> str | None:
+    """Extract a known Bifrost governance error type without trusting arbitrary text."""
+    try:
+        payload = json.loads(body)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    error = payload.get("error")
+    candidates = [
+        payload.get("type"),
+        error.get("type") if isinstance(error, dict) else None,
+        payload.get("code"),
+        error.get("code") if isinstance(error, dict) else None,
+    ]
+    known = {
+        "virtual_key_required",
+        "invalid_virtual_key",
+        "virtual_key_inactive",
+        "virtual_key_expired",
+        "access_blocked",
+        "provider_blocked",
+        "model_blocked",
+        "key_blocked",
+        "team_blocked",
+        "customer_blocked",
+        "budget_exceeded",
+        "rate_limited",
+        "request_limited",
+        "token_limited",
+    }
+    return next((value for value in candidates if isinstance(value, str) and value.lower() in known), None)
+
+
 def _is_bifrost_error(body: str) -> bool:
-    """Return true only when Bifrost explicitly identifies its own error."""
+    """Recognize explicit Bifrost markers and documented governance error types."""
     try:
         payload = json.loads(body)
     except (TypeError, ValueError):
@@ -53,12 +87,31 @@ def _is_bifrost_error(body: str) -> bool:
     if payload.get("is_bifrost_error") is True:
         return True
     error = payload.get("error")
-    return isinstance(error, dict) and error.get("is_bifrost_error") is True
+    return (
+        isinstance(error, dict) and error.get("is_bifrost_error") is True
+    ) or _bifrost_error_type(body) is not None
 
 
 def _explain(status: int, provider: str = "the provider", body: str = "") -> str:
     """User-safe explanation with a concrete next step, no raw response bodies."""
     if status in (401, 403):
+        bifrost_type = _bifrost_error_type(body)
+        if bifrost_type in {"provider_blocked", "model_blocked", "access_blocked", "key_blocked", "team_blocked", "customer_blocked"}:
+            return (
+                "AshenAI’s Bifrost gateway denied access to this provider or model. "
+                "The bot owner needs to check the virtual key’s provider/model permissions "
+                "and team/customer access in Bifrost. Your provider key may be valid."
+            )
+        if bifrost_type in {"virtual_key_required", "invalid_virtual_key", "virtual_key_inactive", "virtual_key_expired"}:
+            return (
+                "AshenAI’s Bifrost gateway rejected its runtime virtual key. "
+                "The bot owner needs to verify BIFROST_VIRTUAL_KEY matches an active key in Bifrost."
+            )
+        if bifrost_type in {"budget_exceeded", "rate_limited", "request_limited", "token_limited"}:
+            return (
+                "AshenAI’s Bifrost gateway limit was reached for this virtual key. "
+                "The bot owner needs to review its Bifrost budget and rate limits."
+            )
         if _is_bifrost_error(body):
             return (
                 "AshenAI’s Bifrost gateway rejected the request authentication. "
