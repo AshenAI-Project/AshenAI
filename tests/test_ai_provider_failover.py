@@ -65,7 +65,7 @@ class ProviderChainTests(unittest.IsolatedAsyncioTestCase):
         })
 
     async def test_does_not_switch_after_output_has_started(self):
-        async def fake_stream(session, provider, model, keys, messages):
+        async def fake_stream(session, provider, model, keys, messages, billing_mode="free"):
             yield ("delta", "partial")
             raise gateway.GatewayError("stream interrupted", 429)
 
