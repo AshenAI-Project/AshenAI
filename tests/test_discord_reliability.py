@@ -176,7 +176,7 @@ class ProviderLogoRenderingTests(unittest.TestCase):
         ):
             asyncio.run(AshenCog.usage_cmd.callback(cog, interaction))
 
-        output = send.await_args.args[0]
+        output = send.await_args.kwargs["view"].children[0].children[0].content
         self.assertIn("LOGO openai / gpt-4o", output)
         self.assertIn("LOGO anthropic / claude-sonnet-4-5", output)
         self.assertNotIn("`openai/gpt-4o`", output)
