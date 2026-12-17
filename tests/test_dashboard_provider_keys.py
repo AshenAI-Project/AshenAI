@@ -26,12 +26,14 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch("bot.provider_api.credentials.list_keys", new=AsyncMock(return_value=entries)),
             patch("bot.provider_api.db.fetchall", new=AsyncMock(return_value=[])),
+            patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value=None)),
             patch("bot.provider_api.db.fetchall", new=AsyncMock(return_value=[])),
+            patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value=None)),
             patch("bot.provider_api.dashboard_runtime.complete_personal", new=AsyncMock(side_effect=complete)),
             patch("bot.provider_api.db.execute", new=AsyncMock()),
         ):
             answer, usage, used_provider, used_model = await provider_api._complete_with_personal_keys(
-                object(), 123, "openai", "gpt-4o-mini", "", "hello"
+                object(), 123, "openai", "gpt-4o-mini", "", "hello", billing_mode="paid"
             )
 
         self.assertEqual(attempts, ["personal-key-1", "personal-key-2"])
@@ -44,7 +46,7 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
             patch("bot.provider_api.db.fetchall", new=AsyncMock(return_value=[])):
             with self.assertRaises(web.HTTPBadRequest):
                 await provider_api._complete_with_personal_keys(
-                    object(), 123, "openai", "gpt-4o-mini", "", "hello"
+                    object(), 123, "openai", "gpt-4o-mini", "", "hello", billing_mode="paid"
                 )
 
     async def test_non_retryable_failure_does_not_try_another_key(self):
