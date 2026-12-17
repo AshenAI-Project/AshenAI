@@ -115,7 +115,7 @@ The invite and support links are already filled in; if either changes, edit the 
 
 ### Authenticated dashboard
 
-The unified dashboard is deployed at https://ashenai-website.pages.dev/dashboard/. The backend API is implemented in the bot runtime and exposes Discord OAuth/PKCE login, opaque server-side sessions, CSRF-protected mutations, account overview, personal provider-key management, a personal-key-only Playground, manageable-server discovery, persisted server settings, template CRUD/import/install workflows, version history, community publishing and owner review, marketplace engagement, creator notifications, and installation rollback. The dashboard AI runtime uses only the signed-in user's saved provider credential; it never falls back to the Discord bot's global free key. The website frontend is deployed, but full production operation still depends on the bot runtime being updated, the authenticated relay/Worker origin being healthy, and live OAuth/Discord checks passing. See `DASHBOARD_OAUTH.md`, `DEPLOYMENT_INSTRUCTIONS.md`, and the companion website repository's `DASHBOARD_STATUS.md`.
+The dashboard is served by the same AshenAI application as the Discord bot when `SINGLE_HOST_MODE=1`. It exposes Discord OAuth/PKCE login, opaque server-side sessions, CSRF-protected mutations, account overview, personal provider-key management (up to five encrypted keys per provider), a personal-key-only Playground, manageable-server discovery, persisted server settings, template workflows, marketplace engagement, and installation rollback. The dashboard AI runtime uses only the signed-in user's saved provider credentials; it never falls back to the Discord bot's global free key. Set `PUBLIC_BASE_URL`, `DASHBOARD_API_BASE_URL`, and `DASHBOARD_WEB_ORIGIN` to the same Wispbyte HTTPS origin. No Cloudflare relay Worker or external OAuth gateway is required. Live Discord/provider checks are still required after deployment. See `DASHBOARD_OAUTH.md` and `DEPLOYMENT_INSTRUCTIONS.md`.
 
 ## Tests
 
@@ -153,17 +153,17 @@ The aiohttp API runs in the same Python process as the Discord bot. It provides 
 
 Dashboard sessions use opaque random cookies stored as hashes in SQLite. OAuth tokens and provider keys are encrypted at rest; mutating dashboard requests require the session's CSRF token. Server mutations re-check the user's current Discord Manage Server permission and AshenAI's guild membership. Dashboard AI uses the user's own saved provider key only. The optional global OpenRouter free route remains a Discord runtime feature and is not a dashboard fallback.
 
-The dashboard's browser-facing Pages Functions proxy requests to the configured dashboard gateway. The current deployment uses a Cloudflare Worker relay and a Wispbyte-hosted bot API. Verify the Worker origin and relay health before enabling authenticated access; a successful static Pages deployment alone does not verify the API path.
+In single-host mode, the browser, website, dashboard API, Discord OAuth and OpenRouter OAuth all use the same Wispbyte HTTPS origin. CORS is limited to that configured origin and any explicitly listed `DASHBOARD_ORIGINS`. The legacy Pages/Worker relay is disabled and is not required by this architecture.
 
 ## Continuous integration
 
 - **`tests.yml`** runs the unit suite on every push and pull request.
 - **`docker.yml`** builds the image and pushes it to Docker Hub as `xykel/ashenai` (needs the `DOCKER_HUB_TOKEN` secret).
-- The OpenRouter OAuth Worker workflow is retained only for legacy credential compatibility; the target runtime uses the same-host OAuth flow.
+- OpenRouter OAuth is handled by the local AshenAI API and stored in the same encrypted SQLite database.
 
 ## Status
 
-Automated CI runs the Python unit suite and Cloudflare Worker typecheck/tests. A green CI run does not verify live Discord, provider credentials, OAuth registration, or persistent storage.
+Automated CI runs the Python unit suite and TypeScript checks. A green CI run does not verify live Discord, provider credentials, OAuth registration, or persistent storage.
 
 ## Provider guides
 
@@ -191,7 +191,7 @@ AshenAI uses the official ember logo from `website/brand/` (mirrored to `assets/
 
 ## Known gaps, tracked rather than hidden:
 
-- The built-in gateway requires provider API credentials but no separate gateway host, service, virtual key, or gateway-specific environment variables.
+- The built-in gateway requires provider API credentials but no separate gateway host, service, or virtual key. Set `GATEWAY_AUTH_SECRET` only if enabling the local OpenRouter OAuth route.
 - Image generation and text-to-speech are implemented as optional commands. Users can connect their own image/voice credentials in `/setup`; the operator can configure shared Cloudflare image and Deepgram voice defaults. Live provider generation still requires a production smoke test, and provider free quotas/prices can change. Video generation is intentionally out of scope.
 - The Docker image is immutable and starts `python main.py` directly. Rebuild and redeploy the image to update code; mount `/data` persistently for SQLite.
 - Hosting/domain for og:image absolutization, `#welcome`/#`faq` lines, legal second-person review remain with the user.
