@@ -25,11 +25,6 @@ MODELS: dict[str, list[str]] = {
         "openai/gpt-oss-20b",
         "qwen/qwen3.8-27b",
     ],
-    "cloudflare": [
-        "@cf/zai-org/glm-4.7-flash",
-        "@cf/google/gemma-4-26b-a4b-it",
-        "@cf/nvidia/nemotron-3-120b-a12b",
-    ],
     "cohere": [
         "command-a-03-2025",
         "command-r7b-12-2024",
