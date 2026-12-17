@@ -119,7 +119,7 @@ def oauth_key_error(status: int) -> str | None:
     """
     if status in (401, 403):
         return (
-            "AshenAI rejected its internal OAuth request. "
+            "AshenAI gateway rejected its internal OAuth request. "
             "Ask the bot owner to check the internal OAuth configuration."
         )
     if status >= 500:
