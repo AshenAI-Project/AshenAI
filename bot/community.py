@@ -760,7 +760,6 @@ class SetupWizard(discord.ui.LayoutView):
                     default=self.auto_thread,
                 ),
             ],
-            row=2,
         )
         self.thread_select.callback = self._on_thread
         panel = discord.ui.Container(
@@ -790,7 +789,6 @@ class SetupWizard(discord.ui.LayoutView):
         actions.add_item(save_button)
         self.add_item(actions)
 
-        self.add_item(self.thread_select)
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.owner_id:
