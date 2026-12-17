@@ -345,5 +345,28 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
             await synthesize_speech(session, "Hello", "key")
 
 
+class MediaCredentialFailureTests(unittest.IsolatedAsyncioTestCase):
+    async def test_unreadable_personal_key_fails_closed_instead_of_looking_missing(self):
+        from bot.media_cog import MediaCog
+
+        cog = MediaCog(object())
+        row = {"ciphertext": b"unreadable", "nonce": b"nonce"}
+        with patch("bot.media_cog.db.fetchone", new=AsyncMock(return_value=row)), \
+             patch("bot.media_cog.vault.decrypt", side_effect=ValueError("invalid tag")):
+            with self.assertRaisesRegex(MediaError, "saved media API key could not be decrypted"):
+                await cog._personal_secret(123, "media_image_cloudflare")
+
+    async def test_unreadable_shared_key_fails_closed_instead_of_using_env_fallback(self):
+        from bot.media_cog import MediaCog
+
+        cog = MediaCog(object())
+        row = {"ciphertext": b"unreadable", "nonce": b"nonce"}
+        with patch("bot.media_cog.config.OWNER_ID", 987), \
+             patch("bot.media_cog.db.fetchone", new=AsyncMock(return_value=row)), \
+             patch("bot.media_cog.vault.decrypt", side_effect=ValueError("invalid tag")):
+            with self.assertRaisesRegex(MediaError, "shared media credential could not be decrypted"):
+                await cog._global_secret("voice", "deepgram")
+
+
 if __name__ == "__main__":
     unittest.main()
