@@ -6,9 +6,9 @@ This document describes the actual production topology. CI publishing an image d
 
 ## Current source release checkpoint — 17 December 2026
 
-- Bot `main` HEAD: `dc3359728c07b297fef2c1c34d63c6bfa44f9846`.
-- Python unit tests and TypeScript typecheck/Worker tests passed for this exact commit: [GitHub Actions](https://github.com/resheeruu/AshenAI/actions/runs/49947887738).
-- Docker image build/push passed for this exact commit: [GitHub Actions](https://github.com/resheeruu/AshenAI/actions/runs/49947887744).
+- Bot `main` HEAD: `9a9174de71fca4108f8ba67ea79f4e5c9486b7aa` (documentation-only follow-up to functional media release `dc3359728c07b297fef2c1c34d63c6bfa44f9846`).
+- Python unit tests and TypeScript typecheck/Worker tests passed for the functional media release: [GitHub Actions](https://github.com/resheeruu/AshenAI/actions/runs/49947887738).
+- Docker image build/push passed for the functional media release: [GitHub Actions](https://github.com/resheeruu/AshenAI/actions/runs/49947887744). Immutable image: `xykel/ashenai:dc3359728c07b297fef2c1c34d63c6bfa44f9846` (also tagged `latest` at that build); manifest digest `sha256:be1f22ca6639e1190d21059057d6f929bb8f237b6c8b00434a8a0cb276155da0`.
 - This release includes the fixed Great Sage voice, owner-only encrypted shared image/voice defaults in `/setup`, personal-key priority, and per-user daily caps for shared usage.
 - **Not implied by CI:** Wispbyte deployment/restart, live image or TTS provider requests, audible playback, dashboard sign-in, or OpenRouter OAuth acceptance. Verify these independently using the checklist below.
 
