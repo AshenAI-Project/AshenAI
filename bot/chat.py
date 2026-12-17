@@ -410,7 +410,7 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
 
     from core import ai_policy
     billing_mode = await ai_policy.get_mode(user_id)
-    provider, model = await resolve_provider(user_id)
+    provider, model = await resolve_provider(user_id, billing_mode=billing_mode)
 
     if not provider:
         starter_setup = await maybe_starter_setup(user_id)
