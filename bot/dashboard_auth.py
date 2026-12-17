@@ -254,10 +254,15 @@ async def dashboard_overview(request: web.Request) -> web.Response:
     )
     keys = await db.fetchall(
         """SELECT provider, created_at, last_used, last_error FROM user_keys WHERE user_id=?
+             AND NOT EXISTS (
+                 SELECT 1 FROM provider_credentials p
+                 WHERE p.user_id=user_keys.user_id AND p.provider=user_keys.provider
+                   AND p.ciphertext=user_keys.ciphertext
+             )
            UNION ALL
            SELECT provider, created_at, last_used, last_error FROM provider_credentials
            WHERE user_id=? AND enabled=1
-           ORDER BY provider""",
+           ORDER BY provider, created_at DESC""",
         (user_id, user_id),
     )
     total_week = int(week["requests"] or 0) if week else 0
