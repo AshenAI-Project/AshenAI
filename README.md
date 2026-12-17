@@ -139,7 +139,7 @@ Offline Python regression suite; no Discord connection or external API keys requ
 
 ## Backend API (Wispbyte / VPS)
 
-The aiohttp API runs in the same Python process as the Discord bot. It provides health/readiness endpoints and the authenticated dashboard API; it is not a separate service process. When the authenticated dashboard relay is enabled, the API is forced to loopback and the relay is the intended access path. Without relay mode, configure the listener deliberately and protect it at the network edge.
+The aiohttp API runs in the same Python process as the Discord bot. In `SINGLE_HOST_MODE=1`, it serves the static website, dashboard API and OAuth callbacks on Wispbyte's allocated port, with the legacy relay disabled. Browser CORS is restricted to the configured same-host origin and explicitly allowed origins.
 
 - `GET /healthz` — process health and bot-ready indicator.
 - `GET /readyz` — readiness; returns HTTP 503 until the Discord bot is connected.
