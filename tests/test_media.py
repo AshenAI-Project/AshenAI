@@ -356,7 +356,7 @@ class MediaCredentialFailureTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaisesRegex(MediaError, "saved media API key could not be decrypted"):
                 await cog._personal_secret(123, "media_image_cloudflare")
 
-    async def test_unreadable_shared_key_fails_closed_instead_of_using_env_fallback(self):
+    async def test_unreadable_shared_key_allows_environment_fallback(self):
         from bot.media_cog import MediaCog
 
         cog = MediaCog(object())
@@ -364,8 +364,7 @@ class MediaCredentialFailureTests(unittest.IsolatedAsyncioTestCase):
         with patch("bot.media_cog.config.OWNER_ID", 987), \
              patch("bot.media_cog.db.fetchone", new=AsyncMock(return_value=row)), \
              patch("bot.media_cog.vault.decrypt", side_effect=ValueError("invalid tag")):
-            with self.assertRaisesRegex(MediaError, "shared media credential could not be decrypted"):
-                await cog._global_secret("voice", "deepgram")
+            self.assertIsNone(await cog._global_secret("voice", "deepgram"))
 
 
 if __name__ == "__main__":
