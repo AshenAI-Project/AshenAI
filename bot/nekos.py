@@ -7,6 +7,7 @@ import io
 import logging
 import random
 import re
+import uuid
 from pathlib import Path
 from urllib.parse import urlsplit
 
