@@ -16,7 +16,7 @@ from urllib.parse import urlencode
 import aiohttp
 from aiohttp import web
 
-from core import config, db, vault
+from core import config, credentials, db, vault
 
 log = logging.getLogger("ashen.dashboard_auth")
 COOKIE_NAME = "__Host-ashen_session"
@@ -295,13 +295,25 @@ async def dashboard_keys(request: web.Request) -> web.Response:
     session = await current_session(request)
     if not session:
         raise web.HTTPUnauthorized(text="Login required.")
+    user_id = int(session["discord_user_id"])
     rows = await db.fetchall(
-        "SELECT provider, created_at, last_used, last_error FROM user_keys WHERE user_id=? ORDER BY provider",
-        (int(session["discord_user_id"]),),
+        """SELECT provider, 'legacy' AS credential_id, created_at, last_used, last_error
+           FROM user_keys WHERE user_id=?
+             AND NOT EXISTS (
+                 SELECT 1 FROM provider_credentials p
+                 WHERE p.user_id=user_keys.user_id AND p.provider=user_keys.provider
+                   AND p.ciphertext=user_keys.ciphertext
+             )
+           UNION ALL
+           SELECT provider, credential_id, created_at, last_used, last_error
+           FROM provider_credentials WHERE user_id=? AND enabled=1
+           ORDER BY provider, created_at DESC""",
+        (user_id, user_id),
     )
     keys = [
         {
             "provider": str(row["provider"]),
+            "credentialId": str(row["credential_id"]),
             "createdAt": int(row["created_at"] or 0),
             "lastUsed": int(row["last_used"] or 0) if row["last_used"] else None,
             "status": "error" if row["last_error"] else "saved",
