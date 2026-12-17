@@ -83,7 +83,7 @@ def render_insights_gif(
 
         # Chart card and its 14 aligned daily bars.
         draw.rounded_rectangle((24, 136, 696, 322), radius=14, fill=card)
-        draw.text((44, 151), "REQUESTS  /  LAST 14 DAYS", font=chart_title_font, fill=muted)
+        draw.text((44, 151), "REQUESTS  /  LAST 14 DAYS", font=chart_title_font, fill=white if frame_index == 15 else muted)
         # A tiny header accent keeps every animation frame distinct, including
         # zero-activity dashboards where all data bars would otherwise be blank.
         accent_width = max(1, int(100 * progress))
