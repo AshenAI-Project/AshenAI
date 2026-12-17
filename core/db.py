@@ -12,6 +12,14 @@ CREATE TABLE IF NOT EXISTS dashboard_oauth_states(
   verifier TEXT NOT NULL,
   expires_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS openrouter_oauth_sessions(
+  state_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  verifier TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  used INTEGER NOT NULL DEFAULT 0 CHECK(used IN (0,1))
+);
+CREATE INDEX IF NOT EXISTS idx_openrouter_oauth_sessions_expiry ON openrouter_oauth_sessions(expires_at);
 CREATE TABLE IF NOT EXISTS dashboard_sessions(
   token_hash TEXT PRIMARY KEY,
   discord_user_id TEXT NOT NULL,
