@@ -37,7 +37,6 @@ class RoutingTests(unittest.TestCase):
             "starter",
             "model-x",
             "op-key",
-            bifrost_url="",
             compat=self.COMPAT,
             starter_url="https://starter.internal",
         )
@@ -45,36 +44,22 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(headers["Authorization"], "Bearer op-key")
         self.assertNotIn("x-bf-direct-key", headers)
 
-    def test_bifrost_route_uses_user_key(self):
-        url, model, headers = routing.target(
-            "openai",
-            "gpt-4o",
-            "sk-user",
-            bifrost_url="http://127.0.0.1:8080",
-            compat=self.COMPAT,
-            starter_url="",
-        )
-        self.assertEqual(url, "http://127.0.0.1:8080/v1/chat/completions")
-        self.assertEqual(model, "openai/gpt-4o")
-        self.assertEqual(headers["x-bf-direct-key"], "true")
-
     def test_direct_route_and_errors(self):
         url, model, _ = routing.target(
             "openai",
             "gpt-4o",
             "sk-user",
-            bifrost_url="",
             compat=self.COMPAT,
             starter_url="",
         )
         self.assertEqual(url, "https://api.openai.com/v1/chat/completions")
         with self.assertRaises(routing.RouteError):
             routing.target(
-                "starter", "m", "k", bifrost_url="", compat=self.COMPAT, starter_url=""
+                "starter", "m", "k", compat=self.COMPAT, starter_url=""
             )
         with self.assertRaises(routing.RouteError):
             routing.target(
-                "unknown", "m", "k", bifrost_url="", compat=self.COMPAT, starter_url=""
+                "unknown", "m", "k", compat=self.COMPAT, starter_url=""
             )
 
     def test_clean_via(self):
