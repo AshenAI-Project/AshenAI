@@ -48,7 +48,7 @@ class BuiltInGatewayHealthTests(unittest.TestCase):
         snapshot = str(gateway.health_snapshot())
         self.assertNotIn("secret-key-value", snapshot)
         self.assertNotIn(gateway._key_fingerprint("deepseek", "secret-key-value")[1], snapshot)
-        self.assertEqual(gateway.health_snapshot()["engine"], "ashenai")
+        self.assertEqual(gateway.health_snapshot()["engine"], "ashenai-nexus")
         self.assertTrue(gateway.health_snapshot()["ready"])
 
     def test_three_consecutive_failures_open_extended_circuit(self):
