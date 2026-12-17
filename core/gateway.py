@@ -322,7 +322,7 @@ def _check_circuit(provider: str, api_key: str) -> None:
     remaining = int(entry["cooldown_until"] - time.time())
     if remaining > 0:
         status = entry.get("last_status") or 503
-        raise GatewayError(f"{provider} is cooling down after a recent provider failure. Retry in about {remaining}s.", status if status in (402, 429, 503) else 503)
+        raise GatewayError(f"{provider} is cooling down after a recent provider failure. Retry in about {remaining}s.", status)
 
 def health_snapshot() -> dict:
     """Aggregate gateway health without returning keys or fingerprints."""
