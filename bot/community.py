@@ -765,7 +765,7 @@ class SetupWizard(discord.ui.LayoutView):
         self.thread_select.callback = self._on_thread
         panel = discord.ui.Container(
             discord.ui.TextDisplay(content=(
-                "### 🛠️ Server Setup\\n"
+                "### 🛠️ Server Setup\n"
                 "Choose the server defaults below. Changes are staged and nothing is saved until **Save and show summary**."
             )),
             discord.ui.ActionRow(self.where_select),
@@ -889,13 +889,13 @@ class SetupWizard(discord.ui.LayoutView):
         guard = "on" if row and row["keyguard"] else "off"
         lore_txt = f"{len(lore_row['text'])} chars" if lore_row else "none"
         summary = (
-            "### ✅ Server Setup Saved\\n"
-            "Settings were saved and read back from the database.\\n\\n"
-            f"• **Allowed channel:** {chan}\\n"
-            f"• **Default personality:** {pers} (for users who haven't chosen one)\\n"
-            f"• **Auto-thread for /chat:** {thread}\\n"
-            f"• **Server lore:** {lore_txt}\\n"
-            f"• **Key guard:** {guard} (change with `/keyguard`)\\n\\n"
+            "### ✅ Server Setup Saved\n"
+            "Settings were saved and read back from the database.\n\n"
+            f"• **Allowed channel:** {chan}\n"
+            f"• **Default personality:** {pers} (for users who haven't chosen one)\n"
+            f"• **Auto-thread for /chat:** {thread}\n"
+            f"• **Server lore:** {lore_txt}\n"
+            f"• **Key guard:** {guard} (change with `/keyguard`)\n\n"
             "Users can override the personality with `/personality`. "
             "Admins can lift channel restrictions with `/allowanywhere`."
         )
