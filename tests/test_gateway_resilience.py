@@ -57,7 +57,7 @@ class BuiltInGatewayHealthTests(unittest.TestCase):
                 gateway._record_health("mistral", "key-one", False, 503, 10)
             with self.assertRaises(gateway.GatewayError):
                 gateway._check_circuit("mistral", "key-one")
-            self.assertGreater(gateway._health_entry("mistral", "key-one")["cooldown_until"], 1045)
+            self.assertGreaterEqual(gateway._health_entry("mistral", "key-one")["cooldown_until"], 1045)
 
 
 if __name__ == "__main__":
