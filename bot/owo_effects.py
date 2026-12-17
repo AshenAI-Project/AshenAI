@@ -231,7 +231,7 @@ async def handle_avatar_action(message, action: str, rest: str, bot) -> bool:
                 "user1": quote(avatar_url(user1), safe=""),
                 "user2": quote(avatar_url(user2), safe=""),
             }
-            url = "https://api.popcat.xyz/ship?" + urlencode(params)
+            url = "https://api.popcat.xyz/ship?user1=" + params["user1"] + "&user2=" + params["user2"]
             filename = "ship.png"
             caption = _effect_caption("ship", user1, user2, score=score)
         elif canonical in {"tweet", "quote"}:
@@ -245,7 +245,7 @@ async def handle_avatar_action(message, action: str, rest: str, bot) -> bool:
                 return True
             if canonical == "tweet":
                 params = {
-                    "avatar": quote(avatar_url(target), safe=""),
+                    "avatar": avatar_url(target),
                     "displayname": _display_name(target),
                     "username": str(getattr(target, "name", _display_name(target))),
                     "comment": text_value,
@@ -259,7 +259,7 @@ async def handle_avatar_action(message, action: str, rest: str, bot) -> bool:
         else:
             endpoint, param, suffix, _ = EFFECTS[canonical]
             params = {param: quote(avatar_url(target), safe="")}
-            url = endpoint + "?" + urlencode(params)
+            url = endpoint + "?" + param + "=" + params[param]
             filename = _safe_filename(_display_name(target), suffix)
             caption = _effect_caption(canonical, message.author, target)
 
