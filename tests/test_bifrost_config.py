@@ -49,6 +49,11 @@ class BifrostConfigTests(unittest.TestCase):
         for provider, config in providers.items():
             with self.subTest(provider=provider):
                 self.assertEqual(config["keys"], [])
+        together = providers["together"]
+        self.assertEqual(together["network_config"]["base_url"], "https://api.together.xyz/v1")
+        self.assertEqual(together["custom_provider_config"]["base_provider_type"], "openai")
+        self.assertTrue(together["custom_provider_config"]["allowed_requests"]["chat_completion"])
+        self.assertTrue(together["custom_provider_config"]["allowed_requests"]["chat_completion_stream"])
 
     def test_render_bootstrap_config_matches_keyless_provider_registry(self):
         render = (ROOT / "render.yaml").read_text()
@@ -62,6 +67,10 @@ class BifrostConfigTests(unittest.TestCase):
         for provider in runtime_config["providers"]:
             with self.subTest(provider=provider):
                 self.assertEqual(runtime_config["providers"][provider]["keys"], [])
+        self.assertEqual(
+            runtime_config["providers"]["together"]["network_config"]["base_url"],
+            "https://api.together.xyz/v1",
+        )
         self.assertTrue(runtime_config["client"]["allow_direct_keys"])
         self.assertTrue(runtime_config["client"]["enforce_auth_on_inference"])
         self.assertTrue(runtime_config["client"]["disable_content_logging"])
