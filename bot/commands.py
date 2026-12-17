@@ -996,7 +996,7 @@ class UnifiedSetupView(discord.ui.View):
             )
             active_provider = row["value"] if row else (
                 "deepgram" if self.category == "voice" else
-                (global_row["value"] if global_row else None)
+                (global_row["value"] if global_row else "cloudflare")
             )
             active_model = model_row["value"] if model_row else (
                 "aura-2-zeus-en" if self.category == "voice" else
@@ -1032,7 +1032,8 @@ class UnifiedSetupView(discord.ui.View):
                 "ASHENAI  /  SETUP",
                 (
                     "A private, guided workspace for connecting the services behind your AshenAI experience.\n"
-                    "Choose a section below to configure your chat provider, Great Sage voice, or image generation."
+                    "Choose a section below to configure your chat provider, Great Sage voice, or image generation. "
+                    "Your own media keys take priority; the bot owner can set tested shared defaults for everyone."
                 ),
             )
             embed.set_author(name="ASHENAI • PERSONAL AI", icon_url=BRAND_ICON_URL)
