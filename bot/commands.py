@@ -2035,7 +2035,10 @@ class AshenCog(commands.Cog):
                     "You can change it anytime with `/model`."
                 )
             else:
-                extra = "Now set a model with `/model`."
+                extra = (
+                    "This provider has no verified Free model. It will not be used in Free mode; "
+                    "run /aimode paid to enable its paid models."
+                )
         elif chosen == "openrouter":
             effective_provider = "openrouter"
             effective_model = free_default or "openrouter/free"
