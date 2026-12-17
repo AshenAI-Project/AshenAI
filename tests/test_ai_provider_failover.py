@@ -80,7 +80,7 @@ class ProviderChainTests(unittest.IsolatedAsyncioTestCase):
                         None, routes, [{"role": "user", "content": "hi"}], {}
                     )
                 ]
-        self.assertEqual(mocked.await_count, 1)
+        self.assertEqual(mocked.call_count, 1)
 
 
 if __name__ == "__main__":
