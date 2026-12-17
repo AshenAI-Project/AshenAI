@@ -1,14 +1,10 @@
-"""Talks to AI providers.
-
-Mode 1 (default): through Bifrost at BIFROST_URL. The user's key is sent per request
-  (x-bf-direct-key: true) and bypasses Bifrost's registered provider-key pool.
-Mode 2 (BIFROST_URL empty): "direct mode", calls the provider itself. Fallback if Bifrost
-  will not run on your device.
-"""
+"""AshenAI's built-in AI gateway. All provider traffic is routed directly from this in-process engine; no external gateway is required."""
 
 import asyncio
+import hashlib
 import json
 import logging
+import time
 
 import aiohttp
 
@@ -42,122 +38,23 @@ class GatewayError(Exception):
         self.status = status
 
 
-def _bifrost_error_type(body: str) -> str | None:
-    """Extract a known Bifrost governance error type without trusting arbitrary text."""
-    try:
-        payload = json.loads(body)
-    except (TypeError, ValueError):
-        return None
-    if not isinstance(payload, dict):
-        return None
-    error = payload.get("error")
-    candidates = [
-        payload.get("type"),
-        error.get("type") if isinstance(error, dict) else None,
-        payload.get("code"),
-        error.get("code") if isinstance(error, dict) else None,
-    ]
-    known = {
-        "virtual_key_required",
-        "invalid_virtual_key",
-        "virtual_key_inactive",
-        "virtual_key_expired",
-        "access_blocked",
-        "provider_blocked",
-        "model_blocked",
-        "key_blocked",
-        "team_blocked",
-        "customer_blocked",
-        "budget_exceeded",
-        "rate_limited",
-        "request_limited",
-        "token_limited",
-    }
-    return next((value for value in candidates if isinstance(value, str) and value.lower() in known), None)
-
-
-def _is_bifrost_error(body: str) -> bool:
-    """Recognize explicit Bifrost markers and documented governance error types."""
-    try:
-        payload = json.loads(body)
-    except (TypeError, ValueError):
-        return False
-    if not isinstance(payload, dict):
-        return False
-    if payload.get("is_bifrost_error") is True:
-        return True
-    error = payload.get("error")
-    return (
-        isinstance(error, dict) and error.get("is_bifrost_error") is True
-    ) or _bifrost_error_type(body) is not None
-
-
 def _explain(status: int, provider: str = "the provider", body: str = "") -> str:
-    """User-safe explanation with a concrete next step, no raw response bodies."""
+    """Return a provider-safe explanation without exposing raw upstream data."""
     if status in (401, 403):
-        bifrost_type = _bifrost_error_type(body)
-        if bifrost_type in {"provider_blocked", "model_blocked", "access_blocked", "key_blocked", "team_blocked", "customer_blocked"}:
-            return (
-                "AshenAI’s Bifrost gateway denied access to this provider or model. "
-                "The bot owner needs to check the virtual key’s provider/model permissions "
-                "and team/customer access in Bifrost. Your provider key may be valid."
-            )
-        if bifrost_type in {"virtual_key_required", "invalid_virtual_key", "virtual_key_inactive", "virtual_key_expired"}:
-            return (
-                "AshenAI’s Bifrost gateway rejected its runtime virtual key. "
-                "The bot owner needs to verify BIFROST_VIRTUAL_KEY matches an active key in Bifrost."
-            )
-        if bifrost_type in {"budget_exceeded", "rate_limited", "request_limited", "token_limited"}:
-            return (
-                "AshenAI’s Bifrost gateway limit was reached for this virtual key. "
-                "The bot owner needs to review its Bifrost budget and rate limits."
-            )
-        if _is_bifrost_error(body):
-            return (
-                "AshenAI’s Bifrost gateway rejected the request authentication. "
-                "The bot owner needs to check the Bifrost virtual key and direct-key settings."
-            )
         if provider == "openrouter":
-            return (
-                "OpenRouter rejected the credential AshenAI sent. If you connected "
-                "with OAuth, reconnect using `/setup` → OpenRouter → Connect with OAuth. "
-                "If you use a pasted key, replace it there. Never share your key in chat."
-            )
-        return (
-            f"{provider} rejected the credential AshenAI sent. Check that provider's "
-            "connection in `/setup`; never share your key in chat."
-        )
-    if status == 402:
-        return "The provider says your account has no credit or billing. Check your provider dashboard."
-    if status == 404:
-        return "Model not found for this provider. Check the name with `/model`."
-    if status == 429:
-        return "Rate limit or quota reached on your provider account. Wait a bit or check your plan."
+            return "OpenRouter rejected the credential AshenAI sent. Reconnect through /setup → OpenRouter → Connect with OAuth, or replace your pasted key. Never share your key in chat."
+        return f"{provider} rejected the credential AshenAI sent. Check its connection in /setup; never share your key in chat."
+    if status == 402: return "The provider account has no credit or billing. Check your provider dashboard."
+    if status == 404: return "Model not found for this provider. Check the name with /model."
+    if status == 429: return "The provider rate limit or quota was reached. AshenAI will try an eligible fallback."
     if status == 400:
         detail = body.lower()
-        if "failed to get config for provider" in detail or "provider config" in detail and "not found" in detail:
-            return (
-                f"AshenAI’s AI gateway is missing its {provider} provider registration. "
-                "The bot owner needs to repair the gateway configuration."
-            )
-        if "model" in detail and ("not found" in detail or "does not exist" in detail):
-            return "That model is not available through this provider. Check `/model`."
+        if "model" in detail and ("not found" in detail or "does not exist" in detail): return "That model is not available through this provider. Check /model."
         return f"{provider} rejected the request. Check the selected model and try again."
-    if status == 503:
-        return (
-            f"{provider} is temporarily overloaded (HTTP 503). Try again in a moment, "
-            "or switch models with `/model`."
-        )
-    if status == 502:
-        return "The provider gateway is temporarily unavailable (HTTP 502). Try again shortly."
-    if status == 504:
-        return (
-            "The provider gateway did not answer in time (HTTP 504). Try again shortly."
-        )
-    if status >= 500:
-        return f"{provider} had a server error (HTTP {status}). Try again soon."
+    if status == 408: return f"{provider} timed out. AshenAI will try an eligible fallback."
+    if status in (502, 503, 504): return f"{provider} is temporarily unavailable (HTTP {status}). AshenAI will try an eligible fallback."
+    if status >= 500: return f"{provider} had a server error (HTTP {status}). Try again soon."
     return f"Unexpected response from the provider (HTTP {status})."
-
 
 def _redact(text: str, secret: str) -> str:
     return text.replace(secret, "[redacted]") if secret else text
@@ -179,46 +76,13 @@ def _stream_options_unsupported(body: str) -> bool:
 
 
 def _openai_target(provider: str, model: str, api_key: str):
-    headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+    """Build a direct provider request; no external gateway or shared key pool."""
     if provider == "starter":
-        if not config.STARTER_URL:
-            raise GatewayError(
-                "The starter service is not set up. Add your own key with /setup."
-            )
-        # The operator's key is used here, never the user's BYOK key.
-        return (
-            f"{config.STARTER_URL}/v1/chat/completions",
-            model or config.STARTER_MODEL or "auto",
-            {
-                "Authorization": f"Bearer {config.STARTER_KEY}",
-                "Content-Type": "application/json",
-            },
-        )
-    if config.BIFROST_URL:
-        # Bifrost separates governance from provider credentials:
-        # - x-bf-vk carries AshenAI's dedicated virtual key.
-        # - Authorization carries only the selected user's provider key.
-        # Bifrost must allow direct keys and require a virtual key. Its separate
-        # HTTP auth check must be disabled on inference routes so it does not
-        # interpret the provider Authorization header as dashboard credentials.
-        if not config.BIFROST_VIRTUAL_KEY:
-            raise GatewayError(
-                "The Bifrost gateway is missing its virtual key. Ask the bot owner to configure BIFROST_VIRTUAL_KEY."
-            )
-        headers["x-bf-direct-key"] = "true"
-        headers["x-bf-vk"] = config.BIFROST_VIRTUAL_KEY
-        return (
-            f"{config.BIFROST_URL}/v1/chat/completions",
-            f"{provider}/{model}",
-            headers,
-        )
+        if not config.STARTER_URL: raise GatewayError("The starter service is not set up. Add your own key with /setup.")
+        return (f"{config.STARTER_URL}/v1/chat/completions", model or config.STARTER_MODEL or "auto", {"Authorization": f"Bearer {config.STARTER_KEY}", "Content-Type": "application/json"})
     base = OPENAI_COMPAT.get(provider)
-    if not base:
-        raise GatewayError(
-            "This provider needs the Bifrost gateway. Set BIFROST_URL or use another provider."
-        )
-    return f"{base}/chat/completions", model, headers
-
+    if not base: raise GatewayError("This provider does not have a supported direct API adapter.")
+    return f"{base}/chat/completions", model, {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
 
 async def _lines(resp):
     async for raw in resp.content:
@@ -277,7 +141,7 @@ async def fetch_model_catalog(
         return {}
 
 
-async def stream_chat(
+async def _stream_chat_impl(
     session: aiohttp.ClientSession,
     provider: str,
     model: str,
@@ -367,7 +231,7 @@ async def stream_chat(
         log.warning("provider=%s model=%s request timed out", provider, model)
         raise GatewayError("The provider took too long to answer. Try again.")
     except aiohttp.ClientConnectorError:
-        where = "the Bifrost gateway" if config.BIFROST_URL else "the provider"
+        where = "the provider"
         log.error("cannot connect to %s", where)
         raise GatewayError(
             f"Could not reach {where}. If this keeps happening, tell the bot owner."
@@ -385,22 +249,8 @@ async def stream_chat(
 
 
 def _anthropic_target(model: str, api_key: str):
-    """Build the native Anthropic Messages API target, directly or through Bifrost."""
-    headers = {
-        "x-api-key": api_key,
-        "anthropic-version": "2023-06-01",
-        "content-type": "application/json",
-    }
-    if config.BIFROST_URL:
-        if not config.BIFROST_VIRTUAL_KEY:
-            raise GatewayError(
-                "The Bifrost gateway is missing its virtual key. Ask the bot owner to configure BIFROST_VIRTUAL_KEY."
-            )
-        headers["x-bf-direct-key"] = "true"
-        headers["x-bf-vk"] = config.BIFROST_VIRTUAL_KEY
-        return f"{config.BIFROST_URL}/anthropic/v1/messages", model, headers
-    return ANTHROPIC_URL, model, headers
-
+    """Build a native Anthropic Messages API request."""
+    return ANTHROPIC_URL, model, {"x-api-key": api_key, "anthropic-version": "2023-06-01", "content-type": "application/json"}
 
 def _anthropic_system(messages: list) -> str:
     """Combine Anthropic system messages with actual line breaks."""
@@ -435,6 +285,74 @@ async def _stream_anthropic(session, model, api_key, messages, timeout):
                     )
                 if kind in ("delta", "usage"):
                     yield kind, val
+
+
+# Per-credential circuit state. Only one-way fingerprints are retained.
+_KEY_HEALTH: dict[tuple[str, str], dict] = {}
+_CIRCUIT_THRESHOLD = 3
+_CIRCUIT_COOLDOWN = 45
+_STATUS_COOLDOWNS = {401: 300, 403: 300, 402: 900, 429: 30, 502: 20, 503: 30, 504: 20}
+
+def _key_fingerprint(provider: str, api_key: str) -> tuple[str, str]:
+    digest = hashlib.sha256((provider + chr(0) + api_key).encode("utf-8")).hexdigest()
+    return provider, digest[:20]
+
+def _health_entry(provider: str, api_key: str) -> dict:
+    return _KEY_HEALTH.setdefault(_key_fingerprint(provider, api_key), {"provider": provider, "requests": 0, "successes": 0, "failures": 0, "consecutive_failures": 0, "cooldown_until": 0.0, "last_status": None, "last_latency_ms": None, "last_success_at": None})
+
+def _record_health(provider: str, api_key: str, success: bool, status: int | None, latency_ms: int) -> None:
+    entry = _health_entry(provider, api_key)
+    entry["requests"] += 1
+    entry["last_latency_ms"] = max(0, int(latency_ms))
+    entry["last_status"] = None if success else status
+    if success:
+        entry["successes"] += 1
+        entry["consecutive_failures"] = 0
+        entry["cooldown_until"] = 0.0
+        entry["last_success_at"] = int(time.time())
+        return
+    entry["failures"] += 1
+    entry["consecutive_failures"] += 1
+    cooldown = _STATUS_COOLDOWNS.get(status, 10)
+    if entry["consecutive_failures"] >= _CIRCUIT_THRESHOLD: cooldown = max(cooldown, _CIRCUIT_COOLDOWN)
+    entry["cooldown_until"] = max(entry["cooldown_until"], time.time() + cooldown)
+
+def _check_circuit(provider: str, api_key: str) -> None:
+    entry = _health_entry(provider, api_key)
+    remaining = int(entry["cooldown_until"] - time.time())
+    if remaining > 0:
+        status = entry.get("last_status") or 503
+        raise GatewayError(f"{provider} is cooling down after a recent provider failure. Retry in about {remaining}s.", status if status in (402, 429, 503) else 503)
+
+def health_snapshot() -> dict:
+    """Aggregate gateway health without returning keys or fingerprints."""
+    providers: dict[str, dict] = {}
+    now = time.time()
+    for entry in _KEY_HEALTH.values():
+        item = providers.setdefault(entry["provider"], {"requests": 0, "successes": 0, "failures": 0, "cooling_keys": 0, "last_status": None, "last_latency_ms": None})
+        for field in ("requests", "successes", "failures"): item[field] += int(entry[field])
+        if entry["cooldown_until"] > now: item["cooling_keys"] += 1
+        if entry["last_status"] is not None: item["last_status"] = entry["last_status"]
+        if entry["last_latency_ms"] is not None: item["last_latency_ms"] = entry["last_latency_ms"]
+    return {"engine": "ashenai", "ready": True, "providers": providers, "tracked_credentials": len(_KEY_HEALTH)}
+
+def reset_health() -> None:
+    """Clear in-memory health state for deterministic tests."""
+    _KEY_HEALTH.clear()
+
+async def stream_chat(session, provider: str, model: str, api_key: str, messages: list):
+    """Built-in gateway entry point with per-key circuit breaking and metrics."""
+    _check_circuit(provider, api_key)
+    started = time.monotonic()
+    try:
+        async for event in _stream_chat_impl(session, provider, model, api_key, messages): yield event
+        _record_health(provider, api_key, True, None, int((time.monotonic() - started) * 1000))
+    except GatewayError as exc:
+        _record_health(provider, api_key, False, exc.status, int((time.monotonic() - started) * 1000))
+        raise
+    except (aiohttp.ClientError, asyncio.TimeoutError):
+        _record_health(provider, api_key, False, 503, int((time.monotonic() - started) * 1000))
+        raise
 
 
 async def complete(session, provider: str, model: str, api_key: str, messages: list):
