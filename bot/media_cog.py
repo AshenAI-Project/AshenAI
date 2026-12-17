@@ -77,6 +77,9 @@ class MediaCog(commands.Cog):
         row = await db.fetchone("SELECT value FROM meta WHERE key=?", (f"media_model:{service}:{user_id}",))
         if row and row["value"]:
             return str(row["value"])
+        shared = await db.fetchone("SELECT value FROM meta WHERE key=?", (f"media_global_model:{service}",))
+        if shared and shared["value"]:
+            return str(shared["value"])
         spec = providers.catalog.IMAGE_PROVIDERS.get(provider)
         return spec.models[0][0] if spec and spec.models else ""
 
@@ -102,6 +105,7 @@ class MediaCog(commands.Cog):
         uid = interaction.user.id
         provider = await self._selected_provider(uid, "image")
         personal = await self._personal_secret(uid, f"media_image_{provider}")
+        shared = None if personal else await self._global_secret("image", provider)
         reserved = False
         model = await self._selected_model(uid, "image", provider)
         if provider not in providers.catalog.IMAGE_PROVIDERS:
@@ -109,21 +113,21 @@ class MediaCog(commands.Cog):
             return
         if provider == "aihorde" and not personal:
             reserved = await self._reserve_global_use(uid, "image")
-            if not reserved:
-                await interaction.followup.send(self._limit_message("image"), ephemeral=True)
-                return
-        elif provider == "cloudflare" and not personal:
+        elif provider == "cloudflare" and not personal and not shared:
             if not config.CLOUDFLARE_ACCOUNT_ID or not config.CLOUDFLARE_API_TOKEN:
-                await interaction.followup.send("Connect Cloudflare Workers AI in /setup → Image Generation, or ask the operator to configure global free-tier credentials.", ephemeral=True)
+                await interaction.followup.send("Connect your own Cloudflare key in /setup → Imagine, or ask the operator to set a shared default.", ephemeral=True)
                 return
             reserved = await self._reserve_global_use(uid, "image")
+        elif provider == "zhipu" and not personal and not shared:
+            await interaction.followup.send("Connect a Zhipu key in /setup → Imagine, or ask the operator to set a shared default.", ephemeral=True)
+            return
+        if reserved is False and (provider == "aihorde" or shared or (provider == "cloudflare" and not personal and config.CLOUDFLARE_API_TOKEN)):
+            reserved = await self._reserve_global_use(uid, "image")
+        if provider == "aihorde" or shared or (provider == "cloudflare" and not personal and not config.CLOUDFLARE_API_TOKEN):
             if not reserved:
                 await interaction.followup.send(self._limit_message("image"), ephemeral=True)
                 return
-        elif provider == "zhipu" and not personal:
-            await interaction.followup.send("Connect a free Zhipu BigModel API key in /setup → Image Generation.", ephemeral=True)
-            return
-        credential = personal or (
+        credential = personal or shared or (
             f"{config.CLOUDFLARE_ACCOUNT_ID}|{config.CLOUDFLARE_API_TOKEN}"
             if provider == "cloudflare" else "0000000000"
         )
@@ -154,29 +158,21 @@ class MediaCog(commands.Cog):
         uid = interaction.user.id
         provider = await self._selected_provider(uid, "voice")
         personal = await self._personal_secret(uid, f"media_voice_{provider}")
+        shared = None if personal else await self._global_secret("voice", provider)
         reserved = False
         model = await self._selected_model(uid, "voice", provider)
         if provider not in providers.catalog.VOICE_PROVIDERS:
             await interaction.followup.send("That voice provider is not enabled. Run /setup again.", ephemeral=True)
             return
-        if provider == "deepgram" and not personal and not config.DEEPGRAM_API_KEY:
-            await interaction.followup.send("Connect a Deepgram API key in /setup → Great Sage Voice, or ask the operator to configure DEEPGRAM_API_KEY.", ephemeral=True)
+        if not personal and not shared and not config.DEEPGRAM_API_KEY:
+            await interaction.followup.send("Connect your Deepgram key in /setup → Great Sage Voice, or ask the operator to set a shared default.", ephemeral=True)
             return
-        if provider == "google" and not personal:
-            await interaction.followup.send("Connect a Google AI Studio API key in /setup → Great Sage Voice.", ephemeral=True)
-            return
-        if provider == "cloudflare" and not personal:
-            if not config.CLOUDFLARE_ACCOUNT_ID or not config.CLOUDFLARE_API_TOKEN:
-                await interaction.followup.send("Connect Cloudflare Workers AI in /setup → Great Sage Voice, or ask the operator to configure global free-tier credentials.", ephemeral=True)
-                return
+        credential = personal or shared or config.DEEPGRAM_API_KEY
+        if not personal:
             reserved = await self._reserve_global_use(uid, "voice")
             if not reserved:
                 await interaction.followup.send(self._limit_message("voice"), ephemeral=True)
                 return
-        credential = personal or (
-            f"{config.CLOUDFLARE_ACCOUNT_ID}|{config.CLOUDFLARE_API_TOKEN}"
-            if provider == "cloudflare" else config.DEEPGRAM_API_KEY
-        )
         generate = lambda: providers.voice.synthesize(
             self.bot.http_session, provider, model, text.strip(), credential
         )
