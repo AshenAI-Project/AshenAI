@@ -2544,7 +2544,10 @@ class AshenCog(commands.Cog):
             # Avoid showing the provider twice when the model ID already includes it.
             normalized = "/".join(part.strip() for part in str(model_name).split("/"))
             provider_key = str(provider).strip().lower()
-            if normalized.lower().startswith(f"{provider_key}/"):
+            provider_prefix = f"{provider_key}/"
+            while normalized.lower().startswith(provider_prefix + provider_prefix):
+                normalized = normalized[len(provider_prefix):]
+            if normalized.lower().startswith(provider_prefix):
                 return normalized
             return (
                 f"{provider_branding.provider_label(str(provider))} / "
