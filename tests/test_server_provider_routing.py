@@ -24,6 +24,7 @@ class ServerProviderRoutingTests(unittest.IsolatedAsyncioTestCase):
             return server if "FROM guild_settings" in sql else user
 
         with patch.object(chat.db, "fetchone", AsyncMock(side_effect=fetchone)), \
+             patch.object(chat.db, "fetchall", AsyncMock(return_value=[])), \
              patch.object(chat, "load_key", AsyncMock(return_value="server-owner-key")) as load_key, \
              patch("core.gateway.resolve_provider", AsyncMock(side_effect=AssertionError("member provider must not win"))):
             setup = await chat.load_setup(222, 333)
@@ -49,6 +50,7 @@ class ServerProviderRoutingTests(unittest.IsolatedAsyncioTestCase):
             return server if "FROM guild_settings" in sql else user
 
         with patch.object(chat.db, "fetchone", AsyncMock(side_effect=fetchone)), \
+             patch.object(chat.db, "fetchall", AsyncMock(return_value=[])), \
              patch.object(chat, "load_key", AsyncMock(side_effect=[chat.UserError("missing"), "member-key"])), \
              patch("core.gateway.resolve_provider", AsyncMock(return_value=("groq", "llama-3.3-70b"))):
             setup = await chat.load_setup(222, 333)
@@ -64,6 +66,7 @@ class ServerProviderRoutingTests(unittest.IsolatedAsyncioTestCase):
             return server if "FROM guild_settings" in sql else user
 
         with patch.object(chat.db, "fetchone", AsyncMock(side_effect=fetchone)), \
+             patch.object(chat.db, "fetchall", AsyncMock(return_value=[])), \
              patch.object(chat, "load_key", AsyncMock(side_effect=chat.UserError("missing"))), \
              patch.dict(os.environ, {"OPENROUTER_API_KEY": "global-free-key"}):
             setup = await chat.load_setup(222, 333)
