@@ -1,0 +1,87 @@
+"""Tests for the per-user free-provider gateway chain."""
+import unittest
+from unittest.mock import patch
+
+from core import gateway, models
+
+
+class ProviderCatalogTests(unittest.TestCase):
+    def test_free_catalog_contains_supported_free_tier_providers(self):
+        for provider in ("openrouter", "groq", "gemini", "cloudflare", "cohere"):
+            self.assertTrue(models.free_models(provider), provider)
+
+    def test_paid_models_are_not_marked_as_free_for_free_tier_providers(self):
+        self.assertFalse(models.is_free_model("groq", "llama-3.3-70b-versatile"))
+        self.assertTrue(models.is_free_model("groq", "openai/gpt-oss-120b"))
+        self.assertTrue(models.is_free_model("cloudflare", "@cf/zai-org/glm-4.7-flash"))
+
+    def test_cloudflare_target_requires_account_id_and_token(self):
+        url, model, headers = gateway._openai_target(
+            "cloudflare", "@cf/openai/gpt-oss-20b", "account123|secret-token"
+        )
+        self.assertEqual(
+            url,
+            "https://api.cloudflare.com/client/v4/accounts/account123/ai/v1/chat/completions",
+        )
+        self.assertEqual(model, "@cf/openai/gpt-oss-20b")
+        self.assertEqual(headers["Authorization"], "Bearer secret-token")
+
+    def test_cloudflare_rejects_malformed_credential(self):
+        with self.assertRaises(gateway.GatewayError):
+            gateway._openai_target("cloudflare", "@cf/openai/gpt-oss-20b", "missing-separator")
+
+    def test_cloudflare_credential_parts_are_redacted(self):
+        result = gateway._redact(
+            "account123 secret-token",
+            "account123|secret-token",
+        )
+        self.assertNotIn("account123", result)
+        self.assertNotIn("secret-token", result)
+
+
+class ProviderChainTests(unittest.IsolatedAsyncioTestCase):
+    async def test_quota_failure_switches_to_next_configured_provider(self):
+        async def fake_stream(session, provider, model, keys, messages):
+            if provider == "groq":
+                raise gateway.GatewayError("quota exhausted", 429)
+            yield ("delta", "hello")
+            yield ("usage", (3, 1))
+
+        route_state = {}
+        routes = [
+            {"provider": "groq", "model": "openai/gpt-oss-120b", "keys": ["groq-key"]},
+            {"provider": "gemini", "model": "gemini-3.5-flash-lite", "keys": ["gemini-key"]},
+        ]
+        with patch("core.gateway.stream_chat", side_effect=fake_stream):
+            events = [
+                event async for event in gateway.stream_chat_chain(
+                    None, routes, [{"role": "user", "content": "hi"}], route_state
+                )
+            ]
+        self.assertEqual(events[0], ("delta", "hello"))
+        self.assertEqual(route_state, {
+            "provider": "gemini",
+            "model": "gemini-3.5-flash-lite",
+        })
+
+    async def test_does_not_switch_after_output_has_started(self):
+        async def fake_stream(session, provider, model, keys, messages):
+            yield ("delta", "partial")
+            raise gateway.GatewayError("stream interrupted", 429)
+
+        routes = [
+            {"provider": "groq", "model": "openai/gpt-oss-120b", "keys": ["groq-key"]},
+            {"provider": "gemini", "model": "gemini-3.5-flash-lite", "keys": ["gemini-key"]},
+        ]
+        with patch("core.gateway.stream_chat", side_effect=fake_stream) as mocked:
+            with self.assertRaises(gateway.GatewayError):
+                _ = [
+                    event async for event in gateway.stream_chat_chain(
+                        None, routes, [{"role": "user", "content": "hi"}], {}
+                    )
+                ]
+        self.assertEqual(mocked.await_count, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
