@@ -223,15 +223,9 @@ class SetupModal(discord.ui.Modal):
         await interaction.response.defer(ephemeral=True, thinking=True)
         uid, provider = interaction.user.id, self.provider
         key, model = self.api_key.value.strip(), self.model.value.strip()
-        test = [{"role": "user", "content": "Reply with the single word OK."}]
         try:
             usage = await providers.chat.test_connection(self.bot.http_session, provider, model, key)
         except gateway.GatewayError as e:
-            embed = _brand_embed(
-                f"{icons.custom('x_circle', '❌')} Connection test failed",
-                f"Nothing was saved.\n\n{e.user_message}",
-            )
-            context = self.setup_context
             await _replace_setup_card(interaction, UnifiedSetupView(
                 self.bot, uid, mode="model", category="ai", provider=provider,
                 selected_model=model, notice=f"Connection test failed. Nothing was saved. {e.user_message}",
@@ -462,10 +456,6 @@ class FreeMediaCredentialModal(discord.ui.Modal):
             else:
                 log.warning("media provider connection test failed service=%s provider=%s type=%s", self.service, self.provider, type(exc).__name__)
                 detail = "The provider could not complete the test request. Check the key, account permissions, free-tier access, and try again."
-            embed = _brand_embed(
-                f"{icons.custom('x_circle', '❌')} Connection test failed",
-                f"Nothing was saved.\n\n{detail}",
-            )
             await _replace_setup_card(interaction, UnifiedSetupView(
                 self.bot, uid, mode="model", category=self.service,
                 provider=self.provider, global_default=self.global_default,
@@ -508,10 +498,6 @@ class FreeMediaCredentialModal(discord.ui.Modal):
                 )
         except Exception as exc:
             log.exception("media credential save failed user=%s type=%s", uid, type(exc).__name__)
-            embed = _brand_embed(
-                f"{icons.custom('x_circle', '❌')} Secure save failed",
-                "The provider test worked, but credentials could not be saved. Your previous setup was left unchanged.",
-            )
             await _replace_setup_card(interaction, UnifiedSetupView(
                 self.bot, uid, mode="model", category=self.service,
                 provider=self.provider, global_default=self.global_default,
