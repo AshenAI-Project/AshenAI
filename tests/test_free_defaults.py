@@ -120,11 +120,11 @@ class GatewayFreeFallbackTests(unittest.TestCase):
         )
         gateway.reset_health()
         events = asyncio.run(
-            self._collect(session, "groq", "llama-3.1-8b-instant", "test-key")
+            self._collect(session, "groq", "openai/gpt-oss-120b", "test-key")
         )
         self.assertEqual(
             [p["model"] for p in session.payloads],
-            ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"],
+            ["openai/gpt-oss-120b", "openai/gpt-oss-20b"],
         )
         self.assertIn(("delta", "hello from fallback"), events)
 
