@@ -1,5 +1,6 @@
 """Coverage for the expanded OwO / Waifu image command router."""
 import asyncio
+import inspect
 import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
