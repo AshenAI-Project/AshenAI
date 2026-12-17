@@ -190,8 +190,9 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result, mp3)
         self.assertIn("aura-2-zeus-en", session.calls[0][0])
         self.assertIn("speed=0.90", session.calls[0][0])
-        self.assertIn("bit_rate=128000", session.calls[0][0])
-        self.assertIn("sample_rate=48000", session.calls[0][0])
+        self.assertIn("bit_rate=48000", session.calls[0][0])
+        self.assertNotIn("sample_rate=", session.calls[0][0])
+        self.assertNotIn("bit_rate=128000", session.calls[0][0])
         self.assertEqual(session.calls[0][1]["json"], {"text": "Hello there"})
 
 
@@ -233,6 +234,22 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
         http_error = FakeSession(FakeResponse(b"error", status=429))
         with self.assertRaisesRegex(MediaError, "HTTP 429"):
             await synthesize_speech(http_error, "Hello", "key")
+
+    async def test_deepgram_bad_audio_format_has_safe_actionable_error(self):
+        body = json.dumps({
+            "err_code": "INVALID_QUERY_PARAMETER",
+            "err_msg": "Unsupported audio format: sample_rate is not applicable when encoding=mp3",
+            "request_id": "request-test-123",
+        }).encode()
+        session = FakeSession(FakeResponse(body, status=400, content_type="application/json"))
+        with self.assertRaisesRegex(MediaError, "rejected the requested audio format"):
+            await synthesize_speech(session, "Hello", "key")
+
+    async def test_deepgram_auth_error_identifies_project_access(self):
+        body = json.dumps({"err_code": "INVALID_AUTH", "err_msg": "Invalid credentials"}).encode()
+        session = FakeSession(FakeResponse(body, status=401, content_type="application/json"))
+        with self.assertRaisesRegex(MediaError, "API key or this project"):
+            await synthesize_speech(session, "Hello", "key")
 
         invalid = FakeSession(FakeResponse(b"<html>error</html>", content_type="audio/mpeg"))
         with self.assertRaisesRegex(MediaError, "incomplete audio|playable speech"):
