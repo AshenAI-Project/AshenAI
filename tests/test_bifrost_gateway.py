@@ -135,6 +135,24 @@ class BifrostGatewayTests(unittest.TestCase):
         self.assertIn("rejected the request", message.lower())
         self.assertNotIn("model name may be wrong", message.lower())
 
+    def test_openrouter_401_does_not_tell_oauth_users_to_paste_a_key(self):
+        message = gateway._explain(401, "openrouter", '{"error":"invalid api key"}')
+        self.assertIn("reconnect", message.lower())
+        self.assertIn("oauth", message.lower())
+        self.assertNotIn("re-enter it", message.lower())
+
+    def test_bifrost_auth_error_is_not_misreported_as_provider_key_rejection(self):
+        body = json.dumps({"is_bifrost_error": True, "error": {"message": "invalid virtual key"}})
+        message = gateway._explain(401, "openrouter", body)
+        self.assertIn("bifrost gateway", message.lower())
+        self.assertIn("virtual key", message.lower())
+        self.assertNotIn("reconnect using", message.lower())
+
+    def test_provider_auth_error_without_bifrost_marker_stays_provider_specific(self):
+        message = gateway._explain(403, "openai", '{"error":"unauthorized"}')
+        self.assertIn("openai rejected", message.lower())
+        self.assertIn("/setup", message.lower())
+
     def test_stream_options_retry_requires_explicit_parameter_rejection(self):
         self.assertTrue(
             gateway._stream_options_unsupported(
