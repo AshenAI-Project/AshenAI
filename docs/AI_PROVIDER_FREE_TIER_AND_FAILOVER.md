@@ -35,7 +35,7 @@ Updated: 2026-12-18
 
 ## Provider support in the current native gateway
 
-Provider IDs are grounded in `core/gateway.py` and `core/models.py`. Availability, model IDs, quota, and pricing can change; a valid API key does not guarantee a free allowance.
+Provider IDs are grounded in `core/gateway.py` and `core/models.py`. The native gateway currently supports 17 provider IDs: OpenAI, Anthropic, OpenRouter, Groq, Google Gemini, DeepSeek, Mistral, Together AI, Cerebras, Cohere, Cloudflare Workers AI, xAI, Fireworks AI, DeepInfra, SambaNova, NVIDIA NIM, and Hugging Face Inference Providers. Availability, model IDs, quota, and pricing can change; a valid API key does not guarantee a free allowance.
 
 | Provider | Native adapter | Free-mode catalogue | Notes |
 |---|---:|---:|---|
@@ -50,6 +50,12 @@ Provider IDs are grounded in `core/gateway.py` and `core/models.py`. Availabilit
 | Mistral | Yes | None | Do not label API usage as permanently free; Paid mode only. |
 | Together AI | Yes | None | Paid API usage; Paid mode only. |
 | Cerebras | Yes | None | Do not treat temporary credits as a permanent free tier; Paid mode only in the current catalogue. |
+| xAI | Yes | None | Grok API through OpenAI-compatible chat endpoint; Paid mode only. |
+| Fireworks AI | Yes | None | OpenAI-compatible hosted model inference; Paid mode only. |
+| DeepInfra | Yes | None | OpenAI-compatible API at `/v1/openai`; Paid mode only. |
+| SambaNova | Yes | None | OpenAI-compatible inference API; Paid mode only. |
+| NVIDIA NIM | Yes | None | OpenAI-compatible hosted NIM endpoint; Paid mode only. |
+| Hugging Face Inference Providers | Yes | None | Router supports OpenAI-compatible chat completions; provider billing applies, Paid mode only. |
 
 The current direct OpenAI-compatible base URLs are maintained in `core/gateway.py`; Anthropic uses its Messages API adapter and Cloudflare uses its account-scoped endpoint. The dashboard provider allowlist mirrors supported native adapters.
 
