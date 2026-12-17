@@ -15,8 +15,8 @@ from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 log = logging.getLogger("ashen.site")
-WEBSITE_COMMIT = "583c9ad471bab41d2410d546c19057131ff82d36"
-SITE_MARKER = WEBSITE_COMMIT + ":ashenai-wispbyte-consistency-polish-v4"
+WEBSITE_COMMIT = "76283af710372c2d7ec212ffd003cf1ec8ef84c8"
+SITE_MARKER = WEBSITE_COMMIT + ":ashenai-wispbyte-consistency-polish-v5"
 WEBSITE_ARCHIVE = f"https://codeload.github.com/resheeruu/ashenai-website/zip/{WEBSITE_COMMIT}"
 MAX_ARCHIVE_BYTES = 200 * 1024 * 1024
 MAX_SITE_BYTES = 250 * 1024 * 1024
