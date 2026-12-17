@@ -40,7 +40,7 @@ class OwoEffectCatalogTests(unittest.TestCase):
         view = AshHelpView(12345)
         self.assertIsInstance(view, discord.ui.LayoutView)
         self.assertEqual(view.timeout, 300)
-        self.assertEqual(len(ASH_HELP_CATEGORIES), 9)
+        self.assertEqual(len(ASH_HELP_CATEGORIES), 10)
         select = view.children[0].children[1].children[0]
         self.assertEqual(select.placeholder, "Choose an action category...")
         self.assertEqual(len(select.options), 10)
