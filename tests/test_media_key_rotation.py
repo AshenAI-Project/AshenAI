@@ -16,10 +16,16 @@ class MediaKeyRotationTests(unittest.IsolatedAsyncioTestCase):
             operation_keys.append(key)
             return b"image-bytes"
 
-        with patch(
-            "bot.media_cog.gateway.run_media",
-            new=AsyncMock(side_effect=[MediaError("Provider failed (HTTP 429)."), b"image-bytes"]),
-        ):
+        attempts = 0
+
+        async def fake_run_media(provider, credential, callback):
+            nonlocal attempts
+            attempts += 1
+            if attempts == 1:
+                raise MediaError("Provider failed (HTTP 429).")
+            return await callback()
+
+        with patch("bot.media_cog.gateway.run_media", new=AsyncMock(side_effect=fake_run_media)):
             result = await cog._run_with_credentials(
                 "cloudflare", ["rate-limited-key", "backup-key"], operation
             )
