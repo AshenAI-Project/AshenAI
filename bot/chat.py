@@ -786,6 +786,7 @@ async def _answer(
             "provider": provider,
             "model": model,
             "keys": await load_keys(user_id, provider, key) if provider in gateway.PROVIDERS else [key],
+            "billing_mode": setup.get("billing_mode", "free"),
         }] + setup.get("fallbacks", [])
         def routed_footer():
             current_provider = route_state.get("provider", provider)
