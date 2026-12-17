@@ -2747,21 +2747,11 @@ class AshenCog(commands.Cog):
         except Exception:  # noqa: BLE001 - status must still answer
             my_provider, my_model = None, None
         busy = len(getattr(interaction.client, "busy", ()))
-        if config.BIFROST_URL:
-            try:
-                timeout = aiohttp.ClientTimeout(total=3)
-                async with interaction.client.http_session.get(
-                    config.BIFROST_URL + "/v1/models", timeout=timeout
-                ) as resp:
-                    gw = f"Bifrost answering (HTTP {resp.status})"
-            except Exception:
-                gw = (
-                    icons.custom("warn", "⚠️")
-                    + " Bifrost is NOT answering. Check it is running, or set "
-                    "BIFROST_URL empty in .env for direct mode."
-                )
-        else:
-            gw = "direct mode (no Bifrost configured)"
+        gateway_health = gateway.health_snapshot()
+        tracked = int(gateway_health.get("tracked_credentials", 0))
+        providers_health = gateway_health.get("providers", {})
+        cooling = sum(int(item.get("cooling_keys", 0)) for item in providers_health.values())
+        gw = f"AshenAI built-in gateway ready · {tracked} credentials tracked · {cooling} cooling"
         failed = int(today["f"] or 0)
         lines = [
             f"**Uptime:** {uptime}",
