@@ -193,7 +193,7 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("model=aura-2-zeus-en", session.calls[0][0])
         self.assertNotIn("sample_rate=", session.calls[0][0])
         self.assertNotIn("bit_rate=", session.calls[0][0])
-        self.assertNotIn("speed=", session.calls[0][0])
+        self.assertIn("speed=0.90", session.calls[0][0])
         self.assertEqual(session.calls[0][1]["json"], {"text": "Hello there"})
 
 
@@ -233,7 +233,7 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_speech_provider_http_invalid_and_timeout_failures(self):
         http_error = FakeSession(FakeResponse(b"error", status=429))
-        with self.assertRaisesRegex(MediaError, "HTTP 429"):
+        with self.assertRaisesRegex(MediaError, "rate-limited"):
             await synthesize_speech(http_error, "Hello", "key")
 
         invalid = FakeSession(FakeResponse(b"<html>error</html>", content_type="audio/mpeg"))
@@ -265,7 +265,7 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
         await synthesize_speech(session, "Hello", "key", model="retired-model-id")
         self.assertIn("model=aura-2-zeus-en", session.calls[0][0])
         self.assertNotIn("retired-model-id", session.calls[0][0])
-        self.assertNotIn("speed=", session.calls[0][0])
+        self.assertIn("speed=0.90", session.calls[0][0])
         self.assertNotIn("bit_rate=", session.calls[0][0])
 
     async def test_deepgram_400_exposes_provider_reason_not_key_blame(self):
