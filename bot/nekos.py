@@ -294,7 +294,7 @@ def ash_help_text() -> str:
     return intro + catalog + usage
 
 ASH_HELP_CATEGORIES = (
-    ("Avatar Overlays & GIFs", "animated_pat", tuple(AVATAR_CATEGORY_OVERLAYS)),
+    ("Avatar Overlays & GIFs", "animated_heart_eyes", tuple(AVATAR_CATEGORY_OVERLAYS)),
     ("Filters, Ship & Memes", "spark", tuple(AVATAR_CATEGORY_MEMES)),
     *((name, asset, actions) for name, asset, _fallback, actions in ASH_ACTION_CATEGORIES),
 )
