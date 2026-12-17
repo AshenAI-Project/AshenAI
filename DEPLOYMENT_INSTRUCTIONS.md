@@ -88,7 +88,7 @@ The D1 database schema was queried live and contains `users`, `user_keys`, and `
 
 ### Required Worker secrets
 
-At the latest live inspection on 17 December 2026, the Worker secret list was empty. Before enabling OpenRouter OAuth, configure:
+The current Worker secret inventory has not been re-checked in this source-only pass. Before relying on OpenRouter OAuth, inspect the secret names in Cloudflare (never reveal values) and configure any missing items:
 
 - `OAUTH_SECRET`: base64-encoded random 32-byte secret.
 - `MASTER_KEY_B64`: a separate, random 32-byte base64 key used only by this Worker to encrypt its D1 records. Do **not** reuse the bot's `MASTER_KEY`.
