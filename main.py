@@ -351,6 +351,9 @@ class AshenBot(commands.Bot):
             self.api_runner = None
         if self.http_session:
             await self.http_session.close()
+        owo_session = getattr(self, "_owo_effect_session", None)
+        if owo_session is not None and owo_session is not self.http_session and not owo_session.closed:
+            await owo_session.close()
         await self.nekos_client.close()
         webhooks.clear_webhook_cache()
         db.close()
