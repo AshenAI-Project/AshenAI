@@ -2540,16 +2540,28 @@ class AshenCog(commands.Cog):
             if summary["busiest_hour"] is None
             else f'{summary["busiest_hour"]:02d}:00 UTC'
         )
+        def display_model_name(provider: str, model_name: str) -> str:
+            # Avoid showing the provider twice when the model ID already includes it.
+            normalized = " / ".join(part.strip() for part in str(model_name).split("/"))
+            provider_key = str(provider).strip().lower()
+            if normalized.lower().startswith(f"{provider_key}/"):
+                return normalized
+            return (
+                f"{provider_branding.provider_label(str(provider))} / "
+                f"{normalized}"
+            )
+
         if summary["models"]:
             top_models_list = "\n".join(
-                f"- **{provider_branding.provider_label(str(model['provider']))} / "
-                f"{model['model']}** — {model['n']:,} requests"
+                f"- **{display_model_name(str(model['provider']), str(model['model']))}** "
+                f"— {model['n']:,} request{'s' if model['n'] != 1 else ''}"
                 for model in summary["models"][:5]
             )
         else:
             top_models_list = "No model activity yet."
         breakdown = (
-            f"**Most used:** `{most_used_model}` • **Busiest hour:** `{busiest_hour}`\n"
+            f"**Most used:** `{most_used_model}`\n"
+            f"**Busiest hour:** `{busiest_hour}` • "
             f"**Reported tokens:** `{summary['tokens']:,}`\n\n"
             f"**Top Models**\n{top_models_list}"
         )
