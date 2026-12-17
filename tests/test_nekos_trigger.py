@@ -12,6 +12,9 @@ from bot.nekos import (
     ACTION_ALIASES,
     ACTION_PHRASES,
     ASH_ACTIONS,
+    ASH_REACTION_ACTIONS,
+    ASH_HELP_CATEGORIES,
+    AshHelpView,
     ASH_ACTION_CATEGORIES,
     EMBER_COLOR,
     ash_help_text,
@@ -105,9 +108,9 @@ class ParseAshTriggerTests(unittest.TestCase):
             for _title, _asset, _fallback, actions in ASH_ACTION_CATEGORIES
             for action in actions
         ]
-        self.assertEqual(set(categorized), set(ASH_ACTIONS))
+        self.assertEqual(set(categorized), set(ASH_REACTION_ACTIONS))
         self.assertEqual(len(categorized), len(set(categorized)))
-        self.assertEqual(len(ASH_ACTIONS), 78)
+        self.assertEqual(len(ASH_REACTION_ACTIONS), 78)
 
     def test_help_text_uses_branded_categories_and_examples(self):
         output = ash_help_text()
@@ -128,7 +131,7 @@ class ParseAshTriggerTests(unittest.TestCase):
         from nekosbest.models import CATEGORIES
 
         png_only = {"neko", "waifu", "husbando", "kitsune"}
-        for action in sorted(ASH_ACTIONS):
+        for action in sorted(ASH_REACTION_ACTIONS):
             category = resolve_action(action)
             self.assertIn(category, CATEGORIES, action)
             self.assertNotIn(category, png_only, action)
@@ -137,7 +140,7 @@ class ParseAshTriggerTests(unittest.TestCase):
             self.assertIn(target, ASH_ACTIONS, alias)
 
     def test_every_action_has_solo_and_target_phrasing(self):
-        self.assertEqual(set(ACTION_PHRASES), set(ASH_ACTIONS))
+        self.assertEqual(set(ACTION_PHRASES), set(ASH_REACTION_ACTIONS))
 
     def test_status_fan_fact_action_count_matches(self):
         from core import status_extras
@@ -147,7 +150,7 @@ class ParseAshTriggerTests(unittest.TestCase):
             for text in status_extras.FAN_FACTS
             if "`ash` reaction-GIF actions" in text
         )
-        self.assertIn(f"{len(ASH_ACTIONS)} shared `ash` reaction-GIF actions", fact)
+        self.assertIn(f"{len(ASH_REACTION_ACTIONS)} shared `ash` reaction-GIF actions", fact)
 
 
 class GifEmbedTests(unittest.TestCase):
@@ -274,7 +277,7 @@ class HandleAshMessageTests(unittest.TestCase):
                 ),
             ),
             mentions=[],
-            channel=SimpleNamespace(id=channel_id),
+            channel=SimpleNamespace(id=channel_id, send=AsyncMock()),
         )
 
     def test_bot_messages_and_non_triggers_do_nothing(self):
