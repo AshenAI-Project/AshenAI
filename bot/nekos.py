@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import io
 import json
 import logging
@@ -235,127 +236,158 @@ def parse_ash_trigger(content: str | None) -> tuple[str, str] | None:
     return action, rest
 
 
-# Every accepted action appears in exactly one help category. Friendly aliases
-# remain visible so users can discover every supported trigger.
+# Every accepted action appears in exactly one branded help category.
 ASH_ACTION_CATEGORIES: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
-    ("Affection & Care", "animated_heart_eyes", "", (
-        "bite", "blowkiss", "blush", "carry", "cuddle", "feed",
-        "handhold", "handholding", "hug", "kiss", "lappillow", "lick",
-        "nom", "pat", "pats", "peck", "snuggle", "tickle",
+    ("Affection & Care", "animated_heart_eyes", "<a:ai_animated_heart_eyes:1582717471851413555>", (
+        "airkiss", "brofist", "comfort", "fluff", "glomp", "love", "nuzzle", "protect", "purr", "uwu",
+        "bite", "blowkiss", "blush", "carry", "cuddle", "feed", "handhold", "handholding", "hug",
+        "kiss", "lappillow", "lick", "nom", "pat", "pats", "peck", "snuggle", "tickle",
     )),
-    ("Greetings & Social", "animated_wink", "", (
+    ("Greetings & Social", "animated_wink", "<a:ai_animated_wink:1582717520945746021>", (
+        "celebrate", "cheers", "no", "ok", "party", "slowclap", "sorry", "yay",
         "clap", "greet", "handshake", "highfive", "salute", "wave",
     )),
-    ("Emotions & Expressions", "animated_smile", "", (
-        "angry", "baka", "bleh", "bored", "confused", "cry",
-        "deredere", "facepalm", "grin", "happy", "laugh", "lewd",
-        "lurk", "nope", "nya", "pout", "shocked", "sleepy", "smile",
-        "smug", "stare", "teehee", "think", "thinking", "thonking",
-        "triggered", "wink", "yawn", "sleep",
+    ("Emotions & Expressions", "animated_smile", "<a:ai_animated_smile:1582717503052845076>", (
+        "angrystare", "cool", "cringe", "disappointed", "drool", "evillaugh", "lonely", "mad",
+        "nervous", "nosebleed", "nyah", "peek", "puke", "sad", "scared", "scream", "shame",
+        "shy", "sigh", "sweat", "tired", "woah",
+        "angry", "baka", "bleh", "bored", "confused", "cry", "deredere", "facepalm", "grin",
+        "happy", "laugh", "lewd", "lurk", "nope", "nya", "pout", "shocked", "sleepy", "smile",
+        "smug", "stare", "teehee", "think", "thinking", "thonking", "triggered", "wink", "yawn", "sleep",
     )),
-    ("Playful & Mischief", "animated_silly", "", (
-        "boop", "bonk", "bully", "kabedon", "poke", "scoff",
-        "insult", "spin", "tableflip", "wag", "yeet",
+    ("Playful & Mischief", "animated_silly", "<a:ai_animated_silly:1582717499328167987>", (
+        "alarm", "chase", "coffee", "destroy", "dodge", "facedesk", "headbang", "hide", "money",
+        "pinch", "roll", "splash", "stomp", "wasted",
+        "boop", "bonk", "bully", "kabedon", "poke", "scoff", "insult", "spin", "tableflip", "wag", "yeet",
     )),
-    ("Action & Combat", "animated_rage", "", (
+    ("Action & Combat", "animated_rage", "<a:ai_animated_rage:1582717492890042490>", (
         "kick", "kill", "punch", "shoot", "slap",
     )),
-    ("Movement & Fun", "animated_happy", "", (
+    ("Movement & Fun", "animated_happy", "<a:ai_animated_happy:1582717468462415872>", (
         "dance", "run", "shake",
     )),
-    ("Gestures & Reactions", "animated_shrug", "", (
+    ("Gestures & Reactions", "animated_shrug", "<a:ai_animated_shrug:1582717497398919301>", (
         "hold", "nod", "shrug", "sip", "thumbs", "thumbsup",
     )),
+
 )
 
+def _category_emoji(asset: str, exact: str) -> str:
+    return exact or icons.custom(asset, "")
 
 def _categorized_action_lines() -> list[str]:
-    """Render the action catalog with AshenAI's uploaded expression emojis."""
     lines: list[str] = []
-    for title, asset, fallback, actions in ASH_ACTION_CATEGORIES:
-        emoji = icons.custom(asset, "")
-        rendered = " · ".join(f"`{action}`" for action in actions)
-        lines.append(f"{emoji} **{title}**\n{rendered}")
+    for title, asset, exact_emoji, actions in ASH_HELP_CATEGORIES:
+        emoji = _category_emoji(asset, exact_emoji)
+        lines.append(f"{emoji} **{title}** — **{len(actions)} commands**")
     return lines
 
-
 def ash_help_text() -> str:
-    """Categorized `ash help` reply listing every accepted action."""
     intro = (
-        f"{icons.custom('logo_flame', '')} **AshenAI • Reaction Actions**\n"
-        f"Browse all **{len(ASH_ACTIONS)} actions** by category.\n\n"
+        f"<:ai_logo_flame:1580214599481958410> **AshenAI • Ash Actions**\n"
+        f"Browse **{len(ASH_ACTIONS)} actions** by category.\n\n"
     )
-    catalog = "\n\n".join(_categorized_action_lines())
     usage = (
         "\n\n**How to use**\n"
         "`ash hug @friend / hi` — target a user and add a message.\n"
         "`ash dance` — use an action without a target.\n"
-        "Type `ash help` any time to see this catalog."
+        "`ash help` — open the interactive action catalog."
     )
-    return intro + catalog + usage
+    return intro + "\n".join(_categorized_action_lines()) + usage
 
-ASH_HELP_CATEGORIES = (
-    ("Avatar Overlays & GIFs", "animated_heart_eyes", tuple(AVATAR_CATEGORY_OVERLAYS)),
-    ("Filters, Ship & Memes", "spark", tuple(AVATAR_CATEGORY_MEMES)),
-    *((name, asset, actions) for name, asset, _fallback, actions in ASH_ACTION_CATEGORIES),
-)
-
+ASH_HELP_CATEGORIES = ASH_ACTION_CATEGORIES
 
 def _ash_help_overview() -> str:
-    counts = " | ".join(f"{name}: {len(actions)}" for name, _asset, actions in ASH_HELP_CATEGORIES)
-    return (
-        f"**AshenAI - {len(ASH_ACTIONS)} ash actions**\n"
-        f"{len(ASH_HELP_CATEGORIES)} categories: {counts}\n\n"
-        "**Examples**\n"
-        "`ash headpat @friend`  |  `ash ship @friend`  |  `ash hug @friend / hi`"
-    )
+    lines = [
+        "### <:ai_logo_flame:1580214599481958410> **AshenAI • Ash Actions**",
+        f"Browse **{len(ASH_ACTIONS)} commands** across **{len(ASH_HELP_CATEGORIES)} categories**.",
+        "",
+    ]
+    for name, asset, exact_emoji, actions in ASH_HELP_CATEGORIES:
+        lines.append(f"{_category_emoji(asset, exact_emoji)} **{name}** — **{len(actions)} commands**")
+    lines.extend(["", "**How to use**", "`ash hug @friend / hi` — target a user and add a message.",
+                 "`ash dance` — use an action without a target.", "`ash ship @friend` — create a ship card."])
+    return "\n".join(lines)
 
+def _ash_category_content(category: str) -> str:
+    try:
+        name, asset, exact_emoji, actions = ASH_HELP_CATEGORIES[int(category)]
+    except (ValueError, IndexError):
+        return _ash_help_overview()
+    command_list = " · ".join(f"`ash {action}`" for action in actions)
+    examples = (
+        "\n\n**How to use**\n"
+        "`ash {0} @friend` — target a user.\n"
+        "`ash {1}` — run an action without a target."
+    ).format(actions[0], actions[-1])
+    return f"### {_category_emoji(asset, exact_emoji)} **{name}**\n{command_list}{examples}"
 
 class AshHelpSelect(discord.ui.Select):
     def __init__(self, view: "AshHelpView"):
-        options = [discord.SelectOption(label="Overview", value="overview", default=view.category == "overview")]
-        for index, (name, asset, actions) in enumerate(ASH_HELP_CATEGORIES):
+        options = [discord.SelectOption(label="Overview", value="overview", default=view.category == "overview",
+                    emoji=discord.PartialEmoji(name="ai_logo_flame", id=1580214599481958410))]
+        for index, (name, asset, exact_emoji, actions) in enumerate(ASH_HELP_CATEGORIES):
             options.append(discord.SelectOption(
-                label=name[:100], value=str(index), description=f"{len(actions)} actions",
-                default=view.category == str(index), emoji=icons.emoji(asset),
+                label=name[:100], value=str(index), description=f"{len(actions)} commands",
+                default=view.category == str(index),
+                emoji=discord.PartialEmoji(name=exact_emoji.split(":")[1], id=int(exact_emoji.split(":")[2].rstrip(">")), animated=exact_emoji.startswith("<a:"))
+                    if exact_emoji.startswith("<") else icons.emoji(asset),
             ))
-        super().__init__(
-            placeholder="Choose an action category...", min_values=1, max_values=1,
-            options=options, custom_id=f"ash_help:{view.owner_id}:{uuid.uuid4().hex[:10]}",
-        )
+        super().__init__(placeholder="Choose an Ash action category...", min_values=1, max_values=1,
+            options=options, custom_id=f"ash_help:{view.owner_id}:{uuid.uuid4().hex[:10]}")
         self.parent_view = view
 
     async def callback(self, interaction: discord.Interaction):
         view = self.parent_view
         if interaction.user.id != view.owner_id:
-            await interaction.response.send_message("This ash help menu belongs to another user. Run `ash help` to open your own.", ephemeral=True)
+            await interaction.response.send_message(
+                "This Ash help menu belongs to another user. Run `ash help` to open your own.", ephemeral=True)
             return
-        selected = self.values[0]
-        await interaction.response.edit_message(view=AshHelpView(view.owner_id, selected))
-
+        selected_values = list(self.values or [])
+        selected = selected_values[0] if selected_values else "overview"
+        if selected != "overview" and not selected.isdigit():
+            selected = "overview"
+        if selected.isdigit() and not 0 <= int(selected) < len(ASH_HELP_CATEGORIES):
+            selected = "overview"
+        try:
+            await interaction.response.edit_message(view=AshHelpView(view.owner_id, selected))
+        except discord.InteractionResponded:
+            log.warning("ash help select interaction already acknowledged user_id=%s", interaction.user.id)
+        except Exception as exc:
+            log.exception("ash help select failed user_id=%s category=%s error=%s",
+                          interaction.user.id, selected, type(exc).__name__)
+            if not interaction.response.is_done():
+                await interaction.response.send_message("That category could not be opened. Try `ash help` again.", ephemeral=True)
 
 class AshHelpView(discord.ui.LayoutView):
-    """Author-scoped Components V2 help card for all ash action categories."""
+    """Owner-scoped Components V2 help menu with immediate category switching."""
     def __init__(self, owner_id: int, category: str = "overview"):
         super().__init__(timeout=300)
         self.owner_id = int(owner_id)
-        self.category = category
-        if category == "overview":
-            content = _ash_help_overview()
-        else:
-            try:
-                name, asset, actions = ASH_HELP_CATEGORIES[int(category)]
-            except (ValueError, IndexError):
-                self.category = "overview"
-                content = _ash_help_overview()
-            else:
-                decoration = icons.custom(asset, "")
-                command_list = "  ".join(f"`ash {action}`" for action in actions)
-                content = f"{decoration + ' ' if decoration else ''}**{name}**\n{command_list}"
+        self.category = category if category == "overview" or (
+            category.isdigit() and 0 <= int(category) < len(ASH_HELP_CATEGORIES)) else "overview"
+        content = _ash_help_overview() if self.category == "overview" else _ash_category_content(self.category)
         self.add_item(discord.ui.Container(
-            discord.ui.TextDisplay(f"**AshenAI - Ash Actions**\n{content}"),
+            discord.ui.TextDisplay(content),
             discord.ui.ActionRow(AshHelpSelect(self)),
         ))
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message(
+                "This Ash help menu belongs to another user. Run `ash help` to open your own.", ephemeral=True)
+            return False
+        return True
+
+    async def on_error(self, interaction: discord.Interaction, error: Exception, item):
+        log.exception("ash help component callback failed error=%s", type(error).__name__)
+        try:
+            if interaction.response.is_done():
+                await interaction.followup.send("Ash help encountered an error. Run `ash help` again.", ephemeral=True)
+            else:
+                await interaction.response.send_message("Ash help encountered an error. Run `ash help` again.", ephemeral=True)
+        except discord.HTTPException:
+            pass
 
 
 def _truncate(value: Any, limit: int) -> str:
@@ -617,19 +649,29 @@ async def _reply(message: discord.Message, text: str) -> None:
 
 
 
-OWO_CATEGORIES = frozenset(["animal_cat","animal_dog","awoo","baka","bang","banghead","bite","blush","capybara","clagwimoth","cry","cuddle","dab","dance","delet_this","deredere","discord_memes","facedesk","gaming","greet","handholding","highfive","hug","initial_d","insult","jojo","kemonomimi","kiss","lewd","lick","megumin","nani","neko","nom","otter","owo","pat","poi","poke","pout","punch","quokka","rem","roll","shrug","slap","sleepy","smile","smug","stare","sumfuk","teehee","thinking","thumbsup","tickle","trap","triggered","waifu","wag","waifu_insult","wasted","wombat","nsfw"])
-OWO_STATIC_CATEGORIES = frozenset(["animal_cat","animal_dog","awoo","capybara","delet_this","deredere","discord_memes","gaming","insult","kemonomimi","lewd","megumin","neko","nsfw","otter","owo","quokka","rem","trap","waifu","waifu_insult","wombat"])
+NEW_REACTION_ACTIONS = frozenset({
+    "airkiss", "brofist", "comfort", "fluff", "glomp", "love", "nuzzle", "protect", "purr", "uwu",
+    "celebrate", "cheers", "no", "ok", "party", "slowclap", "sorry", "yay",
+    "angrystare", "cool", "cringe", "disappointed", "drool", "evillaugh", "lonely", "mad",
+    "nervous", "nosebleed", "nyah", "peek", "puke", "sad", "scared", "scream", "shame",
+    "shy", "sigh", "sweat", "tired", "woah",
+    "alarm", "chase", "coffee", "destroy", "dodge", "facedesk", "headbang", "hide", "money",
+    "pinch", "roll", "splash", "stomp", "wasted",
+})
+ALL_ASH_REACTION_ACTIONS = ASH_REACTION_ACTIONS | NEW_REACTION_ACTIONS
+OWO_CATEGORIES = frozenset(["animal_cat","animal_dog","awoo","baka","bang","banghead","bite","blush","capybara","clagwimoth","cry","cuddle","dab","dance","delet_this","deredere","discord_memes","facedesk","gaming","greet","handholding","highfive","hug","initial_d","insult","jojo","kemonomimi","kiss","lewd","lick","megumin","nani","neko","nom","otter","owo","pat","poi","poke","pout","punch","quokka","rem","roll","shrug","slap","sleepy","smile","smug","stare","sumfuk","teehee","thinking","thumbsup","tickle","trap","triggered","waifu","wag","waifu_insult","wasted","wombat","nsfw","eevee","holo","husbando","kitsune","okami","senko","shinobu","shiro","tail","airkiss","brofist","comfort","fluff","glomp","love","nuzzle","protect","purr","uwu","celebrate","cheers","no","ok","party","slowclap","sorry","yay","angrystare","cool","cringe","disappointed","drool","evillaugh","lonely","mad","nervous","nosebleed","nyah","peek","puke","sad","scared","scream","shame","shy","sigh","sweat","tired","woah","alarm","chase","coffee","destroy","dodge","headbang","hide","money","pinch","splash","stomp"])
+OWO_STATIC_CATEGORIES = frozenset(["animal_cat","animal_dog","awoo","capybara","delet_this","deredere","discord_memes","gaming","insult","kemonomimi","lewd","megumin","neko","nsfw","otter","owo","quokka","rem","trap","waifu","waifu_insult","wombat","eevee","holo","husbando","kitsune","okami","senko","shinobu","shiro","tail"])
 OWO_CUSTOM_CATEGORIES = frozenset(["bang","banghead","clagwimoth","dab","delet_this","deredere","gaming","greet","initial_d","insult","jojo","lewd","nani","owo","poi","quokka","rem","roll","sumfuk","teehee","thinking","triggered","waifu_insult","wasted","wombat"])
-OWO_ACTIONS = OWO_CATEGORIES | {"waifu"}
-ASH_ACTIONS = ASH_ACTIONS | OWO_ACTIONS
-ASH_HELP_CATEGORIES = ASH_HELP_CATEGORIES + (("OwO Images & Waifu", "image", tuple(sorted(OWO_ACTIONS))),)
+OWO_ACTIONS = OWO_CATEGORIES | {"waifu"} | NEW_REACTION_ACTIONS
+ASH_ACTIONS = ASH_ACTIONS | OWO_ACTIONS | {"random", "combo", "rate", "vs"}
+ASH_HELP_CATEGORIES = ASH_ACTION_CATEGORIES + (("Ash Images & Waifu", "image", "<:ai_logo_flame:1580214599481958410>", tuple(sorted({"awoo","eevee","holo","husbando","kitsune","megumin","neko","okami","senko","shinobu","shiro","tail","waifu"}))), ("Avatar Overlays, Filters & Memes", "spark", "<:ai_logo_flame:1580214599481958410>", tuple(sorted(AVATAR_ACTIONS | {"trash","heart","sepia","circle","biden","facts","alert","oogway","simp","simpcard","pass","passed"}))))
 CUSTOM_GIFS_PATH = Path(__file__).resolve().parent.parent / "custom_gifs.json"
 CUSTOM_GIFS_STARTER = {tag: [] for tag in sorted(OWO_CUSTOM_CATEGORIES)}
 CUSTOM_GIFS: dict[str, list[str]] = {}
 OWO_PICS_TAGS = frozenset({"awoo", "megumin", "trap", "waifu", "neko", "blush", "cry", "cuddle", "dance", "highfive", "hug", "kiss", "lick", "nom", "pat", "poke", "slap", "smile", "smug", "tickle"})
 NEKOS_BEST_TAGS = frozenset({"baka", "bite", "blush", "cry", "cuddle", "dance", "facedesk", "handholding", "highfive", "hug", "kiss", "lick", "neko", "nom", "pat", "poke", "pout", "punch", "shrug", "slap", "sleepy", "smile", "smug", "stare", "thumbsup", "tickle", "wag", "waifu"})
 NEKOS_BEST_ENDPOINTS = {"facedesk": "facepalm", "handholding": "handhold", "sleepy": "sleep"}
-WAIFU_IM_TAGS = frozenset({"waifu", "neko", "megumin", "kemonomimi", "lewd"})
+WAIFU_IM_TAGS = frozenset()
 AVAILABLE_IMAGE_TYPES = "Available Image Types:\n" + ", ".join(f"`{tag}`" for tag in ["animal_cat","animal_dog","awoo","baka","bang","banghead","bite","blush","capybara","clagwimoth","cry","cuddle","dab","dance","delet_this","deredere","discord_memes","facedesk","gaming","greet","handholding","highfive","hug","initial_d","insult","jojo","kemonomimi","kiss","lewd","lick","megumin","nani","neko","nom","otter","owo","pat","poi","poke","pout","punch","quokka","rem","roll","shrug","slap","sleepy","smile","smug","stare","sumfuk","teehee","thinking","thumbsup","tickle","trap","triggered","waifu","wag","waifu_insult","wasted","wombat","nsfw"]) + chr(10) + "*Some types will not work on pic*"
 NSFW_CHANNEL_MESSAGE = "🔞 This command can only be used in an Age-Restricted (NSFW) channel."
 
@@ -661,7 +703,7 @@ def _nsfw_channel_allowed(channel) -> bool:
     return False
 
 async def _get_json(session, url, *, params=None):
-    async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=10), allow_redirects=False) as response:
+    async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=8), allow_redirects=False) as response:
         if response.status != 200:
             raise RuntimeError(f"image API HTTP {response.status}")
         data = await response.json(content_type=None)
@@ -674,7 +716,13 @@ def _image_from_payload(data, path="url"):
     if isinstance(value, list):
         value = value[0] if value else None
     for part in path.split("."):
-        value = value.get(part) if isinstance(value, dict) else None
+        if isinstance(value, dict):
+            value = value.get(part)
+        elif isinstance(value, list) and part.isdigit():
+            index = int(part)
+            value = value[index] if 0 <= index < len(value) else None
+        else:
+            value = None
     if isinstance(value, list):
         value = value[0] if value else None
     if isinstance(value, dict):
@@ -685,32 +733,56 @@ def _image_from_payload(data, path="url"):
     return value if parsed.scheme == "https" and parsed.hostname else None
 
 async def _fetch_owo_image(tag, session, *, nsfw=False, prefer_static=False):
+    """Fetch SFW anime media using a resilient five-provider, keyless fallback."""
+    if session is None or getattr(session, "closed", True):
+        return None
     if nsfw:
-        if random.choice((True, False)):
-            endpoint = random.choice(("waifu", "neko", "trap", "blowjob"))
-            return _image_from_payload(await _get_json(session, f"https://api.waifu.pics/nsfw/{endpoint}"))
-        data = await _get_json(session, "https://api.waifu.im/search", params={"is_nsfw": "true"})
-        return _image_from_payload(data, "images")
+        try:
+            return _image_from_payload(await _get_json(session, "https://api.waifu.pics/nsfw/waifu"))
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, RuntimeError):
+            return None
     if tag == "animal_cat":
-        return _image_from_payload(await _get_json(session, "https://api.thecatapi.com/v1/images/search"))
+        try:
+            return _image_from_payload(await _get_json(session, "https://api.thecatapi.com/v1/images/search"))
+        except Exception:
+            pass
     if tag == "animal_dog":
-        return _image_from_payload(await _get_json(session, "https://dog.ceo/api/breeds/image/random"), "message")
+        try:
+            return _image_from_payload(await _get_json(session, "https://dog.ceo/api/breeds/image/random"), "message")
+        except Exception:
+            pass
     if tag == "capybara":
-        data = await _get_json(session, "https://api.capy.lol/v1/capybara", params={"json": "true"})
-        return _image_from_payload(data, "data.url") or _image_from_payload(data)
+        try:
+            data = await _get_json(session, "https://api.capy.lol/v1/capybara", params={"json": "true"})
+            return _image_from_payload(data, "data.url") or _image_from_payload(data)
+        except Exception:
+            pass
     if tag == "discord_memes":
-        return _image_from_payload(await _get_json(session, "https://meme-api.com/gimme/discordapp"))
-    if tag == "otter":
-        data = await _get_json(session, "https://some-random-api.com/animal/raccoon")
-        return _image_from_payload(data, "image") or _image_from_payload(data)
-    if tag in WAIFU_IM_TAGS and (prefer_static or random.choice((True, False))):
-        data = await _get_json(session, "https://api.waifu.im/search", params={"included_tags": tag, "is_nsfw": "false"})
-        return _image_from_payload(data, "images")
-    if tag in OWO_PICS_TAGS and (prefer_static or tag not in NEKOS_BEST_TAGS or random.choice((True, False))):
-        return _image_from_payload(await _get_json(session, f"https://api.waifu.pics/sfw/{tag}"))
-    if tag in NEKOS_BEST_TAGS:
-        endpoint = NEKOS_BEST_ENDPOINTS.get(tag, tag)
-        return _image_from_payload(await _get_json(session, f"https://nekos.best/api/v2/{endpoint}"), "results")
+        try:
+            return _image_from_payload(await _get_json(session, "https://meme-api.com/gimme/discordapp"))
+        except Exception:
+            pass
+    endpoint_tag = NEKOS_BEST_ENDPOINTS.get(tag, tag)
+    is_static = prefer_static or tag in {"awoo", "eevee", "holo", "husbando", "kitsune", "megumin",
+        "neko", "okami", "senko", "shinobu", "shiro", "tail", "waifu", "awoo"}
+    providers = []
+    if tag in NEKOS_BEST_TAGS or tag in {"eevee", "holo", "okami", "senko", "shinobu", "shiro", "tail"}:
+        providers.append(("nekos.best", f"https://nekos.best/api/v2/{endpoint_tag}", "results.0.url"))
+    providers.append(("waifu.pics", f"https://api.waifu.pics/sfw/{tag}", "url"))
+    providers.append(("PurrBot", f"https://api.purrbot.site/v2/img/sfw/{tag}/{'img' if is_static else 'gif'}", "link"))
+    providers.append(("OtakuGIFs", f"https://api.otakugifs.xyz/gif?reaction={tag}", "url"))
+    providers.append(("Kawaii API", f"https://kawaii.red/api/{'img' if is_static else 'gif'}/{tag}?token=anonymous", "response"))
+    for provider, url, path in providers:
+        try:
+            payload = await _get_json(session, url)
+            image_url = _image_from_payload(payload, path)
+            if image_url:
+                log.debug("ash image provider succeeded provider=%s tag=%s", provider, tag)
+                return image_url
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, RuntimeError, KeyError, TypeError) as exc:
+            log.debug("ash image provider failed provider=%s tag=%s error=%s", provider, tag, type(exc).__name__)
+        except Exception as exc:
+            log.debug("ash image provider unexpected failure provider=%s tag=%s error=%s", provider, tag, type(exc).__name__)
     choices = CUSTOM_GIFS.get(tag, [])
     return random.choice(choices) if choices else None
 
@@ -746,10 +818,22 @@ async def _handle_owo_image(message, tag, rest, session, *, nsfw=False, prefer_s
         if not url:
             await _reply(message, f"No image is configured for {tag} yet. Please try another type.")
             return
-        await message.channel.send(embed=_owo_embed(tag, url, message, rest), allowed_mentions=discord.AllowedMentions.none(), reference=message, mention_author=False)
+        caption = _owo_embed(tag, url, message, rest).description or f"**AshenAI** shares **{tag}**!"
+        await message.channel.send(
+            view=EffectCard(caption, url),
+            allowed_mentions=discord.AllowedMentions.none(),
+            reference=message,
+            mention_author=False,
+        )
     except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, RuntimeError) as exc:
         log.warning("ash image API failed tag=%s error=%s", tag, type(exc).__name__)
         await _reply(message, "The image service is unavailable right now. Please try again.")
+
+async def _send_ash_text_card(message: discord.Message, content: str) -> None:
+    view = discord.ui.LayoutView(timeout=300)
+    view.add_item(discord.ui.Container(discord.ui.TextDisplay(content[:3800])))
+    await message.channel.send(view=view, allowed_mentions=discord.AllowedMentions.none(),
+                              reference=message, mention_author=False)
 
 async def handle_ash_message(
     message: discord.Message,
@@ -827,6 +911,41 @@ async def handle_ash_message(
     if action in AVATAR_ACTIONS:
         await handle_avatar_action(message, action, rest, bot)
         return
+    if action in NEW_REACTION_ACTIONS:
+        await _handle_owo_image(message, action, rest, session)
+        return
+    if action in {"random", "combo", "rate", "vs"}:
+        members = list(getattr(message, "mentions", ()) or ())
+        if action == "random":
+            chosen = random.choice(sorted(ALL_ASH_REACTION_ACTIONS))
+            await handle_ash_message(
+                message.__class__(content=f"ash {chosen} {rest}".strip()) if False else
+                SimpleNamespace(content=f"ash {chosen} {rest}".strip(), author=message.author,
+                    mentions=members, channel=message.channel, reference=getattr(message, "reference", None)),
+                client, session, bot,
+            )
+            return
+        if action == "combo":
+            actions = random.sample(sorted(ALL_ASH_REACTION_ACTIONS), 2)
+            await _reply(message, f"**{_author_name(message)}** unleashes a combo: **{actions[0]} → {actions[1]}**!")
+            await _handle_owo_image(message, actions[0], rest, session)
+            return
+        if action == "rate":
+            target = members[0] if members else message.author
+            digest = hashlib.sha256(f"{message.author.id}:{target.id}:{__import__('datetime').date.today().isoformat()}".encode()).digest()
+            score = int.from_bytes(digest[:4], "big") % 101
+            filled = round(score / 10)
+            bar = "🟧" * filled + "⬛" * (10 - filled)
+            await _send_ash_text_card(message, f"### <:ai_logo_flame:1580214599481958410> Daily Vibe Check\\n**{_author_name(target)}** scores **{score}%** today!\\n{bar}")
+            return
+        if action == "vs":
+            first = message.author
+            second = members[0] if members else message.author
+            if len(members) > 1:
+                first, second = members[0], members[1]
+            winner = random.choice((first, second))
+            await _send_ash_text_card(message, f"### <:ai_logo_flame:1580214599481958410> Ash Showdown\\n**{_author_name(first)}** ⚔️ **{_author_name(second)}**\\n\\n🏆 Winner: **{_author_name(winner)}**")
+            return
     if action in OWO_ACTIONS and action not in ASH_REACTION_ACTIONS and action not in AVATAR_ACTIONS:
         await _handle_owo_image(message, action, rest, session)
         return
@@ -849,18 +968,26 @@ async def handle_ash_message(
             result = None
             embed = build_gif_embed(action, rest, result, message=message, image_url="attachment://ashenai-reaction.gif")
         else:
-            result = await client.get_image(category)
-            if isinstance(result, list):
-                if not result:
-                    raise NotFound()
-                result = result[0]
-            if not getattr(result, "url", None):
-                await _reply(message, "The GIF service returned no GIF. Try again.")
-                return
-            log.info("ash GIF retrieved action=%s", action)
-            gif_bytes = await download_reaction_gif(session, result.url) if session is not None else None
-            attachment_url = "attachment://ashenai-reaction.gif" if gif_bytes else None
-            embed = build_gif_embed(action, rest, result, message=message, image_url=attachment_url)
+            provider_url = await _fetch_owo_image(category, session) if session is not None else None
+            if provider_url:
+                result = None
+                log.info("ash GIF retrieved through keyless provider fallback action=%s", action)
+                gif_bytes = await download_reaction_gif(session, provider_url) if session is not None else None
+                attachment_url = "attachment://ashenai-reaction.gif" if gif_bytes else provider_url
+                embed = build_gif_embed(action, rest, result, message=message, image_url=attachment_url)
+            else:
+                result = await client.get_image(category)
+                if isinstance(result, list):
+                    if not result:
+                        raise NotFound()
+                    result = result[0]
+                if not getattr(result, "url", None):
+                    await _reply(message, "The GIF service returned no GIF. Try again.")
+                    return
+                log.info("ash GIF retrieved action=%s", action)
+                gif_bytes = await download_reaction_gif(session, result.url) if session is not None else None
+                attachment_url = "attachment://ashenai-reaction.gif" if gif_bytes else result.url
+                embed = build_gif_embed(action, rest, result, message=message, image_url=attachment_url)
     except NotFound:
         await _reply(message, "I couldn't find a GIF for that action. Try again.")
         return
@@ -877,7 +1004,7 @@ async def handle_ash_message(
 
     try:
         caption = embed.author.name or f"{_author_name(message)} reacts!!"
-        media_url = "attachment://ashenai-reaction.gif" if gif_bytes else (getattr(result, "url", None) or "")
+        media_url = "attachment://ashenai-reaction.gif" if gif_bytes else (getattr(result, "url", None) or getattr(embed.image, "url", None) or "")
         card = EffectCard(caption, media_url)
         if not media_url:
             await _reply(message, "The GIF service returned no GIF. Try again.")

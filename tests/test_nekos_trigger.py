@@ -3,7 +3,7 @@
 import asyncio
 import unittest
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import discord
 from nekosbest import APIError, ClientError, NotFound
@@ -13,6 +13,7 @@ from bot.nekos import (
     ACTION_PHRASES,
     ASH_ACTIONS,
     ASH_REACTION_ACTIONS,
+    NEW_REACTION_ACTIONS,
     ASH_HELP_CATEGORIES,
     AshHelpView,
     ASH_ACTION_CATEGORIES,
@@ -108,14 +109,37 @@ class ParseAshTriggerTests(unittest.TestCase):
             for _title, _asset, _fallback, actions in ASH_ACTION_CATEGORIES
             for action in actions
         ]
-        self.assertEqual(set(categorized), set(ASH_REACTION_ACTIONS))
+        self.assertEqual(set(categorized), set(ASH_REACTION_ACTIONS | NEW_REACTION_ACTIONS))
         self.assertEqual(len(categorized), len(set(categorized)))
         self.assertEqual(len(ASH_REACTION_ACTIONS), 78)
+
+    def test_help_select_switches_category_immediately_for_owner(self):
+        view = AshHelpView(owner_id=42)
+        select = view.children[0].children[1].children[0]
+        select._values = ["0"]
+        response = SimpleNamespace(edit_message=AsyncMock(), send_message=AsyncMock(), is_done=MagicMock(return_value=False))
+        interaction = SimpleNamespace(user=SimpleNamespace(id=42), response=response)
+        asyncio.run(select.callback(interaction))
+        response.edit_message.assert_awaited_once()
+        updated = response.edit_message.await_args.kwargs["view"]
+        self.assertIsInstance(updated, AshHelpView)
+        self.assertEqual(updated.category, "0")
+
+    def test_help_select_replies_ephemerally_to_other_users(self):
+        view = AshHelpView(owner_id=42)
+        select = view.children[0].children[1].children[0]
+        select._values = ["1"]
+        response = SimpleNamespace(edit_message=AsyncMock(), send_message=AsyncMock())
+        interaction = SimpleNamespace(user=SimpleNamespace(id=99), response=response)
+        asyncio.run(select.callback(interaction))
+        response.send_message.assert_awaited_once()
+        self.assertTrue(response.send_message.await_args.kwargs["ephemeral"])
+        response.edit_message.assert_not_awaited()
 
     def test_help_text_uses_branded_categories_and_examples(self):
         output = ash_help_text()
         for title in (
-            "AshenAI • Reaction Actions",
+            "AshenAI • Ash Actions",
             "Affection & Care",
             "Greetings & Social",
             "Emotions & Expressions",
@@ -387,10 +411,10 @@ class HandleAshMessageTests(unittest.TestCase):
             view = message.channel.send.await_args.kwargs["view"]
             self.assertIsInstance(view, AshHelpView)
             self.assertEqual(view.timeout, 300)
-            self.assertEqual(len(ASH_HELP_CATEGORIES), 10)
-            self.assertEqual(len(view.children[0].children[1].children[0].options), 11)
-            self.assertIn(f"{len(ASH_ACTIONS)} ash actions", view.children[0].children[0].content)
-            self.assertIn("ash headpat @friend", view.children[0].children[0].content)
+            self.assertEqual(len(ASH_HELP_CATEGORIES), 9)
+            self.assertEqual(len(view.children[0].children[1].children[0].options), 10)
+            self.assertIn(f"Browse **{len(ASH_ACTIONS)} commands**", view.children[0].children[0].content)
+            self.assertIn("ash ship @friend", view.children[0].children[0].content)
 
     def test_alias_action_fetches_the_mapped_category(self):
         result = SimpleNamespace(url="https://nekos.best/cuddle.gif")

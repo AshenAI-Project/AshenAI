@@ -74,11 +74,14 @@ class UsageReliabilityTests(unittest.TestCase):
         ):
             asyncio.run(AshenCog.usage_cmd.callback(cog, interaction))
 
-        self.assertEqual(events[0], ("defer", {"ephemeral": True}))
+        self.assertEqual(events[0], ("defer", {"ephemeral": True, "thinking": True}))
         self.assertGreaterEqual(len(events), 3)
         send.assert_awaited_once()
         self.assertTrue(send.await_args.kwargs["ephemeral"])
-        self.assertTrue(send.await_args.args[0].startswith("**Today:**"))
+        view = send.await_args.kwargs["view"]
+        self.assertIsInstance(view, discord.ui.LayoutView)
+        text = view.children[0].children[0].content
+        self.assertIn("### 📊 Your AI Usage", text)
 
     def test_usage_shows_starter_line_when_starter_is_on(self):
         send = AsyncMock()
@@ -103,8 +106,8 @@ class UsageReliabilityTests(unittest.TestCase):
         ):
             asyncio.run(AshenCog.usage_cmd.callback(cog, interaction))
 
-        out = send.await_args.args[0]
-        self.assertIn("**Starter today:** 3/10 used, 7 left (shared 40/200)", out)
+        out = send.await_args.kwargs["view"].children[0].children[0].content
+        self.assertIn("**Starter today:** 3/10 used • 7 left (shared 40/200)", out)
 
 
 class ProviderLogoRenderingTests(unittest.TestCase):
@@ -173,7 +176,7 @@ class ProviderLogoRenderingTests(unittest.TestCase):
         ):
             asyncio.run(AshenCog.usage_cmd.callback(cog, interaction))
 
-        output = send.await_args.args[0]
+        output = send.await_args.kwargs["view"].children[0].children[0].content
         self.assertIn("LOGO openai / gpt-4o", output)
         self.assertIn("LOGO anthropic / claude-sonnet-4-5", output)
         self.assertNotIn("`openai/gpt-4o`", output)
@@ -230,7 +233,8 @@ class ProviderLogoRenderingTests(unittest.TestCase):
         send = AsyncMock()
         interaction = SimpleNamespace(
             user=SimpleNamespace(id=42),
-            response=SimpleNamespace(send_message=send),
+            response=SimpleNamespace(defer=AsyncMock(), send_message=send),
+            followup=SimpleNamespace(send=send),
         )
         cog = object.__new__(AshenCog)
         rows = [
@@ -251,7 +255,7 @@ class ProviderLogoRenderingTests(unittest.TestCase):
         ):
             asyncio.run(AshenCog.topmodels_cmd.callback(cog, interaction))
 
-        output = send.await_args.args[0]
+        output = send.await_args.kwargs["view"].children[0].children[0].content
         self.assertIn("LOGO openai / gpt-4o", output)
         self.assertNotIn("`openai/gpt-4o`", output)
 

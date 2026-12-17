@@ -39,6 +39,14 @@ EFFECTS = {
     "lgbt": ("https://api.some-random-api.com/canvas/overlay/lgbt", "avatar", "lgbt.png", "{target}"),
     "comrade": ("https://api.some-random-api.com/canvas/overlay/comrade", "avatar", "comrade.png", "Comrade {target}"),
     "passed": ("https://api.some-random-api.com/canvas/overlay/passed", "avatar", "passed.png", "Mission Passed - {target}"),
+    "trash": ("https://api.popcat.xyz/trash", "image", "trash.png", "{target} got trashed!"),
+    "heart": ("https://api.some-random-api.com/canvas/overlay/heart", "avatar", "heart.png", "Sending love to {target}!"),
+    "sepia": ("https://api.some-random-api.com/canvas/filter/sepia", "avatar", "sepia.png", "{target} in sepia!"),
+    "circle": ("https://api.some-random-api.com/canvas/overlay/circle", "avatar", "circle.png", "{target} in a circle!"),
+    "biden": ("https://api.some-random-api.com/canvas/misc/biden", "avatar", "biden.png", "{target} got Bidened!"),
+    "facts": ("https://api.some-random-api.com/canvas/misc/facts", "avatar", "facts.png", "Facts about {target}!"),
+    "alert": ("https://api.some-random-api.com/canvas/overlay/alert", "avatar", "alert.png", "Alert: {target}!"),
+    "oogway": ("https://api.some-random-api.com/canvas/misc/oogway", "avatar", "oogway.png", "A wise quote for {target}."),
     "gun": ("https://api.popcat.xyz/gun", "image", "gun.png", "{target}"),
     "uncover": ("https://api.popcat.xyz/uncover", "image", "uncover.png", "{target}"),
     "blur": ("https://api.some-random-api.com/canvas/filter/blur", "avatar", "blur.png", "{target}"),
@@ -46,11 +54,12 @@ EFFECTS = {
     "greyscale": ("https://api.some-random-api.com/canvas/filter/greyscale", "avatar", "gray.png", "{target}"),
     "pixelate": ("https://api.some-random-api.com/canvas/filter/pixelate", "avatar", "pixel.png", "{target}"),
 }
-ALIASES = {"pet": "headpat", "petpet": "headpat", "gray": "greyscale"}
+ALIASES = {"pet": "headpat", "petpet": "headpat", "gray": "greyscale", "simp": "simpcard", "pass": "passed"}
 TEXT_ACTIONS = {"tweet", "quote"}
 SHIP_ACTION = "ship"
 AVATAR_ACTIONS = frozenset(EFFECTS) | frozenset(ALIASES) | TEXT_ACTIONS | {SHIP_ACTION}
 AVATAR_CATEGORY_OVERLAYS = (
+    "trash", "heart", "sepia", "circle", "biden", "facts", "alert", "oogway", "simp", "pass",
     "headpat", "triggered", "wanted", "jail", "wasted", "drip", "clown",
     "simpcard", "horny", "lgbt", "comrade", "passed", "gun", "uncover",
 )
