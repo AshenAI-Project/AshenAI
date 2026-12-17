@@ -111,22 +111,22 @@ class MediaCog(commands.Cog):
         if provider not in providers.catalog.IMAGE_PROVIDERS:
             await interaction.followup.send("That image provider is not enabled. Run /setup again.", ephemeral=True)
             return
-        if provider == "aihorde" and not personal:
-            reserved = await self._reserve_global_use(uid, "image")
-        elif provider == "cloudflare" and not personal and not shared:
+        if provider == "cloudflare" and not personal and not shared:
             if not config.CLOUDFLARE_ACCOUNT_ID or not config.CLOUDFLARE_API_TOKEN:
                 await interaction.followup.send("Connect your own Cloudflare key in /setup → Imagine, or ask the operator to set a shared default.", ephemeral=True)
                 return
-            reserved = await self._reserve_global_use(uid, "image")
         elif provider == "zhipu" and not personal and not shared:
             await interaction.followup.send("Connect a Zhipu key in /setup → Imagine, or ask the operator to set a shared default.", ephemeral=True)
             return
-        if reserved is False and (provider == "aihorde" or shared or (provider == "cloudflare" and not personal and config.CLOUDFLARE_API_TOKEN)):
+
+        # Personal keys use the user's own provider quota. Shared owner/env
+        # credentials and the anonymous Horde queue are capped per user/day.
+        if not personal:
             reserved = await self._reserve_global_use(uid, "image")
-        if provider == "aihorde" or shared or (provider == "cloudflare" and not personal and not config.CLOUDFLARE_API_TOKEN):
             if not reserved:
                 await interaction.followup.send(self._limit_message("image"), ephemeral=True)
                 return
+
         credential = personal or shared or (
             f"{config.CLOUDFLARE_ACCOUNT_ID}|{config.CLOUDFLARE_API_TOKEN}"
             if provider == "cloudflare" else "0000000000"
