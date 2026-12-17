@@ -968,7 +968,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 "Pick a category from the menu below to get started.\n\n"
                 f"{icons.custom('chat', '')} **AI Chat Providers**, Connect OpenRouter, Gemini, Groq, DeepSeek, OpenAI, and more.\n"
                 f"{icons.custom('image', '')} **Image Generation**, Create images with Cloudflare Workers AI, Zhipu, or AI Horde.\n"
-                f"{icons.custom('spark', '')} **Great Sage Voice**, Set up Deepgram Aura-2 Zeus or Cloudflare Aura-1 Zeus for /speak.\n"
+                f"{icons.custom('spark', '')} **Great Sage Voice**, One fixed masculine Deepgram Flux Cliff voice for /speak.\n"
                 f"{icons.custom('lock', '')} **Encrypted & Private**, Keys are tested before saving and stored encrypted at rest.\n\n"
                 "Select a category below to get started."
             )
@@ -1000,7 +1000,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
         body = (
             f"### {icons.custom(meta['icon'], '')} {meta['label']}\n"
             f"{meta['description']}\n\n"
-            "Choose a provider below. Your key is tested before it is saved."
+            ("Connect your Deepgram API key. AshenAI tests it before saving." if self.category == "voice" else "Choose a provider below. Your key is tested before it is saved.")
         )
         if self.global_default:
             body += (
@@ -1017,7 +1017,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
 
         if self.category == "voice":
             body += (
-                "\\n\\n**Fixed voice:** Deepgram Flux Cliff (English, masculine). "
+                "\n\n**Fixed voice:** Deepgram Flux Cliff (English, masculine). "
                 "Voice, model and delivery are locked for consistency; there is no voice picker."
             )
             connect = discord.ui.Button(
