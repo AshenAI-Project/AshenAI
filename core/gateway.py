@@ -42,8 +42,8 @@ class GatewayError(Exception):
         self.status = status
 
 
-def _explain(status: int, provider: str = "the provider") -> str:
-    """User-safe explanation with a concrete next step, no response bodies."""
+def _explain(status: int, provider: str = "the provider", body: str = "") -> str:
+    """User-safe explanation with a concrete next step, no raw response bodies."""
     if status in (401, 403):
         return "The provider rejected your API key. Re-enter it with `/setup`."
     if status == 402:
@@ -53,7 +53,15 @@ def _explain(status: int, provider: str = "the provider") -> str:
     if status == 429:
         return "Rate limit or quota reached on your provider account. Wait a bit or check your plan."
     if status == 400:
-        return "The provider rejected the request. The model name may be wrong. Check `/model`."
+        detail = body.lower()
+        if "failed to get config for provider" in detail or "provider config" in detail and "not found" in detail:
+            return (
+                f"AshenAI’s AI gateway is missing its {provider} provider registration. "
+                "The bot owner needs to repair the gateway configuration."
+            )
+        if "model" in detail and ("not found" in detail or "does not exist" in detail):
+            return "That model is not available through this provider. Check `/model`."
+        return f"{provider} rejected the request. Check the selected model and try again."
     if status == 503:
         return (
             f"{provider} is temporarily overloaded (HTTP 503). Try again in a moment, "
@@ -72,6 +80,21 @@ def _explain(status: int, provider: str = "the provider") -> str:
 
 def _redact(text: str, secret: str) -> str:
     return text.replace(secret, "[redacted]") if secret else text
+
+
+def _stream_options_unsupported(body: str) -> bool:
+    """Retry without stream_options only when the upstream explicitly rejects it."""
+    detail = body.lower()
+    if "stream_options" not in detail:
+        return False
+    return any(
+        marker in detail
+        for marker in (
+            "unsupported", "not supported", "unrecognized", "unknown parameter",
+            "unexpected field", "extra inputs are not permitted",
+            "additional properties",
+        )
+    )
 
 
 def _openai_target(provider: str, model: str, api_key: str):
@@ -220,10 +243,20 @@ async def stream_chat(
                 async with session.post(
                     url, json=payload, headers=headers, timeout=timeout
                 ) as resp:
-                    if resp.status == 400 and include_usage:
-                        continue  # some endpoints reject stream_options: retry once without it
                     if resp.status != 200:
-                        body = _redact((await resp.text())[:300], api_key)
+                        raw_body = await resp.text()
+                        if (
+                            resp.status == 400
+                            and include_usage
+                            and _stream_options_unsupported(raw_body)
+                        ):
+                            log.debug(
+                                "provider=%s model=%s rejected stream_options; retrying without it",
+                                provider,
+                                candidate,
+                            )
+                            continue
+                        body = _redact(raw_body[:300], api_key)
                         log.warning(
                             "provider=%s model=%s status=%s body=%s",
                             provider,
@@ -233,8 +266,8 @@ async def stream_chat(
                         )
                         last_status = resp.status
                         if resp.status in (402, 429, 503):
-                            break  # try the next free candidate
-                        raise GatewayError(_explain(resp.status, provider), resp.status)
+                            break  # try the next eligible candidate for the same credential
+                        raise GatewayError(_explain(resp.status, provider, body), resp.status)
                     async for line in _lines(resp):
                         for kind, val in parse_openai_line(line):
                             if kind == "error":
@@ -303,7 +336,7 @@ async def _stream_anthropic(session, model, api_key, messages, timeout):
         if resp.status != 200:
             body = _redact((await resp.text())[:300], api_key)
             log.warning("provider=anthropic status=%s body=%s", resp.status, body)
-            raise GatewayError(_explain(resp.status, "anthropic"), resp.status)
+            raise GatewayError(_explain(resp.status, "anthropic", body), resp.status)
         async for line in _lines(resp):
             for kind, val in parser.feed(line):
                 if kind == "error":
