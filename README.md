@@ -173,7 +173,7 @@ AshenAI works with personal provider API keys and an optional shared starter all
 | -------------------------------------------- | ----------------------------------------- |
 | [OpenRouter](website/guides/openrouter.html) | Multiple models; check current pricing     |
 | [Groq](website/guides/groq.html)             | Hosted models; check current limits |
-| [Gemini](website/guides/gemini.html)         | Google AI Studio keys with a free tier    |
+| [Gemini](website/guides/gemini.html)         | Google AI Studio; check current access and terms    |
 | [Cerebras](website/guides/cerebras.html)     | Hosted inference; check current access and pricing     |
 | [Mistral](website/guides/mistral.html)       | Mistral models; check current access and pricing |
 
