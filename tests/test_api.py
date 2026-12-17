@@ -34,6 +34,19 @@ class BackendApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<!doctype html", body.lower())
         self.assertNotIn("Index of /", body)
 
+    async def test_dashboard_directory_serves_its_index_html(self):
+        response = await self.client.get("/dashboard/")
+        self.assertEqual(response.status, 200)
+        self.assertIn("text/html", response.headers.get("Content-Type", ""))
+        body = await response.text()
+        self.assertIn("<!doctype html", body.lower())
+        self.assertNotIn("Index of /dashboard", body)
+
+    async def test_dashboard_without_trailing_slash_redirects_to_index(self):
+        response = await self.client.get("/dashboard", allow_redirects=False)
+        self.assertEqual(response.status, 308)
+        self.assertEqual(response.headers.get("Location"), "/dashboard/")
+
     async def test_healthz_reports_service_without_private_data(self):
         response = await self.client.get("/healthz")
         self.assertEqual(response.status, 200)
