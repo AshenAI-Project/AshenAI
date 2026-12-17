@@ -44,7 +44,7 @@ class OwoEffectCatalogTests(unittest.TestCase):
         select = view.children[0].children[1].children[0]
         self.assertEqual(select.placeholder, "Choose an action category...")
         self.assertEqual(len(select.options), 11)
-        self.assertIn("99 ash actions", view.children[0].children[0].content)
+        self.assertIn(f"{sum(len(actions) for _, _, actions in ASH_HELP_CATEGORIES)} ash actions", view.children[0].children[0].content)
         self.assertIn("ash ship @friend", view.children[0].children[0].content)
 
     def test_effect_card_uses_text_display_and_media_gallery(self):
