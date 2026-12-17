@@ -155,9 +155,7 @@ async def delete_oauth_key(
     user_id: int, session: aiohttp.ClientSession | None = None
 ) -> bool:
     """Remove this user's OpenRouter OAuth key from the same-host database."""
-    removed = await db.execute(
-        "DELETE FROM user_keys WHERE user_id=? AND provider='openrouter'", (user_id,)
-    )
+    removed = await credentials.remove_provider(user_id, "openrouter")
     await db.execute(
         "UPDATE users SET provider=NULL,model=NULL WHERE user_id=? AND provider='openrouter'",
         (user_id,),
