@@ -59,11 +59,11 @@ class FreeModelCatalogTests(unittest.TestCase):
         self.assertEqual(models.default_free_model("openrouter"), "openrouter/free")
         self.assertEqual(models.default_free_model("gemini"), "gemini-3.5-flash-lite")
         self.assertEqual(models.default_free_model("groq"), "openai/gpt-oss-120b")
-        self.assertEqual(models.default_free_model("cerebras"), "llama3.1-8b")
-        self.assertEqual(models.default_free_model("mistral"), "open-mistral-7b")
+        self.assertIsNone(models.default_free_model("cerebras"))
+        self.assertIsNone(models.default_free_model("mistral"))
 
     def test_paid_only_providers_have_no_free_default(self):
-        for provider in ("openai", "anthropic", "deepseek", "together"):
+        for provider in ("openai", "anthropic", "deepseek", "together", "cerebras", "mistral"):
             self.assertIsNone(models.default_free_model(provider), provider)
 
     def test_candidates_keep_current_first_then_free_models(self):
