@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from bot import openrouter_oauth
-from core import bifrost_runtime, config, site_runtime
+from core import config, site_runtime
 
 
 class SingleHostRuntimeTests(unittest.TestCase):
@@ -37,11 +37,6 @@ class SingleHostRuntimeTests(unittest.TestCase):
             self.assertFalse((output / "README.md").exists())
             self.assertFalse((Path(temp) / "escape.txt").exists())
 
-    def test_bifrost_architecture_mapping(self):
-        with patch.object(bifrost_runtime.platform, "machine", return_value="x86_64"):
-            self.assertEqual(bifrost_runtime._arch(), "amd64")
-        with patch.object(bifrost_runtime.platform, "machine", return_value="aarch64"):
-            self.assertEqual(bifrost_runtime._arch(), "arm64")
 
     def test_openrouter_user_id_validation(self):
         self.assertEqual(openrouter_oauth._user_id("123456789"), 123456789)

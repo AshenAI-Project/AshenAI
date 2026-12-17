@@ -109,7 +109,7 @@ verification fix, encryption compatibility audit, D1 authorization review,
 | -------------------------------- | -------------------------------------------------------- |
 | `MASTER_KEY`                     | ✅ Present (32 bytes, base64)                            |
 | `DISCORD_TOKEN`                  | ✅ Present                                               |
-| `BIFROST_URL`                    | ✅ Empty = direct mode (intended)                        |
+| Built-in AI gateway | In-process provider routing; no external gateway URL or virtual key |
 | `DB_PATH`                        | ✅ Present                                               |
 | `OPENROUTER_OAUTH_CLIENT_ID`     | ❌ Absent                                                |
 | `OPENROUTER_OAUTH_CLIENT_SECRET` | ❌ Absent                                                |

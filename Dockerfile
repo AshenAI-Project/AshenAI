@@ -17,8 +17,7 @@ COPY website/ashenai-assets.zip /tmp/ashenai-assets.zip
 RUN python scripts/extract_discord_assets.py /tmp/ashenai-assets.zip \
     && rm -f /tmp/ashenai-assets.zip
 
-# /data contains the bot database, downloaded website bundle, Bifrost binary,
-# Bifrost databases, and generated gateway secrets.
+# /data contains the bot database, downloaded website bundle and persistent state.
 VOLUME ["/data"]
 
 EXPOSE 9002

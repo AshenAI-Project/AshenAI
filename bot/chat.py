@@ -107,123 +107,63 @@ async def load_key(user_id: int, provider: str) -> str:
 
 
 def gateway_headers() -> dict[str, str]:
-    """Authorization header for bot-to-Worker calls; empty if not configured."""
+    """Authorization for same-host internal OAuth routes; empty if not configured."""
     secret = config.GATEWAY_AUTH_SECRET
     return {"Authorization": f"Bearer {secret}"} if secret else {}
 
 
 def oauth_key_error(status: int) -> str | None:
-    """Distinct, secret-safe user message for a failed gateway key fetch.
+    """Distinct, secret-safe user message for an internal OAuth request failure.
 
     None means 'no key stored yet' — the caller may fall back to a pasted key.
     """
     if status in (401, 403):
         return (
-            "The OAuth gateway rejected the bot's credentials. "
-            "Ask the bot owner to check the gateway secret."
+            "AshenAI gateway rejected its internal OAuth request. "
+            "Ask the bot owner to check the internal OAuth configuration."
         )
     if status >= 500:
-        return "The OAuth gateway is unavailable right now. Ask the bot owner if it persists."
+        return "AshenAI internal OAuth is unavailable right now. Ask the bot owner if it persists."
     if status == 404:
         return None
-    return f"The OAuth gateway returned HTTP {status}. Try again in a moment."
+    return f"AshenAI internal OAuth returned HTTP {status}. Try again in a moment."
 
 
 async def load_oauth_key(user_id: int, provider: str = "openrouter") -> str | None:
-    """Fetch a decrypted OAuth-held credential from the gateway, if one exists.
-
-    Returns the plaintext key for a personal OpenRouter OAuth connection whose
-    credential was stored by the OAuth gateway, or None when unavailable. This is
-    the chat-side counterpart of the gateway's encrypted-at-rest storage, and lets
-    the personal OpenRouter path be served from the OAuth credential once a user
-    has connected via /setup -> OpenRouter -> Connect with OAuth.
-    """
-    gateway_url = (config.OPENROUTER_OAUTH_GATEWAY_URL or "").rstrip("/")
-    if not gateway_url:
+    """Load an OAuth-connected key from this same host's encrypted SQLite store."""
+    row = await db.fetchone(
+        "SELECT ciphertext,nonce FROM user_keys WHERE user_id=? AND provider=?",
+        (user_id, provider),
+    )
+    if not row:
         return None
     try:
-        async with aiohttp.ClientSession() as http:
-            async with http.get(
-                f"{gateway_url}/oauth/key",
-                params={"userId": str(user_id)},
-                headers=gateway_headers(),
-                timeout=aiohttp.ClientTimeout(total=20),
-            ) as resp:
-                if resp.status != 200:
-                    body = (await resp.text())[:200]
-                    log.warning(
-                        "oauth key fetch failed for user %s: status=%s body=%s",
-                        user_id,
-                        resp.status,
-                        body,
-                    )
-                    message = oauth_key_error(resp.status)
-                    if message:
-                        raise UserError(message)
-                    return None
-                data = await resp.json(content_type=None)
-        key = data.get("accessToken") if isinstance(data, dict) else None
-        if isinstance(key, str) and len(key) >= 8:
-            return key
-    except UserError:
-        raise
+        return vault.decrypt(row["ciphertext"], row["nonce"], user_id, provider)
     except Exception as exc:
-        log.warning("oauth key fetch failed for user %s: %s", user_id, exc)
-        return None
-    return None
-
+        log.warning("OAuth credential decryption failed for user %s provider=%s: %s", user_id, provider, type(exc).__name__)
+        raise UserError("Your saved OAuth credential could not be decrypted. Reconnect it using /setup.") from exc
 
 async def delete_oauth_key(
     user_id: int, session: aiohttp.ClientSession | None = None
 ) -> bool:
-    """Delete this user's remote OpenRouter OAuth credential.
+    """Remove this user's OpenRouter OAuth key from the same-host database."""
+    removed = await db.execute(
+        "DELETE FROM user_keys WHERE user_id=? AND provider='openrouter'", (user_id,)
+    )
+    await db.execute(
+        "UPDATE users SET provider=NULL,model=NULL WHERE user_id=? AND provider='openrouter'",
+        (user_id,),
+    )
+    await db.execute("DELETE FROM openrouter_oauth_sessions WHERE user_id=?", (user_id,))
+    await db.execute("DELETE FROM meta WHERE key=?", (f"openrouter_oauth:{user_id}",))
+    return bool(removed)
 
-    Returns False when the gateway URL is not configured. Raises UserError
-    when a configured gateway rejects or cannot complete the deletion.
-    """
-    gateway_url = (config.OPENROUTER_OAUTH_GATEWAY_URL or "").rstrip("/")
-    if not gateway_url:
-        return False
-
-    async def _delete(http: aiohttp.ClientSession) -> bool:
-        async with http.delete(
-            f"{gateway_url}/oauth/key",
-            params={"userId": str(user_id)},
-            headers=gateway_headers(),
-            timeout=aiohttp.ClientTimeout(total=20),
-        ) as resp:
-            if resp.status != 200:
-                body = (await resp.text())[:200]
-                log.warning(
-                    "oauth key delete failed for user %s: status=%s body=%s",
-                    user_id,
-                    resp.status,
-                    body,
-                )
-                raise UserError(
-                    "The OAuth gateway could not delete your saved credential. "
-                    "Try again later or contact the bot owner."
-                )
-            return True
-
-    try:
-        if session is not None:
-            return await _delete(session)
-        async with aiohttp.ClientSession() as http:
-            return await _delete(http)
-    except UserError:
-        raise
-    except Exception as exc:
-        log.warning("oauth key delete failed for user %s: %s", user_id, exc)
-        raise UserError(
-            "The OAuth gateway is unavailable, so the remote credential could not be deleted."
-        ) from exc
 
 
 async def has_oauth_marker(user_id: int) -> bool:
     row = await db.fetchone(
-        "SELECT value FROM meta WHERE key=?",
-        (f"openrouter_oauth:{user_id}",),
+        "SELECT 1 FROM user_keys WHERE user_id=? AND provider='openrouter'",
+        (user_id,),
     )
     return bool(row)
 

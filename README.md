@@ -2,7 +2,7 @@
 
 A free Discord AI bot with personal BYOK and an optional capped global OpenRouter free route. One bot, many providers (OpenAI, Anthropic, Google, Groq, DeepSeek, Mistral and more). Personal provider requests use the requesting user's own API key; the optional global free route uses the operator's OpenRouter key and shared limits.
 
-**Stack:** Python (discord.py) + SQLite + optional [Bifrost](https://docs.getbifrost.ai) gateway · Runs on Termux, Docker or any VPS.
+**Stack:** Python (discord.py) + SQLite + the built-in AshenAI AI gateway · Runs on Termux, Docker or any VPS.
 
 ## What it does
 
@@ -55,17 +55,11 @@ python -m unittest discover -s tests -v # run the tests first — no network nee
 python main.py
 ```
 
-You need a bot application from the [Discord Developer Portal](https://discord.com/developers/applications) with the **Message Content Intent** enabled. Full step-by-step setup (including Bifrost and Termux) is in the complete build guide that ships with this project.
+You need a bot application from the [Discord Developer Portal](https://discord.com/developers/applications) with the **Message Content Intent** enabled. Full step-by-step setup is in the deployment guide that ships with this project.
 
-### Bifrost or direct mode?
+### Built-in AshenAI AI gateway
 
-|           | Bifrost mode | Direct mode |
-| --------- | ------------ | ----------- |
-| Setting | `BIFROST_URL=https://your-private-bifrost-host` plus `BIFROST_VIRTUAL_KEY` | `BIFROST_URL=` (empty) |
-| Credentials | Per-request caller key via direct-key passthrough | Per-request caller key |
-| Processes | Bot + separately hosted Bifrost | Bot only |
-
-Bifrost is optional. If enabled, use the hardened `bifrost/config.json`, require a dedicated virtual key, disable content logging, protect the dashboard, and keep its data directory persistent. See the [Bifrost deployment bundle](bifrost/README.md) for the pinned Docker Compose service and secret template, plus [Bifrost integration and verification](docs/bifrost.md). Do not put users' provider keys into Bifrost's shared provider-key pool.
+Every AI request goes through AshenAI's own in-process gateway. It connects directly to provider APIs and manages provider adapters, encrypted credentials, request limits, model retries, per-credential circuit breakers, health metrics and safe failover. There is no external gateway service, sidecar, virtual key, or second hosting requirement. A user's personal key stays isolated to that user; global defaults are used only where the existing feature policy explicitly allows them.
 
 ## Folder layout
 
@@ -77,7 +71,6 @@ ashenai/
 ├── .dockerignore           keeps .env and data/ out of built images
 ├── run.sh                  auto-restart loop for Termux
 ├── Dockerfile
-├── bifrost/               pinned Bifrost Compose deployment + config + setup guide
 ├── bot/
 │   ├── chat.py             answer flow, streaming, buttons
 │   ├── commands.py         core slash commands, menus, @mention, context menus
@@ -93,7 +86,7 @@ ashenai/
 │   ├── history.py          conversation memory
 │   ├── limits.py           daily caps and the monthly token budget
 │   ├── personalities.py    system prompts
-│   ├── gateway.py          talks to Bifrost or providers
+│   ├── gateway.py          built-in provider routing, retries and health
 │   ├── sse.py              parses streamed replies
 │   ├── splitter.py         code-block-safe message splitting
 │   ├── insights.py         usage insights (counts only)
@@ -166,11 +159,11 @@ The dashboard's browser-facing Pages Functions proxy requests to the configured 
 
 - **`tests.yml`** runs the unit suite on every push and pull request.
 - **`docker.yml`** builds the image and pushes it to Docker Hub as `xykel/ashenai` (needs the `DOCKER_HUB_TOKEN` secret).
-- The OAuth Worker deploys from GitHub Actions. Bifrost is a separate service and is not provisioned by these workflows.
+- The OpenRouter OAuth Worker workflow is retained only for legacy credential compatibility; the target runtime uses the same-host OAuth flow.
 
 ## Status
 
-Automated CI runs the Python unit suite and Cloudflare Worker typecheck/tests. A green CI run does not verify live Discord, Cloudflare secrets, OpenRouter OAuth registration, Bifrost provisioning, or persistent storage.
+Automated CI runs the Python unit suite and Cloudflare Worker typecheck/tests. A green CI run does not verify live Discord, provider credentials, OAuth registration, or persistent storage.
 
 ## Provider guides
 
@@ -198,7 +191,7 @@ AshenAI uses the official ember logo from `website/brand/` (mirrored to `assets/
 
 ## Known gaps, tracked rather than hidden:
 
-- The Bifrost bot-side integration is optional; its separate host, persistent volume, admin account and virtual key must be provisioned and tested before enabling `BIFROST_URL`.
+- The built-in gateway requires provider API credentials but no separate gateway host, service, virtual key, or gateway-specific environment variables.
 - Image generation and text-to-speech are implemented as optional commands. Users can connect their own image/voice credentials in `/setup`; the operator can configure shared Cloudflare image and Deepgram voice defaults. Live provider generation still requires a production smoke test, and provider free quotas/prices can change. Video generation is intentionally out of scope.
 - The Docker image is immutable and starts `python main.py` directly. Rebuild and redeploy the image to update code; mount `/data` persistently for SQLite.
 - Hosting/domain for og:image absolutization, `#welcome`/#`faq` lines, legal second-person review remain with the user.

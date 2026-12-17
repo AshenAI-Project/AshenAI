@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 import discord
 from discord import app_commands
 from discord.ext import commands
-from core import config, db, media, vault, providers
+from core import config, db, media, vault, providers, gateway
 
 log = logging.getLogger("ashen.media")
 
@@ -148,7 +148,7 @@ class MediaCog(commands.Cog):
         try:
             personal = await self._personal_secret(uid, f"media_image_{provider}")
             shared = None if personal else await self._global_secret("image", provider)
-        except media.MediaError as exc:
+        except (media.MediaError, gateway.GatewayError) as exc:
             await interaction.followup.send(str(exc), ephemeral=True)
             return
         reserved = False
@@ -182,7 +182,7 @@ class MediaCog(commands.Cog):
         try:
             try:
                 async with self.bot.sem:
-                    data = await generate()
+                    data = await gateway.run_media(provider, credential, generate)
             except Exception:
                 if reserved:
                     await self._refund_global_use(uid, "image")

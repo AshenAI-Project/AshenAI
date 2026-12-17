@@ -46,7 +46,6 @@ class StatusExtrasTests(unittest.TestCase):
                 patch.object(
                     status_extras, "random_status_thought", return_value="I'm tired."
                 ) as random_thought,
-                patch("bot.commands.config.BIFROST_URL", ""),
                 patch("bot.commands.config.OWNER_ID", 1),
                 patch(
                     "bot.commands.db.fetchone",

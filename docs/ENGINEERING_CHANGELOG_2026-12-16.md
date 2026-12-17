@@ -180,7 +180,7 @@ The dashboard and Discord bot have deliberately separate provider boundaries.
 - Users configure their own provider credentials.
 - Provider add/test/save/delete endpoints use encrypted AES-GCM vault storage.
 - The dashboard Playground and template AI suggestions use the signed-in user's personal key.
-- Bifrost use requires the explicit `DASHBOARD_BIFROST_VIRTUAL_KEY` configuration.
+- Dashboard inference uses direct provider APIs through the built-in AshenAI gateway.
 - Dashboard requests do not fall back to the Discord bot's global free key or Discord runtime provider credentials.
 
 ### Discord runtime
