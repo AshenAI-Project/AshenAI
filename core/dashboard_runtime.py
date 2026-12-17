@@ -1,14 +1,11 @@
 """Strict personal-BYOK dashboard runtime.
 
-This module intentionally has no global-key fallback. It never reads
-OPENROUTER_API_KEY, STARTER_KEY or BIFROST_VIRTUAL_KEY.
+This module intentionally has no global-key fallback and uses only the supplied personal key.
 """
 from __future__ import annotations
 
-import os
 import aiohttp
 
-from core import config
 from core.gateway import OPENAI_COMPAT, ANTHROPIC_URL, GatewayError
 
 
@@ -17,40 +14,15 @@ class DashboardProviderError(ValueError):
 
 
 def _request_target(provider: str, model: str, api_key: str):
+    """Build a direct provider request using only the supplied personal key."""
     if provider not in (*OPENAI_COMPAT.keys(), "anthropic"):
         raise DashboardProviderError("This provider is not supported for dashboard BYOK.")
     headers = {"Content-Type": "application/json"}
     if provider == "anthropic":
-        if config.BIFROST_URL:
-            virtual_key = os.getenv("DASHBOARD_BIFROST_VIRTUAL_KEY", "").strip()
-            if not virtual_key:
-                raise DashboardProviderError("Dashboard Bifrost is not configured. Add DASHBOARD_BIFROST_VIRTUAL_KEY.")
-            return (
-                f"{config.BIFROST_URL.rstrip('/')}/anthropic/v1/messages",
-                {**headers, "x-api-key": api_key, "anthropic-version": "2023-06-01",
-                 "x-bf-direct-key": "true", "x-bf-vk": virtual_key},
-                {"model": model, "max_tokens": 1, "messages": [{"role": "user", "content": "Reply OK."}]},
-            )
-        return (
-            ANTHROPIC_URL,
-            {**headers, "x-api-key": api_key, "anthropic-version": "2023-06-01"},
-            {"model": model, "max_tokens": 1, "messages": [{"role": "user", "content": "Reply OK."}]},
-        )
-    if config.BIFROST_URL:
-        virtual_key = os.getenv("DASHBOARD_BIFROST_VIRTUAL_KEY", "").strip()
-        if not virtual_key:
-            raise DashboardProviderError("Dashboard Bifrost is not configured. Add DASHBOARD_BIFROST_VIRTUAL_KEY.")
-        return (
-            f"{config.BIFROST_URL.rstrip('/')}/v1/chat/completions",
-            {**headers, "Authorization": f"Bearer {api_key}", "x-bf-direct-key": "true", "x-bf-vk": virtual_key},
-            {"model": f"{provider}/{model}", "messages": [{"role": "user", "content": "Reply OK."}], "max_tokens": 1},
-        )
-    return (
-        f"{OPENAI_COMPAT[provider]}/chat/completions",
-        {**headers, "Authorization": f"Bearer {api_key}"},
-        {"model": model, "messages": [{"role": "user", "content": "Reply OK."}], "max_tokens": 1},
-    )
-
+        return (ANTHROPIC_URL, {**headers, "x-api-key": api_key, "anthropic-version": "2023-06-01"},
+                {"model": model, "max_tokens": 1, "messages": [{"role": "user", "content": "Reply OK."}]})
+    return (f"{OPENAI_COMPAT[provider]}/chat/completions", {**headers, "Authorization": f"Bearer {api_key}"},
+            {"model": model, "messages": [{"role": "user", "content": "Reply OK."}], "max_tokens": 1})
 
 async def test_personal_key(session: aiohttp.ClientSession, provider: str, model: str, api_key: str) -> None:
     """Test exactly the supplied personal credential; never resolve another key."""
@@ -102,7 +74,7 @@ async def complete_personal(session: aiohttp.ClientSession, provider: str, model
     else:
         url, headers, _ = _request_target(provider, model, api_key)
         payload = {
-            "model": f"{provider}/{model}" if config.BIFROST_URL else model,
+            "model": model,
             "max_tokens": 900,
             "messages": ([{"role": "system", "content": system_prompt.strip()}] if system_prompt.strip() else [])
                         + [{"role": "user", "content": user_message}],
