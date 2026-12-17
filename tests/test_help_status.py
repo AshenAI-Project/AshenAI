@@ -6,7 +6,6 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from core import config
 
 
 class CompareProviderLabelTests(unittest.TestCase):
@@ -147,7 +146,6 @@ class HelpStatusTests(unittest.TestCase):
         top = {"error_status": 503, "provider": "gemini", "n": 8}
         mine = {"provider": "openrouter", "model": "openai/gpt-4o"}
         with (
-            patch.object(config, "BIFROST_URL", ""),
             patch(
                 "bot.commands.db.fetchone",
                 AsyncMock(side_effect=[today, top, mine]),
