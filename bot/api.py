@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import logging
 import os
+from pathlib import Path
 from collections.abc import Awaitable, Callable
 
 from aiohttp import web
 
-from bot import dashboard_auth, provider_api, server_api, template_api
+from bot import dashboard_auth, openrouter_oauth, provider_api, server_api, template_api
 
 log = logging.getLogger("ashen.api")
 DEFAULT_ALLOWED_ORIGINS = {"https://ashenai-website.pages.dev", "https://resheeruu.github.io"}
@@ -15,7 +16,7 @@ DEFAULT_ALLOWED_ORIGINS = {"https://ashenai-website.pages.dev", "https://resheer
 
 def _allowed_origins() -> set[str]:
     configured = os.getenv("DASHBOARD_ORIGINS", "")
-    return DEFAULT_ALLOWED_ORIGINS | {
+    return DEFAULT_ALLOWED_ORIGINS | ({os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")} if os.getenv("PUBLIC_BASE_URL", "").strip() else set()) | {
         origin.strip().rstrip("/")
         for origin in configured.split(",")
         if origin.strip()
@@ -85,6 +86,10 @@ def create_app(bot: object) -> web.Application:
         web.get("/api/v1", api_info),
         web.get("/auth/discord", dashboard_auth.oauth_start),
         web.get("/auth/discord/callback", dashboard_auth.oauth_callback),
+        web.get("/oauth/start", openrouter_oauth.start),
+        web.get("/oauth/callback", openrouter_oauth.callback),
+        web.get("/oauth/webhook", openrouter_oauth.webhook),
+        web.route("*", "/oauth/key", openrouter_oauth.key),
         web.get("/api/v1/me", dashboard_auth.me),
         web.get("/api/v1/dashboard/overview", dashboard_auth.dashboard_overview),
         web.get("/api/v1/dashboard/keys", dashboard_auth.dashboard_keys),
@@ -124,13 +129,20 @@ def create_app(bot: object) -> web.Application:
         web.post("/api/v1/logout", dashboard_auth.logout),
         web.options("/{tail:.*}", lambda request: web.Response(status=204)),
     ])
+    site_dir = Path(os.getenv("ASHENAI_SITE_DIR", str(Path(__file__).resolve().parent.parent / "website")))
+    if site_dir.is_dir():
+        app.router.add_static("/", str(site_dir), show_index=True, append_version=False)
+        log.info("AshenAI website mounted from %s", site_dir)
+    else:
+        log.warning("AshenAI static website directory is missing: %s", site_dir)
     return app
 
 
 async def start_api(bot: object) -> web.AppRunner:
     """Start the API on Wispbyte's allocated port (9002 by default)."""
-    configured_host = os.getenv("API_HOST", "127.0.0.1")
-    relay_enabled = bool(os.getenv("DASHBOARD_RELAY_SECRET") or os.getenv("TUNNEL_UPDATE_SECRET"))
+    single_host_mode = os.getenv("SINGLE_HOST_MODE", "").strip().lower() in {"1", "true", "yes"}
+    configured_host = "0.0.0.0" if single_host_mode else os.getenv("API_HOST", "127.0.0.1")
+    relay_enabled = (not single_host_mode) and bool(os.getenv("DASHBOARD_RELAY_SECRET") or os.getenv("TUNNEL_UPDATE_SECRET"))
     if relay_enabled and configured_host not in {"127.0.0.1", "localhost", "::1"}:
         log.warning("dashboard API bind forced to loopback because the authenticated relay is enabled")
     host = "127.0.0.1" if relay_enabled else configured_host
