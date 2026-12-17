@@ -20,7 +20,7 @@ class SingleHostRuntimeTests(unittest.TestCase):
         self.assertFalse(site_runtime._allowed(PurePosixPath("../secrets.txt")))
         self.assertFalse(site_runtime._allowed(PurePosixPath("/etc/passwd")))
 
-    def test_repository_bundle_stages_public_assets_and_excludes_deployment_files(self):
+    def test_bundled_site_stages_public_assets_and_excludes_deployment_files(self):
         with tempfile.TemporaryDirectory() as temp:
             source = Path(temp) / "website"
             (source / "dashboard").mkdir(parents=True)
@@ -33,7 +33,7 @@ class SingleHostRuntimeTests(unittest.TestCase):
             (source / "README.md").write_text("documentation, not public runtime", encoding="utf-8")
             with patch.object(site_runtime, "WEBSITE_SOURCE_DIR", source):
                 destination = Path(temp) / "staged"
-                self.assertTrue(site_runtime._fallback_from_repository(destination))
+                self.assertTrue(site_runtime._copy_bundled_site(destination))
                 self.assertEqual((destination / "index.html").read_text(encoding="utf-8"), "<h1>AshenAI</h1>")
                 self.assertTrue((destination / "dashboard" / "providers.js").is_file())
                 self.assertTrue((destination / "brand" / "logo.svg").is_file())
