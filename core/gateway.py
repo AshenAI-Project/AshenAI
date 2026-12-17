@@ -285,7 +285,7 @@ def _anthropic_target(model: str, api_key: str):
 
 
 async def _stream_anthropic(session, model, api_key, messages, timeout):
-    system = "\\n".join(m["content"] for m in messages if m["role"] == "system")
+    system = "\n".join(m["content"] for m in messages if m["role"] == "system")
     turns = [m for m in messages if m["role"] != "system"]
     url, body_model, headers = _anthropic_target(model, api_key)
     payload = {"model": body_model, "max_tokens": 2048, "messages": turns, "stream": True}
