@@ -496,7 +496,7 @@ async def _get_user_provider_async(user_id: int):
     return row["provider"], row["model"]
 
 
-async def resolve_provider(user_id: int, guild_id: int | None = None):
+async def resolve_provider(user_id: int, guild_id: int | None = None, billing_mode: str = "free"):
     """
     Resolve which AI provider/model to use.
 
@@ -513,7 +513,8 @@ async def resolve_provider(user_id: int, guild_id: int | None = None):
 
     if personal_provider and personal_model:
         if (
-            personal_provider == "openrouter"
+            billing_mode != "paid"
+            and personal_provider == "openrouter"
             and config.OPENROUTER_FREE_ONLY
             and not models.is_free_model(personal_provider, personal_model)
         ):
