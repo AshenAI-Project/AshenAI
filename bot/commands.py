@@ -1297,22 +1297,20 @@ class OpenRouterPicker(discord.ui.View):
         )
 
     async def on_oauth(self, interaction: discord.Interaction):
-        """Ask the gateway for a signed ticket, then hand the user its auth link.
+        """Ask AshenAI's local API for a PKCE session, then hand the user its auth link.
 
-        The gateway issues the ticket and the PKCE pair; the bot only relays
-        them. It never builds the authorization URL itself, so the OAuth state
-        that reaches OpenRouter is always a gateway-signed ticket rather than a
-        raw Discord user ID.
+        The local API stores the PKCE verifier and state in the same host database.
+        The bot only relays the returned authorization link.
         """
         await interaction.response.defer(ephemeral=True, thinking=True)
 
-        gateway_url = (config.OPENROUTER_OAUTH_GATEWAY_URL or "").rstrip("/")
-        if not gateway_url:
+        import os
+        port = os.getenv("PORT") or os.getenv("API_PORT") or "9002"
+        gateway_url = f"http://127.0.0.1:{port}"
+        if not config.GATEWAY_AUTH_SECRET:
             await interaction.followup.send(
                 icons.custom_prefix("x_circle", "❌")
-                + "The OAuth gateway isn't configured yet, so OAuth is unavailable.\n"
-                "Set `OPENROUTER_OAUTH_GATEWAY_URL` and redeploy the worker, or "
-                "choose **Paste API key** instead.",
+                + "The built-in OAuth endpoint is not configured. Ask the bot owner to set GATEWAY_AUTH_SECRET.",
                 ephemeral=True,
             )
             return
@@ -1327,7 +1325,7 @@ class OpenRouterPicker(discord.ui.View):
             ) as resp:
                 if resp.status != 200:
                     body = (await resp.text())[:300]
-                    raise RuntimeError(f"gateway returned {resp.status}: {body}")
+                    raise RuntimeError(f"AshenAI internal OAuth returned {resp.status}: {body}")
                 data = await resp.json()
         except Exception as exc:  # noqa: BLE001 - any failure is user-facing here
             # Include the gateway status/body so a failing Worker is diagnosable
@@ -1359,7 +1357,7 @@ class OpenRouterPicker(discord.ui.View):
             (
                 "1. Click **Sign in with OpenRouter**\n"
                 "2. Authorize AshenAI on the OpenRouter site\n"
-                "3. You'll be sent back to the gateway automatically\n\n"
+                "3. You'll be sent back to AshenAI automatically\n\n"
                 "Your key is stored encrypted and is never shown in chat."
             ),
         )
@@ -1381,7 +1379,7 @@ class OpenRouterPicker(discord.ui.View):
         await interaction.followup.send(embed=embed, view=view, ephemeral=True)
 
     async def on_disconnect(self, interaction: discord.Interaction):
-        """Remove this user's remote OAuth credential and local connection state."""
+        """Remove this user's local OAuth credential and local connection state."""
         uid = interaction.user.id
         try:
             removed = await chat.delete_oauth_key(uid, self.bot.http_session)
