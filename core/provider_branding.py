@@ -157,6 +157,9 @@ def logo_url(provider: str) -> str | None:
 def model_logo_url(model: str, provider: str | None = None) -> str | None:
     """Resolve a model-family logo, including hosted model IDs with provider prefixes."""
     model_id = (model or "").strip().lower()
+    provider_key = (provider or "").strip().lower()
+    if provider_key == "deepgram":
+        return logo_url("deepgram")
     publisher = model_id.split("/", 1)[0] if "/" in model_id else ""
     aliases = {
         "meta-llama": "meta", "anthropic": "anthropic", "openai": "openai",

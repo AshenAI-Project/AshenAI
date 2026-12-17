@@ -16,9 +16,8 @@ IMAGE_PROVIDERS = {
     "aihorde": ProviderSpec("aihorde", "AI Horde", "Community GPU queue · availability varies", "https://aihorde.net/favicon.ico", (("stable-diffusion", "Stable Diffusion · community-selected worker"),)),
 }
 
-# AshenAI exposes one masculine Great Sage identity across supported TTS backends.
-# Both selectable backends use the Zeus speaker; there is no alternate voice.
+# One fixed masculine Great Sage voice and one synthesis engine. This prevents
+# provider/model switching from changing the character's identity or delivery.
 VOICE_PROVIDERS = {
-    "deepgram": ProviderSpec("deepgram", "Deepgram", "Aura-2 Zeus · Great Sage voice", "https://cdn.simpleicons.org/deepgram", (("aura-2-zeus-en", "Aura-2 Zeus · Great Sage voice"),)),
-    "cloudflare": ProviderSpec("cloudflare", "Cloudflare Workers AI", "Aura-1 Zeus · Great Sage voice", "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/cloudflare-color.png", (("@cf/deepgram/aura-1", "Aura-1 Zeus · Great Sage voice"),)),
+    "deepgram": ProviderSpec("deepgram", "Deepgram", "Flux Cliff · fixed masculine Great Sage voice", "https://cdn.simpleicons.org/deepgram", (("flux-cliff-en", "Flux Cliff · masculine English voice"),)),
 }

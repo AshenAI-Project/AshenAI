@@ -110,6 +110,10 @@ class MediaCog(commands.Cog):
         return "deepgram" if service == "voice" else "cloudflare"
 
     async def _selected_model(self, user_id: int, service: str, provider: str) -> str:
+        # Great Sage is intentionally one immutable voice/model. Ignore legacy
+        # per-user or shared Aura/Cloudflare model values left in the database.
+        if service == "voice":
+            return "flux-cliff-en"
         registry = (
             providers.catalog.VOICE_PROVIDERS
             if service == "voice"
@@ -145,8 +149,8 @@ class MediaCog(commands.Cog):
         app_commands.Choice(name="Image · Cloudflare Workers AI", value="media_image_cloudflare"),
         app_commands.Choice(name="Image · Zhipu CogView-3-Flash", value="media_image_zhipu"),
         app_commands.Choice(name="Image · AI Horde", value="media_image_aihorde"),
-        app_commands.Choice(name="Voice · Deepgram Aura-2 Zeus", value="media_voice_deepgram"),
-        app_commands.Choice(name="Voice · Cloudflare Aura-1 Zeus", value="media_voice_cloudflare"),
+        app_commands.Choice(name="Voice · Deepgram Flux Cliff (Great Sage)", value="media_voice_deepgram"),
+        app_commands.Choice(name="Legacy voice key · Cloudflare (remove only)", value="media_voice_cloudflare"),
         app_commands.Choice(name="Legacy voice key · Google (remove only)", value="media_voice_google"),
     ])
     async def mediareset_cmd(self, interaction: discord.Interaction, service: app_commands.Choice[str]):

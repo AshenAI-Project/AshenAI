@@ -16,6 +16,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from bot import chat
+from core.discord_invite import DISCORD_INVITE_PERMISSIONS, discord_invite_url
 from core import (
     config,
     db,
@@ -778,14 +779,10 @@ class ProviderPicker(discord.ui.View):
         )
 
     async def on_voice_setup(self, interaction: discord.Interaction):
-        embed = _brand_embed(
-            f"{icons.custom('spark', '🎙️')} AshenAI • Great Sage Voice",
-            "Choose a free-tier voice provider and model. AshenAI keeps the Great Sage voice style consistent within each provider.",
-        )
-        await interaction.response.send_message(
-            embeds=[embed, *_media_provider_gallery("voice")],
-            view=MediaProviderPicker("voice", self.bot, interaction.user.id),
-            ephemeral=True,
+        await interaction.response.send_modal(
+            FreeMediaCredentialModal(
+                "voice", "deepgram", "flux-cliff-en", self.bot
+            )
         )
 
     async def on_error(
@@ -872,8 +869,8 @@ class UnifiedSetupView(discord.ui.LayoutView):
         },
         "voice": {
             "label": "Great Sage Voice",
-            "description": "Connect a speech provider for the /speak command.",
-            "placeholder": "Choose a voice provider",
+            "description": "Connect the one fixed Deepgram Flux Cliff Great Sage voice for /speak.",
+            "placeholder": "Fixed Great Sage voice",
             "icon": "spark",
         },
     }
@@ -930,7 +927,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
         definitions = (
             ("ai", "AI Chat Providers", "Connect OpenAI, Gemini, OpenRouter, Groq, and more", "chat"),
             ("image", "Image Generation", "Set up Cloudflare, Zhipu BigModel, or AI Horde", "image"),
-            ("voice", "Great Sage Voice", "Configure Deepgram Aura-2 Zeus or Cloudflare Aura-1 Zeus", "spark"),
+            ("voice", "Great Sage Voice", "Set up the fixed masculine Deepgram Flux Cliff voice", "spark"),
         )
         return [
             discord.SelectOption(
@@ -972,7 +969,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 "Pick a category from the menu below to get started.\n\n"
                 f"{icons.custom('chat', '')} **AI Chat Providers**, Connect OpenRouter, Gemini, Groq, DeepSeek, OpenAI, and more.\n"
                 f"{icons.custom('image', '')} **Image Generation**, Create images with Cloudflare Workers AI, Zhipu, or AI Horde.\n"
-                f"{icons.custom('spark', '')} **Great Sage Voice**, Set up Deepgram Aura-2 Zeus or Cloudflare Aura-1 Zeus for /speak.\n"
+                f"{icons.custom('spark', '')} **Great Sage Voice**, One fixed masculine Deepgram Flux Cliff voice for /speak.\n"
                 f"{icons.custom('lock', '')} **Encrypted & Private**, Keys are tested before saving and stored encrypted at rest.\n\n"
                 "Select a category below to get started."
             )
@@ -1001,10 +998,15 @@ class UnifiedSetupView(discord.ui.LayoutView):
         if self.category not in self.CATEGORY_META:
             raise ValueError(f"Unsupported setup category: {self.category}")
         meta = self.CATEGORY_META[self.category]
+        instruction = (
+            "Connect your Deepgram API key. AshenAI tests it before saving."
+            if self.category == "voice"
+            else "Choose a provider below. Your key is tested before it is saved."
+        )
         body = (
             f"### {icons.custom(meta['icon'], '')} {meta['label']}\n"
             f"{meta['description']}\n\n"
-            "Choose a provider below. Your key is tested before it is saved."
+            f"{instruction}"
         )
         if self.global_default:
             body += (
@@ -1012,27 +1014,44 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 "will be encrypted and used as the default for everyone. Each user "
                 "gets a separate daily shared-use allowance."
             )
-        provider_select = self._provider_select()
-        self.add_item(discord.ui.Container(
-            discord.ui.TextDisplay(content=body),
-            discord.ui.ActionRow(provider_select),
-        ))
-
         back = discord.ui.Button(
             label="← Back",
             style=discord.ButtonStyle.secondary,
             custom_id=self._custom_id("back"),
         )
-        search = discord.ui.Button(
-            label="Search providers",
-            style=discord.ButtonStyle.secondary,
-            custom_id=self._custom_id("search"),
-            emoji=icons.emoji("search"),
-        )
         back.callback = self.on_back
-        search.callback = self.on_search
-        # Keep the two primary actions together for a compact mobile layout.
-        self.add_item(discord.ui.ActionRow(back, search))
+
+        if self.category == "voice":
+            body += (
+                "\n\n**Fixed voice:** Deepgram Flux Cliff (English, masculine). "
+                "Voice, model and delivery are locked for consistency; there is no voice picker."
+            )
+            connect = discord.ui.Button(
+                label="Connect Great Sage Voice API",
+                style=discord.ButtonStyle.primary,
+                custom_id=self._custom_id("voice:connect"),
+                emoji=icons.emoji("spark"),
+            )
+            connect.callback = self.on_voice_connect
+            self.add_item(discord.ui.Container(
+                discord.ui.TextDisplay(content=body),
+                discord.ui.ActionRow(connect),
+            ))
+            self.add_item(discord.ui.ActionRow(back))
+        else:
+            provider_select = self._provider_select()
+            self.add_item(discord.ui.Container(
+                discord.ui.TextDisplay(content=body),
+                discord.ui.ActionRow(provider_select),
+            ))
+            search = discord.ui.Button(
+                label="Search providers",
+                style=discord.ButtonStyle.secondary,
+                custom_id=self._custom_id("search"),
+                emoji=icons.emoji("search"),
+            )
+            search.callback = self.on_search
+            self.add_item(discord.ui.ActionRow(back, search))
         if self.category in {"image", "voice"} and _is_configured_owner(self.owner_id):
             shared_default = discord.ui.Button(
                 label="Shared default: ON" if self.global_default else "Make shared default",
@@ -1050,6 +1069,16 @@ class UnifiedSetupView(discord.ui.LayoutView):
             )
             return False
         return True
+
+    async def on_voice_connect(self, interaction: discord.Interaction):
+        if not await self._owner(interaction):
+            return
+        await interaction.response.send_modal(
+            FreeMediaCredentialModal(
+                "voice", "deepgram", "flux-cliff-en", self.bot,
+                global_default=self.global_default,
+            )
+        )
 
     async def on_category(self, interaction: discord.Interaction):
         if not await self._owner(interaction):
@@ -1129,6 +1158,14 @@ class UnifiedSetupView(discord.ui.LayoutView):
             )
             return
 
+        if self.category == "voice":
+            await interaction.response.send_modal(
+                FreeMediaCredentialModal(
+                    "voice", "deepgram", "flux-cliff-en", self.bot,
+                    global_default=self.global_default,
+                )
+            )
+            return
         await interaction.response.send_message(
             view=MediaModelSelectView(
                 self.category, provider, interaction.user.id, self.bot,
@@ -1451,10 +1488,10 @@ class AboutPageSelect(discord.ui.Select):
 
 class AboutLayoutView(discord.ui.LayoutView):
     """Components V2 About panel with an owner-restricted page selector."""
-    ADD_BOT_URL = (
-        "https://discord.com/oauth2/authorize?client_id=1579022649714155532"
-        "&permissions=8&integration_type=0&scope=applications.commands%20bot"
-    )
+    # Least privilege: view/send/read, embeds/files, keyguard message deletion,
+    # server channel/role setup, persona webhooks, and public auto-threads.
+    ADD_BOT_PERMISSIONS = DISCORD_INVITE_PERMISSIONS
+    ADD_BOT_URL = discord_invite_url()
     WEBSITE_URL = "https://ashenai.freesrv.com"
 
     def __init__(self, stats: dict[str, str], owner_id: int, page: str = "overview"):
@@ -2549,10 +2586,17 @@ class AshenCog(commands.Cog):
                 normalized = normalized[len(provider_prefix):]
             if normalized.lower().startswith(provider_prefix):
                 return normalized
-            return (
-                f"{provider_branding.provider_label(str(provider))} / "
-                f"{normalized}"
-            )
+            provider_key = str(provider).strip().lower()
+            provider_name = provider_branding.provider_label(str(provider))
+            if provider_name.strip().lower() == provider_key:
+                provider_name = {
+                    "openai": "OpenAI",
+                    "google": "Google",
+                    "openrouter": "OpenRouter",
+                    "deepseek": "DeepSeek",
+                    "mistral": "Mistral AI",
+                }.get(provider_key, provider_key.title())
+            return f"{provider_name} / {normalized}"
 
         if summary["models"]:
             top_models_list = "\n".join(

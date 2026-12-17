@@ -13,7 +13,7 @@ from the same origin:
   https://ashenai.freesrv.com/
 
 Bot invite:
-  https://discord.com/oauth2/authorize?client_id=1579022649714155532&permissions=8&integration_type=0&scope=applications.commands%20bot
+  https://discord.com/oauth2/authorize?client_id=1579022649714155532&permissions=310043077648&integration_type=0&scope=applications.commands%20bot
 
 Support:
   https://discord.gg/q98Cx96pA

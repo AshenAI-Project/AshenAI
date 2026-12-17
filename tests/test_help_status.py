@@ -180,15 +180,11 @@ class SetupComponentsV2Tests(unittest.TestCase):
         self.assertTrue(select.custom_id)
         self.assertTrue(actions.children[0].custom_id)
 
-    def test_category_pages_use_one_compact_back_search_row_without_link_clutter(self):
+    def test_category_pages_use_compact_controls_and_one_fixed_voice(self):
         import discord
         from bot.commands import UnifiedSetupView, gateway, providers
-        expected = {
-            "ai": ("Choose your AI provider", gateway.PROVIDERS),
-            "image": ("Choose an image provider", list(providers.catalog.IMAGE_PROVIDERS)),
-            "voice": ("Choose a voice provider", ["deepgram", "cloudflare"]),
-        }
-        for category, (placeholder, keys) in expected.items():
+
+        for category in ("ai", "image"):
             view = UnifiedSetupView(object(), 123, mode="category", category=category)
             self.assertIsInstance(view, discord.ui.LayoutView)
             self.assertEqual(view.timeout, 300)
@@ -197,16 +193,21 @@ class SetupComponentsV2Tests(unittest.TestCase):
             self.assertIsInstance(container, discord.ui.Container)
             self.assertIsInstance(container.children[0], discord.ui.TextDisplay)
             select = container.children[1].children[0]
-            self.assertEqual(select.placeholder, placeholder)
-            self.assertEqual([o.value for o in select.options], keys)
+            expected = gateway.PROVIDERS if category == "ai" else list(providers.catalog.IMAGE_PROVIDERS)
+            self.assertEqual([o.value for o in select.options], list(expected))
             self.assertEqual([b.label for b in controls.children], ["← Back", "Search providers"])
-            self.assertEqual(len(controls.children), 2)
-            self.assertIsNone(controls.children[0].emoji)
             self.assertTrue(select.custom_id)
             self.assertTrue(all(b.custom_id for b in controls.children))
-            ids = [select.custom_id, *[b.custom_id for b in controls.children]]
-            self.assertEqual(len(ids), len(set(ids)))
-            self.assertFalse(any(child is not container and any(getattr(item, "style", None) == discord.ButtonStyle.link for item in getattr(child, "children", [])) for child in view.children))
+
+        voice = UnifiedSetupView(object(), 123, mode="category", category="voice")
+        self.assertEqual(len(voice.children), 2)
+        voice_container, back_row = voice.children
+        connect = voice_container.children[1].children[0]
+        self.assertIsInstance(connect, discord.ui.Button)
+        self.assertEqual(connect.label, "Connect Great Sage Voice API")
+        self.assertEqual([b.label for b in back_row.children], ["← Back"])
+        self.assertIn("Deepgram Flux Cliff", voice_container.children[0].content)
+        self.assertIn("there is no voice picker", voice_container.children[0].content)
 
     def test_selected_provider_picker_shows_only_its_api_key_link(self):
         import discord
@@ -227,21 +228,23 @@ class SetupComponentsV2Tests(unittest.TestCase):
         self.assertEqual(len(router_links), 1)
         self.assertEqual(router_links[0].label, "Get OpenRouter API Key")
 
-    def test_great_sage_setup_copy_only_lists_zeus_backends(self):
+    def test_great_sage_setup_copy_only_lists_the_fixed_flux_voice(self):
         from bot.commands import UnifiedSetupView
 
         view = UnifiedSetupView(object(), 123, mode="overview")
         body = view.children[0].children[0].content
-        self.assertIn("Deepgram Aura-2 Zeus", body)
-        self.assertIn("Cloudflare Aura-1 Zeus", body)
-        self.assertNotIn("Google AI Studio", body)
-        self.assertNotIn("Gemini TTS", body)
+        self.assertIn("Deepgram Flux Cliff", body)
+        self.assertNotIn("Aura-2 Zeus", body)
+        self.assertNotIn("Aura-1 Zeus", body)
+        self.assertNotIn("Cloudflare Aura", body)
 
-    def test_voice_catalog_exposes_only_the_two_zeus_backends(self):
+    def test_voice_catalog_exposes_only_the_fixed_flux_voice(self):
         from core.providers.catalog import VOICE_PROVIDERS
-        self.assertEqual(set(VOICE_PROVIDERS), {"deepgram", "cloudflare"})
-        self.assertIn("aura-2-zeus-en", [m for m, _ in VOICE_PROVIDERS["deepgram"].models])
-        self.assertIn("@cf/deepgram/aura-1", [m for m, _ in VOICE_PROVIDERS["cloudflare"].models])
+        self.assertEqual(set(VOICE_PROVIDERS), {"deepgram"})
+        self.assertEqual(
+            [m for m, _ in VOICE_PROVIDERS["deepgram"].models],
+            ["flux-cliff-en"],
+        )
 
     def test_setup_layout_custom_ids_are_unique_between_views(self):
         first = self._view()
@@ -261,3 +264,21 @@ class SetupComponentsV2Tests(unittest.TestCase):
         for view in views:
             content = view.children[0].children[0].content
             self.assertFalse(any(ord(char) > 0xFFFF for char in content))
+
+
+class BotInvitePermissionTests(unittest.TestCase):
+    def test_bot_invite_uses_feature_permissions_without_administrator(self):
+        from pathlib import Path
+        from bot.commands import AboutLayoutView
+
+        permissions = AboutLayoutView.ADD_BOT_PERMISSIONS
+        self.assertEqual(permissions, 310043077648)
+        self.assertFalse(permissions & 8, "The bot invite must never request Administrator.")
+        self.assertIn(f"&permissions={permissions}", AboutLayoutView.ADD_BOT_URL)
+
+        website_index = Path("website/index.html").read_text()
+        site_shell = Path("website/site-shell.js").read_text()
+        self.assertIn(f"&amp;permissions={permissions}&amp;integration_type=0", website_index)
+        self.assertIn(f"&permissions={permissions}&integration_type=0", site_shell)
+        self.assertNotIn("&amp;permissions=8&amp;integration_type=0", website_index)
+        self.assertNotIn("&permissions=8&integration_type=0", site_shell)

@@ -1,7 +1,7 @@
 """Optional image generation and Great Sage-style text-to-speech helpers.
 
 Image generation uses Cloudflare Workers AI. Speech uses one fixed masculine
-Deepgram Aura voice so AshenAI has a consistent voice identity. Both features
+Deepgram Flux voice (Cliff) with deliberately measured pacing. Both features
 are opt-in and never affect bot startup when credentials are absent.
 """
 from __future__ import annotations
@@ -210,18 +210,22 @@ async def generate_image(session, prompt: str, account_id: str, api_token: str, 
         ) from exc
 
 
-async def synthesize_speech(session, text: str, api_key: str, model: str = "aura-2-zeus-en") -> bytes:
-    """Speak text using the one fixed Great Sage voice (Deepgram Aura-2 Zeus).
+async def synthesize_speech(session, text: str, api_key: str, model: str = "flux-cliff-en") -> bytes:
+    """Speak with the single fixed Great Sage voice: Deepgram Flux Cliff.
 
-    The model is intentionally pinned here, not taken from persisted per-user
-    settings: older setup records may contain retired or malformed model IDs.
+    The model and delivery controls are pinned here so old saved preferences
+    cannot silently change the character's voice. Flux batch REST returns an
+    MP3 byte stream, which Discord can attach directly.
     """
     if not api_key:
         raise MediaError("Text-to-speech is not configured by the bot operator.")
-    fixed_model = "aura-2-zeus-en"
-    # Use only the documented model and MP3 defaults. Avoid optional query
-    # parameters so stale/unsupported format settings cannot cause HTTP 400.
-    url = f"https://api.deepgram.com/v1/speak?model={fixed_model}&speed=0.90"
+    fixed_model = "flux-cliff-en"
+    # Flux supports REST batch synthesis on /v2/speak. 0.85 slows the pace for clearer diction; expressivity 0 keeps Deepgram's
+    # production-validated tuned delivery and minimizes pronunciation risk.
+    url = (
+        "https://api.deepgram.com/v2/speak?"
+        f"model={fixed_model}&encoding=mp3&speed=0.85&expressivity=0"
+    )
     try:
         async with session.post(
             url,
@@ -243,44 +247,44 @@ async def synthesize_speech(session, text: str, api_key: str, model: str = "aura
                         request_id = str(payload.get("request_id") or "")
                 except (ValueError, UnicodeDecodeError):
                     pass
-                # Provider text is bounded and logged without request headers,
-                # API keys, or the submitted speech text.
                 safe_detail = detail.replace(api_key, "[redacted]")[:240]
                 log.warning(
-                    "Deepgram TTS HTTP failure status=%s code=%s request_id=%s detail=%s",
+                    "Deepgram Flux TTS HTTP failure status=%s code=%s request_id=%s detail=%s",
                     response.status, error_code[:80], request_id[:80], safe_detail,
                 )
                 if response.status == 401:
                     if error_code == "INSUFFICIENT_PERMISSIONS":
-                        raise MediaError("Deepgram authenticated the key but it lacks permission for speech generation.")
-                    raise MediaError("Deepgram rejected the API key. Check that it is active and belongs to the intended project.")
+                        raise MediaError("Deepgram authenticated the key but it lacks permission for speech generation.", response.status)
+                    raise MediaError("Deepgram rejected the API key. Check that it is active and belongs to the intended project.", response.status)
                 if response.status == 403:
-                    raise MediaError("The Deepgram project does not have access to Aura-2 Zeus. Check the project's TTS model access.")
+                    raise MediaError("The Deepgram project does not have access to Flux TTS Cliff. Check the project's TTS model access.", response.status)
                 if response.status == 402:
-                    raise MediaError("The Deepgram project has insufficient balance or credits for speech generation.")
+                    raise MediaError("The Deepgram project has insufficient balance or credits for speech generation.", response.status)
                 if response.status == 429:
-                    raise MediaError("Deepgram rate-limited speech generation. Wait briefly and try again.")
+                    raise MediaError("Deepgram rate-limited speech generation. Wait briefly and try again.", response.status)
                 if response.status == 400:
                     reason = safe_detail or error_code or "Invalid request"
                     raise MediaError(
                         f"Deepgram rejected the speech request (HTTP 400): {reason}. "
-                        "This is a request/model error, not proof that the API key is invalid."
+                        "This is a request/model error, not proof that the API key is invalid.",
+                        response.status,
                     )
                 reason = safe_detail or error_code or "No provider details returned"
-                raise MediaError(f"Deepgram speech generation failed (HTTP {response.status}): {reason}")
+                raise MediaError(f"Deepgram speech generation failed (HTTP {response.status}): {reason}", response.status)
             if "json" in content_type or "text/" in content_type:
-                log.warning("Deepgram TTS returned non-audio content_type=%s body_bytes=%s", content_type, len(body))
+                log.warning("Deepgram Flux TTS returned non-audio content_type=%s body_bytes=%s", content_type, len(body))
                 raise MediaError("Deepgram returned an error response instead of speech audio.")
             try:
                 return validate_audio(body)
             except MediaError:
-                log.warning("Deepgram TTS returned invalid/incomplete MP3 content_type=%s body_bytes=%s", content_type, len(body))
+                log.warning("Deepgram Flux TTS returned invalid/incomplete MP3 content_type=%s body_bytes=%s", content_type, len(body))
                 raise
     except MediaError:
         raise
     except Exception as exc:
-        log.warning("Deepgram TTS request failed error_type=%s", type(exc).__name__)
+        log.warning("Deepgram Flux TTS request failed error_type=%s", type(exc).__name__)
         raise MediaError("Deepgram speech generation is temporarily unavailable. Try again later.") from exc
+
 
 async def generate_zhipu_image(session, prompt: str, api_key: str, model: str = "cogview-3-flash") -> bytes:
     """Use BigModel's explicitly free CogView-3-Flash image endpoint."""

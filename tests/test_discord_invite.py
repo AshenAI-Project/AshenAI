@@ -12,7 +12,7 @@ ROOT = Path(__file__).parent.parent
 
 
 class DiscordInviteTests(unittest.TestCase):
-    def test_generates_bot_applications_commands_admin_invite(self):
+    def test_generates_bot_applications_commands_least_privilege_invite(self):
         url = discord_invite_url("1579022649714155532")
         parts = urlsplit(url)
         query = parse_qs(parts.query)
@@ -21,7 +21,8 @@ class DiscordInviteTests(unittest.TestCase):
         self.assertEqual(parts.netloc, "discord.com")
         self.assertEqual(parts.path, "/oauth2/authorize")
         self.assertEqual(query["client_id"], ["1579022649714155532"])
-        self.assertEqual(query["permissions"], ["8"])
+        self.assertEqual(query["permissions"], ["310043077648"])
+        self.assertFalse(int(query["permissions"][0]) & 8)
         self.assertEqual(query["integration_type"], ["0"])
         self.assertEqual(query["scope"], ["applications.commands bot"])
         self.assertIn("scope=applications.commands%20bot", url)

@@ -499,7 +499,7 @@ class SharedMediaSetupTests(unittest.TestCase):
         self.assertFalse(any("shared default" in item.label.lower() for item in other_buttons))
 
     def test_shared_default_mode_reaches_the_credential_modal(self):
-        from bot.commands import MEDIA_FREE_MODELS, UnifiedSetupView
+        from bot.commands import UnifiedSetupView
 
         owner_id = 123456
         with patch("bot.commands.config.OWNER_ID", str(owner_id)):
@@ -507,26 +507,16 @@ class SharedMediaSetupTests(unittest.TestCase):
                 object(), owner_id, mode="category", category="voice",
                 global_default=True,
             )
-            response = SimpleNamespace(send_message=AsyncMock())
-            interaction = SimpleNamespace(
-                user=SimpleNamespace(id=owner_id),
-                data={"values": ["deepgram"]},
-                response=response,
-            )
-            asyncio.run(view.on_provider(interaction))
-            model_view = response.send_message.await_args.kwargs["view"]
-            self.assertTrue(model_view.global_default)
-
-            model_view.select._values = [MEDIA_FREE_MODELS["voice"]["deepgram"][0][0]]
             modal_response = SimpleNamespace(send_modal=AsyncMock())
-            modal_interaction = SimpleNamespace(
+            interaction = SimpleNamespace(
                 user=SimpleNamespace(id=owner_id),
                 response=modal_response,
             )
-            asyncio.run(model_view.on_select(modal_interaction))
+            asyncio.run(view.on_voice_connect(interaction))
             modal = modal_response.send_modal.await_args.args[0]
             self.assertTrue(modal.global_default)
-
+            self.assertEqual(modal.provider, "deepgram")
+            self.assertEqual(modal.model, "flux-cliff-en")
 
 class CrossProviderFallbackTests(unittest.TestCase):
     def test_openrouter_exhaustion_is_not_a_cross_provider_fallback(self):
