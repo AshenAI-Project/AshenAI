@@ -10,13 +10,6 @@ from core import dashboard_runtime
 
 
 class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
-    def _db_patches(self, providers=None):
-        return (
-            patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value=None)),
-            patch("bot.provider_api.db.fetchall", new=AsyncMock(return_value=providers or [])),
-            patch("bot.provider_api.db.execute", new=AsyncMock()),
-        )
-
     async def test_playground_completion_rotates_to_backup_personal_key(self):
         entries = [
             {"id": "first", "key": "personal-key-1"},
@@ -32,8 +25,10 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch("bot.provider_api.credentials.list_keys", new=AsyncMock(return_value=entries)),
+            patch("bot.provider_api.db.fetchall", new=AsyncMock(return_value=[])),
+            patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value=None)),
+            patch("bot.provider_api.db.execute", new=AsyncMock()),
             patch("bot.provider_api.dashboard_runtime.complete_personal", new=AsyncMock(side_effect=complete)),
-            *self._db_patches(),
         ):
             answer, usage, used_provider, used_model = await provider_api._complete_with_personal_keys(
                 object(), 123, "openai", "gpt-4o-mini", "", "hello", billing_mode="paid"
@@ -47,7 +42,8 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
     async def test_dashboard_never_falls_back_to_global_key(self):
         with (
             patch("bot.provider_api.credentials.list_keys", new=AsyncMock(return_value=[])),
-            *self._db_patches(),
+            patch("bot.provider_api.db.fetchall", new=AsyncMock(return_value=[])),
+            patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value=None)),
         ):
             with self.assertRaises(web.HTTPBadRequest):
                 await provider_api._complete_with_personal_keys(
@@ -67,8 +63,10 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch("bot.provider_api.credentials.list_keys", new=AsyncMock(return_value=entries)),
+            patch("bot.provider_api.db.fetchall", new=AsyncMock(return_value=[])),
+            patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value=None)),
+            patch("bot.provider_api.db.execute", new=AsyncMock()),
             patch("bot.provider_api.dashboard_runtime.complete_personal", new=AsyncMock(side_effect=complete)),
-            *self._db_patches(),
         ):
             with self.assertRaises(dashboard_runtime.DashboardProviderError):
                 await provider_api._complete_with_personal_keys(
@@ -95,8 +93,10 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch("bot.provider_api.credentials.list_keys", new=AsyncMock(side_effect=list_keys)),
+            patch("bot.provider_api.db.fetchall", new=AsyncMock(return_value=[{"provider": "gemini"}])),
+            patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value=None)),
+            patch("bot.provider_api.db.execute", new=AsyncMock()),
             patch("bot.provider_api.dashboard_runtime.complete_personal", new=AsyncMock(side_effect=complete)),
-            *self._db_patches([{"provider": "gemini"}]),
         ):
             answer, usage, provider, model = await provider_api._complete_with_personal_keys(
                 object(), 123, "groq", "openai/gpt-oss-120b", "", "hello", billing_mode="free"
