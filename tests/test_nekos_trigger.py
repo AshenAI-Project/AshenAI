@@ -205,7 +205,7 @@ class GifEmbedTests(unittest.TestCase):
             "",
             result,
             message=self._message(),
-            image_url="attachment://ashenai-reaction.gif",
+            image_url=discord.ui.LayoutView,
         )
         self.assertEqual(embed.image.url, "attachment://ashenai-reaction.gif")
 
@@ -311,7 +311,7 @@ class HandleAshMessageTests(unittest.TestCase):
 
         message.channel.send.assert_awaited_once()
         kwargs = message.channel.send.await_args.kwargs
-        self.assertEqual(kwargs["embed"].image.url, "attachment://ashenai-reaction.gif")
+        self.assertEqual(kwargs["view"], discord.ui.LayoutView)
         self.assertEqual(kwargs["file"].filename, "ashenai-reaction.gif")
         fallback.assert_not_awaited()
 
@@ -462,7 +462,7 @@ class HandleAshMessageTests(unittest.TestCase):
         kwargs = message.channel.send.await_args.kwargs
         self.assertEqual(kwargs["embed"].image.url, "attachment://ashenai-reaction.gif")
         self.assertEqual(kwargs["file"].filename, "ashenai-reaction.gif")
-        self.assertIn("User shares a hug", kwargs["embed"].author.name)
+        self.assertIn("User shares a hug", kwargs["view"].children[0].children[0].content)
         fallback.assert_not_awaited()
 
     def test_custom_action_gif_is_used_for_non_hug_actions(self):
@@ -481,7 +481,7 @@ class HandleAshMessageTests(unittest.TestCase):
         client.get_image.assert_not_awaited()
         downloader.assert_not_awaited()
         self.assertEqual(
-            message.channel.send.await_args.kwargs["embed"].image.url,
+            message.channel.send.await_args.kwargs["view"],
             "attachment://ashenai-reaction.gif",
         )
         fallback.assert_not_awaited()
