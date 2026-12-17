@@ -264,3 +264,21 @@ class SetupComponentsV2Tests(unittest.TestCase):
         for view in views:
             content = view.children[0].children[0].content
             self.assertFalse(any(ord(char) > 0xFFFF for char in content))
+
+
+class BotInvitePermissionTests(unittest.TestCase):
+    def test_bot_invite_uses_feature_permissions_without_administrator(self):
+        from pathlib import Path
+        from bot.commands import AboutLayoutView
+
+        permissions = AboutLayoutView.ADD_BOT_PERMISSIONS
+        self.assertEqual(permissions, 310043077648)
+        self.assertFalse(permissions & 8, "The bot invite must never request Administrator.")
+        self.assertIn(f"&permissions={permissions}", AboutLayoutView.ADD_BOT_URL)
+
+        website_index = Path("website/index.html").read_text()
+        site_shell = Path("website/site-shell.js").read_text()
+        self.assertIn(f"&amp;permissions={permissions}&amp;integration_type=0", website_index)
+        self.assertIn(f"&permissions={permissions}&integration_type=0", site_shell)
+        self.assertNotIn("&amp;permissions=8&amp;integration_type=0", website_index)
+        self.assertNotIn("&permissions=8&integration_type=0", site_shell)
