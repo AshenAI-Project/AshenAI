@@ -728,8 +728,37 @@ async def handle_ash_message(
             send_kwargs["file"] = discord.File(
                 io.BytesIO(gif_bytes), filename="ashenai-reaction.gif"
             )
-        await message.channel.send(**send_kwargs)
-        log.info("ash GIF delivered as Components V2 card action=%s", action)
+        try:
+            await message.channel.send(**send_kwargs)
+            log.info("ash GIF delivered as Components V2 card action=%s", action)
+        except Exception as exc:  # noqa: BLE001 - fall back if Components V2 is unavailable
+            log.warning(
+                "ash GIF Components V2 delivery failed action=%s error=%s status=%s; trying embed fallback",
+                action,
+                type(exc).__name__,
+                getattr(exc, "status", None),
+            )
+            fallback_kwargs = {
+                "embed": embed,
+                "allowed_mentions": discord.AllowedMentions.none(),
+                "reference": message,
+                "mention_author": False,
+            }
+            if gif_bytes:
+                fallback_kwargs["file"] = discord.File(
+                    io.BytesIO(gif_bytes), filename="ashenai-reaction.gif"
+                )
+            try:
+                await message.channel.send(**fallback_kwargs)
+                log.info("ash GIF delivered with embed fallback action=%s", action)
+            except Exception as fallback_exc:  # noqa: BLE001 - provide a safe final reply
+                log.warning(
+                    "ash GIF embed fallback failed action=%s error=%s status=%s",
+                    action,
+                    type(fallback_exc).__name__,
+                    getattr(fallback_exc, "status", None),
+                )
+                await _reply(message, "I found the GIF, but Discord couldn't display it. Please try again.")
     except Exception as exc:  # noqa: BLE001 - GIF output must not crash on_message
         log.warning(
             "ash GIF delivery failed action=%s error=%s status=%s",
