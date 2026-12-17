@@ -62,7 +62,12 @@ def start() -> subprocess.Popen:
     template = Path(__file__).resolve().parent.parent / "bifrost" / "single-host-config.json"
     if not template.is_file():
         raise RuntimeError("Bifrost single-host config template is missing.")
-    shutil.copyfile(template, data_dir / "config.json")
+    config_path = data_dir / "config.json"
+    shutil.copyfile(template, config_path)
+    try:
+        config_path.chmod(0o600)
+    except OSError:
+        pass
 
     port = int(os.getenv("BIFROST_PORT", "8080"))
     host = "127.0.0.1"
