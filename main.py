@@ -244,6 +244,7 @@ class AshenBot(commands.Bot):
         self.api_runner = None
         self.dashboard_relay = None
         self.bifrost_process = None
+        self.bifrost_monitor_task = None
         self.maint_task = None
         self.qotd_task = None
         self.reminder_task = None
@@ -262,6 +263,10 @@ class AshenBot(commands.Bot):
         await db.init()
         self.api_runner = await backend_api.start_api(self)
         self.http_session = aiohttp.ClientSession()
+        if self.bifrost_process is not None:
+            self.bifrost_monitor_task = asyncio.create_task(
+                bifrost_runtime.monitor(self), name="ashen-bifrost-monitor"
+            )
         if os.getenv("SINGLE_HOST_MODE", "").strip().lower() not in {"1", "true", "yes"}:
             self.dashboard_relay = dashboard_relay.DashboardRelay(self.http_session)
             await self.dashboard_relay.start()
@@ -336,6 +341,7 @@ class AshenBot(commands.Bot):
                 getattr(self, "qotd_task", None),
                 getattr(self, "reminder_task", None),
                 getattr(self, "emoji_task", None),
+                getattr(self, "bifrost_monitor_task", None),
             )
             if task
         ]
