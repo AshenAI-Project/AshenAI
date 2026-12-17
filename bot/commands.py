@@ -2751,7 +2751,7 @@ class AshenCog(commands.Cog):
         tracked = int(gateway_health.get("tracked_credentials", 0))
         providers_health = gateway_health.get("providers", {})
         cooling = sum(int(item.get("cooling_keys", 0)) for item in providers_health.values())
-        gw = f"AshenAI built-in gateway ready · {tracked} credentials tracked · {cooling} cooling"
+        gw = f"AshenAI Nexus ready · {tracked} credentials tracked · {cooling} cooling"
         failed = int(today["f"] or 0)
         lines = [
             f"**Uptime:** {uptime}",
