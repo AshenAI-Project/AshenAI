@@ -1,0 +1,112 @@
+"""Encrypted multi-key storage for each user's provider connections.
+
+Legacy user_keys rows remain supported; new credentials are stored independently
+so adding a backup never overwrites an existing provider key.
+"""
+from __future__ import annotations
+
+import secrets
+import time
+
+from core import db, vault
+
+MAX_KEYS_PER_PROVIDER = 5
+
+
+async def list_keys(user_id: int, provider: str) -> list[dict]:
+    rows = await db.fetchall(
+        """SELECT credential_id, ciphertext, nonce, key_version, created_at,
+                  last_used, last_error, priority, enabled
+           FROM provider_credentials
+           WHERE user_id=? AND provider=? AND enabled=1
+           ORDER BY priority DESC, created_at DESC, credential_id""",
+        (user_id, provider),
+    )
+    result = []
+    seen = set()
+    for row in rows:
+        fingerprint = bytes(row["ciphertext"])
+        if fingerprint in seen:
+            continue
+        seen.add(fingerprint)
+        try:
+            key = vault.decrypt(row["ciphertext"], row["nonce"], user_id, provider)
+        except Exception:
+            continue
+        result.append({
+            "id": str(row["credential_id"]),
+            "key": key,
+            "created_at": int(row["created_at"] or 0),
+            "last_used": row["last_used"],
+            "last_error": row["last_error"],
+            "priority": int(row["priority"] or 0),
+        })
+
+    # A key changed by the older /setup flow remains usable and takes precedence
+    # if it is not already represented in the multi-key table.
+    legacy = await db.fetchone(
+        "SELECT ciphertext, nonce, created_at, last_used, last_error FROM user_keys WHERE user_id=? AND provider=?",
+        (user_id, provider),
+    )
+    if legacy and bytes(legacy["ciphertext"]) not in seen:
+        try:
+            key = vault.decrypt(legacy["ciphertext"], legacy["nonce"], user_id, provider)
+            result.insert(0, {
+                "id": "legacy",
+                "key": key,
+                "created_at": int(legacy["created_at"] or 0),
+                "last_used": legacy["last_used"],
+                "last_error": legacy["last_error"],
+                "priority": 0,
+            })
+        except Exception:
+            pass
+    return result
+
+
+async def add_key(user_id: int, provider: str, api_key: str) -> str:
+    rows = await db.fetchall(
+        "SELECT credential_id FROM provider_credentials WHERE user_id=? AND provider=? AND enabled=1",
+        (user_id, provider),
+    )
+    legacy = await db.fetchone(
+        "SELECT 1 FROM user_keys WHERE user_id=? AND provider=?",
+        (user_id, provider),
+    )
+    if len(rows) + (1 if legacy else 0) >= MAX_KEYS_PER_PROVIDER:
+        raise ValueError(f"You can save up to {MAX_KEYS_PER_PROVIDER} keys for this provider.")
+    ciphertext, nonce = vault.encrypt(api_key, user_id, provider)
+    credential_id = secrets.token_urlsafe(12)
+    now = int(time.time())
+    await db.execute(
+        """INSERT INTO provider_credentials(
+               credential_id,user_id,provider,ciphertext,nonce,key_version,
+               created_at,priority,enabled
+           ) VALUES(?,?,?,?,?,?,?,?,1)""",
+        (credential_id,user_id,provider,ciphertext,nonce,vault.KEY_VERSION,now,len(rows)),
+    )
+    return credential_id
+
+
+async def remove_key(user_id: int, provider: str, credential_id: str) -> bool:
+    if credential_id == "legacy":
+        return bool(await db.execute(
+            "DELETE FROM user_keys WHERE user_id=? AND provider=?",
+            (user_id, provider),
+        ))
+    return bool(await db.execute(
+        "DELETE FROM provider_credentials WHERE user_id=? AND provider=? AND credential_id=?",
+        (user_id, provider, credential_id),
+    ))
+
+
+async def remove_provider(user_id: int, provider: str) -> int:
+    removed = await db.execute(
+        "DELETE FROM provider_credentials WHERE user_id=? AND provider=?",
+        (user_id, provider),
+    )
+    removed += await db.execute(
+        "DELETE FROM user_keys WHERE user_id=? AND provider=?",
+        (user_id, provider),
+    )
+    return removed
