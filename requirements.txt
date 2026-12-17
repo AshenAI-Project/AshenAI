@@ -1,4 +1,4 @@
-discord.py[voice]>=2.4,<3
+discord.py[voice]>=2.6,<3
 aiohttp>=3.9
 nekosbest==1.2.0
 # AES-256-GCM credential storage; imported lazily at use time, and installed
