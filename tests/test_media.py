@@ -85,9 +85,10 @@ class ProviderModelRoutingTests(unittest.TestCase):
         from core.providers.catalog import IMAGE_PROVIDERS, VOICE_PROVIDERS
         for spec in list(IMAGE_PROVIDERS.values()) + list(VOICE_PROVIDERS.values()):
             self.assertTrue(spec.logo_url and spec.logo_url.startswith("https://"), spec.key)
-        self.assertEqual(set(VOICE_PROVIDERS), {"deepgram"})
+        self.assertEqual(set(VOICE_PROVIDERS), {"deepgram", "cloudflare", "google"})
         self.assertEqual(VOICE_PROVIDERS["deepgram"].models[0][0], "aura-2-zeus-en")
-        self.assertIn("single Great Sage voice", VOICE_PROVIDERS["deepgram"].description)
+        self.assertEqual(VOICE_PROVIDERS["cloudflare"].models[0][0], "@cf/deepgram/aura-1")
+        self.assertEqual(VOICE_PROVIDERS["google"].models[0][0], "gemini-3.8-flash-tts")
 
     def test_model_family_logos_cover_hosted_image_models(self):
         from core.provider_branding import model_logo_url
