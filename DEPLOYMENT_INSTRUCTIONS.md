@@ -30,6 +30,7 @@ Set the following secrets/environment values in Wispbyte:
 | `OWNER_ID` | Owner moderation | Discord user ID allowed to review community template submissions |
 | `GATEWAY_AUTH_SECRET` | OpenRouter OAuth | Must match the OpenRouter OAuth Worker secret |
 | `OPENROUTER_API_KEY` | Optional | Operator-owned shared `openrouter/free` Discord route; never used as dashboard fallback |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `DEEPGRAM_API_KEY` | Optional fallback | Shared image/Great Sage credentials if no owner-configured encrypted `/setup` default exists |
 | `BIFROST_URL`, `BIFROST_VIRTUAL_KEY`, `DASHBOARD_BIFROST_VIRTUAL_KEY` | Optional | Only after a separate Bifrost deployment and virtual-key setup |
 
 Use persistent storage for the bot SQLite database at `DB_PATH` (default `data/ashen.db`). Confirm the actual Wispbyte volume mapping before replacing or clearing containers. Do not expose the aiohttp API on a public port when the relay is enabled.
@@ -119,6 +120,13 @@ Create two different Bifrost virtual keys:
 Set `BIFROST_URL` only after the private HTTPS endpoint and both keys are tested. Dashboard requests fail closed if the dashboard virtual key is missing. Direct-provider mode remains available when `BIFROST_URL` is empty. See `docs/bifrost.md` and `bifrost/README.md`.
 
 Do not host Bifrost inside the Wispbyte Free bot container without a separate resource assessment. Keep its persistent data and encryption key backed up.
+
+### Shared media defaults
+- [ ] Bot owner can open `/setup` and see **Set Shared Default** in Imagine and Great Sage Voice.
+- [ ] Non-owner users do not see the shared-default action and cannot submit a global-default modal.
+- [ ] Owner can test and save Cloudflare/Zhipu image or Deepgram voice credentials; failed tests leave the prior default unchanged.
+- [ ] Personal media credentials override shared defaults; users without personal keys inherit the owner default.
+- [ ] Shared defaults and environment fallbacks are subject to the per-user daily shared-use cap.
 
 ## 7. Production acceptance checklist
 
