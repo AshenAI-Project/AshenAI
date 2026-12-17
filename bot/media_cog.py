@@ -43,14 +43,25 @@ class MediaCog(commands.Cog):
 
     async def _selected_provider(self, user_id: int, service: str) -> str:
         row = await db.fetchone("SELECT value FROM meta WHERE key=?", (f"media_provider:{service}:{user_id}",))
-        return str(row["value"]) if row and row["value"] else ("deepgram" if service == "voice" else "cloudflare")
+        # Great Sage is one fixed voice identity. Migrate legacy per-user voice
+        # selections to Deepgram rather than silently switching to another voice.
+        if service == "voice":
+            if row and row["value"] != "deepgram":
+                await db.execute(
+                    "INSERT INTO meta(key, value) VALUES(?, 'deepgram') "
+                    "ON CONFLICT(key) DO UPDATE SET value='deepgram'",
+                    (f"media_provider:voice:{user_id}",),
+                )
+            return "deepgram"
+        return str(row["value"]) if row and row["value"] else "cloudflare"
 
     async def _selected_model(self, user_id: int, service: str, provider: str) -> str:
+        if service == "voice":
+            return "aura-2-zeus-en"
         row = await db.fetchone("SELECT value FROM meta WHERE key=?", (f"media_model:{service}:{user_id}",))
         if row and row["value"]:
             return str(row["value"])
-        catalog = providers.catalog.IMAGE_PROVIDERS if service == "image" else providers.catalog.VOICE_PROVIDERS
-        spec = catalog.get(provider)
+        spec = providers.catalog.IMAGE_PROVIDERS.get(provider)
         return spec.models[0][0] if spec and spec.models else ""
 
     @app_commands.command(name="mediareset", description="Remove a personal free image or voice API key")
