@@ -47,6 +47,14 @@ class BackendApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status, 308)
         self.assertEqual(response.headers.get("Location"), "/dashboard/")
 
+    async def test_guides_directory_serves_its_index_html(self):
+        response = await self.client.get("/guides/")
+        self.assertEqual(response.status, 200)
+        self.assertIn("text/html", response.headers.get("Content-Type", ""))
+        body = await response.text()
+        self.assertIn("Provider guides", body)
+        self.assertNotIn("Index of /guides", body)
+
     async def test_healthz_reports_service_without_private_data(self):
         response = await self.client.get("/healthz")
         self.assertEqual(response.status, 200)
