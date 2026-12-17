@@ -870,18 +870,18 @@ class UnifiedSetupView(discord.ui.LayoutView):
 
     CATEGORY_META = {
         "ai": {
-            "label": "💬 AI Chat Providers",
+            "label": "AI Chat Providers", "icon": "chat",
             "description": "Connect OpenRouter, Gemini, Groq, DeepSeek, OpenAI, and other chat providers.",
             "placeholder": "Choose your AI provider",
         },
         "image": {
-            "label": "🖼️ Image Generation",
+            "label": "Image Generation", "icon": "image",
             "description": "Connect Cloudflare Workers AI, Zhipu BigModel, or AI Horde.",
             "placeholder": "Choose an image provider",
         },
         "voice": {
-            "label": "🎙️ Great Sage Voice",
-            "description": "Connect a supported voice provider for /speak.",
+            "label": "Great Sage Voice", "icon": "spark",
+            "description": "Connect Deepgram Flux Cliff, the currently supported Great Sage voice, for /speak.",
             "placeholder": "Choose a voice provider",
         },
     }
@@ -989,13 +989,13 @@ class UnifiedSetupView(discord.ui.LayoutView):
 
         if self.mode == "overview":
             body = (
-                "### ✨ AshenAI, Setup\n"
+                f"### {icons.custom('spark', '')} AshenAI, Setup\n"
                 "Hi! Connect your own free-tier or paid API keys privately.\n"
                 "Pick a category from the menu below to get started.\n\n"
-                "💬 **AI Chat Providers**, Connect OpenRouter, Gemini, Groq, DeepSeek, OpenAI, and more.\n"
-                "🖼️ **Image Generation**, Create images with Cloudflare Workers AI, Zhipu, or AI Horde.\n"
-                "🎙️ **Great Sage Voice**, Set up a supported provider for /speak.\n"
-                "🔒 **Encrypted & Private**, Keys are tested before saving and stored encrypted at rest.\n\n"
+                f"{icons.custom('chat', '')} **AI Chat Providers**, Connect OpenRouter, Gemini, Groq, DeepSeek, OpenAI, and more.\n"
+                f"{icons.custom('image', '')} **Image Generation**, Create images with Cloudflare Workers AI, Zhipu, or AI Horde.\n"
+                f"{icons.custom('spark', '')} **Great Sage Voice**, Set up Deepgram Flux Cliff for /speak.\n"
+                f"{icons.custom('lock', '')} **Encrypted & Private**, Keys are tested before saving and stored encrypted at rest.\n\n"
                 "Select a category below to get started."
             )
             select = discord.ui.Select(
@@ -1021,6 +1021,60 @@ class UnifiedSetupView(discord.ui.LayoutView):
             raise ValueError(f"Unsupported setup category: {self.category}")
 
         meta = self.CATEGORY_META[self.category]
+        if self.mode == "category":
+            body = (
+                f"### {icons.custom(meta['icon'], '')} {meta['label']}\n"
+                f"{meta['description']}\n\n"
+                "Your credential is tested before saving and encrypted at rest."
+            )
+            if self.global_default:
+                body += (
+                    "\n\n**Shared default mode is ON.** The configured owner's tested key "
+                    "will be encrypted and used as the default for everyone."
+                )
+            if self.category == "voice":
+                body += (
+                    "\n\n**Fixed voice:** Deepgram Flux Cliff (English, masculine). "
+                    "Voice, model and delivery are locked for consistency; there is no voice picker."
+                )
+                connect = self._button(
+                    "Connect Great Sage Voice API", discord.ButtonStyle.primary,
+                    "legacy-voice-connect", self.on_voice_connect,
+                    emoji=icons.emoji("spark"),
+                )
+                self.add_item(discord.ui.Container(
+                    discord.ui.TextDisplay(content=body), discord.ui.ActionRow(connect)
+                ))
+                self.add_item(discord.ui.ActionRow(
+                    self._button("← Back", discord.ButtonStyle.secondary, "legacy-back", self.on_back)
+                ))
+            else:
+                select = discord.ui.Select(
+                    custom_id=self._custom_id(f"{self.category}:provider"),
+                    placeholder=meta["placeholder"], min_values=1, max_values=1,
+                    options=self._provider_options(),
+                )
+                select.callback = self.on_provider
+                self.add_item(discord.ui.Container(
+                    discord.ui.TextDisplay(content=body), discord.ui.ActionRow(select)
+                ))
+                back = self._button("← Back", discord.ButtonStyle.secondary, "legacy-back", self.on_back)
+                search = self._button(
+                    "Search providers", discord.ButtonStyle.secondary,
+                    "legacy-search", self.on_search_providers,
+                    emoji=icons.emoji("search"),
+                )
+                self.add_item(discord.ui.ActionRow(back, search))
+            if self.category in {"image", "voice"} and _is_configured_owner(self.owner_id):
+                shared = self._button(
+                    "Shared default: ON" if self.global_default else "Make shared default",
+                    discord.ButtonStyle.success if self.global_default else discord.ButtonStyle.secondary,
+                    "legacy-shared-default", self.on_toggle_default,
+                    emoji=icons.emoji("users"),
+                )
+                self.add_item(discord.ui.ActionRow(shared))
+            return
+
         if self.mode == "provider":
             select = discord.ui.Select(
                 custom_id=self._custom_id(f"{self.category}:provider"),
@@ -1107,6 +1161,39 @@ class UnifiedSetupView(discord.ui.LayoutView):
             return True
         await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
         return False
+
+    async def on_voice_connect(self, interaction):
+        if not await self._owner(interaction):
+            return
+        await interaction.response.send_modal(FreeMediaCredentialModal(
+            "voice", "deepgram", "flux-cliff-en", self.bot,
+            global_default=self.global_default,
+            setup_context={
+                "owner_id": self.owner_id, "category": "voice",
+                "provider": "deepgram", "global_default": self.global_default,
+            },
+        ))
+
+    async def on_back(self, interaction):
+        if not await self._owner(interaction):
+            return
+        await interaction.response.edit_message(view=UnifiedSetupView(
+            self.bot, self.owner_id, mode="overview"
+        ))
+
+    async def on_toggle_default(self, interaction):
+        if not await self._owner(interaction):
+            return
+        if not _is_configured_owner(interaction.user.id):
+            await interaction.response.send_message(
+                "Only the configured AshenAI owner can set shared media defaults.",
+                ephemeral=True,
+            )
+            return
+        await interaction.response.edit_message(view=UnifiedSetupView(
+            self.bot, self.owner_id, mode="category", category=self.category,
+            global_default=not self.global_default,
+        ))
 
     async def on_category(self, interaction):
         if not await self._owner(interaction):
@@ -1849,7 +1936,8 @@ class AshenCog(commands.Cog):
         except Exception as exc:  # noqa: BLE001 - analytics must not block setup
             log.warning("setup event record failed: %s", type(exc).__name__)
         view = UnifiedSetupView(self.bot, interaction.user.id, mode="overview")
-        await interaction.response.send_message(view=view, ephemeral=True)
+        await interaction.response.defer(ephemeral=True)
+        await interaction.followup.send(view=view, ephemeral=True)
 
     @app_commands.command(
         name="provider", description="Switch to a provider you already added a key for"
