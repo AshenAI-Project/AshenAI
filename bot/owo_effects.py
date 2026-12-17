@@ -59,12 +59,12 @@ AVATAR_CATEGORY_MEMES = (
 )
 
 ASSET_BY_ACTION = {
-    "headpat": "animated_pat", "triggered": "animated_rage", "wanted": "star_fill",
+    "headpat": "animated_heart_eyes", "triggered": "animated_rage", "wanted": "star_fill",
     "jail": "lock", "wasted": "x_circle", "drip": "spark", "clown": "animated_silly",
-    "simpcard": "id_card", "horny": "id_card", "lgbt": "heart", "comrade": "users",
-    "passed": "check_circle", "gun": "target", "uncover": "eye", "blur": "eye",
-    "invert": "refresh", "greyscale": "moon", "pixelate": "grid", "ship": "heart",
-    "tweet": "message", "quote": "book",
+    "simpcard": "user", "horny": "warn", "lgbt": "heart", "comrade": "flag",
+    "passed": "check_circle", "gun": "bolt", "uncover": "eye", "blur": "eye",
+    "invert": "refresh", "greyscale": "eyeoff", "pixelate": "image", "ship": "heart",
+    "tweet": "chat", "quote": "doc",
 }
 
 
