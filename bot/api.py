@@ -137,6 +137,8 @@ def create_app(bot: object) -> web.Application:
         web.get("/api/v1/me", dashboard_auth.me),
         web.get("/api/v1/dashboard/overview", dashboard_auth.dashboard_overview),
         web.get("/api/v1/dashboard/keys", dashboard_auth.dashboard_keys),
+        web.get("/api/v1/dashboard/ai-mode", provider_api.get_ai_mode),
+        web.post("/api/v1/dashboard/ai-mode", provider_api.set_ai_mode),
         web.post("/api/v1/dashboard/openrouter/oauth/start", dashboard_auth.dashboard_openrouter_oauth_start),
         web.post("/api/v1/dashboard/keys", provider_api.save_key),
         web.delete("/api/v1/dashboard/keys/{provider}", provider_api.delete_key),
