@@ -63,14 +63,14 @@ class PrivacyCenterCog(commands.Cog):
         )
 
         content = (
-            "### 🔒 Privacy Center\\n"
-            "Here is what is stored about you on this server:\\n\\n"
-            "📊 **Statistics**\\n"
-            f"• **Messages:** `{msg_count}`\\n"
-            f"• **Characters:** `{char_count}`\\n"
-            f"• **Notes:** `{note_count}`\\n"
-            f"• **Providers used:** `{prov_count}`\\n"
-            f"• **First use:** `{first_use_str}`\\n\\n"
+            "### 🔒 Privacy Center\n"
+            "Here is what is stored about you on this server:\n\n"
+            "📊 **Statistics**\n"
+            f"• **Messages:** `{msg_count}`\n"
+            f"• **Characters:** `{char_count}`\n"
+            f"• **Notes:** `{note_count}`\n"
+            f"• **Providers used:** `{prov_count}`\n"
+            f"• **First use:** `{first_use_str}`\n\n"
             "*Never are your API keys shown. Use the buttons below to export or delete your data.*"
         )
         view = PrivacyView(uid, interaction.client, content)
