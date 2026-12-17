@@ -212,6 +212,16 @@ class SetupModal(discord.ui.Modal):
         await interaction.response.defer(ephemeral=True, thinking=True)
         uid, provider = interaction.user.id, self.provider
         key, model = self.api_key.value.strip(), self.model.value.strip()
+        from core import ai_policy
+        billing_mode = await ai_policy.get_mode(uid)
+        if not ai_policy.model_allowed(billing_mode, provider, model):
+            await interaction.followup.send(
+                "That model is not marked as free. Your account is in **Free mode**, "
+                "so it cannot be tested or used because it may incur charges. "
+                "Choose a listed free model or explicitly run /aimode paid first.",
+                ephemeral=True,
+            )
+            return
         test = [{"role": "user", "content": "Reply with the single word OK."}]
         try:
             usage = await providers.chat.test_connection(self.bot.http_session, provider, model, key)
@@ -310,7 +320,7 @@ class SetupModelSelectView(discord.ui.View):
     @staticmethod
     def model_options(provider: str, selected_model: str | None = None, model_names: list[str] | None = None) -> list[discord.SelectOption]:
         ordered: list[str] = []
-        source = model_names if model_names is not None else (models.free_models(provider) or models.catalog(provider))
+        source = model_names if model_names is not None else list(dict.fromkeys(models.free_models(provider) + models.catalog(provider)))
         for model in source:
             if model not in ordered:
                 ordered.append(model)
@@ -318,7 +328,7 @@ class SetupModelSelectView(discord.ui.View):
         return [
             discord.SelectOption(
                 label=model[:100], value=model[:100],
-                description=models.model_description(provider, model)[:100],
+                description=(models.model_description(provider, model) + ("" if models.is_free_model(provider, model) else " · Paid; enable /aimode paid"))[:100],
                 default=model == default,
             )
             for model in ordered[:25]
@@ -1081,7 +1091,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
         if self.mode == "overview":
             body = (
                 f"### {icons.custom('spark', '')} AshenAI, Setup\n"
-                "Hi! Connect your own free-tier or paid API keys privately.\n"
+                "Hi! Connect your own API keys privately. Free mode is the default; paid models require /aimode paid.\n"
                 "Pick a category from the menu below to get started.\n\n"
                 f"{icons.custom('chat', '')} **AI Chat Providers**, Connect OpenRouter, Gemini, Groq, DeepSeek, OpenAI, and more.\n"
                 f"{icons.custom('image', '')} **Image Generation**, Create images with Cloudflare Workers AI, Zhipu, or AI Horde.\n"
@@ -2058,6 +2068,23 @@ class AshenCog(commands.Cog):
         )
         await interaction.followup.send(
             f"Provider set to **{provider_branding.provider_label(effective_provider)}**. {extra}",
+            ephemeral=True,
+        )
+
+    @app_commands.command(name="aimode", description="Choose Free mode or explicitly enable Paid AI models")
+    @app_commands.choices(mode=[
+        app_commands.Choice(name="Free (default, no paid fallback)", value="free"),
+        app_commands.Choice(name="Paid (provider charges may apply)", value="paid"),
+    ])
+    async def aimode_cmd(self, interaction: discord.Interaction, mode: app_commands.Choice[str]):
+        await interaction.response.defer(ephemeral=True)
+        from core import ai_policy
+        selected = await ai_policy.set_mode(interaction.user.id, mode.value)
+        detail = ai_policy.describe_mode(selected)
+        await interaction.followup.send(
+            f"AI billing mode set to **{selected.title()}**.\n{detail}\n\n"
+            "This setting applies to your personal Discord AI requests. "
+            "It does not use another user's key or change the bot owner's global Discord key.",
             ephemeral=True,
         )
 
