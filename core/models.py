@@ -82,18 +82,13 @@ MODELS: dict[str, list[str]] = {
 }
 
 
-# Models with a provider free tier (or, for OpenRouter, explicitly free routes).
-# Ordered: try the lightest / most available first, then fall back in order when
-# one is rate-limited or out of quota. Providers not listed here have no known
-# free model in this catalog, so callers fall back to the global OpenRouter free
-# route instead of silently charging a paid model.
+# Models eligible for a no-charge provider free tier or explicitly free route.
+# Cohere is a limited trial, not an unlimited permanent free tier. The runtime
+# never silently switches to a paid model for providers listed here.
 FREE_MODELS: dict[str, list[str]] = {
-    "openrouter": [
-        "openrouter/free",
-        "meta-llama/llama-3.3-70b-instruct:free",
-        "qwen/qwen-2.5-72b-instruct:free",
-        "deepseek/deepseek-chat:free",
-    ],
+    # Dynamic router avoids pinning stale free-model IDs. It selects an
+    # available free endpoint at request time.
+    "openrouter": ["openrouter/free"],
     "groq": [
         "openai/gpt-oss-120b",
         "openai/gpt-oss-20b",
