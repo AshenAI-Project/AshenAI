@@ -133,7 +133,7 @@ MODEL_DESCRIPTIONS = {
         "qwen/qwen3.8-27b": "Qwen reasoning model · free plan quota",
     },
     "cloudflare": {
-        "@cf/zai-org/glm-4.7-flash": "Fast GLM model · free allocation applies",
+        "@cf/zai-org/glm-4.7-flash": "Cloudflare Workers AI model · account billing plan applies",
     },
     "cohere": {
         "command-r7b-12-2024": "Lightweight Command model · trial quota",
