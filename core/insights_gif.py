@@ -84,6 +84,10 @@ def render_insights_gif(
         # Chart card and its 14 aligned daily bars.
         draw.rounded_rectangle((24, 136, 696, 322), radius=14, fill=card)
         draw.text((44, 151), "REQUESTS  /  LAST 14 DAYS", font=chart_title_font, fill=muted)
+        # A tiny header accent keeps every animation frame distinct, including
+        # zero-activity dashboards where all data bars would otherwise be blank.
+        accent_width = max(1, int(100 * progress))
+        draw.rounded_rectangle((44, 170, 44 + accent_width, 172), radius=1, fill=orange)
         draw.line((chart_left, plot_bottom, chart_right, plot_bottom), fill=baseline, width=2)
 
         for i, count in enumerate(counts):
