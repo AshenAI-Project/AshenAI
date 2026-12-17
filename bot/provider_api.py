@@ -29,6 +29,7 @@ async def _complete_with_personal_keys(
     model: str,
     system_prompt: str,
     user_message: str,
+    billing_mode: str = "free",
 ) -> tuple[str, dict | None]:
     """Use the user's saved key pool; never fall back to a shared/global key."""
     entries = await credentials.list_keys(user_id, provider)
@@ -39,7 +40,7 @@ async def _complete_with_personal_keys(
     for index, entry in enumerate(entries):
         try:
             result = await dashboard_runtime.complete_personal(
-                client, provider, model, entry["key"], system_prompt, user_message
+                client, provider, model, entry["key"], system_prompt, user_message, billing_mode=billing_mode
             )
         except dashboard_runtime.DashboardProviderError as exc:
             last_error = exc
@@ -118,7 +119,7 @@ async def save_key(request: web.Request) -> web.Response:
     timeout = aiohttp.ClientTimeout(total=22)
     async with aiohttp.ClientSession(timeout=timeout) as client:
         try:
-            await dashboard_runtime.test_personal_key(client, provider, model, api_key)
+            await dashboard_runtime.test_personal_key(client, provider, model, api_key, billing_mode=mode)
         except dashboard_runtime.DashboardProviderError as exc:
             raise web.HTTPBadRequest(text=str(exc))
     try:
@@ -182,7 +183,7 @@ async def playground(request: web.Request) -> web.Response:
         try:
             answer, usage = await _complete_with_personal_keys(
                 client, user_id, provider, model,
-                payload.get("systemPrompt", ""), payload.get("message", ""),
+                payload.get("systemPrompt", ""), payload.get("message", ""), billing_mode=mode,
             )
         except dashboard_runtime.DashboardProviderError as exc:
             raise web.HTTPBadGateway(text=str(exc))
@@ -231,7 +232,7 @@ async def suggest_template(request: web.Request) -> web.Response:
     async with aiohttp.ClientSession(timeout=timeout) as client:
         try:
             answer, usage = await _complete_with_personal_keys(
-                client, user_id, provider, model.strip(), system_prompt, user_message
+                client, user_id, provider, model.strip(), system_prompt, user_message, billing_mode=mode
             )
         except dashboard_runtime.DashboardProviderError as exc:
             raise web.HTTPBadGateway(text=str(exc))
