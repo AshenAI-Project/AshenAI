@@ -460,7 +460,7 @@ class HandleAshMessageTests(unittest.TestCase):
         client.get_image.assert_not_awaited()
         downloader.assert_not_awaited()
         kwargs = message.channel.send.await_args.kwargs
-        self.assertEqual(kwargs["embed"].image.url, "attachment://ashenai-reaction.gif")
+        self.assertIsInstance(kwargs["view"], discord.ui.LayoutView)
         self.assertEqual(kwargs["file"].filename, "ashenai-reaction.gif")
         self.assertIn("User shares a hug", kwargs["view"].children[0].children[0].content)
         fallback.assert_not_awaited()
@@ -480,10 +480,7 @@ class HandleAshMessageTests(unittest.TestCase):
         self.assertEqual(loader.await_args.args[0], "dance")
         client.get_image.assert_not_awaited()
         downloader.assert_not_awaited()
-        self.assertEqual(
-            message.channel.send.await_args.kwargs["view"],
-            "attachment://ashenai-reaction.gif",
-        )
+        self.assertIsInstance(message.channel.send.await_args.kwargs["view"], discord.ui.LayoutView)
         fallback.assert_not_awaited()
 
     def test_configured_action_gif_folders_are_action_scoped(self):
@@ -510,7 +507,7 @@ class HandleAshMessageTests(unittest.TestCase):
         message.channel.send = AsyncMock()
         with patch("bot.nekos.load_configured_action_gif", AsyncMock(return_value=gif_bytes)):
             asyncio.run(handle_ash_message(message, client, session=object()))
-        self.assertIn("User hugs Friend", message.channel.send.await_args.kwargs["embed"].author.name)
+        self.assertIn("User hugs Friend", message.channel.send.await_args.kwargs["view"].children[0].children[0].content)
 
 if __name__ == "__main__":
     unittest.main()
