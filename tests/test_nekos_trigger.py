@@ -398,7 +398,7 @@ class HandleAshMessageTests(unittest.TestCase):
             self.assertEqual(view.timeout, 300)
             self.assertEqual(len(ASH_HELP_CATEGORIES), 10)
             self.assertEqual(len(view.children[0].children[1].children[0].options), 11)
-            self.assertIn("99 ash actions", view.children[0].children[0].content)
+            self.assertIn(f"{sum(len(actions) for _, _, actions in ASH_HELP_CATEGORIES)} ash actions", view.children[0].children[0].content)
             self.assertIn("ash headpat @friend", view.children[0].children[0].content)
 
     def test_alias_action_fetches_the_mapped_category(self):
