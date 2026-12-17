@@ -63,7 +63,7 @@ class FreeModelCatalogTests(unittest.TestCase):
         self.assertIsNone(models.default_free_model("mistral"))
 
     def test_paid_only_providers_have_no_free_default(self):
-        for provider in ("openai", "anthropic", "deepseek", "together", "cerebras", "mistral"):
+        for provider in ("openai", "anthropic", "deepseek", "together", "cerebras", "mistral", "xai", "fireworks", "deepinfra", "sambanova", "nvidia", "huggingface"):
             self.assertIsNone(models.default_free_model(provider), provider)
 
     def test_candidates_keep_current_first_then_free_models(self):
