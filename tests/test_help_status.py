@@ -156,51 +156,79 @@ class AboutFeaturePageTests(unittest.TestCase):
 
 
 class SetupComponentsV2Tests(unittest.TestCase):
-    def test_main_setup_is_components_v2_and_keeps_actions_below_card(self):
-        import discord
+    def _view(self, category=None, **kwargs):
         from bot.commands import UnifiedSetupView
-        view = UnifiedSetupView(object(), owner_id=123)
+        return UnifiedSetupView(object(), owner_id=123, mode="category" if category else "overview", category=category, **kwargs)
+
+    def test_overview_uses_category_dropdown_and_only_search_action(self):
+        import discord
+        view = self._view()
         self.assertIsInstance(view, discord.ui.LayoutView)
+        self.assertEqual(view.timeout, 300)
         self.assertEqual(len(view.children), 2)
         container, actions = view.children
         self.assertIsInstance(container, discord.ui.Container)
         self.assertIsInstance(container.children[0], discord.ui.TextDisplay)
         self.assertIsInstance(container.children[1], discord.ui.ActionRow)
-        self.assertEqual(
-            [button.label for button in actions.children],
-            ["Search providers", "Set up Image API", "Set up Great Sage Voice API"],
-        )
-        self.assertEqual(container.children[1].children[0].placeholder, "Choose your AI provider")
+        self.assertEqual(len(container.children[1].children), 1)
+        select = container.children[1].children[0]
+        self.assertEqual(select.placeholder, "Choose a setup category...")
+        self.assertEqual([o.value for o in select.options], ["ai", "image", "voice"])
+        self.assertEqual([o.label for o in select.options], ["AI Chat Providers", "Image Generation", "Great Sage Voice"])
+        self.assertEqual([button.label for button in actions.children], ["Search providers"])
+        self.assertIn("Encrypted & Private", container.children[0].content)
+        self.assertTrue(select.custom_id)
+        self.assertTrue(actions.children[0].custom_id)
 
-    def test_image_and_voice_panels_keep_picker_inside_container(self):
+    def test_all_category_pages_have_correct_provider_dropdown_and_links(self):
         import discord
-        from bot.commands import MediaSetupLayoutView
-        for service, expected, placeholder in (
-            ("image", "CogView-3-Flash", "Choose an image provider"),
-            ("voice", "Gemini Flash TTS Orus", "Choose a voice provider"),
-        ):
-            view = MediaSetupLayoutView(service, object(), owner_id=123)
+        from bot.commands import UnifiedSetupView, gateway, providers
+        expected = {
+            "ai": ("Choose your AI provider", gateway.PROVIDERS, ["OpenRouter", "Google AI Studio", "Groq", "OpenAI", "Anthropic"]),
+            "image": ("Choose an image provider", list(providers.catalog.IMAGE_PROVIDERS), ["Cloudflare API", "Zhipu API", "AI Horde"]),
+            "voice": ("Choose a voice provider", ["deepgram", "cloudflare", "google"], ["Deepgram", "Cloudflare API", "Google AI Studio"]),
+        }
+        for category, (placeholder, keys, links) in expected.items():
+            view = UnifiedSetupView(object(), 123, mode="category", category=category)
             self.assertIsInstance(view, discord.ui.LayoutView)
-            container = view.children[0]
+            self.assertEqual(view.timeout, 300)
+            self.assertEqual(len(view.children), 3)
+            container, controls, link_row = view.children
             self.assertIsInstance(container, discord.ui.Container)
             self.assertIsInstance(container.children[0], discord.ui.TextDisplay)
-            self.assertIsInstance(container.children[1], discord.ui.ActionRow)
-            self.assertEqual(container.children[1].children[0].placeholder, placeholder)
-            self.assertIn(expected, container.children[0].content)
-            self.assertEqual(view.children[1].children[0].label, "Back to Setup")
-            self.assertEqual(view.children[1].children[1].label, "Search providers")
-            self.assertTrue(all(
-                child.style == discord.ButtonStyle.link
-                for row in view.children[2:]
-                for child in row.children
-            ))
+            select = container.children[1].children[0]
+            self.assertEqual(select.placeholder, placeholder)
+            self.assertEqual([o.value for o in select.options], keys)
+            self.assertEqual([b.label for b in controls.children], ["← Back to Categories", "Search providers"])
+            self.assertEqual([b.label for b in link_row.children], links)
+            self.assertTrue(all(b.style == discord.ButtonStyle.link for b in link_row.children))
+            self.assertTrue(select.custom_id)
+            self.assertTrue(all(b.custom_id for b in controls.children))
+            ids = [select.custom_id, *[b.custom_id for b in controls.children]]
+            self.assertEqual(len(ids), len(set(ids)))
+            self.assertTrue(all(b.emoji is None or b.emoji.id for b in link_row.children))
 
-    def test_setup_panel_copy_has_no_unicode_emoji_fallbacks(self):
-        from bot.commands import UnifiedSetupView, MediaSetupLayoutView
+    def test_voice_catalog_exposes_deepgram_cloudflare_and_google(self):
+        from core.providers.catalog import VOICE_PROVIDERS
+        self.assertEqual(set(VOICE_PROVIDERS), {"deepgram", "cloudflare", "google"})
+        self.assertIn("aura-2-zeus-en", [m for m, _ in VOICE_PROVIDERS["deepgram"].models])
+        self.assertIn("@cf/deepgram/aura-1", [m for m, _ in VOICE_PROVIDERS["cloudflare"].models])
+        self.assertIn("gemini-3.8-flash-tts", [m for m, _ in VOICE_PROVIDERS["google"].models])
+
+    def test_setup_layout_custom_ids_are_unique_between_views(self):
+        first = self._view()
+        second = self._view()
+        first_id = first.children[0].children[1].children[0].custom_id
+        second_id = second.children[0].children[1].children[0].custom_id
+        self.assertNotEqual(first_id, second_id)
+
+    def test_setup_copy_uses_custom_assets_without_unicode_emoji(self):
+        from bot.commands import UnifiedSetupView
         views = [
             UnifiedSetupView(object(), 123),
-            MediaSetupLayoutView("image", object(), 123),
-            MediaSetupLayoutView("voice", object(), 123),
+            UnifiedSetupView(object(), 123, mode="category", category="ai"),
+            UnifiedSetupView(object(), 123, mode="category", category="image"),
+            UnifiedSetupView(object(), 123, mode="category", category="voice"),
         ]
         for view in views:
             content = view.children[0].children[0].content
