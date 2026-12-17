@@ -108,14 +108,14 @@ class ParseAshTriggerTests(unittest.TestCase):
             for _title, _asset, _fallback, actions in ASH_ACTION_CATEGORIES
             for action in actions
         ]
-        self.assertEqual(set(categorized), set(ASH_REACTION_ACTIONS))
+        self.assertEqual(set(categorized), set(ASH_REACTION_ACTIONS | NEW_REACTION_ACTIONS))
         self.assertEqual(len(categorized), len(set(categorized)))
         self.assertEqual(len(ASH_REACTION_ACTIONS), 78)
 
     def test_help_text_uses_branded_categories_and_examples(self):
         output = ash_help_text()
         for title in (
-            "AshenAI • Reaction Actions",
+            "AshenAI • Ash Actions",
             "Affection & Care",
             "Greetings & Social",
             "Emotions & Expressions",
@@ -387,7 +387,7 @@ class HandleAshMessageTests(unittest.TestCase):
             view = message.channel.send.await_args.kwargs["view"]
             self.assertIsInstance(view, AshHelpView)
             self.assertEqual(view.timeout, 300)
-            self.assertEqual(len(ASH_HELP_CATEGORIES), 10)
+            self.assertEqual(len(ASH_HELP_CATEGORIES), 9)
             self.assertEqual(len(view.children[0].children[1].children[0].options), 11)
             self.assertIn(f"{len(ASH_ACTIONS)} ash actions", view.children[0].children[0].content)
             self.assertIn("ash headpat @friend", view.children[0].children[0].content)
