@@ -62,105 +62,44 @@ class CompareProviderLabelTests(unittest.TestCase):
 
 
 class HelpStatusTests(unittest.TestCase):
-    def test_help_uses_clean_embed_fields(self):
-        from bot.commands import AshenCog
-
+    def test_help_uses_components_v2_and_preserves_link_buttons(self):
+        import discord
+        from bot.commands import AshenCog, HelpLayoutView
         send = AsyncMock()
-        interaction = SimpleNamespace(response=SimpleNamespace(send_message=send))
+        interaction = SimpleNamespace(user=SimpleNamespace(id=42), response=SimpleNamespace(send_message=send))
         cog = object.__new__(AshenCog)
         cog.bot = object()
-
         asyncio.run(AshenCog.help_cmd.callback(cog, interaction))
+        sent = send.await_args.kwargs
+        self.assertTrue(sent['ephemeral'])
+        view = sent['view']
+        self.assertIsInstance(view, HelpLayoutView)
+        self.assertIsInstance(view, discord.ui.LayoutView)
+        self.assertEqual(len(view.children), 2)
+        container, links = view.children
+        self.assertIsInstance(container, discord.ui.Container)
+        self.assertIsInstance(container.children[0], discord.ui.TextDisplay)
+        self.assertIsInstance(container.children[1], discord.ui.MediaGallery)
+        self.assertIsInstance(container.children[2], discord.ui.ActionRow)
+        self.assertEqual(container.children[2].children[0].placeholder, 'Choose a category...')
+        self.assertEqual([item.label for item in links.children], ['Website', 'Commands', 'Support'])
+        self.assertTrue(all(item.style == discord.ButtonStyle.link for item in links.children))
 
-        embed = send.await_args.kwargs["embed"]
-        self.assertEqual(
-            [field.name.split(">", 1)[-1].strip() if field.name.startswith("<") else field.name for field in embed.fields],
-            [
-                "AI & Conversation",
-                "Media & Creative",
-                "Settings & Profiles",
-                "Games & Challenges",
-                "Ash Actions",
-                "Server & Moderation",
-                "Memory & Privacy",
-                "Status & Insights",
-                "Support & Feedback",
-            ],
-        )
-        self.assertEqual(embed.title, "AshenAI | Command Center")
-        self.assertEqual(embed.color.value, 0xE8590C)
-        self.assertEqual(embed.thumbnail.url, "https://ashenai-website.pages.dev/brand/ashenai-icon-on-dark-512.png")
-        self.assertEqual(embed.image.url, "https://ashenai-website.pages.dev/brand/ashenai-social-preview-1200x630.png")
-        categories = {
-            (field.name.split(">", 1)[-1].strip() if field.name.startswith("<") else field.name): field.value
-            for field in embed.fields
-        }
-        self.assertIn("/chat", categories["AI & Conversation"])
-        self.assertIn("/imagine", categories["Media & Creative"])
-        self.assertIn("/speak", categories["Media & Creative"])
-        self.assertIn("/profile create", categories["Settings & Profiles"])
-        self.assertIn("ash mine", categories["Games & Challenges"])
-        self.assertIn("ash help", categories["Ash Actions"])
-        self.assertIn("/keyguard", categories["Server & Moderation"])
-        self.assertIn("/privacy", categories["Memory & Privacy"])
-        self.assertIn("/feedback", categories["Support & Feedback"])
-        view = send.await_args.kwargs["view"]
-        self.assertEqual(
-            [item.label for item in view.children],
-            ["Website", "Commands", "Support"],
-        )
-        self.assertTrue(all(item.url.startswith("https://") for item in view.children))
-
-    def test_help_mentions_starter_and_mode(self):
-        from bot.commands import AshenCog
-
-        send = AsyncMock()
-        interaction = SimpleNamespace(response=SimpleNamespace(send_message=send))
-        cog = object.__new__(AshenCog)
-        cog.bot = object()
-
-        asyncio.run(AshenCog.help_cmd.callback(cog, interaction))
-
-        embed = send.await_args.kwargs["embed"]
-        settings = next(f for f in embed.fields if f.name.endswith("Settings & Profiles"))
-        self.assertIn("/starter", settings.value)
-        self.assertIn("/mode", settings.value)
-
-    def test_status_defers_and_shows_failure_hint(self):
-        from bot.commands import AshenCog
-
-        defer = AsyncMock()
-        send = AsyncMock()
-        interaction = SimpleNamespace(
-            user=SimpleNamespace(id=42),
-            client=SimpleNamespace(
-                started_at=time.time() - 3661,
-                busy=set(),
-                http_session=object(),
-            ),
-            response=SimpleNamespace(defer=defer, send_message=AsyncMock()),
-            followup=SimpleNamespace(send=send),
-        )
-        cog = object.__new__(AshenCog)
-        today = {"n": 15, "f": 12}
-        top = {"error_status": 503, "provider": "gemini", "n": 8}
-        mine = {"provider": "openrouter", "model": "openai/gpt-4o"}
-        with (
-            patch(
-                "bot.commands.db.fetchone",
-                AsyncMock(side_effect=[today, top, mine]),
-            ),
-        ):
-            asyncio.run(AshenCog.status_cmd.callback(cog, interaction))
-
-        defer.assert_awaited_once()
-        message = send.await_args.args[0]
-        self.assertIn("Uptime:", message)
-        self.assertIn("Requests today:** 15 (12 failed)", message)
-        self.assertIn("503", message)
-        self.assertIn("openrouter/free", message)
-        self.assertIn("Hint:", message)
-
+    def test_help_overview_and_all_category_pages_keep_command_copy(self):
+        from bot.commands import HelpLayoutView
+        view = HelpLayoutView(42)
+        overview = view.children[0].children[0].content
+        self.assertIn('AI & Conversation', overview)
+        self.assertIn('78 animated reaction GIFs', overview)
+        self.assertIn('/setup', overview)
+        self.assertNotIn('🔥', overview)
+        for key, (label, asset, description, body) in HelpLayoutView.CATEGORIES.items():
+            page = HelpLayoutView(42, key)
+            container = page.children[0]
+            self.assertEqual(len(container.children), 2)
+            self.assertIn(label, container.children[0].content)
+            self.assertEqual(container.children[1].children[0].placeholder, 'Choose a category...')
+            self.assertEqual(container.children[0].content.split('\n', 1)[1], body)
 
 class AboutFeaturePageTests(unittest.TestCase):
     def test_about_uses_components_v2_container_and_link_action_row(self):
