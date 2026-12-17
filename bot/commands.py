@@ -16,6 +16,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from bot import chat
+from core.discord_invite import DISCORD_INVITE_PERMISSIONS, discord_invite_url
 from core import (
     config,
     db,
@@ -1489,11 +1490,8 @@ class AboutLayoutView(discord.ui.LayoutView):
     """Components V2 About panel with an owner-restricted page selector."""
     # Least privilege: view/send/read, embeds/files, keyguard message deletion,
     # server channel/role setup, persona webhooks, and public auto-threads.
-    ADD_BOT_PERMISSIONS = 310043077648
-    ADD_BOT_URL = (
-        "https://discord.com/oauth2/authorize?client_id=1579022649714155532"
-        f"&permissions={ADD_BOT_PERMISSIONS}&integration_type=0&scope=applications.commands%20bot"
-    )
+    ADD_BOT_PERMISSIONS = DISCORD_INVITE_PERMISSIONS
+    ADD_BOT_URL = discord_invite_url()
     WEBSITE_URL = "https://ashenai.freesrv.com"
 
     def __init__(self, stats: dict[str, str], owner_id: int, page: str = "overview"):
