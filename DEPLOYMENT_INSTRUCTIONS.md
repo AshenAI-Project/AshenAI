@@ -91,7 +91,7 @@ The D1 database schema was queried live and contains `users`, `user_keys`, and `
 At the latest live inspection on 17 December 2026, the Worker secret list was empty. Before enabling OpenRouter OAuth, configure:
 
 - `OAUTH_SECRET`: base64-encoded random 32-byte secret.
-- `MASTER_KEY_B64`: exact same base64 string as the bot's `MASTER_KEY`.
+- `MASTER_KEY_B64`: a separate, random 32-byte base64 key used only by this Worker to encrypt its D1 records. Do **not** reuse the bot's `MASTER_KEY`.
 - `GATEWAY_AUTH_SECRET`: long random bearer secret matching the bot's `GATEWAY_AUTH_SECRET`.
 
 Use Cloudflare Worker Secrets or Wrangler secret commands. Never commit or echo the values. The Worker deployment workflow is manual-only and uses the protected `production` GitHub Environment. Its preflight now checks that all three Worker secrets (`OAUTH_SECRET`, `MASTER_KEY_B64`, `GATEWAY_AUTH_SECRET`) exist and that the D1 tables are present before deploying. It intentionally refuses to deploy while any required secret is missing. Do not deploy it on every push.
