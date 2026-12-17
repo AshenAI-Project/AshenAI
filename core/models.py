@@ -117,8 +117,8 @@ MODEL_DESCRIPTIONS = {
         "claude-3-5-haiku-latest": "Fast, lightweight Claude model",
     },
     "gemini": {
-        "gemini-3.8-flash": "Fast general-purpose Gemini model · free-tier eligibility varies",
-        "gemini-3.5-flash-lite": "Lightweight Gemini model · free-tier eligibility varies",
+        "gemini-3.8-flash": "Free-tier model · use a project without paid billing to avoid charges",
+        "gemini-3.5-flash-lite": "Free-tier model · use a project without paid billing to avoid charges",
     },
     "openrouter": {
         "openrouter/free": "Automatically routes to available free models",
@@ -132,8 +132,8 @@ MODEL_DESCRIPTIONS = {
         "@cf/zai-org/glm-4.7-flash": "Cloudflare Workers AI model · account billing plan applies",
     },
     "cohere": {
-        "command-r7b-12-2024": "Lightweight Command model · trial quota",
-        "command-r-08-2024": "Command R · trial quota",
+        "command-r7b-12-2024": "Trial eligibility cannot be verified · Paid mode required",
+        "command-r-08-2024": "Trial eligibility cannot be verified · Paid mode required",
     },
 }
 
