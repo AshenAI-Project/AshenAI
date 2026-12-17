@@ -69,7 +69,6 @@ def _extract(archive_path: Path, destination: Path) -> None:
                 raise RuntimeError("Website asset size did not match its archive metadata.")
     if not (destination / "index.html").is_file():
         raise RuntimeError("The downloaded AshenAI website did not contain index.html.")
-    (destination / ".ashenai-website-commit").write_text(WEBSITE_COMMIT + "\n", encoding="ascii")
 
 
 def _download_archive(destination: Path) -> None:
@@ -104,14 +103,13 @@ def _fallback_from_repository(site_dir: Path) -> bool:
         elif item.is_file() and (item.suffix.lower() in ROOT_EXTENSIONS):
             shutil.copy2(item, target)
     shutil.copy2(legacy_index, site_dir / "index.html")
-    (site_dir / ".ashenai-website-commit").write_text("repository-fallback\n", encoding="ascii")
     return True
 
 
 def ensure_site() -> str:
     """Return a ready static-site directory, updating it atomically when needed."""
     site_dir = Path(os.getenv("ASHENAI_SITE_DIR", "/data/site"))
-    marker = site_dir / ".ashenai-website-commit"
+    marker = site_dir.parent / ".ashenai-website-commit"
     if (site_dir / "index.html").is_file():
         try:
             if marker.read_text("ascii").strip() == WEBSITE_COMMIT:
@@ -136,6 +134,7 @@ def ensure_site() -> str:
                 if site_dir.exists():
                     shutil.rmtree(site_dir)
                 shutil.copytree(fallback, site_dir)
+                marker.write_text("repository-fallback\\n", encoding="ascii")
                 log.warning("Serving the bundled repository website fallback")
                 return str(site_dir)
             raise RuntimeError("No website bundle is available; single-host startup cannot continue.") from exc
@@ -153,5 +152,6 @@ def ensure_site() -> str:
             raise
         if backup.exists():
             shutil.rmtree(backup)
+        marker.write_text(WEBSITE_COMMIT + "\\n", encoding="ascii")
     log.info("Prepared AshenAI website bundle at %s (commit %s)", site_dir, WEBSITE_COMMIT[:12])
     return str(site_dir)
