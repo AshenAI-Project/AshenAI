@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import io
+import json
 import logging
 import random
 import re
@@ -297,6 +298,7 @@ ASH_HELP_CATEGORIES = (
     ("Avatar Overlays & GIFs", "animated_heart_eyes", tuple(AVATAR_CATEGORY_OVERLAYS)),
     ("Filters, Ship & Memes", "spark", tuple(AVATAR_CATEGORY_MEMES)),
     *((name, asset, actions) for name, asset, _fallback, actions in ASH_ACTION_CATEGORIES),
+    ("OwO Images & Waifu", "image", tuple(sorted(OWO_ACTIONS))),
 )
 
 
@@ -615,6 +617,125 @@ async def _reply(message: discord.Message, text: str) -> None:
         )
 
 
+
+OWO_CATEGORIES = frozenset(["animal_cat","animal_dog","awoo","baka","bang","banghead","bite","blush","capybara","clagwimoth","cry","cuddle","dab","dance","delet_this","deredere","discord_memes","facedesk","gaming","greet","handholding","highfive","hug","initial_d","insult","jojo","kemonomimi","kiss","lewd","lick","megumin","nani","neko","nom","otter","owo","pat","poi","poke","pout","punch","quokka","rem","roll","shrug","slap","sleepy","smile","smug","stare","sumfuk","teehee","thinking","thumbsup","tickle","trap","triggered","waifu","wag","waifu_insult","wasted","wombat","nsfw"])
+OWO_STATIC_CATEGORIES = frozenset(["animal_cat","animal_dog","awoo","capybara","delet_this","deredere","discord_memes","gaming","insult","kemonomimi","lewd","megumin","neko","nsfw","otter","owo","quokka","rem","trap","waifu","waifu_insult","wombat"])
+OWO_CUSTOM_CATEGORIES = frozenset(["bang","banghead","clagwimoth","dab","delet_this","deredere","gaming","greet","initial_d","insult","jojo","lewd","nani","owo","poi","quokka","rem","roll","sumfuk","teehee","thinking","triggered","waifu_insult","wasted","wombat"])
+OWO_ACTIONS = OWO_CATEGORIES | {"waifu"}
+ASH_ACTIONS = ASH_ACTIONS | OWO_ACTIONS
+CUSTOM_GIFS_PATH = Path(__file__).resolve().parent.parent / "custom_gifs.json"
+CUSTOM_GIFS_STARTER = {tag: [] for tag in sorted(OWO_CUSTOM_CATEGORIES)}
+CUSTOM_GIFS: dict[str, list[str]] = {}
+OWO_PICS_TAGS = frozenset({"awoo", "megumin", "trap", "waifu", "neko", "blush", "cry", "cuddle", "dance", "highfive", "hug", "kiss", "lick", "nom", "pat", "poke", "slap", "smile", "smug", "tickle"})
+NEKOS_BEST_TAGS = frozenset({"baka", "bite", "blush", "cry", "cuddle", "dance", "facedesk", "handholding", "highfive", "hug", "kiss", "lick", "neko", "nom", "pat", "poke", "pout", "punch", "shrug", "slap", "sleepy", "smile", "smug", "stare", "thumbsup", "tickle", "wag", "waifu"})
+WAIFU_IM_TAGS = frozenset({"waifu", "neko", "megumin", "kemonomimi", "lewd"})
+AVAILABLE_IMAGE_TYPES = "Available Image Types:\\n" + ", ".join(f"`{tag}`" for tag in ["animal_cat","animal_dog","awoo","baka","bang","banghead","bite","blush","capybara","clagwimoth","cry","cuddle","dab","dance","delet_this","deredere","discord_memes","facedesk","gaming","greet","handholding","highfive","hug","initial_d","insult","jojo","kemonomimi","kiss","lewd","lick","megumin","nani","neko","nom","otter","owo","pat","poi","poke","pout","punch","quokka","rem","roll","shrug","slap","sleepy","smile","smug","stare","sumfuk","teehee","thinking","thumbsup","tickle","trap","triggered","waifu","wag","waifu_insult","wasted","wombat","nsfw"]) + "\\n*Some types will not work on pic*"
+NSFW_CHANNEL_MESSAGE = "🔞 This command can only be used in an Age-Restricted (NSFW) channel."
+
+def load_custom_gifs() -> dict[str, list[str]]:
+    global CUSTOM_GIFS
+    try:
+        if not CUSTOM_GIFS_PATH.exists():
+            CUSTOM_GIFS_PATH.write_text(json.dumps(CUSTOM_GIFS_STARTER, indent=2) + "\\n", encoding="utf-8")
+        raw = json.loads(CUSTOM_GIFS_PATH.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict):
+            raise ValueError("custom_gifs.json must contain an object")
+        loaded = {}
+        for tag, values in raw.items():
+            if tag not in OWO_CUSTOM_CATEGORIES or not isinstance(values, list):
+                continue
+            loaded[tag] = [v.strip() for v in values if isinstance(v, str) and v.strip().startswith("https://") and len(v) <= 2048][:50]
+        CUSTOM_GIFS = loaded
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        log.warning("custom GIF config load failed error=%s", type(exc).__name__)
+        CUSTOM_GIFS = {}
+    return CUSTOM_GIFS
+
+def _nsfw_channel_allowed(channel) -> bool:
+    if isinstance(channel, discord.TextChannel):
+        return bool(channel.is_nsfw())
+    if isinstance(channel, discord.Thread):
+        parent = getattr(channel, "parent", None)
+        return bool(parent and parent.is_nsfw())
+    return False
+
+async def _get_json(session, url, *, params=None):
+    async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=10), allow_redirects=False) as response:
+        if response.status != 200:
+            raise RuntimeError(f"image API HTTP {response.status}")
+        data = await response.json(content_type=None)
+        if not isinstance(data, dict):
+            raise ValueError("image API returned invalid JSON")
+        return data
+
+def _image_from_payload(data, path="url"):
+    value = data
+    for part in path.split("."):
+        value = value.get(part) if isinstance(value, dict) else None
+    if isinstance(value, list):
+        value = value[0] if value else None
+    if isinstance(value, dict):
+        value = value.get("url")
+    if not isinstance(value, str) or len(value) > 2048:
+        return None
+    parsed = urlsplit(value)
+    return value if parsed.scheme == "https" and parsed.hostname else None
+
+async def _fetch_owo_image(tag, session, *, nsfw=False, prefer_static=False):
+    if nsfw:
+        if random.choice((True, False)):
+            endpoint = random.choice(("waifu", "neko", "trap", "blowjob"))
+            return _image_from_payload(await _get_json(session, f"https://api.waifu.pics/nsfw/{endpoint}"))
+        data = await _get_json(session, "https://api.waifu.im/search", params={"is_nsfw": "true"})
+        return _image_from_payload(data, "images")
+    if tag == "animal_cat":
+        return _image_from_payload(await _get_json(session, "https://api.thecatapi.com/v1/images/search"))
+    if tag == "animal_dog":
+        return _image_from_payload(await _get_json(session, "https://dog.ceo/api/breeds/image/random"), "message")
+    if tag == "capybara":
+        data = await _get_json(session, "https://api.capy.lol/v1/capybara", params={"json": "true"})
+        return _image_from_payload(data, "data.url") or _image_from_payload(data)
+    if tag == "discord_memes":
+        return _image_from_payload(await _get_json(session, "https://meme-api.com/gimme/discordapp"))
+    if tag == "otter":
+        data = await _get_json(session, "https://some-random-api.com/animal/raccoon")
+        return _image_from_payload(data, "image") or _image_from_payload(data)
+    if tag in WAIFU_IM_TAGS and (tag == "waifu" or random.choice((True, False))):
+        data = await _get_json(session, "https://api.waifu.im/search", params={"included_tags": tag, "is_nsfw": "false"})
+        return _image_from_payload(data, "images")
+    if tag in OWO_PICS_TAGS and (prefer_static or tag not in NEKOS_BEST_TAGS or random.choice((True, False))):
+        return _image_from_payload(await _get_json(session, f"https://api.waifu.pics/sfw/{tag}"))
+    if tag in NEKOS_BEST_TAGS:
+        return _image_from_payload(await _get_json(session, f"https://nekos.best/api/v2/{tag}"), "results")
+    choices = CUSTOM_GIFS.get(tag, [])
+    return random.choice(choices) if choices else None
+
+def _owo_embed(tag, image_url, message, rest=""):
+    author = _author_name(message)
+    target = _target_from_rest(rest, message)
+    label = tag.replace("_", " ")
+    caption = f"**{author}** shares a **{label}** moment with **{target}**!" if target else f"**{author}** enjoys **{label}**!"
+    embed = discord.Embed(description=caption[:4000], color=EMBER_COLOR)
+    embed.set_image(url=image_url)
+    return embed
+
+async def _handle_owo_image(message, tag, rest, session, *, nsfw=False, prefer_static=False):
+    if nsfw and not _nsfw_channel_allowed(message.channel):
+        await _reply(message, NSFW_CHANNEL_MESSAGE)
+        return
+    if session is None or getattr(session, "closed", True):
+        await _reply(message, "The image service is temporarily unavailable. Please try again.")
+        return
+    try:
+        url = await _fetch_owo_image(tag, session, nsfw=nsfw, prefer_static=prefer_static)
+        if not url:
+            await _reply(message, f"No image is configured for {tag} yet. Please try another type.")
+            return
+        await message.channel.send(embed=_owo_embed(tag, url, message, rest), allowed_mentions=discord.AllowedMentions.none(), reference=message, mention_author=False)
+    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, RuntimeError) as exc:
+        log.warning("ash image API failed tag=%s error=%s", tag, type(exc).__name__)
+        await _reply(message, "The image service is unavailable right now. Please try again.")
+
 async def handle_ash_message(
     message: discord.Message,
     client: Client,
@@ -637,6 +758,34 @@ async def handle_ash_message(
 
     action = match.group("action").lower()
     rest = (match.group("rest") or "").strip()
+    if action in {"gif", "pic"}:
+        parts = rest.split(maxsplit=1)
+        if not parts or parts[0].lower() not in OWO_ACTIONS:
+            await _reply(message, AVAILABLE_IMAGE_TYPES)
+            return
+        tag, target_rest = parts[0].lower(), parts[1] if len(parts) > 1 else ""
+        if action == "pic" and tag not in OWO_STATIC_CATEGORIES:
+            await _reply(message, f"`{tag}` does not work on pic. Use ash gif {tag} instead.")
+            return
+        await _handle_owo_image(message, tag, target_rest, session, nsfw=(tag == "nsfw"), prefer_static=(action == "pic"))
+        return
+    if action == "reloadgifs":
+        try:
+            is_owner = await self.bot.is_owner(message.author)
+        except Exception:
+            is_owner = False
+        if not is_owner:
+            await _reply(message, "Only the bot owner can reload custom GIFs.")
+            return
+        loaded = load_custom_gifs()
+        await _reply(message, f"Reloaded custom GIF configuration ({sum(map(len, loaded.values()))} URLs across {len(loaded)} tags).")
+        return
+    if action == "nsfw":
+        await _handle_owo_image(message, "nsfw", rest, session, nsfw=True)
+        return
+    if action in OWO_CATEGORIES or action == "waifu":
+        await _handle_owo_image(message, action, rest, session)
+        return
     if action == "help":
         log.info("ash help requested user_id=%s channel_id=%s", getattr(message.author, "id", None), getattr(message.channel, "id", None))
         try:
