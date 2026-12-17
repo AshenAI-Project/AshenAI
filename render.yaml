@@ -1,0 +1,52 @@
+services:
+  - type: web
+    name: ashenai-bifrost-free-test
+    runtime: image
+    image:
+      url: docker.io/maximhq/bifrost:v2.9.1
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    numInstances: 1
+    envVars:
+      - key: APP_HOST
+        value: "0.0.0.0"
+      - key: APP_PORT
+        value: "10000"
+      - key: PORT
+        value: "10000"
+      - key: APP_DIR
+        value: "/app/data"
+      - key: LOG_LEVEL
+        value: "info"
+      - key: LOG_STYLE
+        value: "json"
+      - key: BIFROST_CONFIG_JSON
+        value: |
+          {
+            "$schema": "https://www.getbifrost.ai/schema",
+            "encryption_key": "env.BIFROST_ENCRYPTION_KEY",
+            "setup_token": "env.BIFROST_SETUP_TOKEN",
+            "client": {
+              "allow_direct_keys": true,
+              "enforce_auth_on_inference": true,
+              "disable_content_logging": true,
+              "retain_content_in_object_storage": false,
+              "allow_per_request_content_storage_override": false
+            },
+            "governance": {
+              "auth_config": {
+                "is_enabled": true,
+                "admin_username": "env.BIFROST_ADMIN_USERNAME",
+                "admin_password": "env.BIFROST_ADMIN_PASSWORD"
+              }
+            }
+          }
+      - key: BIFROST_ENCRYPTION_KEY
+        generateValue: true
+      - key: BIFROST_SETUP_TOKEN
+        generateValue: true
+      - key: BIFROST_ADMIN_USERNAME
+        value: "ashenai-admin"
+      - key: BIFROST_ADMIN_PASSWORD
+        generateValue: true
