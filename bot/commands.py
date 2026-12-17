@@ -936,6 +936,16 @@ class UnifiedSetupView(discord.ui.View):
             oauth_row = await db.fetchone(
                 "SELECT 1 FROM meta WHERE key=?", (f"openrouter_oauth:{uid}",)
             ) if self.provider == "openrouter" else None
+            if self.provider == "openrouter" and not (key_row or oauth_row):
+                # The gateway is authoritative; refresh local setup state after
+                # the user completes OAuth in their browser.
+                try:
+                    oauth_key = await chat.load_oauth_key(uid)
+                except chat.UserError:
+                    oauth_key = None
+                if oauth_key:
+                    await chat.mark_oauth_connected(uid)
+                    oauth_row = {"value": "connected"}
             connected = bool(key_row or oauth_row)
         else:
             row = await db.fetchone(
@@ -1090,6 +1100,20 @@ class UnifiedSetupView(discord.ui.View):
             return
         self.provider = interaction.data["values"][0]
         self.model = None
+        if self.category == "provider" and self.provider == "openrouter":
+            # OpenRouter is a browser-based OAuth flow. Start it immediately
+            # when selected instead of requiring a second "Connect" click.
+            try:
+                oauth_key = await chat.load_oauth_key(self.owner_id)
+            except chat.UserError:
+                oauth_key = None
+            if oauth_key:
+                await chat.mark_oauth_connected(self.owner_id)
+                self.model = "openrouter/free"
+                await self._edit(interaction)
+                return
+            await OpenRouterPicker(self.bot, connected=False).on_oauth(interaction)
+            return
         await self._edit(interaction)
 
     async def on_model(self, interaction: discord.Interaction):
@@ -1259,11 +1283,18 @@ class OpenRouterPicker(discord.ui.View):
         view = discord.ui.View(timeout=300)
         view.add_item(
             discord.ui.Button(
-                label="Sign in with OpenRouter",
+                label="Continue to OpenRouter",
                 style=discord.ButtonStyle.url,
                 url=auth_url,
             )
         )
+        paste = discord.ui.Button(
+            label="Use an API key instead",
+            style=discord.ButtonStyle.secondary,
+            emoji=icons.emoji("key", "🔑"),
+        )
+        paste.callback = self.on_paste_key
+        view.add_item(paste)
         await interaction.followup.send(embed=embed, view=view, ephemeral=True)
 
     async def on_disconnect(self, interaction: discord.Interaction):
