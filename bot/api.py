@@ -177,7 +177,17 @@ def create_app(bot: object) -> web.Application:
     site_dir = Path(os.getenv("ASHENAI_SITE_DIR", str(Path(__file__).resolve().parent.parent / "website")))
     if site_dir.is_dir():
         _prepare_site(site_dir)
-        app.router.add_static("/", str(site_dir), show_index=True, append_version=False)
+        index_file = site_dir / "index.html"
+
+        async def homepage(request: web.Request) -> web.FileResponse:
+            if not index_file.is_file():
+                raise web.HTTPNotFound(text="AshenAI homepage is unavailable.")
+            return web.FileResponse(index_file)
+
+        # Serve the real landing page at /. Enabling show_index exposes a
+        # directory listing instead of the homepage on aiohttp static routes.
+        app.router.add_get("/", homepage)
+        app.router.add_static("/", str(site_dir), show_index=False, append_version=False)
         log.info("AshenAI website mounted from %s", site_dir)
     else:
         log.warning("AshenAI static website directory is missing: %s", site_dir)
