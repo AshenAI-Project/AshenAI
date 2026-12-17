@@ -1844,7 +1844,8 @@ class AshenCog(commands.Cog):
         chosen = name.value
         free_default = models.default_free_model(chosen)
         has_key = await db.fetchone(
-            "SELECT 1 FROM user_keys WHERE user_id=? AND provider=?", (uid, chosen)
+            "SELECT 1 FROM user_keys WHERE user_id=? AND provider=? UNION ALL SELECT 1 FROM provider_credentials WHERE user_id=? AND provider=? AND enabled=1 LIMIT 1",
+            (uid, chosen, uid, chosen),
         )
 
         oauth_key = None
