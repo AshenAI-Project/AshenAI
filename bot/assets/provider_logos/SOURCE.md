@@ -5,7 +5,8 @@ The provider PNGs in this directory are derived from **[LobeHub Icons](https://l
 - Source page: `https://lobehub.com/icons`
 - Bundled output: transparent **256×256 PNG**, square-padded and centered; source artwork is scaled to fit 82% of the canvas.
 - Monochrome icons use LobeHub’s dark-background variants; other providers use color variants where available.
-- Current icons: OpenAI, Anthropic, Groq, DeepSeek, OpenRouter, Mistral, Together, Cerebras, Gemini.
+- Original LobeHub-derived icons: OpenAI, Anthropic, Groq, DeepSeek, OpenRouter, Mistral, Together, Cerebras, Gemini.
+- Local fallback monograms: Cohere, Cloudflare, xAI, Fireworks AI, DeepInfra, SambaNova, NVIDIA NIM, and Hugging Face. Their official brand logo URLs are defined in `core/provider_branding.py`; these compact monograms keep Discord emoji setup functional when an official local asset is not bundled.
 - Discord cache version: `v4-lobehub-recreate` (`_EMOJI_ASSET_VERSION` in `bot/commands.py`).
 - These are provider icons only; the AshenAI application logo is separate.
 
