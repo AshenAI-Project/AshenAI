@@ -220,7 +220,7 @@ class SetupModal(discord.ui.Modal):
         self.add_item(self.model)
 
     async def on_submit(self, interaction: discord.Interaction):
-        await interaction.response.defer(ephemeral=True, thinking=True)
+        await interaction.response.defer()
         uid, provider = interaction.user.id, self.provider
         key, model = self.api_key.value.strip(), self.model.value.strip()
         try:
@@ -254,14 +254,14 @@ class SetupModal(discord.ui.Modal):
 
     async def on_error(self, interaction: discord.Interaction, error: Exception):
         log.error("setup modal failed: %s", type(error).__name__)
-        embed = _brand_embed(
-            f"{icons.custom('x_circle', '❌')} Setup failed",
-            "Something went wrong. Nothing was saved. Please try the setup flow again.",
-        )
-        if interaction.response.is_done():
-            await interaction.followup.send(embed=embed, ephemeral=True)
-        else:
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+        try:
+            await _replace_setup_card(interaction, UnifiedSetupView(
+                self.bot, interaction.user.id, mode="model",
+                category="ai", provider=self.provider,
+                notice="Setup failed. Nothing was saved. Please check your details and try again.",
+            ))
+        except discord.HTTPException:
+            log.exception("could not restore setup card after modal error")
 
 
 class SetupModelSelectView(discord.ui.View):
@@ -427,7 +427,7 @@ class FreeMediaCredentialModal(discord.ui.Modal):
             self.add_item(self.api_key)
 
     async def on_submit(self, interaction: discord.Interaction):
-        await interaction.response.defer(ephemeral=True, thinking=True)
+        await interaction.response.defer()
         uid = interaction.user.id
         if self.global_default and (not config.OWNER_ID or uid != int(config.OWNER_ID)):
             await interaction.followup.send("Only the configured AshenAI owner can change shared media defaults.", ephemeral=True)
@@ -511,14 +511,15 @@ class FreeMediaCredentialModal(discord.ui.Modal):
 
     async def on_error(self, interaction: discord.Interaction, error: Exception):
         log.error("media setup modal failed type=%s", type(error).__name__)
-        embed = _brand_embed(
-            f"{icons.custom('x_circle', '❌')} Media setup failed",
-            "Something went wrong. Your credentials were not saved. Please try again.",
-        )
-        if interaction.response.is_done():
-            await interaction.followup.send(embed=embed, ephemeral=True)
-        else:
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+        try:
+            await _replace_setup_card(interaction, UnifiedSetupView(
+                self.bot, interaction.user.id, mode="model",
+                category=self.service, provider=self.provider,
+                global_default=self.global_default,
+                notice="Media setup failed. Nothing was saved. Please try again.",
+            ))
+        except discord.HTTPException:
+            log.exception("could not restore setup card after media modal error")
 
 
 
