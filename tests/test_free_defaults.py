@@ -57,8 +57,8 @@ def sse(text):
 class FreeModelCatalogTests(unittest.TestCase):
     def test_providers_with_free_tiers_have_defaults(self):
         self.assertEqual(models.default_free_model("openrouter"), "openrouter/free")
-        self.assertEqual(models.default_free_model("gemini"), "gemini-2.0-flash-lite")
-        self.assertEqual(models.default_free_model("groq"), "llama-3.1-8b-instant")
+        self.assertEqual(models.default_free_model("gemini"), "gemini-3.5-flash-lite")
+        self.assertEqual(models.default_free_model("groq"), "openai/gpt-oss-120b")
         self.assertEqual(models.default_free_model("cerebras"), "llama3.1-8b")
         self.assertEqual(models.default_free_model("mistral"), "open-mistral-7b")
 
@@ -67,15 +67,15 @@ class FreeModelCatalogTests(unittest.TestCase):
             self.assertIsNone(models.default_free_model(provider), provider)
 
     def test_candidates_keep_current_first_then_free_models(self):
-        candidates = models.free_candidates("groq", "llama-3.1-8b-instant")
-        self.assertEqual(candidates[0], "llama-3.1-8b-instant")
-        self.assertIn("llama-3.3-70b-versatile", candidates)
+        candidates = models.free_candidates("groq", "openai/gpt-oss-120b")
+        self.assertEqual(candidates[0], "openai/gpt-oss-120b")
+        self.assertIn("openai/gpt-oss-20b", candidates)
         self.assertEqual(len(candidates), len(set(candidates)))
 
     def test_is_free_model(self):
         self.assertTrue(models.is_free_model("openrouter", "openrouter/free"))
         self.assertTrue(models.is_free_model("openrouter", "vendor/model:free"))
-        self.assertTrue(models.is_free_model("gemini", "gemini-2.0-flash"))
+        self.assertTrue(models.is_free_model("gemini", "gemini-3.5-flash-lite"))
         self.assertFalse(models.is_free_model("openrouter", "openai/gpt-4o"))
         self.assertFalse(models.is_free_model("openai", "gpt-4o-mini"))
 
@@ -88,7 +88,7 @@ class ResolveProviderFreeDefaultTests(unittest.TestCase):
     def test_provider_without_model_uses_its_free_default(self):
         self.assertEqual(
             self._resolve({"provider": "gemini", "model": None}),
-            ("gemini", "gemini-2.0-flash-lite"),
+            ("gemini", "gemini-3.5-flash-lite"),
         )
 
     def test_paid_only_provider_without_model_uses_global_free(self):
@@ -168,7 +168,7 @@ class ProviderAndSetupFreeDefaultTests(unittest.TestCase):
         from bot.commands import SetupModal
 
         modal = SetupModal(None, "gemini")
-        self.assertEqual(modal.model.value, "gemini-2.0-flash-lite")
+        self.assertEqual(modal.model.value, "gemini-3.5-flash-lite")
 
     def test_provider_command_sets_free_default_for_groq_key(self):
         from bot.commands import AshenCog
@@ -185,9 +185,9 @@ class ProviderAndSetupFreeDefaultTests(unittest.TestCase):
                 )
             )
         message = send.await_args.args[0]
-        self.assertIn("llama-3.1-8b-instant", message)
+        self.assertIn("openai/gpt-oss-120b", message)
         inserted = execute.await_args.args[1]
-        self.assertIn("llama-3.1-8b-instant", inserted)
+        self.assertIn("openai/gpt-oss-120b", inserted)
 
     def test_provider_without_free_model_defaults_to_openrouter_free(self):
         from bot.commands import AshenCog
@@ -273,12 +273,12 @@ class ModelsCommandTests(unittest.TestCase):
             ),
         ):
             asyncio.run(
-                AshenCog.model_cmd.callback(cog, interaction, "llama-3.3-70b-versatile")
+                AshenCog.model_cmd.callback(cog, interaction, "openai/gpt-oss-20b")
             )
 
         defer.assert_awaited_once()
-        self.assertIn("llama-3.3-70b-versatile", send.await_args.args[0])
-        self.assertIn("llama-3.3-70b-versatile", execute.await_args.args[1])
+        self.assertIn("openai/gpt-oss-20b", send.await_args.args[0])
+        self.assertIn("openai/gpt-oss-20b", execute.await_args.args[1])
 
     def test_model_normalizes_paid_openrouter_choice_to_free(self):
         from bot.commands import AshenCog
@@ -337,13 +337,13 @@ class SetupModelListTests(unittest.TestCase):
             response=SimpleNamespace(send_modal=send_modal),
         )
         view = SetupModelSelectView(None, "groq", owner_id=42)
-        view.select._values = ["llama-3.3-70b-versatile"]
+        view.select._values = ["openai/gpt-oss-20b"]
 
         asyncio.run(view.on_select(interaction))
 
         modal = send_modal.await_args.args[0]
         self.assertEqual(modal.provider, "groq")
-        self.assertEqual(modal.model.value, "llama-3.3-70b-versatile")
+        self.assertEqual(modal.model.value, "openai/gpt-oss-20b")
 
     def test_provider_picker_shows_provider_emoji_and_custom_id_overrides(self):
         from bot.commands import ProviderPicker
