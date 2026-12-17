@@ -656,7 +656,7 @@ class ProviderSearchModal(discord.ui.Modal):
             await interaction.response.send_message("No matching chat providers found. Try OpenAI, Gemini, Groq, or OpenRouter.", ephemeral=True)
             return
         await interaction.response.send_message(
-            view=UnifiedSetupView(self.bot, self.owner_id, providers_list=matches),
+            view=UnifiedSetupView(self.bot, self.owner_id, providers_list=matches, mode="category", category="ai"),
             ephemeral=True,
         )
 
@@ -842,7 +842,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
         super().__init__(timeout=300)
         self.bot = bot
         self.owner_id = owner_id
-        self.providers_list = providers_list or gateway.PROVIDERS
+        self.providers_list = providers_list
         self.mode = mode
         self.category = category
         # Every interactive component gets a per-view unique ID. Link buttons
@@ -893,10 +893,10 @@ class UnifiedSetupView(discord.ui.LayoutView):
         category = self.category
         meta = self.CATEGORY_META[category]
         if category == "ai":
-            keys, registry = self.providers_list, None
+            keys, registry = self.providers_list or gateway.PROVIDERS, None
         elif category == "image":
             registry = providers.catalog.IMAGE_PROVIDERS
-            keys = list(registry)
+            keys = self.providers_list or list(registry)
         else:
             registry = providers.catalog.VOICE_PROVIDERS
             keys = list(registry)
