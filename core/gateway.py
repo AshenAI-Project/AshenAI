@@ -229,12 +229,12 @@ async def _stream_chat_impl(
         raise GatewayError(_explain(last_status or 503, provider), last_status or 503)
     except asyncio.TimeoutError:
         log.warning("provider=%s model=%s request timed out", provider, model)
-        raise GatewayError("The provider took too long to answer. Try again.")
+        raise GatewayError("The provider took too long to answer. Try again.", 408)
     except aiohttp.ClientConnectorError:
         where = "the provider"
         log.error("cannot connect to %s", where)
         raise GatewayError(
-            f"Could not reach {where}. If this keeps happening, tell the bot owner."
+            f"Could not reach {where}. If this keeps happening, tell the bot owner.", 503
         )
     except aiohttp.ClientError as exc:
         log.warning(
@@ -244,7 +244,7 @@ async def _stream_chat_impl(
             type(exc).__name__,
         )
         raise GatewayError(
-            "Network error while talking to the AI service. Try again."
+            "Network error while talking to the AI service. Try again.", 503
         ) from exc
 
 
