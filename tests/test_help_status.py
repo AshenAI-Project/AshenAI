@@ -228,21 +228,23 @@ class SetupComponentsV2Tests(unittest.TestCase):
         self.assertEqual(len(router_links), 1)
         self.assertEqual(router_links[0].label, "Get OpenRouter API Key")
 
-    def test_great_sage_setup_copy_only_lists_zeus_backends(self):
+    def test_great_sage_setup_copy_only_lists_the_fixed_flux_voice(self):
         from bot.commands import UnifiedSetupView
 
         view = UnifiedSetupView(object(), 123, mode="overview")
         body = view.children[0].children[0].content
-        self.assertIn("Deepgram Aura-2 Zeus", body)
-        self.assertIn("Cloudflare Aura-1 Zeus", body)
-        self.assertNotIn("Google AI Studio", body)
-        self.assertNotIn("Gemini TTS", body)
+        self.assertIn("Deepgram Flux Cliff", body)
+        self.assertNotIn("Aura-2 Zeus", body)
+        self.assertNotIn("Aura-1 Zeus", body)
+        self.assertNotIn("Cloudflare", body)
 
-    def test_voice_catalog_exposes_only_the_two_zeus_backends(self):
+    def test_voice_catalog_exposes_only_the_fixed_flux_voice(self):
         from core.providers.catalog import VOICE_PROVIDERS
-        self.assertEqual(set(VOICE_PROVIDERS), {"deepgram", "cloudflare"})
-        self.assertIn("aura-2-zeus-en", [m for m, _ in VOICE_PROVIDERS["deepgram"].models])
-        self.assertIn("@cf/deepgram/aura-1", [m for m, _ in VOICE_PROVIDERS["cloudflare"].models])
+        self.assertEqual(set(VOICE_PROVIDERS), {"deepgram"})
+        self.assertEqual(
+            [m for m, _ in VOICE_PROVIDERS["deepgram"].models],
+            ["flux-cliff-en"],
+        )
 
     def test_setup_layout_custom_ids_are_unique_between_views(self):
         first = self._view()
