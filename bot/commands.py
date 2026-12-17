@@ -778,14 +778,10 @@ class ProviderPicker(discord.ui.View):
         )
 
     async def on_voice_setup(self, interaction: discord.Interaction):
-        embed = _brand_embed(
-            f"{icons.custom('spark', '🎙️')} AshenAI • Great Sage Voice",
-            "Choose a free-tier voice provider and model. AshenAI keeps the Great Sage voice style consistent within each provider.",
-        )
-        await interaction.response.send_message(
-            embeds=[embed, *_media_provider_gallery("voice")],
-            view=MediaProviderPicker("voice", self.bot, interaction.user.id),
-            ephemeral=True,
+        await interaction.response.send_modal(
+            FreeMediaCredentialModal(
+                "voice", "deepgram", "flux-cliff-en", self.bot
+            )
         )
 
     async def on_error(
@@ -872,8 +868,8 @@ class UnifiedSetupView(discord.ui.LayoutView):
         },
         "voice": {
             "label": "Great Sage Voice",
-            "description": "Connect a speech provider for the /speak command.",
-            "placeholder": "Choose a voice provider",
+            "description": "Connect the one fixed Deepgram Flux Cliff Great Sage voice for /speak.",
+            "placeholder": "Fixed Great Sage voice",
             "icon": "spark",
         },
     }
@@ -930,7 +926,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
         definitions = (
             ("ai", "AI Chat Providers", "Connect OpenAI, Gemini, OpenRouter, Groq, and more", "chat"),
             ("image", "Image Generation", "Set up Cloudflare, Zhipu BigModel, or AI Horde", "image"),
-            ("voice", "Great Sage Voice", "Configure Deepgram Aura-2 Zeus or Cloudflare Aura-1 Zeus", "spark"),
+            ("voice", "Great Sage Voice", "Set up the fixed masculine Deepgram Flux Cliff voice", "spark"),
         )
         return [
             discord.SelectOption(
@@ -1012,27 +1008,44 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 "will be encrypted and used as the default for everyone. Each user "
                 "gets a separate daily shared-use allowance."
             )
-        provider_select = self._provider_select()
-        self.add_item(discord.ui.Container(
-            discord.ui.TextDisplay(content=body),
-            discord.ui.ActionRow(provider_select),
-        ))
-
         back = discord.ui.Button(
             label="← Back",
             style=discord.ButtonStyle.secondary,
             custom_id=self._custom_id("back"),
         )
-        search = discord.ui.Button(
-            label="Search providers",
-            style=discord.ButtonStyle.secondary,
-            custom_id=self._custom_id("search"),
-            emoji=icons.emoji("search"),
-        )
         back.callback = self.on_back
-        search.callback = self.on_search
-        # Keep the two primary actions together for a compact mobile layout.
-        self.add_item(discord.ui.ActionRow(back, search))
+
+        if self.category == "voice":
+            body += (
+                "\\n\\n**Fixed voice:** Deepgram Flux Cliff (English, masculine). "
+                "Voice, model and delivery are locked for consistency; there is no voice picker."
+            )
+            connect = discord.ui.Button(
+                label="Connect Great Sage Voice API",
+                style=discord.ButtonStyle.primary,
+                custom_id=self._custom_id("voice:connect"),
+                emoji=icons.emoji("spark"),
+            )
+            connect.callback = self.on_voice_connect
+            self.add_item(discord.ui.Container(
+                discord.ui.TextDisplay(content=body),
+                discord.ui.ActionRow(connect),
+            ))
+            self.add_item(discord.ui.ActionRow(back))
+        else:
+            provider_select = self._provider_select()
+            self.add_item(discord.ui.Container(
+                discord.ui.TextDisplay(content=body),
+                discord.ui.ActionRow(provider_select),
+            ))
+            search = discord.ui.Button(
+                label="Search providers",
+                style=discord.ButtonStyle.secondary,
+                custom_id=self._custom_id("search"),
+                emoji=icons.emoji("search"),
+            )
+            search.callback = self.on_search
+            self.add_item(discord.ui.ActionRow(back, search))
         if self.category in {"image", "voice"} and _is_configured_owner(self.owner_id):
             shared_default = discord.ui.Button(
                 label="Shared default: ON" if self.global_default else "Make shared default",
@@ -1050,6 +1063,16 @@ class UnifiedSetupView(discord.ui.LayoutView):
             )
             return False
         return True
+
+    async def on_voice_connect(self, interaction: discord.Interaction):
+        if not await self._owner(interaction):
+            return
+        await interaction.response.send_modal(
+            FreeMediaCredentialModal(
+                "voice", "deepgram", "flux-cliff-en", self.bot,
+                global_default=self.global_default,
+            )
+        )
 
     async def on_category(self, interaction: discord.Interaction):
         if not await self._owner(interaction):
@@ -1129,6 +1152,14 @@ class UnifiedSetupView(discord.ui.LayoutView):
             )
             return
 
+        if self.category == "voice":
+            await interaction.response.send_modal(
+                FreeMediaCredentialModal(
+                    "voice", "deepgram", "flux-cliff-en", self.bot,
+                    global_default=self.global_default,
+                )
+            )
+            return
         await interaction.response.send_message(
             view=MediaModelSelectView(
                 self.category, provider, interaction.user.id, self.bot,
