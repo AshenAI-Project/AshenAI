@@ -2102,8 +2102,10 @@ class AshenCog(commands.Cog):
         # "application did not respond".
         await interaction.response.defer(ephemeral=True)
         try:
+            from core import ai_policy
+            billing_mode = await ai_policy.get_mode(interaction.user.id)
             if name is None:
-                provider, model = await gateway.resolve_provider(interaction.user.id)
+                provider, model = await gateway.resolve_provider(interaction.user.id, billing_mode=billing_mode)
                 if provider != "openrouter":
                     oauth_key = await chat.maybe_migrate_existing_oauth(
                         interaction.user.id
@@ -2130,13 +2132,13 @@ class AshenCog(commands.Cog):
             )
             provider = row["provider"] if row and row["provider"] else None
             note = ""
-            if (
-                provider == "openrouter"
-                and config.OPENROUTER_FREE_ONLY
-                and not models.is_free_model(provider, clean)
-            ):
-                clean = models.default_free_model(provider) or "openrouter/free"
-                note = " Free-only mode is on, so I set the free model instead."
+            if provider and not ai_policy.model_allowed(billing_mode, provider, clean):
+                await interaction.followup.send(
+                    "That model is not marked as free. Your account is in Free mode, "
+                    "so it cannot be selected. Run /aimode paid to explicitly allow paid models.",
+                    ephemeral=True,
+                )
+                return
 
             await db.execute(
                 "INSERT INTO users(user_id, model, created_at) VALUES(?,?,?) "
