@@ -1558,6 +1558,7 @@ class AboutLayoutView(discord.ui.LayoutView):
         super().__init__(timeout=300)
         self.stats = dict(stats)
         self.owner_id = int(owner_id)
+        self.developer_id = int(config.OWNER_ID or 0)
         self.page = page if page in ("overview", "credits") else "overview"
 
         if self.page == "overview":
@@ -1572,7 +1573,7 @@ class AboutLayoutView(discord.ui.LayoutView):
                 f"Ping: **{ping}ms**"
             )
         else:
-            owner_mention = f"https://discord.com/users/{self.owner_id}" if self.owner_id else "https://discord.com"
+            owner_mention = f"https://discord.com/users/{self.developer_id}" if self.developer_id else "https://discord.com"
             content = (
                 f"### {icons.custom('chart', '')} Credits\n\n"
                 "**Development**\n"
