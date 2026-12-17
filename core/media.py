@@ -208,7 +208,7 @@ async def synthesize_speech(session, text: str, api_key: str, model: str = "aura
     fixed_model = "aura-2-zeus-en"
     # Use only the documented model and MP3 defaults. Avoid optional query
     # parameters so stale/unsupported format settings cannot cause HTTP 400.
-    url = f"https://api.deepgram.com/v1/speak?model={fixed_model}"
+    url = f"https://api.deepgram.com/v1/speak?model={fixed_model}&speed=0.90"
     try:
         async with session.post(
             url,
