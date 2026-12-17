@@ -26,6 +26,14 @@ class BackendApiTests(unittest.IsolatedAsyncioTestCase):
     async def asyncTearDown(self):
         await self.client.close()
 
+    async def test_homepage_serves_index_html_not_a_directory_listing(self):
+        response = await self.client.get("/")
+        self.assertEqual(response.status, 200)
+        self.assertIn("text/html", response.headers.get("Content-Type", ""))
+        body = await response.text()
+        self.assertIn("<!doctype html", body.lower())
+        self.assertNotIn("Index of /", body)
+
     async def test_healthz_reports_service_without_private_data(self):
         response = await self.client.get("/healthz")
         self.assertEqual(response.status, 200)
