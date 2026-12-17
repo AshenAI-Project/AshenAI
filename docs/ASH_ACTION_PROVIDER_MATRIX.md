@@ -18,13 +18,15 @@
 
 ### Anime/reaction image router
 
+The live router uses four anime providers with separate tag allowlists: nekos.best, waifu.pics, PurrBot, and OtakuGIFs. PurrBot's exact SFW routes were checked against its live `/v2` path catalogue; OtakuGIFs' accepted reaction list and GIF format parameter were checked against its API documentation.
+
 | Provider | Request shape in source | Payload field | Notes |
 |---|---|---|---|
 | nekos.best | `GET https://nekos.best/api/v2/{tag}` | `results[0].url` | Attempted only for `NEKOS_BEST_TAGS` and the explicitly listed character/static tags. Aliases are normalized through `NEKOS_BEST_ENDPOINTS`. |
 | waifu.pics | `GET https://api.waifu.pics/sfw/{tag}` | `url` | Current code attempts the tag without a provider-specific allowlist. Unsupported tags simply fall through on errors or invalid payloads. |
-| PurrBot | `GET https://api.purrbot.site/v2/img/sfw/{tag}/gif` or `/img` | `link` | Current code attempts the tag without a provider-specific allowlist. |
+| PurrBot | `GET https://api.purrbot.site/v2/img/sfw/{tag}/gif` or `/img` (documented per-tag routes only) | `link` | Current code attempts the tag without a provider-specific allowlist. |
 | OtakuGIFs | `GET https://api.otakugifs.xyz/gif?reaction={tag}` | `url` | Current code attempts the tag without a provider-specific allowlist. |
-| Kawaii API | `GET https://kawaii.red/api/gif/{tag}?token=anonymous` or `/img/` | `response` | Current code attempts the tag without a provider-specific allowlist. |
+| Kawaii API | Disabled | — | Removed from runtime routing because a current trustworthy API contract could not be verified. |
 | Custom GIF configuration | `custom_gifs.json` | URL list | Last fallback for configured tags. URLs are restricted to HTTPS and bounded in count/length when loaded. |
 | nekos.best Python client | `Client.get_image(category)` | result.url | Final legacy fallback for the normal `ash <reaction>` path; not used by `ash gif` / `ash pic`. |
 
@@ -128,7 +130,7 @@ The router now keeps provider capability sets separate from `OWO_CATEGORIES`. Pu
 4. Specialized animal/meme routes remain isolated to their matching source and configured custom media; they do not substitute unrelated anime reactions.
 5. Keep NSFW isolated from SFW providers, enforce the age-restricted channel check before every network request, and define an intentional NSFW fallback policy.
 6. Continue extending CDN validation as providers change their delivery hosts; the image router now validates HTTPS URLs and provider-specific CDN hosts for the anime providers.
-7. Add mocked tests for every provider's request URL, response schema, timeout, malformed payload, unsupported tag, and fallback ordering.
+7. Add/maintain mocked tests for provider request URLs, response schemas, timeout, malformed payload, unsupported tags, CDN validation, and fallback ordering.
 8. Make `ash help` list actual accepted actions and explain the separate `ash gif` / `ash pic` catalogues, without inflating category counts with utility commands.
 
 ## 6. Verification notes
