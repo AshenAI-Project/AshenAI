@@ -285,7 +285,7 @@ def _categorized_action_lines() -> list[str]:
 def ash_help_text() -> str:
     intro = (
         f"<:ai_logo_flame:1580214599481958410> **AshenAI • Ash Actions**\n"
-        f"Browse **{len(ASH_ACTIONS)} actions** by category.\n\n"
+        f"Browse **{sum(len(actions) for _, _, _, actions in ASH_HELP_CATEGORIES)} commands across {len(ASH_HELP_CATEGORIES)} categories.**\n\n"
     )
     usage = (
         "\n\n**How to use**\n"
@@ -300,7 +300,7 @@ ASH_HELP_CATEGORIES = ASH_ACTION_CATEGORIES
 def _ash_help_overview() -> str:
     lines = [
         "### <:ai_logo_flame:1580214599481958410> **AshenAI • Ash Actions**",
-        f"Browse **{len(ASH_ACTIONS)} commands** across **{len(ASH_HELP_CATEGORIES)} categories**.",
+        f"Browse **{sum(len(actions) for _, _, _, actions in ASH_HELP_CATEGORIES)} commands across {len(ASH_HELP_CATEGORIES)} categories.**",
         "",
     ]
     for name, asset, exact_emoji, actions in ASH_HELP_CATEGORIES:
@@ -664,7 +664,7 @@ OWO_STATIC_CATEGORIES = frozenset(["animal_cat","animal_dog","awoo","capybara","
 OWO_CUSTOM_CATEGORIES = frozenset(["bang","banghead","clagwimoth","dab","delet_this","deredere","gaming","greet","initial_d","insult","jojo","lewd","nani","owo","poi","quokka","rem","roll","sumfuk","teehee","thinking","triggered","waifu_insult","wasted","wombat"])
 OWO_ACTIONS = OWO_CATEGORIES | {"waifu"} | NEW_REACTION_ACTIONS
 ASH_ACTIONS = ASH_ACTIONS | OWO_ACTIONS | {"random", "combo", "rate", "vs"}
-ASH_HELP_CATEGORIES = ASH_ACTION_CATEGORIES + (("Ash Images & Waifu", "image", "<:ai_logo_flame:1580214599481958410>", tuple(sorted({"awoo","eevee","holo","husbando","kitsune","megumin","neko","okami","senko","shinobu","shiro","tail","waifu"}))), ("Avatar Overlays, Filters & Memes", "spark", "<:ai_logo_flame:1580214599481958410>", tuple(sorted(AVATAR_ACTIONS | {"trash","heart","sepia","circle","biden","facts","alert","oogway","simp","simpcard","pass","passed"}))))
+ASH_HELP_CATEGORIES = ASH_ACTION_CATEGORIES + (("Ash Images & Waifu", "image", "<a:ai_animated_heart_eyes:1582717471851413555>", tuple(sorted({"awoo","eevee","holo","husbando","kitsune","megumin","neko","okami","senko","shinobu","shiro","tail","waifu"}))), ("Avatar Overlays, Filters & Memes", "spark", "<a:ai_animated_silly:1582717499328167987>", tuple(sorted(AVATAR_ACTIONS | {"trash","heart","sepia","circle","biden","facts","alert","oogway","simp","simpcard","pass","passed"}))))
 CUSTOM_GIFS_PATH = Path(__file__).resolve().parent.parent / "custom_gifs.json"
 CUSTOM_GIFS_STARTER = {tag: [] for tag in sorted(OWO_CUSTOM_CATEGORIES)}
 CUSTOM_GIFS: dict[str, list[str]] = {}
