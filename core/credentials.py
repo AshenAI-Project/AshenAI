@@ -66,14 +66,17 @@ async def list_keys(user_id: int, provider: str) -> list[dict]:
 
 async def add_key(user_id: int, provider: str, api_key: str) -> str:
     rows = await db.fetchall(
-        "SELECT credential_id FROM provider_credentials WHERE user_id=? AND provider=? AND enabled=1",
+        "SELECT ciphertext FROM provider_credentials WHERE user_id=? AND provider=? AND enabled=1",
         (user_id, provider),
     )
     legacy = await db.fetchone(
-        "SELECT 1 FROM user_keys WHERE user_id=? AND provider=?",
+        "SELECT ciphertext FROM user_keys WHERE user_id=? AND provider=?",
         (user_id, provider),
     )
-    if len(rows) + (1 if legacy else 0) >= MAX_KEYS_PER_PROVIDER:
+    fingerprints = {bytes(row["ciphertext"]) for row in rows}
+    if legacy:
+        fingerprints.add(bytes(legacy["ciphertext"]))
+    if len(fingerprints) >= MAX_KEYS_PER_PROVIDER:
         raise ValueError(f"You can save up to {MAX_KEYS_PER_PROVIDER} keys for this provider.")
     ciphertext, nonce = vault.encrypt(api_key, user_id, provider)
     credential_id = secrets.token_urlsafe(12)
@@ -83,7 +86,7 @@ async def add_key(user_id: int, provider: str, api_key: str) -> str:
                credential_id,user_id,provider,ciphertext,nonce,key_version,
                created_at,priority,enabled
            ) VALUES(?,?,?,?,?,?,?,?,1)""",
-        (credential_id,user_id,provider,ciphertext,nonce,vault.KEY_VERSION,now,len(rows)),
+        (credential_id,user_id,provider,ciphertext,nonce,vault.KEY_VERSION,now,len(fingerprints)),
     )
     return credential_id
 
