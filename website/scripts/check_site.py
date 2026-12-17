@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Dependency-free validation for local HTML/CSS assets in the static site."""
+from __future__ import annotations
+
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+import re
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+SKIP_SCHEMES = {"http", "https", "mailto", "tel", "data", "javascript"}
+errors: list[str] = []
+checked = 0
+
+
+class RefParser(HTMLParser):
+    def __init__(self, source: Path) -> None:
+        super().__init__(convert_charrefs=True)
+        self.source = source
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        global checked
+        values = dict(attrs)
+        for attr in ("href", "src", "poster"):
+            value = values.get(attr)
+            if not value:
+                continue
+            parsed = urlsplit(value.strip())
+            if parsed.scheme.lower() in SKIP_SCHEMES or value.startswith("#"):
+                continue
+            if parsed.netloc:
+                continue
+            target = unquote(parsed.path)
+            if not target:
+                continue
+            candidate = (self.source.parent / target).resolve() if not target.startswith("/") else (ROOT / target.lstrip("/")).resolve()
+            try:
+                candidate.relative_to(ROOT.resolve())
+            except ValueError:
+                errors.append(f"{self.source.relative_to(ROOT)}: reference escapes site root: {value}")
+                continue
+            if candidate.is_dir():
+                candidate = candidate / "index.html"
+            checked += 1
+            if not candidate.is_file():
+                errors.append(f"{self.source.relative_to(ROOT)}: missing {attr} target: {value}")
+
+
+def main() -> int:
+    global checked
+    html_files = sorted(ROOT.rglob("*.html"))
+    if not html_files:
+        print("ERROR: no HTML pages found")
+        return 1
+
+    for html_file in html_files:
+        parser = RefParser(html_file)
+        try:
+            parser.feed(html_file.read_text(encoding="utf-8"))
+            parser.close()
+        except Exception as exc:  # noqa: BLE001 - report validation failures
+            errors.append(f"{html_file.relative_to(ROOT)}: parse/read error: {exc}")
+
+    for css_file in sorted(ROOT.rglob("*.css")):
+        content = css_file.read_text(encoding="utf-8")
+        for match in re.finditer(r"url\((?:['\"])?([^'\")]+)", content):
+            value = match.group(1).strip()
+            parsed = urlsplit(value)
+            if parsed.scheme.lower() in SKIP_SCHEMES or value.startswith("#") or parsed.netloc:
+                continue
+            candidate = (css_file.parent / unquote(parsed.path)).resolve()
+            try:
+                candidate.relative_to(ROOT.resolve())
+            except ValueError:
+                errors.append(f"{css_file.relative_to(ROOT)}: CSS URL escapes site root: {value}")
+                continue
+            checked += 1
+            if not candidate.is_file():
+                errors.append(f"{css_file.relative_to(ROOT)}: missing CSS asset: {value}")
+
+    if errors:
+        print(f"FAILED: {len(errors)} broken reference(s) across {len(html_files)} HTML files")
+        for error in errors:
+            print(f" - {error}")
+        return 1
+
+    print(f"OK: checked {len(html_files)} HTML pages and {checked} local references")
+    print("NOTE: external links, JavaScript runtime behavior, and dashboard API integration are not tested.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
