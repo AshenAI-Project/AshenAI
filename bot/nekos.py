@@ -343,7 +343,8 @@ class AshHelpSelect(discord.ui.Select):
             await interaction.response.send_message(
                 "This Ash help menu belongs to another user. Run `ash help` to open your own.", ephemeral=True)
             return
-        selected = self.values[0]
+        selected_values = list(self.values or [])
+        selected = selected_values[0] if selected_values else "overview"
         if selected != "overview" and not selected.isdigit():
             selected = "overview"
         if selected.isdigit() and not 0 <= int(selected) < len(ASH_HELP_CATEGORIES):
