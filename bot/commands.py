@@ -2629,123 +2629,9 @@ class AshenCog(commands.Cog):
 
     @app_commands.command(name="help", description="Browse AshenAI commands and features")
     async def help_cmd(self, interaction: discord.Interaction):
-        """Show the current command directory with the official AshenAI assets."""
-        e = discord.Embed(
-            title="AshenAI | Command Center",
-            color=EMBER,
-            description=(
-                "Your AI companion, creative studio, games, and server toolkit. "
-                "Choose a command below to get started.\n\n"
-                "**Quick start**\n"
-                "`/setup` connect a provider  |  `/chat` start a conversation  |  "
-                "`/settings` configure your experience"
-            ),
-        )
-        e.set_author(name="AshenAI", icon_url=BRAND_ICON_URL)
-        e.set_thumbnail(url=BRAND_ICON_URL)
-        e.set_image(url="https://ashenai-website.pages.dev/brand/ashenai-social-preview-1200x630.png")
-
-        def category(asset: str, title: str, body: str) -> None:
-            icon = icons.custom(asset)
-            e.add_field(
-                name=f"{icon + ' ' if icon else ''}{title}",
-                value=body,
-                inline=False,
-            )
-
-        category(
-            "chat",
-            "AI & Conversation",
-            "`/chat` remembered channel chat\n"
-            "`/ask` one-shot question\n"
-            "`/compare` compare two models\n"
-            "`/arena` anonymous model face-off\n"
-            "Mention AshenAI or message it directly in DMs.",
-        )
-        category(
-            "image",
-            "Media & Creative",
-            "`/imagine` generate an image\n"
-            "`/speak` Great Sage voice\n"
-            "`/toolbox` rewrites, explanations, ideas, and more\n"
-            "`/explain-error`, `/review`, `/regex`, `/sql` developer tools.",
-        )
-        category(
-            "gear",
-            "Settings & Profiles",
-            "`/setup` connect a provider and API key\n"
-            "`/provider` switch provider  |  `/model` choose model\n"
-            "`/personality`, `/build-personality`, `/list-personalities`\n"
-            "`/style` reply length  |  `/language` reply language\n"
-            "`/budget` monthly token budget  |  `/retention` history retention\n"
-            "`/profile create`, `/profile list`, `/profile use` saved presets\n"
-            "`/starter` and `/mode` allowance information.",
-        )
-        category(
-            "star",
-            "Games & Challenges",
-            "`/quiz` and `/trivia` timed quizzes\n"
-            "`/arena` model battle  |  `/leaderboard` server scores\n"
-            "Prefix games: `ash mine`, `ash battle`, `ash lottery`, "
-            "`ash hunt`, `ash slots`.",
-        )
-        category(
-            "heart",
-            "Ash Actions",
-            "Use `ash hug @member`, `ash dance`, or `ash wave`.\n"
-            "78 reaction actions with animated GIFs, including hugs, pats, "
-            "cuddles, dances, greetings, expressions, and playful reactions.\n"
-            "Run `ash help` for the full action directory.",
-        )
-        category(
-            "shield",
-            "Server & Moderation",
-            "`/serversetup` guided server configuration\n"
-            "`/allowhere` and `/allowanywhere` channel restrictions\n"
-            "`/autothread` create chat threads automatically\n"
-            "`/keyguard` detect and remove messages that look like API keys.",
-        )
-        category(
-            "bookmark",
-            "Memory & Privacy",
-            "`/remember` save a personal note  |  `/notes` view notes\n"
-            "`/remind` create reminder  |  `/reminders` view reminders\n"
-            "`/reset` clear this channel's AI conversation\n"
-            "`/privacy` data controls  |  `/export` export chat\n"
-            "`/revoke` remove a saved provider key  |  `/deletedata` delete your data.",
-        )
-        category(
-            "chart",
-            "Status & Insights",
-            "`/about` AshenAI information and credits\n"
-            "`/status` bot and provider status  |  `/usage` usage and limits\n"
-            "`/insights` usage insights  |  `/topmodels` your top models.",
-        )
-        category(
-            "help",
-            "Support & Feedback",
-            "`/feedback` send a suggestion or bug report\n"
-            "Use the Support button below to visit the AshenAI support server.",
-        )
-        e.set_footer(text=BRAND_FOOTER + " | Use /help any time to reopen this directory.")
-        view = discord.ui.View(timeout=180)
-        view.add_item(discord.ui.Button(
-            label="Website",
-            style=discord.ButtonStyle.link,
-            url="https://ashenai-website.pages.dev",
-        ))
-        view.add_item(discord.ui.Button(
-            label="Commands",
-            style=discord.ButtonStyle.link,
-            url="https://ashenai-website.pages.dev/commands.html",
-        ))
-        view.add_item(discord.ui.Button(
-            label="Support",
-            style=discord.ButtonStyle.link,
-            url="https://discord.gg/q98Cx96pA",
-        ))
+        """Show the interactive Components V2 command center."""
         await interaction.response.send_message(
-            embed=e, view=view, ephemeral=True
+            view=HelpLayoutView(interaction.user.id), ephemeral=True
         )
 
     # ----- starter allowance (disabled by default) -----
@@ -2902,6 +2788,107 @@ class AshenCog(commands.Cog):
             chat.reply_sender(message),
             user_text=text,
         )
+
+
+class HelpLayoutView(discord.ui.LayoutView):
+    """Interactive Components V2 command center."""
+    WEBSITE_URL = "https://ashenai-website.pages.dev"
+    COMMANDS_URL = "https://ashenai-website.pages.dev/commands.html"
+    SUPPORT_URL = "https://discord.gg/q98Cx96pA"
+    # Existing /help hero artwork is a PNG, not an animated GIF.
+    BANNER_URL = "https://ashenai-website.pages.dev/brand/ashenai-social-preview-1200x630.png"
+    CATEGORIES = {
+        "ai": ("AI & Conversation", "chat", "Chat, questions, model comparisons, and battles.",
+            "`/chat` remembered channel chat\n`/ask` one-shot question\n`/compare` compare two models\n`/arena` anonymous model face-off\nMention AshenAI or message it directly in DMs."),
+        "media": ("Media & Creativity", "image", "Image generation, Great Sage voice, and developer tools.",
+            "`/imagine` generate an image\n`/speak` Great Sage voice\n`/toolbox` rewrites, explanations, ideas, and more\n`/explain-error`, `/review`, `/regex`, `/sql` developer tools."),
+        "settings": ("Settings & Profiles", "gear", "Providers, models, personalities, and budgets.",
+            "`/setup` connect a provider and API key\n`/provider` switch provider  |  `/model` choose model\n`/personality`, `/build-personality`, `/list-personalities`\n`/style` reply length  |  `/language` reply language\n`/budget` monthly token budget  |  `/retention` history retention\n`/profile create`, `/profile list`, `/profile use` saved presets\n`/starter` and `/mode` allowance information."),
+        "games": ("Games & Challenges", "star", "Quizzes, trivia, arena battles, and prefix games.",
+            "`/quiz` and `/trivia` timed quizzes\n`/arena` model battle  |  `/leaderboard` server scores\nPrefix games: `ash mine`, `ash battle`, `ash lottery`, `ash hunt`, `ash slots`."),
+        "actions": ("Ash Actions", "heart", "78 animated reactions, including hug, dance, and wave.",
+            "Use `ash hug @member`, `ash dance`, or `ash wave`.\n78 reaction actions with animated GIFs, including hugs, pats, cuddles, dances, greetings, expressions, and playful reactions.\nRun `ash help` for the full action directory."),
+        "moderation": ("Server & Moderation", "shield", "Guided setup, channel locks, auto-threads, and keyguard.",
+            "`/serversetup` guided server configuration\n`/allowhere` and `/allowanywhere` channel restrictions\n`/autothread` create chat threads automatically\n`/keyguard` detect and remove messages that look like API keys."),
+        "privacy": ("Memory & Privacy", "bookmark", "Notes, reminders, chat resets, and data controls.",
+            "`/remember` save a personal note  |  `/notes` view notes\n`/remind` create reminder  |  `/reminders` view reminders\n`/reset` clear this channel's AI conversation\n`/privacy` data controls  |  `/export` export chat\n`/revoke` remove a saved provider key  |  `/deletedata` delete your data."),
+        "insights": ("Status & Insights", "chart", "Bot status, provider health, usage, and top models.",
+            "`/about` AshenAI information and credits\n`/status` bot and provider status  |  `/usage` usage and limits\n`/insights` usage insights  |  `/topmodels` your top models."),
+        "support": ("Support & Feedback", "help", "Bug reports, suggestions, and community support.",
+            "`/feedback` send a suggestion or bug report\nUse the Support button below to visit the AshenAI support server."),
+    }
+    def __init__(self, owner_id: int, page: str = "overview"):
+        super().__init__(timeout=300)
+        self.owner_id = int(owner_id)
+        self.page = page if page in self.CATEGORIES or page == "overview" else "overview"
+        self._build()
+
+    def _build(self):
+        self.clear_items()
+        if self.page == "overview":
+            lines = [
+                f"### {icons.custom('logo_flame', '')} AshenAI, Help",
+                "Hi! I'm **AshenAI**, your AI companion, creative studio, games, and server toolkit.",
+                "Quick start: `/setup` • `/chat` • `/settings`", "",
+                f"{icons.custom('chat', '')} **AI & Conversation**, Chat, ask questions, compare models, and run model battles.",
+                f"{icons.custom('image', '')} **Media & Creativity**, Generate images, Great Sage voice, and developer tools.",
+                f"{icons.custom('gear', '')} **Settings & Profiles**, Connect API keys, switch models, personalities, and budgets.",
+                f"{icons.custom('star', '')} **Games & Challenges**, Quizzes, trivia, arena battles, and prefix minigames.",
+                f"{icons.custom('heart', '')} **Ash Actions**, 78 animated reaction GIFs (`ash hug`, `ash dance`, `ash wave`).",
+                f"{icons.custom('shield', '')} **Server & Moderation**, Guided server setup, channel locks, auto-threads, and keyguard.",
+                f"{icons.custom('bookmark', '')} **Memory & Privacy**, Personal notes, reminders, chat resets, and data exports.",
+                f"{icons.custom('chart', '')} **Status & Insights**, Bot info, provider health, token usage, and top models.",
+                f"{icons.custom('help', '')} **Support & Feedback**, Send bug reports, suggestions, and access the support server.",
+                "", "Select a category below to view commands.",
+            ]
+            text = "\n".join(lines)
+            gallery = discord.ui.MediaGallery(discord.MediaGalleryItem(
+                media=discord.UnfurledMediaItem(url=self.BANNER_URL),
+                description="AshenAI official hero artwork"))
+        else:
+            label, asset, _, body = self.CATEGORIES[self.page]
+            text = f"### {icons.custom(asset, '')} {label}\n{body}"
+            gallery = None
+
+        options = [discord.SelectOption(
+            label="Overview", value="overview",
+            description="All AshenAI features at a glance.",
+            emoji=icons.emoji("logo_flame"), default=self.page == "overview")]
+        for key, (label, asset, description, _) in self.CATEGORIES.items():
+            options.append(discord.SelectOption(
+                label=label, value=key, description=description[:100],
+                emoji=icons.emoji(asset), default=self.page == key))
+        select = discord.ui.Select(placeholder="Choose a category...",
+                                   min_values=1, max_values=1, options=options)
+        select.callback = self.on_category
+        parts = [discord.ui.TextDisplay(content=text)]
+        if gallery is not None:
+            parts.append(gallery)
+        parts.append(discord.ui.ActionRow(select))
+        self.add_item(discord.ui.Container(*parts))
+        self.add_item(discord.ui.ActionRow(
+            discord.ui.Button(label="Website", style=discord.ButtonStyle.link, url=self.WEBSITE_URL),
+            discord.ui.Button(label="Commands", style=discord.ButtonStyle.link, url=self.COMMANDS_URL),
+            discord.ui.Button(label="Support", style=discord.ButtonStyle.link, url=self.SUPPORT_URL)))
+
+    async def on_category(self, interaction: discord.Interaction):
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message(
+                "This help menu belongs to another user. Run /help to open your own.",
+                ephemeral=True)
+            return
+        await interaction.response.edit_message(
+            view=HelpLayoutView(self.owner_id, interaction.data["values"][0]))
+
+    async def on_error(self, interaction: discord.Interaction, error: Exception, item):
+        log.exception("help layout failed error=%s", type(error).__name__)
+        try:
+            if interaction.response.is_done():
+                await interaction.followup.send("The help menu encountered an error. Run /help again.", ephemeral=True)
+            else:
+                await interaction.response.send_message("The help menu encountered an error. Run /help again.", ephemeral=True)
+        except discord.HTTPException:
+            log.exception("help layout error reply failed")
 
 
 class CatchupView(discord.ui.View):
