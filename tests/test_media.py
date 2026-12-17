@@ -85,9 +85,8 @@ class ProviderModelRoutingTests(unittest.TestCase):
         from core.providers.catalog import IMAGE_PROVIDERS, VOICE_PROVIDERS
         for spec in list(IMAGE_PROVIDERS.values()) + list(VOICE_PROVIDERS.values()):
             self.assertTrue(spec.logo_url and spec.logo_url.startswith("https://"), spec.key)
-        self.assertEqual(set(VOICE_PROVIDERS), {"deepgram", "cloudflare"})
-        self.assertEqual(VOICE_PROVIDERS["deepgram"].models[0][0], "aura-2-zeus-en")
-        self.assertEqual(VOICE_PROVIDERS["cloudflare"].models[0][0], "@cf/deepgram/aura-1")
+        self.assertEqual(set(VOICE_PROVIDERS), {"deepgram"})
+        self.assertEqual(VOICE_PROVIDERS["deepgram"].models[0][0], "flux-cliff-en")
 
     def test_model_family_logos_cover_hosted_image_models(self):
         from core.provider_branding import model_logo_url
@@ -98,16 +97,15 @@ class ProviderModelRoutingTests(unittest.TestCase):
 
 
 class GreatSageIdentityTests(unittest.IsolatedAsyncioTestCase):
-    async def test_saved_zeus_voice_providers_are_honored(self):
+    async def test_voice_provider_is_pinned_to_deepgram(self):
         from bot.media_cog import MediaCog
 
         cog = MediaCog(object())
-        for provider in ("cloudflare", "deepgram"):
-            with patch(
-                "bot.media_cog.db.fetchone",
-                new=AsyncMock(return_value={"value": provider}),
-            ):
-                self.assertEqual(await cog._selected_provider(123, "voice"), provider)
+        with patch(
+            "bot.media_cog.db.fetchone",
+            new=AsyncMock(side_effect=[{"value": "cloudflare"}, None]),
+        ):
+            self.assertEqual(await cog._selected_provider(123, "voice"), "deepgram")
 
     async def test_legacy_non_zeus_voice_selection_falls_back_to_great_sage(self):
         from bot.media_cog import MediaCog
@@ -129,21 +127,19 @@ class GreatSageIdentityTests(unittest.IsolatedAsyncioTestCase):
         ):
             self.assertEqual(await cog._selected_provider(123, "voice"), "deepgram")
 
-    async def test_personal_voice_model_is_used_for_selected_provider(self):
+    async def test_voice_model_ignores_legacy_saved_model(self):
         from bot.media_cog import MediaCog
 
         cog = MediaCog(object())
         with patch(
             "bot.media_cog.db.fetchone",
-            new=AsyncMock(side_effect=[
-                {"value": "cloudflare"},
-                {"value": "@cf/deepgram/aura-1"},
-            ]),
-        ):
+            new=AsyncMock(return_value={"value": "aura-2-zeus-en"}),
+        ) as lookup:
             self.assertEqual(
-                await cog._selected_model(123, "voice", "cloudflare"),
-                "@cf/deepgram/aura-1",
+                await cog._selected_model(123, "voice", "deepgram"),
+                "flux-cliff-en",
             )
+        lookup.assert_not_awaited()
 
     async def test_voice_model_defaults_to_each_provider_catalogue_model(self):
         from bot.media_cog import MediaCog
@@ -284,12 +280,12 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
         session = FakeSession(FakeResponse(mp3, content_type="audio/mpeg"))
         result = await synthesize_speech(session, "Hello there", "deepgram-key")
         self.assertEqual(result, mp3)
-        self.assertIn("aura-2-zeus-en", session.calls[0][0])
-        self.assertIn("speed=0.90", session.calls[0][0])
-        self.assertIn("model=aura-2-zeus-en", session.calls[0][0])
-        self.assertNotIn("sample_rate=", session.calls[0][0])
-        self.assertNotIn("bit_rate=", session.calls[0][0])
-        self.assertIn("speed=0.90", session.calls[0][0])
+        self.assertIn("/v2/speak?", session.calls[0][0])
+        self.assertIn("model=flux-cliff-en", session.calls[0][0])
+        self.assertIn("encoding=mp3", session.calls[0][0])
+        self.assertIn("speed=0.85", session.calls[0][0])
+        self.assertIn("expressivity=-1", session.calls[0][0])
+        self.assertNotIn("aura-", session.calls[0][0])
         self.assertEqual(session.calls[0][1]["json"], {"text": "Hello there"})
 
 
@@ -359,10 +355,12 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
     async def test_deepgram_pins_great_sage_model_and_uses_provider_defaults(self):
         session = FakeSession(FakeResponse(fake_mp3(), content_type="audio/mpeg"))
         await synthesize_speech(session, "Hello", "key", model="retired-model-id")
-        self.assertIn("model=aura-2-zeus-en", session.calls[0][0])
+        self.assertIn("/v2/speak?", session.calls[0][0])
+        self.assertIn("model=flux-cliff-en", session.calls[0][0])
         self.assertNotIn("retired-model-id", session.calls[0][0])
-        self.assertIn("speed=0.90", session.calls[0][0])
-        self.assertNotIn("bit_rate=", session.calls[0][0])
+        self.assertIn("speed=0.85", session.calls[0][0])
+        self.assertIn("expressivity=-1", session.calls[0][0])
+        self.assertIn("encoding=mp3", session.calls[0][0])
 
     async def test_deepgram_400_exposes_provider_reason_not_key_blame(self):
         body = json.dumps({
