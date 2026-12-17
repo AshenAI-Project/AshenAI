@@ -88,9 +88,7 @@ class MediaCog(commands.Cog):
         app_commands.Choice(name="Image · Cloudflare Workers AI", value="media_image_cloudflare"),
         app_commands.Choice(name="Image · Zhipu CogView-3-Flash", value="media_image_zhipu"),
         app_commands.Choice(name="Image · AI Horde", value="media_image_aihorde"),
-        app_commands.Choice(name="Voice · Cloudflare Aura-1", value="media_voice_cloudflare"),
-        app_commands.Choice(name="Voice · Google Gemini Flash TTS", value="media_voice_google"),
-        app_commands.Choice(name="Voice · Deepgram Aura-2 Zeus", value="media_voice_deepgram"),
+        app_commands.Choice(name="Voice · Great Sage (Deepgram Aura-2 Zeus)", value="media_voice_deepgram"),
     ])
     async def mediareset_cmd(self, interaction: discord.Interaction, service: app_commands.Choice[str]):
         removed = await db.execute("DELETE FROM user_keys WHERE user_id=? AND provider=?", (interaction.user.id, service.value))
