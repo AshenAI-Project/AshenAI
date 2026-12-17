@@ -34,9 +34,10 @@ This repository includes `bifrost/config.json` with the production security sett
 - `disable_content_logging: true` — stores operational metadata without prompt/response content.
 - Per-request content logging overrides and object-storage retention are disabled.
 - Dashboard authentication is enabled with credentials supplied through environment variables.
+- `governance.auth_config.disable_auth_on_inference: true` — skips the dashboard username/password middleware on `/v1/*` inference routes. AshenAI sends the caller's upstream provider credential in `Authorization` (or `x-api-key` for Anthropic), not Bifrost dashboard credentials.
+- This does **not** disable virtual-key governance. `client.enforce_auth_on_inference: true` independently requires and validates the `x-bf-vk` runtime key on every inference request, including native Anthropic routes. Keep both settings as shown in `bifrost/config.json`.
 - Inference authentication is enforced separately by `client.enforce_auth_on_inference`; Bifrost requires a valid virtual key on inference routes, including native Anthropic routes.
 - AshenAI sends the virtual key in `x-bf-vk` and the caller's provider credential in `Authorization` (OpenAI-compatible) or `x-api-key` (Anthropic), together with `x-bf-direct-key: true`. This keeps gateway identity separate from the user's provider credential.
-- Do not set the legacy `disable_auth_on_inference` field. Bifrost v2.9.1 deprecates and ignores it; it is not the control for virtual-key enforcement.
 
 Use the pinned Bifrost v2.9.1 image supplied by [`bifrost/docker-compose.yml`](../bifrost/docker-compose.yml). It is the latest release verified in the repository's deployment contract as of 17 December 2026. Upgrade deliberately after reviewing official release notes; do not use a floating `latest` tag. Official image: `maximhq/bifrost`.
 
