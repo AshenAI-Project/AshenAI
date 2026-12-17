@@ -19,6 +19,7 @@ from core import (
     provider_branding,
     splitter,
     vault,
+    credentials,
 )
 
 log = logging.getLogger("ashen.chat")
@@ -88,22 +89,26 @@ async def channel_allowed(guild_id, channel_id) -> bool:
     )
 
 
-async def load_key(user_id: int, provider: str) -> str:
-    row = await db.fetchone(
-        "SELECT ciphertext, nonce FROM user_keys WHERE user_id=? AND provider=?",
-        (user_id, provider),
-    )
-    if not row:
+async def load_keys(user_id: int, provider: str, preferred: str | None = None) -> list[str]:
+    """Return this user's eligible provider keys, preferred credential first."""
+    entries = await credentials.list_keys(user_id, provider)
+    keys = [entry["key"] for entry in entries]
+    if preferred and preferred not in keys:
+        keys.insert(0, preferred)
+    elif preferred:
+        keys.remove(preferred)
+        keys.insert(0, preferred)
+    if not keys:
         raise UserError(
             f"No API key saved for **{provider_branding.provider_label(provider)}**. "
             "Run `/setup`."
         )
-    try:
-        return vault.decrypt(row["ciphertext"], row["nonce"], user_id, provider)
-    except Exception:
-        raise UserError(
-            "Your saved key could not be decrypted. Please run `/setup` again."
-        )
+    return keys
+
+
+async def load_key(user_id: int, provider: str) -> str:
+    """Compatibility helper for non-chat features that currently use one key."""
+    return (await load_keys(user_id, provider))[0]
 
 
 def gateway_headers() -> dict[str, str]:
@@ -712,7 +717,8 @@ async def _answer(
     t0 = time.monotonic()
     try:
         async with bot.sem:
-            stream = gateway.stream_chat(bot.http_session, provider, model, key, msgs)
+            key_pool = await load_keys(user_id, provider, key) if provider in gateway.PROVIDERS else [key]
+            stream = gateway.stream_chat(bot.http_session, provider, model, key_pool, msgs)
             text, usage, last = await stream_to_discord(
                 thinking, send, stream, footer, None, stop
             )
