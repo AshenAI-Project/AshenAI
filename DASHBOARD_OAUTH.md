@@ -77,7 +77,7 @@ The D1 schema has been checked in the live account. It contains `users`, `user_k
 The live Worker secret inventory was empty at the latest inspection on 17 December 2026. Configure all three secrets before relying on OpenRouter OAuth:
 
 - `OAUTH_SECRET` — base64-encoded random 32-byte secret used for OAuth ticket signing.
-- `MASTER_KEY_B64` — must exactly match the bot's `MASTER_KEY` value.
+- `MASTER_KEY_B64` — a dedicated random 32-byte base64 key used only by this Worker. Keep it separate from the bot's local `MASTER_KEY`.
 - `GATEWAY_AUTH_SECRET` — high-entropy bot-to-Worker bearer secret; must exactly match the bot's `GATEWAY_AUTH_SECRET`.
 
 Never put secret values in `wrangler.toml`, GitHub source, issues, logs, or chat. Use the Cloudflare Worker Secrets interface or the documented Wrangler secret commands.
