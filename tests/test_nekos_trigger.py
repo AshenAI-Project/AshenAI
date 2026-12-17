@@ -339,7 +339,10 @@ class HandleAshMessageTests(unittest.TestCase):
         message = self._message("ash headpat")
         message.channel.send = AsyncMock(side_effect=[RuntimeError("components unavailable"), None])
         bot = SimpleNamespace(http_session=SimpleNamespace(closed=False))
-        with patch("bot.owo_effects._fetch_image", AsyncMock(return_value=b"GIF89aCUSTOM")):
+        with (
+            patch("bot.owo_effects._fetch_image", AsyncMock(return_value=b"GIF89aCUSTOM")),
+            patch("bot.owo_effects.avatar_url", return_value="https://cdn.discordapp.com/avatars/42/a.png"),
+        ):
             asyncio.run(handle_avatar_action(message, "headpat", "", bot))
 
         self.assertEqual(message.channel.send.await_count, 2)
