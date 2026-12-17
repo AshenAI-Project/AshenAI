@@ -2514,7 +2514,7 @@ class AshenCog(commands.Cog):
             try:
                 async with self.bot.sem:
                     text, usage = await gateway.complete(
-                        self.bot.http_session, provider, model, key, msgs
+                        self.bot.http_session, provider, model, key, msgs, billing_mode=a.get("billing_mode", "free")
                     )
                 await chat.record_usage(uid, provider, model, usage, "success")
                 return text.strip() or "(empty reply)"
