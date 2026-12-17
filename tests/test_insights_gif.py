@@ -90,7 +90,7 @@ class InsightsCommandGifTests(unittest.TestCase):
         self.assertIsInstance(container.children[0], discord.ui.MediaGallery)
         self.assertIsInstance(container.children[1], discord.ui.TextDisplay)
         text = container.children[1].content
-        self.assertIn("**Most used:** `openrouter/free`\\n**Busiest hour:**", text)
+        self.assertIn("**Most used:** `openrouter/free`\n**Busiest hour:**", text)
         self.assertIn("**Reported tokens:** `12,345`", text)
         self.assertIn("**Top Models**", text)
         self.assertIn("**openrouter/free** — 10 requests", text)
