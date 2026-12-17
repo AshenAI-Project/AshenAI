@@ -341,6 +341,9 @@ class SetupModelSearchModal(discord.ui.Modal):
 
     async def on_submit(self, interaction: discord.Interaction):
         matches = models.search(self.provider, self.query.value.strip(), limit=25)
+        free_catalog = models.free_models(self.provider)
+        if free_catalog:
+            matches = [name for name in matches if name in free_catalog]
         if not matches:
             await interaction.response.send_message("No matching models in the catalogue. You can still enter a custom model name in the private credential form.", ephemeral=True)
             return
@@ -1040,7 +1043,12 @@ class UnifiedSetupView(discord.ui.LayoutView):
         instruction = (
             "Connect your Deepgram API key. AshenAI tests it before saving."
             if self.category == "voice"
-            else "Connect more than one provider. The newest connection is primary; other connected providers become automatic free-model fallbacks."
+            else (
+                "Connect multiple AI providers. The newest connection becomes primary; "
+                "other connected providers become automatic free-model fallbacks."
+                if self.category == "ai"
+                else "Choose an image provider. Your key is tested before it is saved."
+            )
         )
         body = (
             f"### {icons.custom(meta['icon'], '')} {meta['label']}\n"
