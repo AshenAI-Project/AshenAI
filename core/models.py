@@ -26,7 +26,6 @@ MODELS: dict[str, list[str]] = {
         "qwen/qwen3.8-27b",
     ],
     "cloudflare": [
-        "@cf/openai/gpt-oss-20b",
         "@cf/zai-org/glm-4.7-flash",
         "@cf/google/gemma-4-26b-a4b-it",
         "@cf/nvidia/nemotron-3-120b-a12b",
@@ -99,7 +98,6 @@ FREE_MODELS: dict[str, list[str]] = {
         "gemini-3.8-flash",
     ],
     "cloudflare": [
-        "@cf/openai/gpt-oss-20b",
         "@cf/zai-org/glm-4.7-flash",
         "@cf/google/gemma-4-26b-a4b-it",
         "@cf/nvidia/nemotron-3-120b-a12b",
@@ -140,7 +138,6 @@ MODEL_DESCRIPTIONS = {
         "qwen/qwen3.8-27b": "Qwen reasoning model · free plan quota",
     },
     "cloudflare": {
-        "@cf/openai/gpt-oss-20b": "Open model · 10,000 free Neurons/day allocation",
         "@cf/zai-org/glm-4.7-flash": "Fast GLM model · free allocation applies",
     },
     "cohere": {
