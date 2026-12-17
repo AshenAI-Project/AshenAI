@@ -796,6 +796,8 @@ async def _answer(
             )
         provider, model = route_state.get("provider", provider), route_state.get("model", model)
     except gateway.GatewayError as e:
+        provider = route_state.get("provider", provider)
+        model = route_state.get("model", model)
         await record_usage(
             user_id,
             provider,
@@ -805,11 +807,11 @@ async def _answer(
             int((time.monotonic() - t0) * 1000),
             error_status=e.status,
         )
-        # Whole provider exhausted (no credit / quota / overloaded): switch
-        # to the OpenRouter free route and retry once with the same prompt.
-        # GatewayError statuses here are raised before any output streams.
+        # After every explicitly configured provider has failed, Discord may
+        # use the operator's separate global OpenRouter free route as the
+        # final owner-controlled fallback. Dashboard requests never use it.
         fallback = None
-        if e.status in (402, 429, 503):
+        if e.status in (401, 402, 403, 408, 429, 500, 502, 503, 504):
             fallback = await fallback_free_setup(user_id, provider)
         if fallback:
             fb_provider = fallback["provider"]
