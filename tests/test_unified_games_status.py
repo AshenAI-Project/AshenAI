@@ -173,7 +173,6 @@ class UnifiedStatusTests(unittest.TestCase):
         mine = {"provider": "openrouter", "model": "openrouter/free"}
         return (
             patch.object(config, "OWNER_ID", user_id),
-            patch.object(config, "BIFROST_URL", ""),
             patch.object(config, "OPENROUTER_DEFAULT_PROVIDER", "openrouter"),
             patch.object(config, "OPENROUTER_DEFAULT_MODEL", "openrouter/free"),
             patch.object(config, "OPENROUTER_FREE_ONLY", True),
@@ -200,7 +199,6 @@ class UnifiedStatusTests(unittest.TestCase):
             patches[5],
             patches[6],
             patches[7],
-            patches[8],
         ):
             asyncio.run(
                 AshenCog.status_cmd.callback(object.__new__(AshenCog), interaction)
