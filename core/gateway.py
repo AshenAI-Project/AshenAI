@@ -337,18 +337,22 @@ async def stream_chat(
                                 candidate,
                             )
                             continue
-                        body = _redact(raw_body[:300], api_key)
+                        # Preserve the complete redacted response for JSON error
+                        # classification. Only the log preview is truncated.
+                        safe_body = _redact(raw_body, api_key)
                         log.warning(
                             "provider=%s model=%s status=%s body=%s",
                             provider,
                             candidate,
                             resp.status,
-                            body,
+                            safe_body[:300],
                         )
                         last_status = resp.status
                         if resp.status in (402, 429, 503):
                             break  # try the next eligible candidate for the same credential
-                        raise GatewayError(_explain(resp.status, provider, body), resp.status)
+                        raise GatewayError(
+                            _explain(resp.status, provider, safe_body), resp.status
+                        )
                     async for line in _lines(resp):
                         for kind, val in parse_openai_line(line):
                             if kind == "error":
@@ -415,9 +419,14 @@ async def _stream_anthropic(session, model, api_key, messages, timeout):
         url, json=payload, headers=headers, timeout=timeout
     ) as resp:
         if resp.status != 200:
-            body = _redact((await resp.text())[:300], api_key)
-            log.warning("provider=anthropic status=%s body=%s", resp.status, body)
-            raise GatewayError(_explain(resp.status, "anthropic", body), resp.status)
+            # Keep the full redacted response for classification; truncate logs only.
+            safe_body = _redact(await resp.text(), api_key)
+            log.warning(
+                "provider=anthropic status=%s body=%s", resp.status, safe_body[:300]
+            )
+            raise GatewayError(
+                _explain(resp.status, "anthropic", safe_body), resp.status
+            )
         async for line in _lines(resp):
             for kind, val in parser.feed(line):
                 if kind == "error":
