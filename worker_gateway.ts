@@ -222,7 +222,7 @@ function decodeOAuthSecret(raw: unknown): Uint8Array<ArrayBuffer> {
 }
 
 /**
- * AES-256-GCM key from MASTER_KEY_B64, matching Python core/vault.py.
+ * AES-256-GCM key dedicated to this Worker. It is independent of the bot's local MASTER_KEY; the Worker alone encrypts and decrypts its D1 credential records.
  */
 async function deriveAesKey(raw: unknown): Promise<CryptoKey> {
   if (typeof raw !== "string" || raw.length === 0) {
