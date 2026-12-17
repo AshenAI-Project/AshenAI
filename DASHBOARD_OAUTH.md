@@ -74,7 +74,7 @@ The D1 schema has been checked in the live account. It contains `users`, `user_k
 
 ### Required Worker secrets
 
-The live Worker secret inventory was empty at the latest inspection on 17 December 2026. Configure all three secrets before relying on OpenRouter OAuth:
+The current Worker secret inventory has not been re-checked in this source-only pass. Verify that all three secrets exist before relying on OpenRouter OAuth:
 
 - `OAUTH_SECRET` — base64-encoded random 32-byte secret used for OAuth ticket signing.
 - `MASTER_KEY_B64` — a dedicated random 32-byte base64 key used only by this Worker. Keep it separate from the bot's local `MASTER_KEY`.
