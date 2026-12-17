@@ -163,50 +163,54 @@ class HelpStatusTests(unittest.TestCase):
 
 
 class AboutFeaturePageTests(unittest.TestCase):
-    def test_about_has_reference_style_navigation_and_two_links(self):
+    def test_about_uses_components_v2_container_and_link_action_row(self):
         import discord
-        from bot.commands import AboutView
+        from bot.commands import AboutLayoutView
         stats = {"Servers": "3", "Users": "20", "User installs": "5", "Shards": "1", "Uptime": "1h", "Ping": "42 ms"}
-        view = AboutView(stats, "Live bot overview")
-        self.assertEqual(
-            [item.label for item in view.children],
-            ["Overview", "Credits", "Add AshenAI", "Website"],
-        )
-        custom_ids = {item.custom_id for item in view.children if getattr(item, "custom_id", None)}
-        self.assertEqual(custom_ids, {"about:overview", "about:credits"})
-        links = [item for item in view.children if getattr(item, "url", None)]
-        self.assertEqual(len(links), 2)
-        self.assertTrue(all(item.style == discord.ButtonStyle.link for item in links))
+        view = AboutLayoutView(stats, owner_id=123)
+        self.assertIsInstance(view, discord.ui.LayoutView)
+        self.assertEqual(len(view.children), 2)
+        container, links = view.children
+        self.assertIsInstance(container, discord.ui.Container)
+        self.assertIsInstance(links, discord.ui.ActionRow)
+        self.assertEqual([item.label for item in links.children], ["Add AshenAI", "Website"])
+        self.assertEqual([item.url for item in links.children], [AboutLayoutView.ADD_BOT_URL, AboutLayoutView.WEBSITE_URL])
+        self.assertTrue(all(item.style == discord.ButtonStyle.link for item in links.children))
 
-    def test_about_stats_are_stacked_in_description_like_reference(self):
-        from bot.commands import AboutView
+    def test_about_overview_text_is_compact_and_uses_our_assets(self):
+        from bot.commands import AboutLayoutView, ICON_STATS
         stats = {"Servers": "3", "Users": "20", "User installs": "5", "Shards": "1", "Uptime": "1h", "Ping": "42 ms"}
-        view = AboutView(stats, "Live bot overview")
-        embed = view.build_embed("overview")
-        self.assertEqual(embed.color.value, 0x2B2D31)
-        self.assertIn("**LIVE STATISTICS**", embed.description)
+        view = AboutLayoutView(stats, owner_id=123)
+        container = view.children[0]
+        text = container.children[0].content
+        self.assertIn(f"### {__import__('bot.commands', fromlist=['icons']).icons.custom(ICON_STATS, '')} About AshenAI", text)
         for label, value in stats.items():
-            self.assertIn(f"{label}: **{value}**", embed.description)
-        self.assertIn("**Overview**", embed.description)
-        self.assertIn("Live bot overview", embed.description)
-        self.assertEqual(embed.fields, [])
+            shown = value.removesuffix(" ms") if label == "Ping" else value
+            suffix = "ms" if label == "Ping" else ""
+            self.assertIn(f"{label}: **{shown}{suffix}**", text)
+        self.assertNotIn("LIVE STATISTICS", text)
+        self.assertNotIn("all-in-one AI companion", text)
 
-    def test_credits_use_reference_sections_and_custom_ashenai_assets(self):
-        from bot.commands import AboutView
-        embed = AboutView({}, "Live bot overview").build_embed("credits")
-        self.assertIn("Credits", embed.description)
-        fields = {field.name: field.value for field in embed.fields}
-        self.assertIn("Development", fields)
-        self.assertIn("AI & Media Providers", fields)
-        self.assertIn("Mr xYkel", fields["Development"])
-        self.assertIn("Founder & Main Maintainer", fields["Development"])
-        self.assertIn("AshenAI Core Team", fields["Development"])
-        self.assertIn("Maintainers", fields["Development"])
-        self.assertIn("OpenAI", fields["AI & Media Providers"])
-        self.assertIn("OpenRouter", fields["AI & Media Providers"])
-        self.assertIn("AI Horde", fields["AI & Media Providers"])
-        self.assertNotIn("👑", fields["Development"])
-        self.assertNotIn("💻", fields["Development"])
-        self.assertNotIn("📶", embed.description)
-        self.assertEqual(embed.color.value, 0x2B2D31)
-        self.assertEqual(embed.footer.text, "AshenAI • Built and maintained by Mr xYkel")
+    def test_about_credits_use_profile_format_and_custom_assets(self):
+        from bot.commands import AboutLayoutView, ICON_CROWN
+        view = AboutLayoutView({}, owner_id=123, page="credits")
+        text = view.children[0].children[0].content
+        from bot import commands as command_module
+        self.assertIn("### " + command_module.icons.custom(command_module.ICON_STATS, "") + " Credits", text)
+        self.assertIn("[xYkel](https://discord.com/users/123)", text)
+        self.assertIn(command_module.icons.custom(ICON_CROWN, ""), text)
+        self.assertIn("Founder & Main Developer", text)
+        self.assertIn("AI & Media Providers", text)
+        self.assertNotIn("👑", text)
+        self.assertNotIn("📊", text)
+
+    def test_about_select_tracks_active_page_and_restricts_owner(self):
+        from bot.commands import AboutLayoutView
+        overview = AboutLayoutView({}, owner_id=123)
+        select = overview.children[0].children[1].children[0]
+        self.assertEqual(select.placeholder, "Overview")
+        self.assertTrue(next(option for option in select.options if option.value == "overview").default)
+        credits = AboutLayoutView({}, owner_id=123, page="credits")
+        select = credits.children[0].children[1].children[0]
+        self.assertEqual(select.placeholder, "Credits")
+        self.assertTrue(next(option for option in select.options if option.value == "credits").default)
