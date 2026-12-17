@@ -144,13 +144,16 @@ class BackendApiTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertNotIn("Access-Control-Allow-Origin", response.headers)
 
-    async def test_cors_allows_dashboard_origin_with_credentials(self):
+    async def test_cors_allows_explicitly_configured_dashboard_origin_with_credentials(self):
+        # The legacy Pages origin is not trusted by default in single-host mode.
+        origin = "https://ashenai-website.pages.dev"
+        self.client.server.app["allowed_origins"].add(origin)
         response = await self.client.get(
-            "/healthz", headers={"Origin": "https://ashenai-website.pages.dev"}
+            "/healthz", headers={"Origin": origin}
         )
         self.assertEqual(
             response.headers["Access-Control-Allow-Origin"],
-            "https://ashenai-website.pages.dev",
+            origin,
         )
         self.assertEqual(response.headers["Access-Control-Allow-Credentials"], "true")
 
