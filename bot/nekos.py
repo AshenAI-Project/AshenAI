@@ -280,7 +280,7 @@ def _categorized_action_lines() -> list[str]:
 def ash_help_text() -> str:
     """Categorized `ash help` reply listing every accepted action."""
     intro = (
-        f"{icons.custom('logo_flame', '🔥')} **AshenAI • Reaction Actions**\n"
+        f"{icons.custom('logo_flame', '')} **AshenAI • Reaction Actions**\n"
         f"Browse all **{len(ASH_ACTIONS)} actions** by category.\n\n"
     )
     catalog = "\n\n".join(_categorized_action_lines())
@@ -302,7 +302,7 @@ ASH_HELP_CATEGORIES = (
 def _ash_help_overview() -> str:
     counts = " | ".join(f"{name}: {len(actions)}" for name, _asset, actions in ASH_HELP_CATEGORIES)
     return (
-        f"**AshenAI - {len(ASH_ACTIONS)} ash actions**\n"
+        f"**AshenAI - {sum(len(actions) for _name, _asset, actions in ASH_HELP_CATEGORIES)} ash actions**\n"
         f"{len(ASH_HELP_CATEGORIES)} categories: {counts}\n\n"
         "**Examples**\n"
         "`ash headpat @friend`  |  `ash ship @friend`  |  `ash hug @friend / hi`"
