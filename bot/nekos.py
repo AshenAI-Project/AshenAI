@@ -787,9 +787,6 @@ async def handle_ash_message(
     if action == "nsfw":
         await _handle_owo_image(message, "nsfw", rest, session, nsfw=True)
         return
-    if action in OWO_CATEGORIES or action == "waifu":
-        await _handle_owo_image(message, action, rest, session)
-        return
     if action == "help":
         log.info("ash help requested user_id=%s channel_id=%s", getattr(message.author, "id", None), getattr(message.channel, "id", None))
         try:
@@ -818,6 +815,9 @@ async def handle_ash_message(
         return
     if action in AVATAR_ACTIONS:
         await handle_avatar_action(message, action, rest, bot)
+        return
+    if action in OWO_ACTIONS and action not in ASH_REACTION_ACTIONS and action not in AVATAR_ACTIONS:
+        await _handle_owo_image(message, action, rest, session)
         return
     if action not in ASH_ACTIONS:
         log.info("ash GIF unknown action action=%s", action)
