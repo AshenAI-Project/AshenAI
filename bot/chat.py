@@ -1,6 +1,7 @@
 """The heart of the bot: limits -> key -> history -> gateway -> streamed Discord reply -> usage."""
 
 import asyncio
+import json
 import logging
 import os
 import time
