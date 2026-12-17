@@ -7,13 +7,13 @@ from core import gateway, models
 
 class ProviderCatalogTests(unittest.TestCase):
     def test_free_catalog_contains_supported_free_tier_providers(self):
-        for provider in ("openrouter", "groq", "gemini", "cloudflare", "cohere"):
+        for provider in ("openrouter", "groq", "gemini", "cohere"):
             self.assertTrue(models.free_models(provider), provider)
 
     def test_paid_models_are_not_marked_as_free_for_free_tier_providers(self):
         self.assertFalse(models.is_free_model("groq", "llama-3.3-70b-versatile"))
         self.assertTrue(models.is_free_model("groq", "openai/gpt-oss-120b"))
-        self.assertTrue(models.is_free_model("cloudflare", "@cf/zai-org/glm-4.7-flash"))
+        self.assertFalse(models.is_free_model("cloudflare", "@cf/zai-org/glm-4.7-flash"))
 
     def test_cloudflare_target_requires_account_id_and_token(self):
         url, model, headers = gateway._openai_target(
