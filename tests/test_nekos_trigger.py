@@ -270,6 +270,7 @@ class HandleAshMessageTests(unittest.TestCase):
             content=content,
             author=SimpleNamespace(
                 bot=bot,
+                id=42,
                 display_name="User",
                 mention="<@42>",
                 display_avatar=SimpleNamespace(
@@ -311,7 +312,7 @@ class HandleAshMessageTests(unittest.TestCase):
 
         message.channel.send.assert_awaited_once()
         kwargs = message.channel.send.await_args.kwargs
-        self.assertEqual(kwargs["view"], discord.ui.LayoutView)
+        self.assertIsInstance(kwargs["view"], discord.ui.LayoutView)
         self.assertEqual(kwargs["file"].filename, "ashenai-reaction.gif")
         fallback.assert_not_awaited()
 
