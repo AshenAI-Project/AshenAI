@@ -93,7 +93,7 @@ class ProviderModelRoutingTests(unittest.TestCase):
         self.assertIn("/flux.png", model_logo_url("@cf/black-forest-labs/flux-1-schnell", "cloudflare"))
         self.assertIn("/stability-color.png", model_logo_url("stable-diffusion", "aihorde"))
         self.assertIn("/cogview-color.png", model_logo_url("cogview-3-flash", "zhipu"))
-        self.assertIn("deepgram", model_logo_url("aura-2-zeus-en", "deepgram"))
+        self.assertIn("deepgram", model_logo_url("flux-cliff-en", "deepgram"))
 
 
 class GreatSageIdentityTests(unittest.IsolatedAsyncioTestCase):
@@ -325,8 +325,9 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_speech_provider_http_invalid_and_timeout_failures(self):
         http_error = FakeSession(FakeResponse(b"error", status=429))
-        with self.assertRaisesRegex(MediaError, "rate-limited"):
+        with self.assertRaisesRegex(MediaError, "rate-limited") as raised:
             await synthesize_speech(http_error, "Hello", "key")
+        self.assertEqual(raised.exception.status, 429)
 
         invalid = FakeSession(FakeResponse(b"<html>error</html>", content_type="audio/mpeg"))
         with self.assertRaisesRegex(MediaError, "incomplete audio|playable speech"):
@@ -349,8 +350,9 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
     async def test_deepgram_auth_error_identifies_project_access(self):
         body = json.dumps({"err_code": "INVALID_AUTH", "err_msg": "Invalid credentials"}).encode()
         session = FakeSession(FakeResponse(body, status=401, content_type="application/json"))
-        with self.assertRaisesRegex(MediaError, "Deepgram rejected the API key"):
+        with self.assertRaisesRegex(MediaError, "Deepgram rejected the API key") as raised:
             await synthesize_speech(session, "Hello", "key")
+        self.assertEqual(raised.exception.status, 401)
 
     async def test_deepgram_pins_great_sage_model_and_uses_provider_defaults(self):
         session = FakeSession(FakeResponse(fake_mp3(), content_type="audio/mpeg"))
