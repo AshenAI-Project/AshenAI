@@ -86,7 +86,7 @@ def render_insights_gif(
         draw.text((44, 151), "REQUESTS  /  LAST 14 DAYS", font=chart_title_font, fill=white if frame_index == 15 else muted)
         # A tiny header accent keeps every animation frame distinct, including
         # zero-activity dashboards where all data bars would otherwise be blank.
-        accent_width = max(1, int(100 * progress))
+        accent_width = frame_index + 1
         draw.rounded_rectangle((44, 170, 44 + accent_width, 172), radius=1, fill=orange)
         draw.line((chart_left, plot_bottom, chart_right, plot_bottom), fill=baseline, width=2)
 
