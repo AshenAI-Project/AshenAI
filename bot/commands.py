@@ -224,7 +224,7 @@ class SetupModal(discord.ui.Modal):
             return
         test = [{"role": "user", "content": "Reply with the single word OK."}]
         try:
-            usage = await providers.chat.test_connection(self.bot.http_session, provider, model, key)
+            usage = await providers.chat.test_connection(self.bot.http_session, provider, model, key, billing_mode=billing_mode)
         except gateway.GatewayError as e:
             embed = _brand_embed(
                 f"{icons.custom('x_circle', '❌')} Connection test failed",
