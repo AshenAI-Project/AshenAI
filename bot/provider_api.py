@@ -8,7 +8,7 @@ import aiohttp
 from aiohttp import web
 
 from bot.dashboard_auth import current_session
-from core import dashboard_runtime, db, gateway, vault
+from core import credentials, dashboard_runtime, db, gateway, vault
 from core.templates import TemplateValidationError, encode_template
 
 
@@ -46,22 +46,15 @@ async def save_key(request: web.Request) -> web.Response:
             await dashboard_runtime.test_personal_key(client, provider, model, api_key)
         except dashboard_runtime.DashboardProviderError as exc:
             raise web.HTTPBadRequest(text=str(exc))
-    ciphertext, nonce = vault.encrypt(api_key, user_id, provider)
-    now = int(time.time())
-    await db.execute(
-        """INSERT INTO user_keys(user_id, provider, ciphertext, nonce, key_version, created_at, last_used, last_error)
-           VALUES(?,?,?,?,?,?,NULL,NULL)
-           ON CONFLICT(user_id, provider) DO UPDATE SET
-             ciphertext=excluded.ciphertext, nonce=excluded.nonce,
-             key_version=excluded.key_version, created_at=excluded.created_at,
-             last_error=NULL""",
-        (user_id, provider, ciphertext, nonce, vault.KEY_VERSION, now),
-    )
+    try:
+        credential_id = await credentials.add_key(user_id, provider, api_key)
+    except ValueError as exc:
+        raise web.HTTPConflict(text=str(exc))
     await db.execute(
         "UPDATE users SET provider=?, model=? WHERE user_id=?",
         (provider, model.strip(), user_id),
     )
-    return web.json_response({"ok": True, "provider": provider, "model": model.strip(), "tested": True})
+    return web.json_response({"ok": True, "provider": provider, "credentialId": credential_id, "model": model.strip(), "tested": True})
 
 
 async def delete_key(request: web.Request) -> web.Response:
@@ -69,16 +62,25 @@ async def delete_key(request: web.Request) -> web.Response:
     provider = request.match_info["provider"]
     if provider not in (*gateway.OPENAI_COMPAT.keys(), "anthropic"):
         raise web.HTTPBadRequest(text="Unsupported provider.")
-    changed = await db.execute(
-        "DELETE FROM user_keys WHERE user_id=? AND provider=?",
-        (int(session["discord_user_id"]), provider),
-    )
+    changed = await credentials.remove_provider(int(session["discord_user_id"]), provider)
     if not changed:
         raise web.HTTPNotFound(text="Saved provider connection not found.")
     await db.execute(
         "UPDATE users SET provider=NULL, model=NULL WHERE user_id=? AND provider=?",
         (int(session["discord_user_id"]), provider),
     )
+    return web.json_response({"ok": True, "deleted": True})
+
+
+async def delete_credential(request: web.Request) -> web.Response:
+    session = await _write_session(request)
+    provider = request.match_info["provider"]
+    credential_id = request.match_info["credential_id"]
+    if provider not in (*gateway.OPENAI_COMPAT.keys(), "anthropic"):
+        raise web.HTTPBadRequest(text="Unsupported provider.")
+    changed = await credentials.remove_key(int(session["discord_user_id"]), provider, credential_id)
+    if not changed:
+        raise web.HTTPNotFound(text="Saved provider credential not found.")
     return web.json_response({"ok": True, "deleted": True})
 
 
