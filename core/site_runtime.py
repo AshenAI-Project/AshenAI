@@ -16,6 +16,7 @@ from urllib.request import Request, urlopen
 
 log = logging.getLogger("ashen.site")
 WEBSITE_COMMIT = "fa23aff446b6f31606e43007fa91214bdb7742c2"
+SITE_MARKER = WEBSITE_COMMIT + ":ashenai-provider-keys-v2"
 WEBSITE_ARCHIVE = f"https://codeload.github.com/resheeruu/ashenai-website/zip/{WEBSITE_COMMIT}"
 MAX_ARCHIVE_BYTES = 200 * 1024 * 1024
 MAX_SITE_BYTES = 250 * 1024 * 1024
@@ -71,6 +72,17 @@ def _extract(archive_path: Path, destination: Path) -> None:
         raise RuntimeError("The downloaded AshenAI website did not contain index.html.")
 
 
+def _overlay_managed_dashboard_assets(destination: Path) -> None:
+    """Overlay AshenAI-owned dashboard key management assets on the pinned site bundle."""
+    source = Path(__file__).resolve().parent.parent / "website" / "dashboard"
+    target = destination / "dashboard"
+    for name in ("providers.html", "providers.js"):
+        candidate = source / name
+        if candidate.is_file():
+            target.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(candidate, target / name)
+
+
 def _download_archive(destination: Path) -> None:
     request = Request(WEBSITE_ARCHIVE, headers={"User-Agent": "AshenAI/1.0"})
     with urlopen(request, timeout=60) as response, destination.open("wb") as output:
@@ -112,7 +124,7 @@ def ensure_site() -> str:
     marker = site_dir.parent / ".ashenai-website-commit"
     if (site_dir / "index.html").is_file():
         try:
-            if marker.read_text("ascii").strip() == WEBSITE_COMMIT:
+            if marker.read_text("ascii").strip() == SITE_MARKER:
                 return str(site_dir)
         except OSError:
             pass
@@ -125,6 +137,7 @@ def ensure_site() -> str:
         try:
             _download_archive(archive_path)
             _extract(archive_path, extracted)
+            _overlay_managed_dashboard_assets(extracted)
         except (URLError, TimeoutError, OSError, ValueError, zipfile.BadZipFile, RuntimeError) as exc:
             log.warning("Could not refresh the website bundle: %s", type(exc).__name__)
             if (site_dir / "index.html").is_file():
@@ -153,5 +166,5 @@ def ensure_site() -> str:
         if backup.exists():
             shutil.rmtree(backup)
         marker.write_text(WEBSITE_COMMIT + "\\n", encoding="ascii")
-    log.info("Prepared AshenAI website bundle at %s (commit %s)", site_dir, WEBSITE_COMMIT[:12])
+    log.info("Prepared AshenAI website bundle at %s (commit %s with local provider-key UI)", site_dir, WEBSITE_COMMIT[:12])
     return str(site_dir)
