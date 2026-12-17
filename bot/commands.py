@@ -1092,7 +1092,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 min_values=1, max_values=1, options=self._provider_options(),
             )
             select.callback = self.on_provider
-            children = [discord.ui.TextDisplay(content=f"### {meta['label']}\n{meta['description']}")]
+            children = [discord.ui.TextDisplay(content=f"### {icons.custom(meta['icon'], '')} {meta['label']}\n{meta['description']}")]
             if notice:
                 children.append(notice)
             children.append(discord.ui.ActionRow(select))
