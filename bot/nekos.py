@@ -269,15 +269,7 @@ ASH_ACTION_CATEGORIES: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
     ("Gestures & Reactions", "animated_shrug", "<a:ai_animated_shrug:1582717497398919301>", (
         "hold", "nod", "shrug", "sip", "thumbs", "thumbsup",
     )),
-    ("Ash Images & Waifu", "image", "<:ai_logo_flame:1580214599481958410>", (
-        "awoo", "eevee", "holo", "husbando", "kitsune", "megumin", "neko", "okami", "senko",
-        "shinobu", "shiro", "tail", "waifu",
-    )),
-    ("Avatar Overlays, Filters & Memes", "spark", "<:ai_logo_flame:1580214599481958410>", (
-        "trash", "heart", "sepia", "circle", "biden", "facts", "alert", "oogway", "simp", "simpcard",
-        "pass", "passed", "headpat", "triggered", "wanted", "jail", "drip", "clown", "horny",
-        "lgbt", "comrade", "gun", "uncover", "blur", "invert", "greyscale", "pixelate", "ship", "tweet", "quote",
-    )),
+
 )
 
 def _category_emoji(asset: str, exact: str) -> str:
@@ -285,7 +277,7 @@ def _category_emoji(asset: str, exact: str) -> str:
 
 def _categorized_action_lines() -> list[str]:
     lines: list[str] = []
-    for title, asset, exact_emoji, actions in ASH_ACTION_CATEGORIES:
+    for title, asset, exact_emoji, actions in ASH_HELP_CATEGORIES:
         emoji = _category_emoji(asset, exact_emoji)
         lines.append(f"{emoji} **{title}** — **{len(actions)} commands**")
     return lines
@@ -314,7 +306,7 @@ def _ash_help_overview() -> str:
     for name, asset, exact_emoji, actions in ASH_HELP_CATEGORIES:
         lines.append(f"{_category_emoji(asset, exact_emoji)} **{name}** — **{len(actions)} commands**")
     lines.extend(["", "**How to use**", "`ash hug @friend / hi` — target a user and add a message.",
-                 "`ash dance` — use an action without a target."])
+                 "`ash dance` — use an action without a target.", "`ash ship @friend` — create a ship card."])
     return "\n".join(lines)
 
 def _ash_category_content(category: str) -> str:
@@ -665,7 +657,7 @@ NEW_REACTION_ACTIONS = frozenset({
     "alarm", "chase", "coffee", "destroy", "dodge", "facedesk", "headbang", "hide", "money",
     "pinch", "roll", "splash", "stomp", "wasted",
 })
-ASH_REACTION_ACTIONS = ASH_REACTION_ACTIONS | NEW_REACTION_ACTIONS
+ALL_ASH_REACTION_ACTIONS = ASH_REACTION_ACTIONS | NEW_REACTION_ACTIONS
 OWO_CATEGORIES = frozenset(["animal_cat","animal_dog","awoo","baka","bang","banghead","bite","blush","capybara","clagwimoth","cry","cuddle","dab","dance","delet_this","deredere","discord_memes","facedesk","gaming","greet","handholding","highfive","hug","initial_d","insult","jojo","kemonomimi","kiss","lewd","lick","megumin","nani","neko","nom","otter","owo","pat","poi","poke","pout","punch","quokka","rem","roll","shrug","slap","sleepy","smile","smug","stare","sumfuk","teehee","thinking","thumbsup","tickle","trap","triggered","waifu","wag","waifu_insult","wasted","wombat","nsfw","eevee","holo","husbando","kitsune","okami","senko","shinobu","shiro","tail","airkiss","brofist","comfort","fluff","glomp","love","nuzzle","protect","purr","uwu","celebrate","cheers","no","ok","party","slowclap","sorry","yay","angrystare","cool","cringe","disappointed","drool","evillaugh","lonely","mad","nervous","nosebleed","nyah","peek","puke","sad","scared","scream","shame","shy","sigh","sweat","tired","woah","alarm","chase","coffee","destroy","dodge","headbang","hide","money","pinch","splash","stomp"])
 OWO_STATIC_CATEGORIES = frozenset(["animal_cat","animal_dog","awoo","capybara","delet_this","deredere","discord_memes","gaming","insult","kemonomimi","lewd","megumin","neko","nsfw","otter","owo","quokka","rem","trap","waifu","waifu_insult","wombat","eevee","holo","husbando","kitsune","okami","senko","shinobu","shiro","tail"])
 OWO_CUSTOM_CATEGORIES = frozenset(["bang","banghead","clagwimoth","dab","delet_this","deredere","gaming","greet","initial_d","insult","jojo","lewd","nani","owo","poi","quokka","rem","roll","sumfuk","teehee","thinking","triggered","waifu_insult","wasted","wombat"])
@@ -924,7 +916,7 @@ async def handle_ash_message(
     if action in {"random", "combo", "rate", "vs"}:
         members = list(getattr(message, "mentions", ()) or ())
         if action == "random":
-            chosen = random.choice(sorted(ASH_REACTION_ACTIONS - {"random", "combo", "rate", "vs"}))
+            chosen = random.choice(sorted(ALL_ASH_REACTION_ACTIONS))
             await handle_ash_message(
                 message.__class__(content=f"ash {chosen} {rest}".strip()) if False else
                 SimpleNamespace(content=f"ash {chosen} {rest}".strip(), author=message.author,
@@ -933,7 +925,7 @@ async def handle_ash_message(
             )
             return
         if action == "combo":
-            actions = random.sample(sorted(ASH_REACTION_ACTIONS - {"random", "combo", "rate", "vs"}), 2)
+            actions = random.sample(sorted(ALL_ASH_REACTION_ACTIONS), 2)
             await _reply(message, f"**{_author_name(message)}** unleashes a combo: **{actions[0]} → {actions[1]}**!")
             await _handle_owo_image(message, actions[0], rest, session)
             return
