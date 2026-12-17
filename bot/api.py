@@ -76,6 +76,24 @@ async def api_info(request: web.Request) -> web.Response:
     })
 
 
+def _prepare_site(site_dir: Path) -> None:
+    """Rebase canonical links from Cloudflare Pages to the active Wispbyte origin."""
+    public_base = os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
+    if not public_base.startswith("https://"):
+        return
+    old_origin = "https://ashenai-website.pages.dev"
+    for path in site_dir.rglob("*"):
+        if not path.is_file() or path.suffix.lower() not in {".html", ".js", ".css", ".svg", ".xml", ".json"}:
+            continue
+        try:
+            original = path.read_text("utf-8")
+        except (OSError, UnicodeError):
+            continue
+        updated = original.replace(old_origin, public_base)
+        if updated != original:
+            path.write_text(updated, encoding="utf-8")
+
+
 def create_app(bot: object) -> web.Application:
     app = web.Application(middlewares=[_security_middleware], client_max_size=128 * 1024)
     app["bot"] = bot
@@ -131,6 +149,7 @@ def create_app(bot: object) -> web.Application:
     ])
     site_dir = Path(os.getenv("ASHENAI_SITE_DIR", str(Path(__file__).resolve().parent.parent / "website")))
     if site_dir.is_dir():
+        _prepare_site(site_dir)
         app.router.add_static("/", str(site_dir), show_index=True, append_version=False)
         log.info("AshenAI website mounted from %s", site_dir)
     else:
