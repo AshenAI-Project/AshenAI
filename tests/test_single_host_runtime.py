@@ -1,3 +1,4 @@
+import os
 import tempfile
 import unittest
 import zipfile
@@ -37,6 +38,39 @@ class SingleHostRuntimeTests(unittest.TestCase):
             self.assertFalse((output / "README.md").exists())
             self.assertFalse((Path(temp) / "escape.txt").exists())
 
+
+    def test_repository_fallback_uses_current_site_and_includes_dashboard_runtime(self):
+        source = Path(site_runtime.__file__).resolve().parent.parent / "website"
+        with tempfile.TemporaryDirectory() as temp:
+            destination = Path(temp) / "site"
+            self.assertTrue(site_runtime._fallback_from_repository(destination))
+            self.assertEqual(
+                (destination / "index.html").read_text(encoding="utf-8"),
+                (source / "index.html").read_text(encoding="utf-8"),
+            )
+            for relative in (
+                "site-shell.js",
+                "site-shell.css",
+                "dashboard/api.js",
+                "dashboard/config.js",
+                "dashboard/shared-shell.js",
+            ):
+                self.assertTrue((destination / relative).is_file(), relative)
+
+    def test_failed_site_refresh_does_not_mark_stale_bundle_current(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            site = root / "site"
+            site.mkdir()
+            (site / "index.html").write_text("<h1>last known good</h1>", encoding="utf-8")
+            marker = root / ".ashenai-website-commit"
+            marker.write_text("previous-commit:marker\n", encoding="ascii")
+            with patch.dict(os.environ, {"ASHENAI_SITE_DIR": str(site)}):
+                with patch.object(site_runtime, "_download_archive", side_effect=OSError("offline")):
+                    result = site_runtime.ensure_site()
+            self.assertEqual(Path(result), site)
+            self.assertEqual(marker.read_text(encoding="ascii"), "previous-commit:marker\n")
+            self.assertEqual((site / "index.html").read_text(encoding="utf-8"), "<h1>last known good</h1>")
 
     def test_openrouter_user_id_validation(self):
         self.assertEqual(openrouter_oauth._user_id("123456789"), 123456789)

@@ -12,10 +12,12 @@
       content="What AshenAI stores, where it goes, and how to control or delete it."
     />
     <meta name="theme-color" content="#121212" />
+    <link rel="canonical" href="https://ashenai.freesrv.com/privacy.html" />
     <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://ashenai.freesrv.com/privacy.html" />
     <meta
       property="og:image"
-      content="brand/ashenai-social-preview-1200x630.png"
+      content="https://ashenai.freesrv.com/brand/ashenai-social-preview-1200x630.png"
     />
     <meta name="twitter:card" content="summary_large_image" />
     <meta
@@ -138,11 +140,13 @@
         padding-left: 12px;
         margin: 1.5em 0;
       }
-    </style>
-  </head>
+    .page-dashboard-link{float:right;color:var(--muted);text-decoration:none;font-size:.9rem}.page-dashboard-link:hover{color:var(--acc)}
+</style>
+  <link rel="stylesheet" href="/site-shell.css">
+</head>
   <body>
     <header class="site">
-      <div class="wrap"><a class="brand" href="index.html"><img src="brand/ashenai-icon-512.svg" alt="" width="20" height="20" style="vertical-align: -4px" /> AshenAI</a></div>
+      <div class="wrap"><a class="brand" href="index.html"><img src="brand/ashenai-icon-512.svg" alt="" width="20" height="20" style="vertical-align: -4px" /> AshenAI</a><a class="page-dashboard-link" href="dashboard/">Dashboard</a></div>
     </header>
     <main class="wrap">
       <h1>Privacy Notice</h1>
@@ -166,8 +170,10 @@
             Your API key — encrypted (AES-256-GCM), never shown again once saved
           </li>
           <li>Your conversation history with the bot</li>
-          <li>Usage counts (requests and tokens)</li>
-          <li>Characters you create</li>
+          <li>Usage counts, provider/model metadata and feature events</li>
+          <li>Notes, reminders, saved profiles and personalities you create</li>
+          <li>Characters, shared-character activity, ratings, feedback and game records where those features are used</li>
+          <li>Encrypted provider credentials and non-secret credential metadata</li>
         </ul>
       </div>
 
@@ -175,39 +181,44 @@
       <div class="card">
         <ul>
           <li>We do not sell your data or your keys.</li>
-          <li>We do not use your conversations to train AI.</li>
+          <li>AshenAI does not train its own AI models on your conversations. Third-party AI providers process requests under their own terms and privacy policies.</li>
           <li>We do not show ads.</li>
         </ul>
       </div>
 
       <h2>Where it goes</h2>
       <p>
-        When you chat, your messages and relevant history are sent to the AI
-        provider you chose, using your own API key. That provider's own privacy
-        terms apply to that data once it leaves AshenAI. Typing your key into
-        Discord's setup window means Discord's own servers briefly carry that
-        text too, since Discord has no password-style input field.
+        When you use your own key, your message and relevant conversation
+        history are sent to the provider and model you selected. That provider's
+        terms and privacy policy apply after the request leaves AshenAI. If you
+        use the optional shared starter allowance, your request is sent through
+        an AI service selected by the bot operator instead; that service may
+        have different retention or training policies. Do not send sensitive
+        information through starter messages. Typing an API key into Discord's
+        setup modal also means Discord briefly carries that text.
       </p>
 
       <h2>Who can see it</h2>
       <p>
-        Server admins cannot see your API key or your private conversation
-        history. The person who runs this bot can technically access the stored
-        data on the server it runs on, but promises not to read it except to
-        diagnose a problem you report.
+        Server administrators cannot view your saved API key through AshenAI.
+        Messages posted in a server channel are visible to members who can view
+        that channel; private Discord replies and setup modals are visible only
+        to you in Discord. The person who operates AshenAI can technically
+        access data stored on the host for operation and troubleshooting.
       </p>
 
       <h2>Your controls</h2>
       <div class="card">
         <ul>
-          <li><code>/reset</code> — clears your conversation history</li>
-          <li><code>/revoke</code> — deletes a saved API key</li>
+          <li><code>/reset</code> — clears the current channel conversation history for your account</li>
+          <li><code>/retention</code> — sets automatic chat-history cleanup</li>
+          <li><code>/revoke</code> — deletes a saved provider API key</li>
+          <li><code>/export</code> and <code>/privacy</code> — export or review your stored information</li>
           <li>
-            <code>/deletedata</code> — deletes everything we hold about you
-          </li>
-          <li>
-            <code>/privacy</code> — shows exactly what is currently stored about
-            you, with export
+            <code>/deletedata</code> — permanently deletes local user-owned
+            records and encrypted credentials after confirmation. Remote OAuth
+            credential removal is attempted; if it cannot be confirmed, AshenAI
+            reports that separately.
           </li>
         </ul>
       </div>
@@ -236,10 +247,12 @@
         provided as is, with no promise of availability.
       </p>
       <p>
-        <strong>What we store for the starter.</strong> Your agreement to the
-        starter terms; counts of starter requests, failures and response times;
-        and, if the service reports it, which service answered. We do not use
-        message text for these counts. <code>/deletedata</code> deletes them.
+        <strong>What we store for the starter.</strong> Your starter consent
+        and usage/failure counts, plus the service metadata returned by the
+        provider where available. The bot's usage counters do not require
+        message text. Starter message content may still be processed or retained
+        by the external AI service under its own policy. <code>/deletedata</code>
+        removes the local user-owned records.
       </p>
       <p>
         <strong>Fair use.</strong> Do not try to get around the limits, for
@@ -268,7 +281,7 @@
           target="_blank"
           rel="noopener"
           >GitHub repository</a
-        >. A support-server link will be added here once one exists.
+        >. Join the <a href="https://discord.gg/q98Cx96pA" target="_blank" rel="noopener noreferrer">AshenAI support server</a> for help.
       </p>
     </main>
     <footer>
@@ -280,5 +293,6 @@
         </p>
       </div>
     </footer>
-  </body>
+  <script src="/site-shell.js" defer></script>
+</body>
 </html>

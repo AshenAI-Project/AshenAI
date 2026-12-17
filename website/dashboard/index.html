@@ -27,46 +27,27 @@
               Overview
             </a>
             <a href="templates.html" class="nav-item">Template Marketplace</a>
-            <a href="template-studio.html" class="nav-item">Template Studio</a>
-            <a href="servers.html" class="nav-item">My Servers</a>
+            <a href="my-servers.html" class="nav-item">My Servers</a>
             <a href="providers.html" class="nav-item">My AI Providers</a>
-            <a href="keys.html" class="nav-item">
-              <span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M17 4l2.5 2.5"/></svg></span>
-              Keys
-            </a>
-            <a href="model.html" class="nav-item">
-              <span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="10" rx="2"/><path d="M12 4v4M9 13h.01M15 13h.01"/></svg></span>
-              Model
-            </a>
-            <a href="insights.html" class="nav-item">
-              <span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 7"/><path d="M15 7h6v6"/></svg></span>
-              Insights
-            </a>
+            <a href="template-studio.html" class="nav-item">Template Studio</a>
+            
+            
           </div>
 
           <div class="nav-section">
             <div class="nav-section-title">Customize</div>
-            <a href="characters.html" class="nav-item">
-              <span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M9 10h.01M15 10h.01M9 15c1.5 1.2 4.5 1.2 6 0"/></svg></span>
-              Characters
-            </a>
-            <a href="personality.html" class="nav-item">
-              <span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5 13.8 11.3 12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg></span>
-              Personality
-            </a>
+            
+            
           </div>
 
           <div class="nav-section">
             <div class="nav-section-title">Privacy</div>
-            <a href="privacy.html" class="nav-item">
-              <span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></span>
-              Privacy Center
-            </a>
+            
           </div>
 
           <div class="nav-section">
             <div class="nav-section-title">Admin</div>
-            <a href="servers.html" class="nav-item">
+            <a href="server-settings.html" class="nav-item">
               <span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9a1 1 0 01-1 1h-5v-6h-4v6H5a1 1 0 01-1-1z"/></svg></span>
               Server Settings
             </a>
@@ -89,57 +70,43 @@
         <header class="header">
           <h1 class="header-title">Overview</h1>
           <div class="header-right">
-            <span class="badge badge-warn">Sample data</span>
+            <span class="badge badge-warn" id="data-status">Connecting…</span>
             <div class="provider-badge">
-              <span class="dot" style="background:#51cf66"></span>
-              <span>openai/gpt-4o-mini</span>
+              <span class="dot" style="background:var(--muted)"></span>
+              <span id="active-provider">Checking configuration…</span>
             </div>
             <div class="avatar">A</div>
           </div>
         </header>
 
-        <!-- Starter Overview -->
-        <div class="card">
-          <div class="card-header">
-            <h2 class="card-title">Starter</h2>
-          </div>
-          <div style="display: flex; align-items: center; gap: 12px">
-            <div style="width: 32px; height: 32px; background: rgba(81, 207, 102, 0.2); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.2rem">7</div>
-            <div>
-              <div style="font-weight: 600">7 of 10 left today</div>
-              <div style="font-size: 0.85rem; color: var(--muted)">Daily requests remaining</div>
-            </div>
-          </div>
-          <div style="margin-top: 12px">
-            <button class="btn btn-secondary" style="width: 100%">Add a key</button>
-          </div>
-        </div>        <!-- Content -->
+        <!-- Content -->
         <div class="content">
           <!-- Setup Status -->
           <div class="card">
             <div class="card-header">
               <h2 class="card-title">Setup Status</h2>
-              <button class="btn btn-secondary">Change</button>
+              <a class="btn btn-secondary" href="providers.html">Manage providers</a>
             </div>
             <div style="display: flex; align-items: center; gap: 16px">
               <div
                 style="
                   width: 48px;
                   height: 48px;
-                  background: rgba(81, 207, 102, 0.2);
+                  background: rgba(148, 163, 184, 0.16);
                   border-radius: 50%;
                   display: flex;
                   align-items: center;
                   justify-content: center;
                   font-size: 1.5rem;
+                  color: var(--muted);
                 "
               >
-                ✓
+                …
               </div>
               <div>
-                <div style="font-weight: 600">Ready to chat!</div>
+                <div style="font-weight: 600" id="setup-title">Checking saved configuration…</div>
                 <div style="color: var(--muted); font-size: 0.9rem">
-                  Provider: OpenAI • Model: gpt-4o-mini
+                  Sign in to load your saved provider and model.
                 </div>
               </div>
             </div>
@@ -149,32 +116,32 @@
           <div class="stats-grid">
             <div class="stat-card">
               <div class="stat-label">Today's Requests</div>
-              <div class="stat-value">12</div>
-              <div class="stat-sub">of 50 daily limit</div>
+              <div class="stat-value">—</div>
+              <div class="stat-sub">Live data loads after sign-in</div>
               <div class="progress-bar" style="margin-top: 12px">
-                <div class="progress-fill" style="width: 24%"></div>
+                <div class="progress-fill" style="width: 0%"></div>
               </div>
             </div>
 
             <div class="stat-card">
               <div class="stat-label">Reported Tokens</div>
-              <div class="stat-value">8.2K</div>
-              <div class="stat-sub">of 100K daily limit</div>
+              <div class="stat-value">—</div>
+              <div class="stat-sub">Live data loads after sign-in</div>
               <div class="progress-bar" style="margin-top: 12px">
-                <div class="progress-fill" style="width: 8%"></div>
+                <div class="progress-fill" style="width: 0%"></div>
               </div>
             </div>
 
             <div class="stat-card">
               <div class="stat-label">Success Rate</div>
-              <div class="stat-value">98%</div>
-              <div class="stat-sub">Last 7 days</div>
+              <div class="stat-value">—</div>
+              <div class="stat-sub">Live data loads after sign-in</div>
             </div>
 
             <div class="stat-card">
               <div class="stat-label">Streak</div>
-              <div class="stat-value">5</div>
-              <div class="stat-sub">days active</div>
+              <div class="stat-value">—</div>
+              <div class="stat-sub">Not tracked by the API</div>
             </div>
           </div>
 
@@ -182,7 +149,7 @@
           <div class="card">
             <div class="card-header">
               <h2 class="card-title">Key Health</h2>
-              <button class="btn btn-secondary">Test</button>
+              <a class="btn btn-secondary" href="providers.html">Manage keys</a>
             </div>
             <table class="table">
               <thead>
@@ -195,10 +162,7 @@
               </thead>
               <tbody>
                 <tr>
-                  <td>OpenAI</td>
-                  <td>Dec 6, 2026</td>
-                  <td>Just now</td>
-                  <td><span class="badge badge-ok">✓ Active</span></td>
+                  <td colspan="4">Sign in to load saved provider metadata.</td>
                 </tr>
               </tbody>
             </table>
@@ -208,141 +172,9 @@
           <div class="card">
             <div class="card-header">
               <h2 class="card-title">Last 14 Days</h2>
-              <button class="btn btn-secondary">View Insights</button>
+              <a class="btn btn-secondary" href="insights.html">Insights status</a>
             </div>
-            <div
-              style="
-                height: 120px;
-                display: flex;
-                align-items: flex-end;
-                gap: 4px;
-                padding: 20px 0;
-              "
-            >
-              <div
-                style="
-                  flex: 1;
-                  height: 30%;
-                  background: var(--acc);
-                  border-radius: 4px 4px 0 0;
-                "
-              ></div>
-              <div
-                style="
-                  flex: 1;
-                  height: 50%;
-                  background: var(--acc);
-                  border-radius: 4px 4px 0 0;
-                "
-              ></div>
-              <div
-                style="
-                  flex: 1;
-                  height: 45%;
-                  background: var(--acc);
-                  border-radius: 4px 4px 0 0;
-                "
-              ></div>
-              <div
-                style="
-                  flex: 1;
-                  height: 70%;
-                  background: var(--acc);
-                  border-radius: 4px 4px 0 0;
-                "
-              ></div>
-              <div
-                style="
-                  flex: 1;
-                  height: 60%;
-                  background: var(--acc);
-                  border-radius: 4px 4px 0 0;
-                "
-              ></div>
-              <div
-                style="
-                  flex: 1;
-                  height: 80%;
-                  background: var(--acc);
-                  border-radius: 4px 4px 0 0;
-                "
-              ></div>
-              <div
-                style="
-                  flex: 1;
-                  height: 55%;
-                  background: var(--acc);
-                  border-radius: 4px 4px 0 0;
-                "
-              ></div>
-              <div
-                style="
-                  flex: 1;
-                  height: 65%;
-                  background: var(--acc);
-                  border-radius: 4px 4px 0 0;
-                "
-              ></div>
-              <div
-                style="
-                  flex: 1;
-                  height: 75%;
-                  background: var(--acc);
-                  border-radius: 4px 4px 0 0;
-                "
-              ></div>
-              <div
-                style="
-                  flex: 1;
-                  height: 40%;
-                  background: var(--acc);
-                  border-radius: 4px 4px 0 0;
-                "
-              ></div>
-              <div
-                style="
-                  flex: 1;
-                  height: 85%;
-                  background: var(--acc);
-                  border-radius: 4px 4px 0 0;
-                "
-              ></div>
-              <div
-                style="
-                  flex: 1;
-                  height: 90%;
-                  background: var(--acc);
-                  border-radius: 4px 4px 0 0;
-                "
-              ></div>
-              <div
-                style="
-                  flex: 1;
-                  height: 70%;
-                  background: var(--acc);
-                  border-radius: 4px 4px 0 0;
-                "
-              ></div>
-              <div
-                style="
-                  flex: 1;
-                  height: 60%;
-                  background: var(--acc);
-                  border-radius: 4px 4px 0 0;
-                "
-              ></div>
-            </div>
-            <div
-              style="
-                display: flex;
-                justify-content: space-between;
-                font-size: 0.8rem;
-                color: var(--muted);
-              "
-            >
-              <span>Nov 23</span>
-              <span>Dec 6</span>
-            </div>
+            <p class="form-hint">Usage history is not currently collected by the dashboard API. No sample activity is displayed.</p>
           </div>
 
           <!-- Quick Actions -->
@@ -351,13 +183,9 @@
               <h2 class="card-title">Quick Actions</h2>
             </div>
             <div style="display: flex; gap: 12px; flex-wrap: wrap">
-              <a href="keys.html" class="btn"> <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M17 4l2.5 2.5"/></svg></span> Add a Key </a>
-              <a href="model.html" class="btn btn-secondary">
-                <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="10" rx="2"/><path d="M12 4v4M9 13h.01M15 13h.01"/></svg></span> Pick a Model
-              </a>
-              <a href="characters.html" class="btn btn-secondary">
-                <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M9 10h.01M15 10h.01M9 15c1.5 1.2 4.5 1.2 6 0"/></svg></span> Create a Character
-              </a>
+              <a href="providers.html" class="btn"> <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M17 4l2.5 2.5"/></svg></span> Add a Provider </a>
+              
+              
             </div>
           </div>
 
@@ -378,5 +206,7 @@
         </div>
       </main>
     </div>
-  </body>
+    <script src="config.js"></script>
+  <script src="api.js" defer></script>
+<script src="shared-shell.js" defer></script></body>
 </html>

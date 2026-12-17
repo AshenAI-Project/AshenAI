@@ -12,10 +12,12 @@
       content="The terms for using the AshenAI Discord bot and website."
     />
     <meta name="theme-color" content="#121212" />
+    <link rel="canonical" href="https://ashenai.freesrv.com/terms.html" />
     <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://ashenai.freesrv.com/terms.html" />
     <meta
       property="og:image"
-      content="brand/ashenai-social-preview-1200x630.png"
+      content="https://ashenai.freesrv.com/brand/ashenai-social-preview-1200x630.png"
     />
     <meta name="twitter:card" content="summary_large_image" />
     <meta
@@ -138,11 +140,13 @@
         padding-left: 12px;
         margin: 1.5em 0;
       }
-    </style>
-  </head>
+    .page-dashboard-link{float:right;color:var(--muted);text-decoration:none;font-size:.9rem}.page-dashboard-link:hover{color:var(--acc)}
+</style>
+  <link rel="stylesheet" href="/site-shell.css">
+</head>
   <body>
     <header class="site">
-      <div class="wrap"><a class="brand" href="index.html"><img src="brand/ashenai-icon-512.svg" alt="" width="20" height="20" style="vertical-align: -4px" /> AshenAI</a></div>
+      <div class="wrap"><a class="brand" href="index.html"><img src="brand/ashenai-icon-512.svg" alt="" width="20" height="20" style="vertical-align: -4px" /> AshenAI</a><a class="page-dashboard-link" href="dashboard/">Dashboard</a></div>
     </header>
     <main class="wrap">
       <h1>Terms of Service</h1>
@@ -159,10 +163,11 @@
 
       <h2>What AshenAI is</h2>
       <p>
-        AshenAI is a free Discord bot that lets each user chat with an AI model
-        of their choice using their own API key. AshenAI does not provide AI
-        access itself — you bring your own key and your own provider account,
-        and you are billed by that provider directly, not by us.
+        AshenAI is a Discord bot with personal bring-your-own-key (BYOK)
+        provider connections and an optional, limited shared starter allowance.
+        When you use your own key, your provider bills you directly. Starter
+        requests use AI services selected by the bot operator and are subject
+        to daily and shared-capacity limits.
       </p>
 
       <h2>Your responsibilities</h2>
@@ -224,11 +229,13 @@
       <h2>Starter</h2>
       <p>
         AshenAI may offer a small number of free "starter" messages each day.
-        Starter messages are sent to AI services that the bot owner chooses and
-        pays for or is permitted to use, not to the provider you chose. The
-        starter is limited per person and in total each day, and may be paused
-        or ended at any time. It is provided as is, with no promise of
-        availability.
+        Starter messages are sent to AI services that the bot operator chooses
+        and pays for or is permitted to use, not to the provider attached to
+        your personal key. The external service's own terms and privacy policy
+        apply to those requests. The starter is limited per person and in total each day,
+        and may be paused or ended at any time. It is provided as is,
+        with no promise of availability. Do not send sensitive information
+        through the shared starter service.
       </p>
       <p>
         Do not try to get around the starter limits, for example with extra
@@ -273,7 +280,7 @@
           target="_blank"
           rel="noopener"
           >GitHub repository</a
-        >. A support-server link will be added here once one exists.
+        >. Join the <a href="https://discord.gg/q98Cx96pA" target="_blank" rel="noopener noreferrer">AshenAI support server</a> for help.
       </p>
     </main>
     <footer>
@@ -285,5 +292,6 @@
         </p>
       </div>
     </footer>
-  </body>
+  <script src="/site-shell.js" defer></script>
+</body>
 </html>

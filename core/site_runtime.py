@@ -15,8 +15,8 @@ from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 log = logging.getLogger("ashen.site")
-WEBSITE_COMMIT = "3ec378183602c69191cc7cf57ef34c7a31bd74fa"
-SITE_MARKER = WEBSITE_COMMIT + ":ashenai-live-status-dashboard-v3"
+WEBSITE_COMMIT = "76283af710372c2d7ec212ffd003cf1ec8ef84c8"
+SITE_MARKER = WEBSITE_COMMIT + ":ashenai-wispbyte-consistency-polish-v5"
 WEBSITE_ARCHIVE = f"https://codeload.github.com/resheeruu/ashenai-website/zip/{WEBSITE_COMMIT}"
 MAX_ARCHIVE_BYTES = 200 * 1024 * 1024
 MAX_SITE_BYTES = 250 * 1024 * 1024
@@ -102,19 +102,21 @@ def _download_archive(destination: Path) -> None:
 
 def _fallback_from_repository(site_dir: Path) -> bool:
     source = Path(__file__).resolve().parent.parent / "website"
-    legacy_index = source / "ashenai-website.html"
-    if not legacy_index.is_file():
+    index_file = source / "index.html"
+    if not index_file.is_file():
+        index_file = source / "ashenai-website.html"
+    if not index_file.is_file():
         return False
     site_dir.mkdir(parents=True, exist_ok=True)
     for item in source.iterdir():
-        if item.name in {"functions", "ashenai-assets.zip", "AshenAI_Website.zip", "ashenai-website.zip"}:
+        if item.name in {"functions", "ashenai-website.html", "ashenai-assets.zip", "AshenAI_Website.zip", "ashenai-website.zip"}:
             continue
         target = site_dir / item.name
         if item.is_dir():
             shutil.copytree(item, target, dirs_exist_ok=True)
         elif item.is_file() and (item.suffix.lower() in ROOT_EXTENSIONS):
             shutil.copy2(item, target)
-    shutil.copy2(legacy_index, site_dir / "index.html")
+    shutil.copy2(index_file, site_dir / "index.html")
     return True
 
 
@@ -145,8 +147,9 @@ def ensure_site() -> str:
         except (URLError, TimeoutError, OSError, ValueError, zipfile.BadZipFile, RuntimeError) as exc:
             log.warning("Could not refresh the website bundle: %s", type(exc).__name__)
             if (site_dir / "index.html").is_file():
+                # Keep the last known-good site, but do not mark it as the new
+                # commit: the next startup must retry the failed refresh.
                 _overlay_managed_dashboard_assets(site_dir)
-                marker.write_text(SITE_MARKER + "\n", encoding="ascii")
                 return str(site_dir)
             fallback = temp_path / "fallback"
             if _fallback_from_repository(fallback):
