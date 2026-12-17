@@ -802,453 +802,227 @@ class ProviderPicker(discord.ui.View):
 # ---------------- /setup: unified category-driven setup ----------------
 
 
-class UnifiedSetupView(discord.ui.View):
-    """One ephemeral setup message with category, provider and model state."""
+class UnifiedSetupView(discord.ui.LayoutView):
+    """Compact Components V2 setup card with private, owner-scoped controls."""
 
-    CATEGORY_META = {
-        "provider": ("Provider", "Connect your AI chat provider, choose a model, and manage your API key privately.", "🤖"),
-        "voice": ("Voice", "Use one consistent Deepgram Aura-2 Zeus voice for all Great Sage speech.", "🎙️"),
-        "image": ("Imagine", "Configure your image generation provider and model.", "🖼️"),
-    }
     MEDIA_LINKS = {
         "cloudflare": ("Cloudflare API", "https://dash.cloudflare.com/"),
-        "zhipu": ("Zhipu API", "https://open.bigmodel.cn/usercenter/apikeys"),
-        "aihorde": ("AI Horde", "https://aihorde.net/register"),
         "google": ("Google AI Studio", "https://aistudio.google.com/apikey"),
         "deepgram": ("Deepgram", "https://console.deepgram.com/"),
-    }
-    CHAT_LINKS = {
-        "openai": ("OpenAI Platform", "https://platform.openai.com/api-keys"),
-        "anthropic": ("Anthropic Console", "https://console.anthropic.com/"),
-        "gemini": ("Google AI Studio", "https://aistudio.google.com/apikey"),
-        "google": ("Google AI Studio", "https://aistudio.google.com/apikey"),
-        "groq": ("Groq Console", "https://console.groq.com/keys"),
-        "openrouter": ("OpenRouter", "https://openrouter.ai/keys"),
-        "mistral": ("Mistral Console", "https://console.mistral.ai/api-keys/"),
-        "cohere": ("Cohere Dashboard", "https://dashboard.cohere.com/api-keys"),
-        "together": ("Together AI", "https://api.together.ai/"),
-        "deepseek": ("DeepSeek Platform", "https://platform.deepseek.com/api_keys"),
-        "xai": ("xAI Console", "https://console.x.ai/"),
+        "zhipu": ("Zhipu API", "https://open.bigmodel.cn/usercenter/apikeys"),
+        "aihorde": ("AI Horde", "https://aihorde.net/register"),
     }
 
-    def __init__(self, bot, owner_id: int):
+    def __init__(self, bot, owner_id: int, providers_list: list[str] | None = None):
         super().__init__(timeout=300)
         self.bot = bot
         self.owner_id = owner_id
-        self.category: str | None = None
-        self.provider: str | None = None
-        self.model: str | None = None
+        self.providers_list = providers_list or gateway.PROVIDERS
         self._build()
 
-    def _category_select(self):
-        select = discord.ui.Select(
-            placeholder="Choose a category..." if self.category is None else "Switch setup category...",
-            min_values=1, max_values=1, row=0,
-            options=[
-                discord.SelectOption(label=label, value=key, description=desc[:100], emoji=emoji,
-                                     default=self.category == key)
-                for key, (label, desc, emoji) in self.CATEGORY_META.items()
-            ],
-        )
-        select.callback = self.on_category
-        self.add_item(select)
-
-    def _registry(self):
-        if self.category == "provider":
-            return None
-        return providers.catalog.VOICE_PROVIDERS if self.category == "voice" else providers.catalog.IMAGE_PROVIDERS
-
     def _provider_options(self):
-        if self.category == "provider":
-            return [
-                discord.SelectOption(
-                    label=provider_branding.get_provider_info(key).get("name", key.title())[:100],
-                    value=key,
-                    description=(provider_branding.get_provider_info(key).get("description", "") or "AI chat provider")[:100],
-                    emoji=_provider_emoji(key),
-                    default=key == self.provider,
-                )
-                for key in gateway.PROVIDERS[:25]
-            ]
         return [
             discord.SelectOption(
-                label=spec.name[:100], value=key,
-                description=spec.description[:100],
+                label=provider_branding.get_provider_info(key).get("name", key.title())[:100],
+                value=key,
+                description=(provider_branding.get_provider_info(key).get("description", "") or "AI chat provider")[:100] or None,
                 emoji=_provider_emoji(key),
-                default=key == self.provider,
             )
-            for key, spec in list(self._registry().items())[:25]
-        ]
-
-    def _model_options(self):
-        if not self.provider:
-            return []
-        if self.category == "provider":
-            ordered = list(dict.fromkeys(models.free_models(self.provider) + models.catalog(self.provider)))
-            if not ordered:
-                return []
-            chosen = self.model or models.default_free_model(self.provider) or ordered[0]
-            return [
-                discord.SelectOption(
-                    label=name[:100], value=name[:100],
-                    description=models.model_description(self.provider, name)[:100] or None,
-                    default=name == chosen,
-                )
-                for name in ordered[:25]
-            ]
-        choices = MEDIA_FREE_MODELS[self.category][self.provider]
-        chosen = self.model or (choices[0][0] if choices else None)
-        return [
-            discord.SelectOption(
-                label=name[:100], value=name,
-                description=description[:100] or None, default=name == chosen,
-            )
-            for name, description in choices[:25]
+            for key in self.providers_list[:25]
         ]
 
     def _build(self):
         self.clear_items()
-        self._category_select()
-        if self.category is None:
-            return
-        available = gateway.PROVIDERS if self.category == "provider" else list(self._registry())
-        if not self.provider and available:
-            self.provider = available[0]
+        body = (
+            f"### {icons.custom('spark', '')} AshenAI, Setup\n"
+            "Connect your own free-tier or paid API keys privately.\n"
+            "Pick a provider below to get started.\n\n"
+            f"{icons.custom('chat', '')} **AI Chat**, Connect OpenRouter, Gemini, Groq, DeepSeek, or OpenAI.\n"
+            f"{icons.custom('image', '')} **Image Generation**, Create images with Cloudflare, Zhipu, or AI Horde.\n"
+            f"{icons.custom('spark', '')} **Great Sage Voice**, Use Cloudflare Aura or Google AI Studio for /speak.\n"
+            f"{icons.custom('lock', '')} **Encrypted & Private**, Keys are tested first and stored encrypted at rest.\n\n"
+            "Select a provider below or switch setup modes."
+        )
         provider_select = discord.ui.Select(
-            placeholder={
-                "provider": "Choose your AI provider",
-                "voice": "Choose a voice provider",
-                "image": "Choose an image provider",
-            }[self.category],
-            min_values=1, max_values=1, row=1,
+            placeholder="Choose your AI provider",
+            min_values=1,
+            max_values=1,
             options=self._provider_options(),
         )
         provider_select.callback = self.on_provider
-        self.add_item(provider_select)
-
-        model_options = self._model_options()
-        if model_options:
-            model_select = discord.ui.Select(
-                placeholder="Choose a model or voice",
-                min_values=1, max_values=1, row=2,
-                options=model_options,
-            )
-            model_select.callback = self.on_model
-            self.add_item(model_select)
-
-        configure = discord.ui.Button(
-            label="Set API Key" if self.category == "provider" else "Configure",
-            style=discord.ButtonStyle.primary, row=3,
-            disabled=not bool(self.provider),
+        self.add_item(discord.ui.Container(
+            discord.ui.TextDisplay(content=body),
+            discord.ui.ActionRow(provider_select),
+        ))
+        controls = discord.ui.ActionRow(
+            discord.ui.Button(label="Search providers", style=discord.ButtonStyle.secondary, emoji=icons.emoji("search")),
+            discord.ui.Button(label="Set up Image API", style=discord.ButtonStyle.secondary, emoji=icons.emoji("image")),
+            discord.ui.Button(label="Set up Great Sage Voice API", style=discord.ButtonStyle.secondary, emoji=icons.emoji("spark")),
         )
-        configure.callback = self.on_configure
-        self.add_item(configure)
-        if self.provider:
-            link = (self.CHAT_LINKS if self.category == "provider" else self.MEDIA_LINKS).get(self.provider)
-            if link:
-                self.add_item(discord.ui.Button(label=link[0], style=discord.ButtonStyle.link, url=link[1], row=3))
-        if self.category in ("voice", "image") and config.OWNER_ID and self.owner_id == int(config.OWNER_ID):
-            shared = discord.ui.Button(
-                label="Set Shared Default",
-                style=discord.ButtonStyle.success,
-                row=4,
-                emoji="🌐",
-            )
-            shared.callback = self.on_configure_global
-            self.add_item(shared)
-        back = discord.ui.Button(label="Back", style=discord.ButtonStyle.secondary, row=4)
-        back.callback = self.on_back
-        self.add_item(back)
+        controls.children[0].callback = self.on_search
+        controls.children[1].callback = self.on_image_setup
+        controls.children[2].callback = self.on_voice_setup
+        self.add_item(controls)
 
-    async def _status(self):
-        uid = self.owner_id
-        if self.category == "provider":
-            row = await db.fetchone("SELECT provider, model FROM users WHERE user_id=?", (uid,))
-            active_provider = row["provider"] if row else None
-            active_model = row["model"] if row else None
-            key_row = await db.fetchone(
-                "SELECT 1 FROM user_keys WHERE user_id=? AND provider=? UNION ALL SELECT 1 FROM provider_credentials WHERE user_id=? AND provider=? AND enabled=1 LIMIT 1", (uid, self.provider, uid, self.provider)
-            ) if self.provider else None
-            oauth_row = await db.fetchone(
-                "SELECT 1 FROM meta WHERE key=?", (f"openrouter_oauth:{uid}",)
-            ) if self.provider == "openrouter" else None
-            if self.provider == "openrouter" and not (key_row or oauth_row):
-                # The gateway is authoritative; refresh local setup state after
-                # the user completes OAuth in their browser.
-                try:
-                    oauth_key = await chat.load_oauth_key(uid)
-                except chat.UserError:
-                    oauth_key = None
-                if oauth_key:
-                    await chat.mark_oauth_connected(uid)
-                    oauth_row = {"value": "connected"}
-            connected = bool(key_row or oauth_row)
-        else:
-            row = await db.fetchone(
-                "SELECT value FROM meta WHERE key=?",
-                (f"media_provider:{self.category}:{uid}",),
-            )
-            model_row = await db.fetchone(
-                "SELECT value FROM meta WHERE key=?",
-                (f"media_model:{self.category}:{uid}",),
-            )
-            global_row = await db.fetchone(
-                "SELECT value FROM meta WHERE key=?",
-                (f"media_global_provider:{self.category}",),
-            )
-            global_model_row = await db.fetchone(
-                "SELECT value FROM meta WHERE key=?",
-                (f"media_global_model:{self.category}",),
-            )
-            active_provider = row["value"] if row else (
-                "deepgram" if self.category == "voice" else
-                (global_row["value"] if global_row else "cloudflare")
-            )
-            active_model = model_row["value"] if model_row else (
-                "aura-2-zeus-en" if self.category == "voice" else
-                (global_model_row["value"] if global_model_row else None)
-            )
-            storage = f"media_{self.category}_{self.provider}" if self.provider else ""
-            key_row = await db.fetchone(
-                "SELECT 1 FROM user_keys WHERE user_id=? AND provider=? UNION ALL SELECT 1 FROM provider_credentials WHERE user_id=? AND provider=? AND enabled=1 LIMIT 1", (uid, storage, uid, storage)
-            ) if self.provider else None
-            global_storage = f"global_media_{self.category}_{self.provider}" if self.provider else ""
-            global_key = await db.fetchone(
-                "SELECT 1 FROM user_keys WHERE user_id=? AND provider=? UNION ALL SELECT 1 FROM provider_credentials WHERE user_id=? AND provider=? AND enabled=1 LIMIT 1",
-                (int(config.OWNER_ID), global_storage, int(config.OWNER_ID), global_storage),
-            ) if self.provider and config.OWNER_ID else None
-            env_default = (
-                self.provider == "cloudflare" and bool(config.CLOUDFLARE_ACCOUNT_ID and config.CLOUDFLARE_API_TOKEN)
-            ) or (self.provider == "deepgram" and bool(config.DEEPGRAM_API_KEY))
-            connected = bool(key_row or global_key or env_default or self.provider == "aihorde")
-        active = (
-            f"**Active:** {active_provider} · {active_model or 'model not selected'}"
-            if active_provider else "**Active:** Not configured"
-        )
-        if self.category in ("voice", "image") and connected:
-            key_status = "Personal or shared credentials ready ••••••••"
-        else:
-            key_status = "Credentials saved ••••••••" if connected else "API key: Not configured"
-        return active, key_status
-
-    async def build_embed(self):
-        """Build a polished, consistent AshenAI setup overview."""
-        if self.category is None:
-            embed = _brand_embed(
-                "ASHENAI  /  SETUP",
-                (
-                    "A private, guided workspace for connecting the services behind your AshenAI experience.\n"
-                    "Choose a section below to configure your chat provider, Great Sage voice, or image generation. "
-                    "Your own media keys take priority; the bot owner can set tested shared defaults for everyone."
-                ),
-            )
-            embed.set_author(name="ASHENAI • PERSONAL AI", icon_url=BRAND_ICON_URL)
-            embed.set_thumbnail(url="https://ashenai-website.pages.dev/brand/ashenai-ember-mascot-on-dark-512.png")
-            embed.add_field(
-                name="01  /  CHAT PROVIDER",
-                value="Connect an AI provider, select a model, and manage your personal API key.",
-                inline=False,
-            )
-            embed.add_field(
-                name="02  /  GREAT SAGE VOICE",
-                value="Choose and configure the speech service used for spoken responses.",
-                inline=False,
-            )
-            embed.add_field(
-                name="03  /  IMAGINE",
-                value="Connect an image service and select the model used to create images.",
-                inline=False,
-            )
-            embed.add_field(
-                name="SECURITY",
-                value="Credentials are entered privately, encrypted before storage, and tested before they are saved.",
-                inline=False,
-            )
-            embed.set_footer(text="ASHENAI  •  SETUP CENTER     /     Select a section below")
-            return embed
-
-        label, description, emoji = self.CATEGORY_META[self.category]
-        if self.category == "provider":
-            name = provider_branding.provider_label(self.provider) if self.provider else "Select a provider"
-            model = self.model or (models.default_free_model(self.provider) if self.provider else None)
-            info = provider_branding.get_provider_info(self.provider) if self.provider else {}
-            detail = info.get("description", description)
-            logo = provider_branding.logo_url(self.provider) if self.provider else None
-        else:
-            registry = self._registry()
-            spec = registry[self.provider] if self.provider in registry else None
-            name = spec.name if spec else "Select a provider"
-            detail = spec.description if spec else description
-            logo = (spec.logo_url or provider_branding.logo_url(self.provider)) if spec else None
-            choices = MEDIA_FREE_MODELS[self.category].get(self.provider, []) if self.provider else []
-            model = self.model or (choices[0][0] if choices else None)
-
-        active, key_status = await self._status()
-        embed = discord.Embed(
-            title=f"{emoji}  {label.upper()} CONFIGURATION",
-            description=(
-                f"**{name}**\n{detail}\n\n"
-                "Select a provider and model, then choose **Configure** to connect your account."
-            ),
-            color=EMBER,
-        )
-        embed.set_author(name="ASHENAI • SETUP CENTER", icon_url=BRAND_ICON_URL)
-        embed.set_thumbnail(url=logo or BRAND_ICON_URL)
-        embed.add_field(name="CURRENT CONNECTION", value=active.replace("**Active:** ", ""), inline=True)
-        embed.add_field(name="CREDENTIAL STATUS", value=key_status, inline=True)
-        embed.add_field(name="SELECTED MODEL", value=f"`{model}`" if model else "Not selected", inline=False)
-        embed.add_field(
-            name="PRIVATE BY DESIGN",
-            value="Your credentials are tested before saving and encrypted at rest. A failed connection test will not replace a working key.",
-            inline=False,
-        )
-        embed.set_footer(text="ASHENAI  •  Changes apply to your account only")
-        return embed
-
-    async def build_embeds(self):
-        """Build the setup screen and a consistent provider-logo reference gallery."""
-        embeds = [await self.build_embed()]
-        if self.category not in ("voice", "image"):
-            return embeds
-
-        registry = self._registry()
-        for key, spec in registry.items():
-            choices = MEDIA_FREE_MODELS[self.category].get(key, [])
-            card = discord.Embed(
-                title=spec.name,
-                description=spec.description,
-                color=EMBER,
-            )
-            card.set_author(
-                name="ASHENAI  /  VOICE PROVIDERS" if self.category == "voice" else "ASHENAI  /  IMAGE PROVIDERS",
-                icon_url=BRAND_ICON_URL,
-            )
-            card.set_thumbnail(url=spec.logo_url or provider_branding.logo_url(key) or BRAND_ICON_URL)
-            if choices:
-                card.add_field(
-                    name="AVAILABLE MODELS",
-                    value="\n".join(f"• `{model}` — {description}" for model, description in choices[:5]),
-                    inline=False,
-                )
-            card.add_field(
-                name="NEXT STEP",
-                value="Select this provider in the menu, choose a model, then press **Configure**.",
-                inline=False,
-            )
-            card.set_footer(text="Provider trademarks and logos belong to their respective owners • AshenAI")
-            embeds.append(card)
-        return embeds[:10]
-
-    async def _edit(self, interaction):
-        self._build()
-        await interaction.response.edit_message(embeds=await self.build_embeds(), view=self)
-
-    async def _owner(self, interaction):
+    async def _owner(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.owner_id:
             await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
             return False
         return True
 
-    async def on_category(self, interaction: discord.Interaction):
+    async def on_search(self, interaction: discord.Interaction):
         if not await self._owner(interaction):
             return
-        self.category = interaction.data["values"][0]
-        self.provider = None
-        self.model = None
-        await self._edit(interaction)
+        await interaction.response.send_modal(ProviderSearchModal(self.bot, self.owner_id))
+
+    async def on_image_setup(self, interaction: discord.Interaction):
+        if not await self._owner(interaction):
+            return
+        await interaction.response.edit_message(view=MediaSetupLayoutView("image", self.bot, self.owner_id))
+
+    async def on_voice_setup(self, interaction: discord.Interaction):
+        if not await self._owner(interaction):
+            return
+        await interaction.response.edit_message(view=MediaSetupLayoutView("voice", self.bot, self.owner_id))
 
     async def on_provider(self, interaction: discord.Interaction):
         if not await self._owner(interaction):
             return
-        self.provider = interaction.data["values"][0]
-        self.model = None
-        if self.category == "provider" and self.provider == "openrouter":
-            # Keep an existing manually saved key intact. Otherwise start the
-            # browser OAuth flow immediately when OpenRouter is selected.
-            existing_key = await db.fetchone(
-                "SELECT 1 FROM user_keys WHERE user_id=? AND provider='openrouter' UNION ALL SELECT 1 FROM provider_credentials WHERE user_id=? AND provider='openrouter' AND enabled=1 LIMIT 1",
-                (self.owner_id, self.owner_id),
-            )
-            if existing_key:
-                await self._edit(interaction)
-                return
+        provider = interaction.data["values"][0]
+        if provider == "openrouter":
+            await interaction.response.defer(ephemeral=True, thinking=True)
+            row = await db.fetchone("SELECT 1 FROM meta WHERE key=?", (f"openrouter_oauth:{interaction.user.id}",))
             try:
-                oauth_key = await chat.load_oauth_key(self.owner_id)
+                oauth_key = await chat.load_oauth_key(interaction.user.id)
+                if oauth_key:
+                    await chat.mark_oauth_connected(interaction.user.id)
+                    row = {"connected": True}
             except chat.UserError:
-                oauth_key = None
-            if oauth_key:
-                await chat.mark_oauth_connected(self.owner_id)
-                self.model = "openrouter/free"
-                await self._edit(interaction)
-                return
-            await OpenRouterPicker(self.bot, connected=False).on_oauth(interaction)
+                row = None
+            await interaction.followup.send(
+                view=OpenRouterPicker(self.bot, connected=bool(row)),
+                ephemeral=True,
+            )
             return
-        await self._edit(interaction)
+        await interaction.response.send_message(
+            view=SetupModelSelectView(self.bot, provider, interaction.user.id),
+            ephemeral=True,
+        )
 
-    async def on_model(self, interaction: discord.Interaction):
-        if not await self._owner(interaction):
-            return
-        self.model = interaction.data["values"][0]
-        await self._edit(interaction)
+    async def on_error(self, interaction: discord.Interaction, error: Exception, item):
+        log.exception("setup layout failed error=%s", type(error).__name__)
+        message = "Something went wrong. Run /setup again in a moment."
+        try:
+            if interaction.response.is_done():
+                await interaction.followup.send(message, ephemeral=True)
+            else:
+                await interaction.response.send_message(message, ephemeral=True)
+        except discord.HTTPException:
+            log.exception("setup layout error reply failed")
+
+
+class MediaSetupLayoutView(discord.ui.LayoutView):
+    """Minimal image/voice provider panel with its picker inside the card."""
+
+    def __init__(self, service: str, bot, owner_id: int, providers_list: list[str] | None = None):
+        super().__init__(timeout=300)
+        self.service = service
+        self.bot = bot
+        self.owner_id = owner_id
+        registry = providers.catalog.IMAGE_PROVIDERS if service == "image" else providers.catalog.VOICE_PROVIDERS
+        self.registry = registry
+        self.provider_keys = providers_list or list(registry)
+        self._build()
+
+    def _build(self):
+        if self.service == "image":
+            body = (
+                f"### {icons.custom('image', '')} AshenAI, Image Setup\n"
+                "Pick a free-tier image provider below to connect your API key.\n\n"
+                f"{icons.custom('cloudflare', '')} **Cloudflare Workers AI** • Free allocation (`FLUX.1 Schnell`)\n"
+                f"{icons.custom('zhipu', '')} **Zhipu BigModel** • Free model (`CogView-3-Flash`)\n"
+                f"{icons.custom('aihorde', '')} **AI Horde** • Free community GPUs (queue-based)"
+            )
+            placeholder = "Choose an image provider"
+        else:
+            body = (
+                f"### {icons.custom('spark', '')} AshenAI, Great Sage Voice\n"
+                "Pick a voice provider below. Great Sage's voice style stays consistent across providers.\n\n"
+                f"{icons.custom('cloudflare', '')} **Cloudflare Workers AI** • Free allocation (`Aura-1 Zeus`)\n"
+                f"{icons.custom('google', '')} **Google AI Studio** • Free tier (`Gemini Flash TTS Orus`)"
+            )
+            placeholder = "Choose a voice provider"
+
+        options = []
+        for key in self.provider_keys[:25]:
+            spec = self.registry[key]
+            options.append(discord.SelectOption(
+                label=spec.name[:100],
+                value=key,
+                description=spec.description[:100] or None,
+                emoji=_provider_emoji(key),
+            ))
+        provider_select = discord.ui.Select(
+            placeholder=placeholder, min_values=1, max_values=1, options=options
+        )
+        provider_select.callback = self.on_provider
+        self.add_item(discord.ui.Container(
+            discord.ui.TextDisplay(content=body),
+            discord.ui.ActionRow(provider_select),
+        ))
+
+        back = discord.ui.Button(label="Back to Setup", style=discord.ButtonStyle.secondary, emoji=icons.emoji("arrow_left"))
+        search = discord.ui.Button(label="Search providers", style=discord.ButtonStyle.secondary, emoji=icons.emoji("search"))
+        back.callback = self.on_back
+        search.callback = self.on_search
+        self.add_item(discord.ui.ActionRow(back, search))
+
+        link_buttons = [
+            discord.ui.Button(label=label, style=discord.ButtonStyle.link, url=url)
+            for label, url in self._ordered_links()
+        ]
+        for start in range(0, len(link_buttons), 5):
+            self.add_item(discord.ui.ActionRow(*link_buttons[start:start + 5]))
+
+    def _ordered_links(self):
+        order = ["cloudflare", "google", "deepgram", "zhipu", "aihorde"]
+        return [self.MEDIA_LINKS[key] for key in order]
+
+    async def _owner(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
+            return False
+        return True
 
     async def on_back(self, interaction: discord.Interaction):
         if not await self._owner(interaction):
             return
-        self.category = None
-        self.provider = None
-        self.model = None
-        await self._edit(interaction)
+        await interaction.response.edit_message(view=UnifiedSetupView(self.bot, self.owner_id))
 
-    async def on_configure_global(self, interaction: discord.Interaction):
+    async def on_search(self, interaction: discord.Interaction):
         if not await self._owner(interaction):
             return
-        if not config.OWNER_ID or interaction.user.id != int(config.OWNER_ID):
-            await interaction.response.send_message("Only the configured AshenAI owner can set shared defaults.", ephemeral=True)
+        await interaction.response.send_modal(MediaProviderSearchModal(self.service, self.owner_id, self.bot))
+
+    async def on_provider(self, interaction: discord.Interaction):
+        if not await self._owner(interaction):
             return
-        if self.category not in ("voice", "image") or not self.provider:
-            await interaction.response.send_message("Choose an image or voice provider first.", ephemeral=True)
-            return
-        choices = MEDIA_FREE_MODELS[self.category][self.provider]
-        model = self.model or (choices[0][0] if choices else None)
-        if not model:
-            await interaction.response.send_message("No model is available for this provider yet.", ephemeral=True)
-            return
-        await interaction.response.send_modal(
-            FreeMediaCredentialModal(
-                self.category, self.provider, model, self.bot, global_default=True
-            )
+        provider = interaction.data["values"][0]
+        await interaction.response.send_message(
+            view=MediaModelSelectView(self.service, provider, self.owner_id, self.bot),
+            ephemeral=True,
         )
 
-    async def on_configure(self, interaction: discord.Interaction):
-        if not await self._owner(interaction):
-            return
-        if not self.provider:
-            await interaction.response.send_message("Choose a provider first.", ephemeral=True)
-            return
-        if self.category == "provider":
-            model = self.model or models.default_free_model(self.provider)
-            if self.provider == "openrouter":
-                row = await db.fetchone(
-                    "SELECT 1 FROM meta WHERE key=?", (f"openrouter_oauth:{self.owner_id}",)
-                )
-                await interaction.response.send_message(
-                    embed=_brand_embed(
-                        "AshenAI • OpenRouter",
-                        "Choose API key setup or secure OAuth. OAuth is available alongside private API-key setup.",
-                    ),
-                    view=OpenRouterPicker(self.bot, connected=bool(row)),
-                    ephemeral=True,
-                )
-                return
-            await interaction.response.send_modal(SetupModal(self.bot, self.provider, model=model))
-            return
-        choices = MEDIA_FREE_MODELS[self.category][self.provider]
-        model = self.model or (choices[0][0] if choices else None)
-        if not model:
-            await interaction.response.send_message("No model is available for this provider yet.", ephemeral=True)
-            return
-        await interaction.response.send_modal(FreeMediaCredentialModal(self.category, self.provider, model, self.bot))
-
+    async def on_error(self, interaction: discord.Interaction, error: Exception, item):
+        log.exception("media setup layout failed service=%s error=%s", self.service, type(error).__name__)
+        message = "Something went wrong. Reopen /setup and try again."
+        try:
+            if interaction.response.is_done():
+                await interaction.followup.send(message, ephemeral=True)
+            else:
+                await interaction.response.send_message(message, ephemeral=True)
+        except discord.HTTPException:
+            log.exception("media setup layout error reply failed")
 
 # ---------------- /setup: OpenRouter connection options ----------------
 
