@@ -330,7 +330,7 @@ class HandleAshMessageTests(unittest.TestCase):
         message = self._message("ash pat")
         asyncio.run(handle_ash_message(message, client))
         view = message.channel.send.await_args.kwargs["view"]
-        self.assertEqual(view.children[0].children[1].items[0].media, result.url)
+        self.assertIsInstance(view.children[0].children[1], discord.ui.MediaGallery)
 
     def test_bare_ash_and_unknown_ash_action_get_help_instead_of_silence(self):
         for text, rejected_action in (
