@@ -11,7 +11,7 @@ AshenAI runs as one Python application on Wispbyte. The Discord bot, built-in AI
 - Wispbyte supplies `PORT`; do not hard-code it.
 - `DB_PATH=/data/ashen.db` keeps SQLite on persistent storage.
 
-The AshenAI AI gateway is an in-process Python module. It calls provider APIs directly and provides provider adapters, encrypted-key resolution, request timeouts, bounded retries, circuit breakers, provider health metrics, model fallback and usage accounting. It does not start a sidecar or download an external gateway binary.
+AshenAI Nexus is an in-process Python module. It calls provider APIs directly and provides provider adapters, encrypted-key resolution, request timeouts, bounded retries, circuit breakers, provider health metrics, model fallback and usage accounting. It does not start a sidecar or download an external gateway binary.
 
 ## Hosting capacity
 
