@@ -299,16 +299,57 @@ async def dashboard_keys(request: web.Request) -> web.Response:
         "SELECT provider, created_at, last_used, last_error FROM user_keys WHERE user_id=? ORDER BY provider",
         (int(session["discord_user_id"]),),
     )
+    keys = [
+        {
+            "provider": str(row["provider"]),
+            "createdAt": int(row["created_at"] or 0),
+            "lastUsed": int(row["last_used"] or 0) if row["last_used"] else None,
+            "status": "error" if row["last_error"] else "saved",
+            "authMethod": "api_key",
+        }
+        for row in rows
+    ]
+
+    # OpenRouter OAuth credentials live in the dedicated gateway database,
+    # not the bot's local user_keys table. Query the gateway with the same
+    # server-to-server credential used by chat so the website reflects the
+    # exact connection made from Discord without exposing the key to browsers.
+    oauth_status = "not_connected"
+    gateway_url = (config.OPENROUTER_OAUTH_GATEWAY_URL or "").rstrip("/")
+    if gateway_url and config.GATEWAY_AUTH_SECRET:
+        try:
+            timeout = aiohttp.ClientTimeout(total=10)
+            async with aiohttp.ClientSession(timeout=timeout) as client:
+                async with client.get(
+                    f"{gateway_url}/oauth/key",
+                    params={"userId": str(int(session["discord_user_id"]))},
+                    headers={"Authorization": f"Bearer {config.GATEWAY_AUTH_SECRET}"},
+                ) as response:
+                    if response.status == 200:
+                        payload = await response.json(content_type=None)
+                        token = payload.get("accessToken") if isinstance(payload, dict) else None
+                        if isinstance(token, str) and len(token) >= 8:
+                            oauth_status = "connected"
+                    elif response.status == 404:
+                        oauth_status = "not_connected"
+                    else:
+                        oauth_status = "unavailable"
+        except Exception as exc:
+            log.warning("dashboard OpenRouter OAuth status check failed: %s", type(exc).__name__)
+            oauth_status = "unavailable"
+
+    if oauth_status == "connected" and not any(item["provider"] == "openrouter" for item in keys):
+        keys.append({
+            "provider": "openrouter",
+            "createdAt": 0,
+            "lastUsed": None,
+            "status": "saved",
+            "authMethod": "oauth",
+        })
+
     return web.json_response({
-        "keys": [
-            {
-                "provider": str(row["provider"]),
-                "createdAt": int(row["created_at"] or 0),
-                "lastUsed": int(row["last_used"] or 0) if row["last_used"] else None,
-                "status": "error" if row["last_error"] else "saved",
-            }
-            for row in rows
-        ]
+        "keys": keys,
+        "oauth": {"provider": "openrouter", "status": oauth_status},
     })
 
 
