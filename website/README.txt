@@ -28,10 +28,9 @@ Health:
   https://ashenai.freesrv.com/healthz
   https://ashenai.freesrv.com/readyz
 
-This repository is not a separately hosted production app. The bot repository
-pins a website commit in core/site_runtime.py and stages the public files
-during startup. Do not deploy a separate API proxy, Worker relay, website,
-or database.
+This folder is part of the AshenAI application repository and is the authoritative website source.
+The application stages public assets locally from this folder at startup using a content fingerprint.
+No second website repository, remote archive, API proxy, Worker relay, or database is required.
 
 PAGES
 -----
@@ -56,11 +55,9 @@ A local static preview does not provide the live bot API or Discord OAuth.
 RELEASE
 -------
 
-1. Run python3 scripts/check_site.py.
-2. Merge website source to main.
-3. Pin the merged website commit in AshenAI core/site_runtime.py.
-4. Merge the AshenAI pin update.
-5. Verify the Wispbyte deployment and public routes.
+1. Run python3 website/scripts/check_site.py.
+2. Merge website and matching backend changes to AshenAI main.
+3. Verify the Wispbyte deployment and public routes.
 
 Keep the footer disclaimer:
   Not affiliated with Discord or any AI provider.
