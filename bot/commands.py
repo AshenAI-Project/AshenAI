@@ -1000,7 +1000,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
         body = (
             f"### {icons.custom(meta['icon'], '')} {meta['label']}\n"
             f"{meta['description']}\n\n"
-            ("Connect your Deepgram API key. AshenAI tests it before saving." if self.category == "voice" else "Choose a provider below. Your key is tested before it is saved.")
+            ("Connect your Deepgram API key. AshenAI tests it before saving." if self.category == "voice" else ("Connect your Deepgram API key. AshenAI tests it before saving." if self.category == "voice" else "Choose a provider below. Your key is tested before it is saved."))
         )
         if self.global_default:
             body += (
