@@ -118,10 +118,10 @@ class GatewayFreeFallbackTests(unittest.TestCase):
                 FakeResponse(200, lines=sse("hello from fallback")),
             ]
         )
-        with patch.object(gateway.config, "BIFROST_URL", ""):
-            events = asyncio.run(
-                self._collect(session, "groq", "llama-3.1-8b-instant", "test-key")
-            )
+        gateway.reset_health()
+        events = asyncio.run(
+            self._collect(session, "groq", "llama-3.1-8b-instant", "test-key")
+        )
         self.assertEqual(
             [p["model"] for p in session.payloads],
             ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"],
@@ -130,10 +130,8 @@ class GatewayFreeFallbackTests(unittest.TestCase):
 
     def test_openrouter_paid_model_auto_switches_to_free(self):
         session = FakeSession([FakeResponse(200, lines=sse("free hello"))])
-        with (
-            patch.object(gateway.config, "BIFROST_URL", ""),
-            patch.object(gateway.config, "OPENROUTER_FREE_ONLY", True),
-        ):
+        gateway.reset_health()
+        with patch.object(gateway.config, "OPENROUTER_FREE_ONLY", True):
             events = asyncio.run(
                 self._collect(session, "openrouter", "openai/gpt-4o", "test-key")
             )
