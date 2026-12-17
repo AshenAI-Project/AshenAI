@@ -104,14 +104,14 @@ ashenai/
 
 ## Website
 
-`website/` holds the public site: landing page, privacy notice, terms, commands list and status page. It is plain HTML and CSS — no build step, no framework, no external requests.
+`website/` is the offline fallback copy for the public site. The authoritative website source is [resheeruu/ashenai-website](https://github.com/resheeruu/ashenai-website). The official hosted site is https://ashenai.freesrv.com/; Wispbyte serves the bot, aiohttp API, OAuth callbacks, dashboard and website from one origin. The bot pins the exact website source commit in `core/site_runtime.py`. Do not deploy a separate website, Pages Function, Worker relay or database.
 
 ```bash
 cd website
 python3 -m http.server 8000    # open http://localhost:8000
 ```
 
-The invite and support links are already filled in; if either changes, edit the href attributes in `index.html` — there is no build step. The same files are mirrored in the [ashenai-website](https://github.com/resheeruu/ashenai-website) repository.
+The offline fallback pages contain the official invite and support links. The external website repository is authoritative; keep the fallback copy synchronized when public pages change.
 
 ### Authenticated dashboard
 
@@ -167,15 +167,15 @@ Automated CI runs the Python unit suite and TypeScript checks. A green CI run do
 
 ## Provider guides
 
-AshenAI works with your own API key. These guides walk you through getting a free or low-cost key from popular providers, then connecting it with `/setup`.
+AshenAI works with personal provider API keys and an optional shared starter allowance. These selected guides explain how to create a key and connect it with `/setup`. Provider free tiers, prices, rate limits and model availability change; verify current terms with each provider.
 
 | Provider                                     | Quick start                               |
 | -------------------------------------------- | ----------------------------------------- |
-| [OpenRouter](website/guides/openrouter.html) | One key for many models, free options     |
-| [Groq](website/guides/groq.html)             | Fast open models with free daily requests |
+| [OpenRouter](website/guides/openrouter.html) | Multiple models; check current pricing     |
+| [Groq](website/guides/groq.html)             | Hosted models; check current limits |
 | [Gemini](website/guides/gemini.html)         | Google AI Studio keys with a free tier    |
-| [Cerebras](website/guides/cerebras.html)     | Fast open models on Cerebras hardware     |
-| [Mistral](website/guides/mistral.html)       | Mistral models with a free developer tier |
+| [Cerebras](website/guides/cerebras.html)     | Hosted inference; check current access and pricing     |
+| [Mistral](website/guides/mistral.html)       | Mistral models; check current access and pricing |
 
 See the [Provider guides](website/guides/index.html) hub page for the full set.
 
