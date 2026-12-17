@@ -8,7 +8,7 @@ import aiohttp
 from aiohttp import web
 
 from bot.dashboard_auth import current_session
-from core import credentials, dashboard_runtime, db, gateway, vault
+from core import credentials, dashboard_runtime, db, gateway
 from core.templates import TemplateValidationError, encode_template
 
 
