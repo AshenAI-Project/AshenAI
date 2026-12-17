@@ -360,15 +360,15 @@ def _media_provider_gallery(service: str) -> list[discord.Embed]:
     label = "Imagine" if service == "image" else "Great Sage Voice"
     embeds: list[discord.Embed] = []
     for key, spec in registry.items():
-        model_lines = "\\n".join(
+        model_lines = "\n".join(
             f"• **{model}** — {description}"
             for model, description in spec.models[:4]
         )
         card = discord.Embed(
             title=spec.name,
             description=(
-                f"{spec.description}\\n\\n"
-                f"**Available models**\\n{model_lines or 'Choose a model after selecting this provider.'}\\n\\n"
+                f"{spec.description}\n\n"
+                f"**Available models**\n{model_lines or 'Choose a model after selecting this provider.'}\n\n"
                 "Select this provider from the menu below to configure and test your own API key."
             ),
             color=EMBER,
@@ -2166,9 +2166,9 @@ class AshenCog(commands.Cog):
                 "No monthly budget is set. Daily caps still apply."
             )
         content = (
-            "### 💰 Monthly Token Budget\\n"
-            f"{budget_status_line}\\n"
-            f"**This month so far:** `{used_tokens:,}` estimated tokens\\n\\n"
+            "### 💰 Monthly Token Budget\n"
+            f"{budget_status_line}\n"
+            f"**This month so far:** `{used_tokens:,}` estimated tokens\n\n"
             "*Use `/budget tokens=500000` to set or update your monthly limit.*"
         )
         view = discord.ui.LayoutView(timeout=300)
