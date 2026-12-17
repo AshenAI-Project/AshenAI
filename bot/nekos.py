@@ -291,16 +291,16 @@ def _categorized_action_lines() -> list[str]:
 
 def ash_help_text() -> str:
     intro = (
-        f"<:ai_logo_flame:1580214599481958410> **AshenAI • Ash Actions**\\n"
-        f"Browse **{len(ASH_ACTIONS)} actions** by category.\\n\\n"
+        f"<:ai_logo_flame:1580214599481958410> **AshenAI • Ash Actions**\n"
+        f"Browse **{len(ASH_ACTIONS)} actions** by category.\n\n"
     )
     usage = (
-        "\\n\\n**How to use**\\n"
-        "`ash hug @friend / hi` — target a user and add a message.\\n"
-        "`ash dance` — use an action without a target.\\n"
+        "\n\n**How to use**\n"
+        "`ash hug @friend / hi` — target a user and add a message.\n"
+        "`ash dance` — use an action without a target.\n"
         "`ash help` — open the interactive action catalog."
     )
-    return intro + "\\n".join(_categorized_action_lines()) + usage
+    return intro + "\n".join(_categorized_action_lines()) + usage
 
 ASH_HELP_CATEGORIES = ASH_ACTION_CATEGORIES
 
@@ -314,7 +314,7 @@ def _ash_help_overview() -> str:
         lines.append(f"{_category_emoji(asset, exact_emoji)} **{name}** — **{len(actions)} commands**")
     lines.extend(["", "**How to use**", "`ash hug @friend / hi` — target a user and add a message.",
                  "`ash dance` — use an action without a target."])
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 def _ash_category_content(category: str) -> str:
     try:
@@ -323,11 +323,11 @@ def _ash_category_content(category: str) -> str:
         return _ash_help_overview()
     command_list = " · ".join(f"`ash {action}`" for action in actions)
     examples = (
-        "\\n\\n**How to use**\\n"
-        "`ash {0} @friend` — target a user.\\n"
+        "\n\n**How to use**\n"
+        "`ash {0} @friend` — target a user.\n"
         "`ash {1}` — run an action without a target."
     ).format(actions[0], actions[-1])
-    return f"### {_category_emoji(asset, exact_emoji)} **{name}**\\n{command_list}{examples}"
+    return f"### {_category_emoji(asset, exact_emoji)} **{name}**\n{command_list}{examples}"
 
 class AshHelpSelect(discord.ui.Select):
     def __init__(self, view: "AshHelpView"):
