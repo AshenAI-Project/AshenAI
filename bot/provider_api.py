@@ -30,48 +30,69 @@ async def _complete_with_personal_keys(
     system_prompt: str,
     user_message: str,
     billing_mode: str = "free",
-) -> tuple[str, dict | None]:
-    """Use the user's saved key pool; never fall back to a shared/global key."""
-    entries = await credentials.list_keys(user_id, provider)
-    if not entries:
-        raise web.HTTPBadRequest(text="Add your own provider key before using dashboard AI.")
+) -> tuple[str, dict | None, str, str]:
+    """Fail over across this user's saved providers; never use a global key."""
+    from core import models
+    order_key = f"ai_provider_order:{user_id}"
+    order_row = await db.fetchone("SELECT value FROM meta WHERE key=?", (order_key,))
+    try:
+        ordered = __import__("json").loads(order_row["value"]) if order_row and order_row["value"] else []
+    except (TypeError, ValueError):
+        ordered = []
+    configured_rows = await db.fetchall(
+        "SELECT provider FROM user_keys WHERE user_id=? UNION SELECT provider FROM provider_credentials WHERE user_id=? AND enabled=1",
+        (user_id, user_id),
+    )
+    configured = {str(row["provider"]) for row in configured_rows if row["provider"]}
+    candidates = [provider]
+    for item in list(ordered) + sorted(configured):
+        if isinstance(item, str) and item in configured and item not in candidates:
+            candidates.append(item)
     retryable = {401, 402, 403, 408, 429, 500, 502, 503, 504}
     last_error = None
-    for index, entry in enumerate(entries):
-        try:
-            result = await dashboard_runtime.complete_personal(
-                client, provider, model, entry["key"], system_prompt, user_message, billing_mode=billing_mode
-            )
-        except dashboard_runtime.DashboardProviderError as exc:
-            last_error = exc
+    for route_provider in candidates:
+        route_model = model if route_provider == provider else ai_policy.fallback_model(billing_mode, route_provider)
+        if not route_model or not ai_policy.model_allowed(billing_mode, route_provider, route_model):
+            continue
+        entries = await credentials.list_keys(user_id, route_provider)
+        for entry in entries:
+            try:
+                result = await dashboard_runtime.complete_personal(
+                    client, route_provider, route_model, entry["key"],
+                    system_prompt, user_message, billing_mode=billing_mode,
+                )
+            except dashboard_runtime.DashboardProviderError as exc:
+                last_error = exc
+                if entry["id"] == "legacy":
+                    await db.execute(
+                        "UPDATE user_keys SET last_error=? WHERE user_id=? AND provider=?",
+                        (str(exc)[:240], user_id, route_provider),
+                    )
+                else:
+                    await db.execute(
+                        "UPDATE provider_credentials SET last_error=? WHERE user_id=? AND provider=? AND credential_id=?",
+                        (str(exc)[:240], user_id, route_provider, entry["id"]),
+                    )
+                if getattr(exc, "status", None) not in retryable:
+                    raise
+                continue
+            now = int(time.time())
             if entry["id"] == "legacy":
                 await db.execute(
-                    "UPDATE user_keys SET last_error=? WHERE user_id=? AND provider=?",
-                    (str(exc)[:240], user_id, provider),
+                    "UPDATE user_keys SET last_used=?,last_error=NULL WHERE user_id=? AND provider=?",
+                    (now, user_id, route_provider),
                 )
             else:
                 await db.execute(
-                    "UPDATE provider_credentials SET last_error=? WHERE user_id=? AND provider=? AND credential_id=?",
-                    (str(exc)[:240], user_id, provider, entry["id"]),
+                    "UPDATE provider_credentials SET last_used=?,last_error=NULL WHERE user_id=? AND provider=? AND credential_id=?",
+                    (now, user_id, route_provider, entry["id"]),
                 )
-            if getattr(exc, "status", None) not in retryable or index == len(entries) - 1:
-                raise
-            continue
-        now = int(time.time())
-        if entry["id"] == "legacy":
-            await db.execute(
-                "UPDATE user_keys SET last_used=?,last_error=NULL WHERE user_id=? AND provider=?",
-                (now, user_id, provider),
-            )
-        else:
-            await db.execute(
-                "UPDATE provider_credentials SET last_used=?,last_error=NULL WHERE user_id=? AND provider=? AND credential_id=?",
-                (now, user_id, provider, entry["id"]),
-            )
-        return result
+            return result[0], result[1], route_provider, route_model
     if last_error:
         raise last_error
-    raise web.HTTPBadRequest(text="No usable personal provider key is saved.")
+    raise web.HTTPBadRequest(text="No configured personal provider has an eligible model and usable key for your current billing mode.")
+
+
 
 
 async def get_ai_mode(request: web.Request) -> web.Response:
@@ -181,13 +202,13 @@ async def playground(request: web.Request) -> web.Response:
     timeout = aiohttp.ClientTimeout(total=47)
     async with aiohttp.ClientSession(timeout=timeout) as client:
         try:
-            answer, usage = await _complete_with_personal_keys(
+            answer, usage, used_provider, used_model = await _complete_with_personal_keys(
                 client, user_id, provider, model,
                 payload.get("systemPrompt", ""), payload.get("message", ""), billing_mode=mode,
             )
         except dashboard_runtime.DashboardProviderError as exc:
             raise web.HTTPBadGateway(text=str(exc))
-    return web.json_response({"answer": answer, "provider": provider, "model": model, "usage": usage})
+    return web.json_response({"answer": answer, "provider": used_provider, "model": used_model, "usage": usage})
 
 
 async def suggest_template(request: web.Request) -> web.Response:
@@ -231,7 +252,7 @@ async def suggest_template(request: web.Request) -> web.Response:
     timeout = aiohttp.ClientTimeout(total=55)
     async with aiohttp.ClientSession(timeout=timeout) as client:
         try:
-            answer, usage = await _complete_with_personal_keys(
+            answer, usage, used_provider, used_model = await _complete_with_personal_keys(
                 client, user_id, provider, model.strip(), system_prompt, user_message, billing_mode=mode
             )
         except dashboard_runtime.DashboardProviderError as exc:
@@ -251,4 +272,6 @@ async def suggest_template(request: web.Request) -> web.Response:
         "suggestion": __import__("json").loads(encoded),
         "requiresApproval": True,
         "usage": usage,
+        "provider": used_provider,
+        "model": used_model,
     })
