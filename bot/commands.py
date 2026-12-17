@@ -1318,7 +1318,7 @@ class AboutLayoutView(discord.ui.LayoutView):
         super().__init__(timeout=300)
         self.stats = dict(stats)
         self.owner_id = int(owner_id)
-        self.developer_id = int(config.OWNER_ID or 0)
+        self.developer_id = int(config.OWNER_ID or owner_id or 0)
         self.page = page if page in ("overview", "credits") else "overview"
 
         if self.page == "overview":
@@ -1645,7 +1645,8 @@ class AshenCog(commands.Cog):
         except Exception as exc:  # noqa: BLE001 - analytics must not block setup
             log.warning("setup event record failed: %s", type(exc).__name__)
         view = UnifiedSetupView(self.bot, interaction.user.id)
-        await interaction.response.send_message(view=view, ephemeral=True)
+        await interaction.response.defer(ephemeral=True)
+        await interaction.followup.send(view=view, ephemeral=True)
 
     @app_commands.command(
         name="provider", description="Switch to a provider you already added a key for"
