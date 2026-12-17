@@ -98,26 +98,55 @@ class ProviderModelRoutingTests(unittest.TestCase):
 
 
 class GreatSageIdentityTests(unittest.IsolatedAsyncioTestCase):
-    async def test_legacy_voice_provider_is_migrated_to_deepgram(self):
+    async def test_saved_cloudflare_and_google_voice_providers_are_honored(self):
         from bot.media_cog import MediaCog
 
         cog = MediaCog(object())
-        with patch("bot.media_cog.db.fetchone", new=AsyncMock(return_value={"value": "google"})), \
-             patch("bot.media_cog.db.execute", new=AsyncMock()) as execute:
-            provider = await cog._selected_provider(123, "voice")
-        self.assertEqual(provider, "deepgram")
-        execute.assert_awaited_once()
-        self.assertEqual(execute.await_args.args[1], ("media_provider:voice:123",))
+        for provider in ("cloudflare", "google", "deepgram"):
+            with patch(
+                "bot.media_cog.db.fetchone",
+                new=AsyncMock(return_value={"value": provider}),
+            ):
+                self.assertEqual(await cog._selected_provider(123, "voice"), provider)
 
-    async def test_great_sage_model_is_always_aura_two_zeus(self):
+    async def test_voice_defaults_to_deepgram_when_no_personal_or_shared_choice(self):
         from bot.media_cog import MediaCog
 
         cog = MediaCog(object())
-        self.assertEqual(
-            await cog._selected_model(123, "voice", "deepgram"),
-            "aura-2-zeus-en",
-        )
+        with patch(
+            "bot.media_cog.db.fetchone",
+            new=AsyncMock(side_effect=[None, None]),
+        ):
+            self.assertEqual(await cog._selected_provider(123, "voice"), "deepgram")
 
+    async def test_personal_voice_model_is_used_for_selected_provider(self):
+        from bot.media_cog import MediaCog
+
+        cog = MediaCog(object())
+        with patch(
+            "bot.media_cog.db.fetchone",
+            new=AsyncMock(side_effect=[
+                {"value": "google"},
+                {"value": "gemini-3.8-flash-tts"},
+            ]),
+        ):
+            self.assertEqual(
+                await cog._selected_model(123, "voice", "google"),
+                "gemini-3.8-flash-tts",
+            )
+
+    async def test_voice_model_defaults_to_each_provider_catalogue_model(self):
+        from bot.media_cog import MediaCog
+
+        cog = MediaCog(object())
+        from core.providers.catalog import VOICE_PROVIDERS
+        for provider, spec in VOICE_PROVIDERS.items():
+            with patch(
+                "bot.media_cog.db.fetchone",
+                new=AsyncMock(side_effect=[None, None]),
+            ):
+                model = await cog._selected_model(123, "voice", provider)
+            self.assertEqual(model, spec.models[0][0])
 
     async def test_image_provider_uses_owner_shared_default_when_personal_is_unset(self):
         from bot.media_cog import MediaCog
