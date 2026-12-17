@@ -8,7 +8,9 @@ from core.gateway import OPENAI_COMPAT, ANTHROPIC_URL, GatewayError
 
 
 class DashboardProviderError(ValueError):
-    pass
+    def __init__(self, message: str, status: int | None = None):
+        super().__init__(message)
+        self.status = status
 
 
 def _request_target(provider: str, model: str, api_key: str):
@@ -37,7 +39,7 @@ async def test_personal_key(session: aiohttp.ClientSession, provider: str, model
             [{"role": "user", "content": "Reply with the single word OK."}],
         )
     except GatewayError as exc:
-        raise DashboardProviderError(exc.user_message) from exc
+        raise DashboardProviderError(exc.user_message, status=exc.status) from exc
     if not answer.strip():
         raise DashboardProviderError("The provider returned an empty response.")
 
