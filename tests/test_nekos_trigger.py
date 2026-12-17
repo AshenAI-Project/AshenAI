@@ -326,9 +326,10 @@ class HandleAshMessageTests(unittest.TestCase):
     def test_result_list_is_accepted(self):
         result = SimpleNamespace(url="https://nekos.best/pat.gif")
         client = SimpleNamespace(get_image=AsyncMock(return_value=[result]))
-        with patch("bot.nekos.send_webhook_or_reply", AsyncMock()) as send:
-            asyncio.run(handle_ash_message(self._message("ash pat"), client))
-        self.assertEqual(send.await_args.kwargs["embed"].image.url, result.url)
+        message = self._message("ash pat")
+        asyncio.run(handle_ash_message(message, client))
+        view = message.channel.send.await_args.kwargs["view"]
+        self.assertEqual(view.children[0].children[1].items[0].media, result.url)
 
     def test_bare_ash_and_unknown_ash_action_get_help_instead_of_silence(self):
         for text, rejected_action in (
@@ -350,33 +351,28 @@ class HandleAshMessageTests(unittest.TestCase):
                 self.assertIn(rejected_action, output)
                 self.assertIn("unknown", output.lower())
 
-    def test_ash_help_lists_every_action_without_fetching_a_gif(self):
+    def test_ash_help_is_an_author_scoped_components_v2_dropdown(self):
         for text in ("ash help", "ASH HELP"):
             client = SimpleNamespace(get_image=AsyncMock())
-            reply = AsyncMock()
-            with patch("bot.nekos.send_webhook_or_reply", reply):
-                asyncio.run(handle_ash_message(self._message(text), client))
-
+            message = self._message(text)
+            asyncio.run(handle_ash_message(message, client))
             client.get_image.assert_not_awaited()
-            reply.assert_awaited_once()
-            output = reply.await_args.args[1]
-            self.assertEqual(output, ash_help_text())
-            self.assertIn(str(len(ASH_ACTIONS)), output)
-            for name in ("hug", "kill", "grin", "tableflip", "yeet", "snuggle"):
-                self.assertIn(f"`{name}`", output)
+            view = message.channel.send.await_args.kwargs["view"]
+            self.assertIsInstance(view, AshHelpView)
+            self.assertEqual(view.timeout, 300)
+            self.assertEqual(len(ASH_HELP_CATEGORIES), 9)
+            self.assertEqual(len(view.children[0].children[1].children[0].options), 10)
+            self.assertIn("99 ash actions", view.children[0].children[0].content)
+            self.assertIn("ash headpat @friend", view.children[0].children[0].content)
 
     def test_alias_action_fetches_the_mapped_category(self):
         result = SimpleNamespace(url="https://nekos.best/cuddle.gif")
         client = SimpleNamespace(get_image=AsyncMock(return_value=result))
-        send = AsyncMock()
-        with patch("bot.nekos.send_webhook_or_reply", send):
-            asyncio.run(
-                handle_ash_message(self._message("ash snuggle @friend"), client)
-            )
-
+        message = self._message("ash snuggle @friend")
+        asyncio.run(handle_ash_message(message, client))
         client.get_image.assert_awaited_once_with("cuddle")
-        embed = send.await_args.kwargs["embed"]
-        self.assertEqual(embed.author.name, "User snuggles friend!!")
+        view = message.channel.send.await_args.kwargs["view"]
+        self.assertEqual(view.children[0].children[0].content, "User snuggles friend!!")
 
     def test_valid_ash_dance_logs_safe_progress_without_content_or_gif_url(self):
         result = SimpleNamespace(url="https://nekos.best/private-name.gif")
