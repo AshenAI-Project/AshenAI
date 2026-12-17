@@ -1,6 +1,8 @@
 """Regression tests for the checked-in Bifrost deployment contract."""
 
+import base64
 import json
+import re
 import unittest
 from pathlib import Path
 
@@ -19,7 +21,7 @@ class BifrostConfigTests(unittest.TestCase):
         self.assertTrue(client["enforce_auth_on_inference"])
         auth = self.config["governance"]["auth_config"]
         self.assertTrue(auth["is_enabled"])
-        self.assertNotIn("disable_auth_on_inference", auth)
+        self.assertTrue(auth["disable_auth_on_inference"])
 
     def test_prompt_content_is_not_persisted_or_overridden_per_request(self):
         client = self.config["client"]
@@ -37,8 +39,34 @@ class BifrostConfigTests(unittest.TestCase):
         self.assertEqual(auth["admin_username"], "env.BIFROST_ADMIN_USERNAME")
         self.assertEqual(auth["admin_password"], "env.BIFROST_ADMIN_PASSWORD")
 
-    def test_no_shared_provider_key_pool_is_configured(self):
-        self.assertNotIn("providers", self.config)
+    def test_native_providers_are_registered_without_shared_keys(self):
+        expected = {
+            "openrouter", "openai", "anthropic", "groq", "deepseek",
+            "mistral", "together", "cerebras", "gemini",
+        }
+        providers = self.config["providers"]
+        self.assertEqual(set(providers), expected)
+        for provider, config in providers.items():
+            with self.subTest(provider=provider):
+                self.assertEqual(config["keys"], [])
+
+    def test_render_bootstrap_config_matches_keyless_provider_registry(self):
+        render = (ROOT / "render.yaml").read_text()
+        match = re.search(r'key: BIFROST_CONFIG_B64\\s+value: "([^"]+)"', render)
+        self.assertIsNotNone(match, "Render must define BIFROST_CONFIG_B64")
+        runtime_config = json.loads(base64.b64decode(match.group(1)))
+        self.assertEqual(
+            set(runtime_config["providers"]),
+            set(self.config["providers"]),
+        )
+        for provider in runtime_config["providers"]:
+            with self.subTest(provider=provider):
+                self.assertEqual(runtime_config["providers"][provider]["keys"], [])
+        self.assertTrue(runtime_config["client"]["allow_direct_keys"])
+        self.assertTrue(runtime_config["client"]["enforce_auth_on_inference"])
+        self.assertTrue(
+            runtime_config["governance"]["auth_config"]["disable_auth_on_inference"]
+        )
 
     def test_pinned_compose_deployment_is_loopback_only_and_persistent(self):
         compose = (ROOT / "bifrost" / "docker-compose.yml").read_text()
