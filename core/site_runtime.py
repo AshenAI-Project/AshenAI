@@ -149,7 +149,7 @@ def ensure_site() -> str:
                 if site_dir.exists():
                     shutil.rmtree(site_dir)
                 shutil.copytree(fallback, site_dir)
-                marker.write_text("repository-fallback\\n", encoding="ascii")
+                marker.write_text("repository-fallback\n", encoding="ascii")
                 log.warning("Serving the bundled repository website fallback")
                 return str(site_dir)
             raise RuntimeError("No website bundle is available; single-host startup cannot continue.") from exc
