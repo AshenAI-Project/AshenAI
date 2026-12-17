@@ -21,12 +21,20 @@ MODELS: dict[str, list[str]] = {
         "gpt-3.5-turbo",
     ],
     "groq": [
-        "llama-3.3-70b-versatile",
-        "llama-3.1-8b-instant",
-        "gemma2-9b-it",
-        "mixtral-8x7b-32768",
-        "qwen-2.5-32b",
-        "deepseek-r1-distill-llama-70b",
+        "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b",
+        "qwen/qwen3.8-27b",
+    ],
+    "cloudflare": [
+        "@cf/openai/gpt-oss-20b",
+        "@cf/zai-org/glm-4.7-flash",
+        "@cf/google/gemma-4-26b-a4b-it",
+        "@cf/nvidia/nemotron-3-120b-a12b",
+    ],
+    "cohere": [
+        "command-a-03-2025",
+        "command-r7b-12-2024",
+        "command-r-08-2024",
     ],
     "deepseek": ["deepseek-chat", "deepseek-reasoner"],
     "openrouter": [
@@ -62,11 +70,8 @@ MODELS: dict[str, list[str]] = {
         "gpt-oss-120b",
     ],
     "gemini": [
-        "gemini-2.0-flash",
-        "gemini-2.0-flash-lite",
-        "gemini-1.5-pro",
-        "gemini-1.5-flash",
-        "gemma-2-27b-it",
+        "gemini-3.8-flash",
+        "gemini-3.5-flash-lite",
     ],
     "anthropic": [
         "claude-sonnet-4-5",
@@ -90,24 +95,23 @@ FREE_MODELS: dict[str, list[str]] = {
         "deepseek/deepseek-chat:free",
     ],
     "groq": [
-        "llama-3.1-8b-instant",
-        "llama-3.3-70b-versatile",
-        "gemma2-9b-it",
-        "qwen-2.5-32b",
+        "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b",
+        "qwen/qwen3.8-27b",
     ],
     "gemini": [
-        "gemini-2.0-flash-lite",
-        "gemini-2.0-flash",
-        "gemini-1.5-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-3.8-flash",
     ],
-    "cerebras": [
-        "llama3.1-8b",
-        "qwen-3-32b",
-        "llama3.1-70b",
+    "cloudflare": [
+        "@cf/openai/gpt-oss-20b",
+        "@cf/zai-org/glm-4.7-flash",
+        "@cf/google/gemma-4-26b-a4b-it",
+        "@cf/nvidia/nemotron-3-120b-a12b",
     ],
-    "mistral": [
-        "open-mistral-7b",
-        "mistral-small-latest",
+    "cohere": [
+        "command-r7b-12-2024",
+        "command-r-08-2024",
     ],
 }
 
@@ -129,13 +133,24 @@ MODEL_DESCRIPTIONS = {
         "claude-3-5-haiku-latest": "Fast, lightweight Claude model",
     },
     "gemini": {
-        "gemini-2.0-flash": "Fast general-purpose Gemini model",
-        "gemini-2.0-flash-lite": "Lightweight Gemini model",
-        "gemini-1.5-pro": "Higher-capability Gemini model",
-        "gemini-1.5-flash": "Fast Gemini model",
+        "gemini-3.8-flash": "Fast general-purpose Gemini model · free-tier eligibility varies",
+        "gemini-3.5-flash-lite": "Lightweight Gemini model · free-tier eligibility varies",
     },
     "openrouter": {
         "openrouter/free": "Automatically routes to available free models",
+    },
+    "groq": {
+        "openai/gpt-oss-120b": "High-capability open model · free plan quota",
+        "openai/gpt-oss-20b": "Fast open model · free plan quota",
+        "qwen/qwen3.8-27b": "Qwen reasoning model · free plan quota",
+    },
+    "cloudflare": {
+        "@cf/openai/gpt-oss-20b": "Open model · 10,000 free Neurons/day allocation",
+        "@cf/zai-org/glm-4.7-flash": "Fast GLM model · free allocation applies",
+    },
+    "cohere": {
+        "command-r7b-12-2024": "Lightweight Command model · trial quota",
+        "command-r-08-2024": "Command R · trial quota",
     },
 }
 
