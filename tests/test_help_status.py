@@ -12,7 +12,7 @@ class CompareProviderLabelTests(unittest.TestCase):
     def test_compare_titles_use_provider_labels(self):
         from bot.commands import AshenCog
 
-        async def fake_complete(session, provider, model, key, messages):
+        async def fake_complete(session, provider, model, key, messages, billing_mode="free"):
             return f"answer from {provider}", None
 
         send = AsyncMock()
