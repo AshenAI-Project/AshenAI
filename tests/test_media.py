@@ -97,6 +97,28 @@ class ProviderModelRoutingTests(unittest.TestCase):
         self.assertIn("deepgram", model_logo_url("aura-2-zeus-en", "deepgram"))
 
 
+class GreatSageIdentityTests(unittest.IsolatedAsyncioTestCase):
+    async def test_legacy_voice_provider_is_migrated_to_deepgram(self):
+        from bot.media_cog import MediaCog
+
+        cog = MediaCog(object())
+        with patch("bot.media_cog.db.fetchone", new=AsyncMock(return_value={"value": "google"})), \
+             patch("bot.media_cog.db.execute", new=AsyncMock()) as execute:
+            provider = await cog._selected_provider(123, "voice")
+        self.assertEqual(provider, "deepgram")
+        execute.assert_awaited_once()
+        self.assertEqual(execute.await_args.args[1], ("media_provider:voice:123",))
+
+    async def test_great_sage_model_is_always_aura_two_zeus(self):
+        from bot.media_cog import MediaCog
+
+        cog = MediaCog(object())
+        self.assertEqual(
+            await cog._selected_model(123, "voice", "deepgram"),
+            "aura-2-zeus-en",
+        )
+
+
 class MediaPayloadTests(unittest.TestCase):
     def test_decodes_cloudflare_base64_image(self):
         png = b"\x89PNG\r\n\x1a\n" + b"image-data"
