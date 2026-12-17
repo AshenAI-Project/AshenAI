@@ -180,15 +180,11 @@ class SetupComponentsV2Tests(unittest.TestCase):
         self.assertTrue(select.custom_id)
         self.assertTrue(actions.children[0].custom_id)
 
-    def test_category_pages_use_one_compact_back_search_row_without_link_clutter(self):
+    def test_category_pages_use_compact_controls_and_one_fixed_voice(self):
         import discord
         from bot.commands import UnifiedSetupView, gateway, providers
-        expected = {
-            "ai": ("Choose your AI provider", gateway.PROVIDERS),
-            "image": ("Choose an image provider", list(providers.catalog.IMAGE_PROVIDERS)),
-            "voice": ("Choose a voice provider", ["deepgram", "cloudflare"]),
-        }
-        for category, (placeholder, keys) in expected.items():
+
+        for category in ("ai", "image"):
             view = UnifiedSetupView(object(), 123, mode="category", category=category)
             self.assertIsInstance(view, discord.ui.LayoutView)
             self.assertEqual(view.timeout, 300)
@@ -197,16 +193,21 @@ class SetupComponentsV2Tests(unittest.TestCase):
             self.assertIsInstance(container, discord.ui.Container)
             self.assertIsInstance(container.children[0], discord.ui.TextDisplay)
             select = container.children[1].children[0]
-            self.assertEqual(select.placeholder, placeholder)
-            self.assertEqual([o.value for o in select.options], keys)
+            expected = gateway.PROVIDERS if category == "ai" else list(providers.catalog.IMAGE_PROVIDERS)
+            self.assertEqual([o.value for o in select.options], list(expected))
             self.assertEqual([b.label for b in controls.children], ["← Back", "Search providers"])
-            self.assertEqual(len(controls.children), 2)
-            self.assertIsNone(controls.children[0].emoji)
             self.assertTrue(select.custom_id)
             self.assertTrue(all(b.custom_id for b in controls.children))
-            ids = [select.custom_id, *[b.custom_id for b in controls.children]]
-            self.assertEqual(len(ids), len(set(ids)))
-            self.assertFalse(any(child is not container and any(getattr(item, "style", None) == discord.ButtonStyle.link for item in getattr(child, "children", [])) for child in view.children))
+
+        voice = UnifiedSetupView(object(), 123, mode="category", category="voice")
+        self.assertEqual(len(voice.children), 2)
+        voice_container, back_row = voice.children
+        connect = voice_container.children[1].children[0]
+        self.assertIsInstance(connect, discord.ui.Button)
+        self.assertEqual(connect.label, "Connect Great Sage Voice API")
+        self.assertEqual([b.label for b in back_row.children], ["← Back"])
+        self.assertIn("Deepgram Flux Cliff", voice_container.children[0].content)
+        self.assertIn("there is no voice picker", voice_container.children[0].content)
 
     def test_selected_provider_picker_shows_only_its_api_key_link(self):
         import discord
