@@ -8,7 +8,7 @@ import aiohttp
 from aiohttp import web
 
 from bot.dashboard_auth import current_session
-from core import credentials, dashboard_runtime, db, gateway
+from core import ai_policy, credentials, dashboard_runtime, db, gateway
 from core.templates import TemplateValidationError, encode_template
 
 
@@ -73,6 +73,27 @@ async def _complete_with_personal_keys(
     raise web.HTTPBadRequest(text="No usable personal provider key is saved.")
 
 
+async def get_ai_mode(request: web.Request) -> web.Response:
+    session = await current_session(request)
+    if not session:
+        raise web.HTTPUnauthorized(text="Login required.")
+    mode = await ai_policy.get_mode(int(session["discord_user_id"]))
+    return web.json_response({"mode": mode, "description": ai_policy.describe_mode(mode)})
+
+
+async def set_ai_mode(request: web.Request) -> web.Response:
+    session = await _write_session(request)
+    try:
+        payload = await request.json()
+    except (ValueError, web.HTTPException):
+        raise web.HTTPBadRequest(text="A valid JSON request is required.")
+    mode = payload.get("mode") if isinstance(payload, dict) else None
+    if mode not in (ai_policy.FREE, ai_policy.PAID):
+        raise web.HTTPBadRequest(text="Mode must be free or paid.")
+    selected = await ai_policy.set_mode(int(session["discord_user_id"]), mode)
+    return web.json_response({"mode": selected, "description": ai_policy.describe_mode(selected)})
+
+
 async def save_key(request: web.Request) -> web.Response:
     session = await _write_session(request)
     try:
@@ -84,13 +105,16 @@ async def save_key(request: web.Request) -> web.Response:
     provider = payload.get("provider")
     model = payload.get("model")
     api_key = payload.get("apiKey")
-    if not isinstance(provider, str) or provider not in (*gateway.OPENAI_COMPAT.keys(), "anthropic"):
+    if not isinstance(provider, str) or provider not in (*gateway.OPENAI_COMPAT.keys(), "anthropic", "cloudflare"):
         raise web.HTTPBadRequest(text="Unsupported provider.")
     if not isinstance(api_key, str) or not 8 <= len(api_key) <= 4096:
         raise web.HTTPBadRequest(text="Enter a valid API key.")
     if not isinstance(model, str) or not model.strip() or len(model) > 160:
         raise web.HTTPBadRequest(text="Enter a valid model name.")
     user_id = int(session["discord_user_id"])
+    mode = await ai_policy.get_mode(user_id)
+    if not ai_policy.model_allowed(mode, provider, model.strip()):
+        raise web.HTTPBadRequest(text="This model is not in the verified free catalogue. Switch to Paid mode explicitly before testing or saving a paid model.")
     timeout = aiohttp.ClientTimeout(total=22)
     async with aiohttp.ClientSession(timeout=timeout) as client:
         try:
@@ -150,6 +174,9 @@ async def playground(request: web.Request) -> web.Response:
     if not isinstance(model, str) or not model.strip() or len(model) > 160:
         raise web.HTTPBadRequest(text="Enter a valid model name.")
     user_id = int(session["discord_user_id"])
+    mode = await ai_policy.get_mode(user_id)
+    if not ai_policy.model_allowed(mode, provider, model.strip()):
+        raise web.HTTPBadRequest(text="This model is not in the verified free catalogue. Switch to Paid mode explicitly before using a paid model.")
     timeout = aiohttp.ClientTimeout(total=47)
     async with aiohttp.ClientSession(timeout=timeout) as client:
         try:
