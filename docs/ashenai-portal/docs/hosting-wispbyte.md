@@ -54,9 +54,9 @@ Always inspect `core/config.py` and `.env.example` on the current branch before 
 
 ## 4. Website bundle lifecycle
 
-At startup, `core/site_runtime.py` downloads the pinned website archive from the authoritative website repository, extracts only allow-listed public assets, overlays AshenAI-owned dashboard provider-key assets and atomically swaps the staged site. It stores a commit marker after a successful refresh. If refresh fails and a last-known-good site exists, the old site remains in place and the new commit is not falsely marked as installed, so the next startup retries. If no downloaded site exists, a repository fallback may be used.
+At startup, `core/site_runtime.py` fingerprints the public files in the bundled `website/` directory, copies only allow-listed assets into a temporary staging directory and atomically swaps the staged site. The content fingerprint is recorded after a successful refresh. If staging fails and a last-known-good site exists, the old site remains in place. No network fetch, external repository pin or archive extraction is involved.
 
-A website-source change is not necessarily visible until the Wispbyte app restarts and startup refresh runs. Verify the live page content and commit marker after restart; do not claim deployment solely because a PR merged.
+A website-source change is not necessarily visible until the Wispbyte app starts and the local bundle fingerprint refresh runs. Verify the live page content after deployment; do not claim deployment solely because a PR merged.
 
 ## 5. Persistence and storage
 

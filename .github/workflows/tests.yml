@@ -33,6 +33,9 @@ jobs:
           python scripts/extract_discord_assets.py website/ashenai-assets.zip --out "$RUNNER_TEMP/discord-emoji"
           test -n "$(find "$RUNNER_TEMP/discord-emoji" -type f -print -quit)"
 
+      - name: Validate website links and assets
+        run: python3 website/scripts/check_site.py
+
       - name: Run the test suite
         env:
           # Seed an isolated test database and deterministic usage limits.

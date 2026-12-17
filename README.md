@@ -104,14 +104,14 @@ ashenai/
 
 ## Website
 
-`website/` is the offline fallback copy for the public site. The authoritative website source is [resheeruu/ashenai-website](https://github.com/resheeruu/ashenai-website). The official hosted site is https://ashenai.freesrv.com/; Wispbyte serves the bot, aiohttp API, OAuth callbacks, dashboard and website from one origin. The bot pins the exact website source commit in `core/site_runtime.py`. Do not deploy a separate website, Pages Function, Worker relay or database.
+`website/` is the authoritative public website and dashboard source, merged into this repository. Wispbyte serves the bot, aiohttp API, OAuth callbacks, dashboard and website from one origin: https://ashenai.freesrv.com/. At startup, `core/site_runtime.py` stages the bundled website files locally; no second Git repository, remote website archive, Pages Function, Worker relay or separate database is required.
 
 ```bash
 cd website
 python3 -m http.server 8000    # open http://localhost:8000
 ```
 
-The offline fallback pages contain the official invite and support links. The external website repository is authoritative; keep the fallback copy synchronized when public pages change.
+The `website/` directory contains the authoritative public pages and assets. It is no longer a fallback copy. Update its public pages, dashboard assets and guides in the same pull request as any related backend/API changes. Run `python3 website/scripts/check_site.py` before merging.
 
 ### Authenticated dashboard
 

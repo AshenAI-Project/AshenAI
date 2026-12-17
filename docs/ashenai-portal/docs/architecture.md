@@ -4,7 +4,7 @@
 
 AshenAI is a Python application built around discord.py, aiohttp, SQLite and a native in-process AI gateway. On the production Wispbyte deployment, `SINGLE_HOST_MODE=1` makes one application origin serve the website, dashboard API and OAuth callback routes alongside the Discord bot process. The gateway is a Python module in that process, not a separately deployed service.
 
-The authoritative website source lives in [resheeruu/ashenai-website](https://github.com/resheeruu/ashenai-website). The bot repository pins an exact website commit in `core/site_runtime.py`, downloads the public archive during startup, extracts an allow-listed set of public assets and stages them atomically. The bot repo's `website/` directory is the offline fallback. Cloudflare Pages automatic deployment was disabled as part of the single-host decision; existing legacy project/resources were retained, not deleted.
+The authoritative website source now lives in this repository under `website/`. The app stages the allow-listed public assets from that local directory at startup using a content fingerprint and atomic swap. No second repository, remote archive download or website commit pin is required. Cloudflare Pages automatic deployment was disabled as part of the single-host decision; existing legacy project/resources were retained, not deleted.
 
 ## 2. Logical components
 
@@ -20,7 +20,7 @@ The authoritative website source lives in [resheeruu/ashenai-website](https://gi
 | `core/vault.py` / credentials | AES-256-GCM encryption and credential handling. |
 | `core/gateway.py` | Direct provider adapters, retries, error normalization, concurrency/health/circuit logic. |
 | `bot/api.py` | Same-process web/API surface, health, readiness, OAuth and dashboard endpoints. |
-| `core/site_runtime.py` | Pinned website download, safe extraction, atomic swap and fallback. |
+| `core/site_runtime.py` | Local website fingerprinting, allow-listed staging and atomic swap. |
 
 ## 3. Discord chat flow
 

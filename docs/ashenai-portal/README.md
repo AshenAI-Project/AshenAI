@@ -1,6 +1,6 @@
 # AshenAI System Portal
 
-This folder contains a self-contained, responsive HTML documentation portal plus detailed Markdown references. Open `index.html` locally or publish this folder through the existing repository's documentation mechanism. It does not change the production website or hosting configuration.
+This folder contains a self-contained, responsive HTML documentation portal plus detailed Markdown references. Open `index.html` locally or publish this folder through the existing repository's documentation mechanism. The production public website and dashboard source are consolidated in the sibling `website/` directory.
 
 ## Contents
 
