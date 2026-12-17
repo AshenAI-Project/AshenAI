@@ -151,6 +151,22 @@ async def save_key(request: web.Request) -> web.Response:
         "UPDATE users SET provider=?, model=? WHERE user_id=?",
         (provider, model.strip(), user_id),
     )
+    order_key = f"ai_provider_order:{user_id}"
+    order_row = await db.fetchone("SELECT value FROM meta WHERE key=?", (order_key,))
+    try:
+        provider_order = __import__("json").loads(order_row["value"]) if order_row and order_row["value"] else []
+    except (KeyError, TypeError, ValueError):
+        provider_order = []
+    if not isinstance(provider_order, list):
+        provider_order = []
+    provider_order = [provider] + [
+        item for item in provider_order
+        if isinstance(item, str) and item in gateway.PROVIDERS and item != provider
+    ]
+    await db.execute(
+        "INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        (order_key, __import__("json").dumps(provider_order[:len(gateway.PROVIDERS)])),
+    )
     return web.json_response({"ok": True, "provider": provider, "credentialId": credential_id, "model": model.strip(), "tested": True})
 
 
