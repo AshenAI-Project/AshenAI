@@ -113,6 +113,29 @@ class ParseAshTriggerTests(unittest.TestCase):
         self.assertEqual(len(categorized), len(set(categorized)))
         self.assertEqual(len(ASH_REACTION_ACTIONS), 78)
 
+    def test_help_select_switches_category_immediately_for_owner(self):
+        view = AshHelpView(owner_id=42)
+        select = view.children[0].children[1].children[0]
+        select._values = ["0"]
+        response = SimpleNamespace(edit_message=AsyncMock(), send_message=AsyncMock(), is_done=MagicMock(return_value=False))
+        interaction = SimpleNamespace(user=SimpleNamespace(id=42), response=response)
+        asyncio.run(select.callback(interaction))
+        response.edit_message.assert_awaited_once()
+        updated = response.edit_message.await_args.kwargs["view"]
+        self.assertIsInstance(updated, AshHelpView)
+        self.assertEqual(updated.category, "0")
+
+    def test_help_select_replies_ephemerally_to_other_users(self):
+        view = AshHelpView(owner_id=42)
+        select = view.children[0].children[1].children[0]
+        select._values = ["1"]
+        response = SimpleNamespace(edit_message=AsyncMock(), send_message=AsyncMock())
+        interaction = SimpleNamespace(user=SimpleNamespace(id=99), response=response)
+        asyncio.run(select.callback(interaction))
+        response.send_message.assert_awaited_once()
+        self.assertTrue(response.send_message.await_args.kwargs["ephemeral"])
+        response.edit_message.assert_not_awaited()
+
     def test_help_text_uses_branded_categories_and_examples(self):
         output = ash_help_text()
         for title in (
