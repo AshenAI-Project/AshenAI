@@ -11,10 +11,13 @@ from bot import nekos
 
 class OwoImageCatalogTests(unittest.TestCase):
     def test_all_requested_categories_and_static_pic_types_are_registered(self):
-        self.assertEqual(len(nekos.OWO_CATEGORIES), 63)
+        self.assertGreaterEqual(len(nekos.OWO_CATEGORIES), 100)
         self.assertEqual(len(nekos.OWO_STATIC_CATEGORIES), 22)
         self.assertTrue(nekos.OWO_STATIC_CATEGORIES.issubset(nekos.OWO_CATEGORIES))
-        self.assertTrue({"waifu", "nsfw", "animal_cat", "waifu_insult"}.issubset(nekos.OWO_ACTIONS))
+        self.assertTrue({"waifu", "nsfw", "animal_cat", "waifu_insult", "eevee", "holo", "husbando", "kitsune", "okami", "senko", "shinobu", "shiro", "tail"}.issubset(nekos.OWO_ACTIONS))
+        self.assertTrue(nekos.NEW_REACTION_ACTIONS.issubset(nekos.ASH_ACTIONS))
+        self.assertTrue({"random", "combo", "rate", "vs"}.issubset(nekos.ASH_ACTIONS))
+        self.assertFalse(any("waifu.im" in endpoint for endpoint in str(nekos._fetch_owo_image).splitlines()))
 
     def test_underscore_commands_parse(self):
         self.assertEqual(nekos.parse_ash_trigger("ash animal_cat"), ("animal_cat", ""))
@@ -47,7 +50,27 @@ class OwoImageCatalogTests(unittest.TestCase):
         with patch.dict(nekos.CUSTOM_GIFS, {"bang": ["https://cdn.example/bang.gif"]}):
             asyncio.run(nekos.handle_ash_message(message, SimpleNamespace(), session=None))
         sent = message.channel.send.await_args.kwargs
-        self.assertEqual(sent["embed"].image.url, "https://cdn.example/bang.gif")
+        self.assertIsInstance(sent["view"], discord.ui.LayoutView)
+        self.assertIsInstance(sent["view"].children[0], discord.ui.Container)
+        self.assertEqual(sent["view"].children[0].children[1].items[0].media, "https://cdn.example/bang.gif")
+
+
+    def test_ash_help_has_clean_branding_and_dynamic_category_counts(self):
+        text = nekos._ash_help_overview()
+        self.assertIn("AshenAI • Ash Actions", text)
+        self.assertIn("Ash Images & Waifu", text)
+        self.assertNotIn("OwO", text)
+        self.assertIn("commands", text)
+        self.assertIn("<a:ai_animated_heart_eyes:1582717471851413555>", nekos._ash_category_content("0"))
+        self.assertIn("`ash airkiss`", nekos._ash_category_content("0"))
+        self.assertIn("How to use", nekos._ash_category_content("0"))
+
+    def test_five_keyless_provider_fallbacks_are_configured(self):
+        import inspect
+        source = inspect.getsource(nekos._fetch_owo_image)
+        for provider in ("nekos.best", "api.waifu.pics", "api.purrbot.site", "api.otakugifs.xyz", "kawaii.red"):
+            self.assertIn(provider, source)
+        self.assertIn("ClientTimeout(total=8)", inspect.getsource(nekos._get_json))
 
     def test_nsfw_text_channel_and_thread_parent_rules(self):
         text_channel = MagicMock(spec=discord.TextChannel)
