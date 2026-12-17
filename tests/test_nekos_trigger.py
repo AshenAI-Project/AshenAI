@@ -205,7 +205,7 @@ class GifEmbedTests(unittest.TestCase):
             "",
             result,
             message=self._message(),
-            image_url=discord.ui.LayoutView,
+            image_url="attachment://ashenai-reaction.gif",
         )
         self.assertEqual(embed.image.url, "attachment://ashenai-reaction.gif")
 
@@ -388,7 +388,7 @@ class HandleAshMessageTests(unittest.TestCase):
         output = "\n".join(logs.output)
         self.assertIn("ash GIF trigger accepted action=dance", output)
         self.assertIn("ash GIF retrieved action=dance", output)
-        self.assertIn("ash GIF delivered action=dance", output)
+        self.assertIn("ash GIF delivered as Components V2 card action=dance", output)
         self.assertNotIn("secret phrase", output)
         self.assertNotIn("private-name", output)
         self.assertNotIn("https://", output)
