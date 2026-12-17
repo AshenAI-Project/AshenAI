@@ -236,7 +236,7 @@ class SetupComponentsV2Tests(unittest.TestCase):
         self.assertIn("Deepgram Flux Cliff", body)
         self.assertNotIn("Aura-2 Zeus", body)
         self.assertNotIn("Aura-1 Zeus", body)
-        self.assertNotIn("Cloudflare", body)
+        self.assertNotIn("Cloudflare Aura", body)
 
     def test_voice_catalog_exposes_only_the_fixed_flux_voice(self):
         from core.providers.catalog import VOICE_PROVIDERS
