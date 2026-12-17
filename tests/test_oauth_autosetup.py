@@ -25,6 +25,7 @@ class OAuthAutoSetupTests(unittest.TestCase):
                 chat, "load_oauth_key", AsyncMock(return_value="sk-or-oauth-key")
             ),
             patch.object(chat.db, "fetchone", fake_fetchone),
+            patch.object(chat.db, "fetchall", AsyncMock(return_value=[])),
             patch.dict("os.environ", {"OPENROUTER_API_KEY": "sk-or-global-key"}),
         ):
             setup = asyncio.run(chat.load_setup(42))
@@ -45,6 +46,7 @@ class OAuthAutoSetupTests(unittest.TestCase):
                 chat, "load_oauth_key", AsyncMock(return_value="sk-or-oauth-key")
             ) as load_oauth_key,
             patch.object(chat.db, "fetchone", fake_fetchone),
+            patch.object(chat.db, "fetchall", AsyncMock(return_value=[])),
             patch.dict("os.environ", {"OPENROUTER_API_KEY": "sk-or-global-key"}),
         ):
             setup = asyncio.run(chat.load_setup(42))
@@ -63,6 +65,7 @@ class OAuthAutoSetupTests(unittest.TestCase):
             ),
             patch.object(chat, "load_oauth_key", AsyncMock(return_value=None)),
             patch.object(chat.db, "fetchone", fake_fetchone),
+            patch.object(chat.db, "fetchall", AsyncMock(return_value=[])),
             patch.dict("os.environ", {"OPENROUTER_API_KEY": "sk-or-global-key"}),
         ):
             setup = asyncio.run(chat.load_setup(42))
@@ -83,6 +86,7 @@ class OAuthAutoSetupTests(unittest.TestCase):
             patch.object(chat, "load_oauth_key", AsyncMock(return_value=None)),
             patch.object(chat, "load_key", AsyncMock(return_value="sk-or-personal")),
             patch.object(chat.db, "fetchone", fake_fetchone),
+            patch.object(chat.db, "fetchall", AsyncMock(return_value=[])),
             patch.dict("os.environ", {"OPENROUTER_API_KEY": "sk-or-global"}),
         ):
             setup = asyncio.run(chat.load_setup(42))
@@ -122,6 +126,7 @@ class OAuthAutoSetupTests(unittest.TestCase):
                 chat, "load_oauth_key", AsyncMock(return_value="sk-or-existing")
             ) as load_key,
             patch.object(chat.db, "fetchone", fake_fetchone),
+            patch.object(chat.db, "fetchall", AsyncMock(return_value=[])),
             patch.object(chat.db, "execute", AsyncMock()) as execute,
         ):
             setup = asyncio.run(chat.load_setup(42))
