@@ -2,7 +2,7 @@
 
 A free Discord AI bot with personal BYOK and an optional capped global OpenRouter free route. One bot, many providers (OpenAI, Anthropic, Google, Groq, DeepSeek, Mistral and more). Personal provider requests use the requesting user's own API key; the optional global free route uses the operator's OpenRouter key and shared limits.
 
-**Stack:** Python (discord.py) + SQLite + the built-in AshenAI AI gateway · Runs on Termux, Docker or any VPS.
+**Stack:** Python (discord.py) + SQLite + AshenAI Nexus · Runs on Termux, Docker or any VPS.
 
 ## What it does
 
@@ -57,7 +57,7 @@ python main.py
 
 You need a bot application from the [Discord Developer Portal](https://discord.com/developers/applications) with the **Message Content Intent** enabled. Full step-by-step setup is in the deployment guide that ships with this project.
 
-### Built-in AshenAI AI gateway
+### AshenAI Nexus
 
 Every AI request goes through AshenAI's own in-process gateway. It connects directly to provider APIs and manages provider adapters, encrypted credentials, request limits, model retries, per-credential circuit breakers, health metrics and safe failover. There is no external gateway service, sidecar, virtual key, or second hosting requirement. A user's personal key stays isolated to that user; global defaults are used only where the existing feature policy explicitly allows them.
 
