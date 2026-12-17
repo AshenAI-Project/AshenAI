@@ -1101,8 +1101,15 @@ class UnifiedSetupView(discord.ui.View):
         self.provider = interaction.data["values"][0]
         self.model = None
         if self.category == "provider" and self.provider == "openrouter":
-            # OpenRouter is a browser-based OAuth flow. Start it immediately
-            # when selected instead of requiring a second "Connect" click.
+            # Keep an existing manually saved key intact. Otherwise start the
+            # browser OAuth flow immediately when OpenRouter is selected.
+            existing_key = await db.fetchone(
+                "SELECT 1 FROM user_keys WHERE user_id=? AND provider='openrouter'",
+                (self.owner_id,),
+            )
+            if existing_key:
+                await self._edit(interaction)
+                return
             try:
                 oauth_key = await chat.load_oauth_key(self.owner_id)
             except chat.UserError:
