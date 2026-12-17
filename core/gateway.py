@@ -24,8 +24,9 @@ OPENAI_COMPAT = {
     "together": "https://api.together.xyz/v1",
     "cerebras": "https://api.cerebras.ai/v1",
     "gemini": "https://generativelanguage.googleapis.com/v1beta/openai",
+    "cohere": "https://api.cohere.ai/compatibility/v1",
 }
-PROVIDERS = list(OPENAI_COMPAT) + ["anthropic"]
+PROVIDERS = list(OPENAI_COMPAT) + ["anthropic", "cloudflare"]
 ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
 
 
@@ -80,6 +81,16 @@ def _openai_target(provider: str, model: str, api_key: str):
     if provider == "starter":
         if not config.STARTER_URL: raise GatewayError("The starter service is not set up. Add your own key with /setup.")
         return (f"{config.STARTER_URL}/v1/chat/completions", model or config.STARTER_MODEL or "auto", {"Authorization": f"Bearer {config.STARTER_KEY}", "Content-Type": "application/json"})
+    if provider == "cloudflare":
+        # User enters ACCOUNT_ID|API_TOKEN in the private /setup modal.
+        # The token is never split into logs or returned to the client.
+        account_id, separator, token = api_key.partition("|")
+        if not separator or not account_id.strip() or not token.strip():
+            raise GatewayError("Cloudflare setup requires ACCOUNT_ID|API_TOKEN. Copy your account ID and an AI:Read API token from Cloudflare.")
+        if not all(ch.isalnum() or ch in "-_" for ch in account_id.strip()):
+            raise GatewayError("Cloudflare account ID format is invalid.")
+        base = f"https://api.cloudflare.com/client/v4/accounts/{account_id.strip()}/ai/v1"
+        return f"{base}/chat/completions", model, {"Authorization": f"Bearer {token.strip()}", "Content-Type": "application/json"}
     base = OPENAI_COMPAT.get(provider)
     if not base: raise GatewayError("This provider does not have a supported direct API adapter.")
     return f"{base}/chat/completions", model, {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
@@ -381,6 +392,45 @@ async def stream_chat(session, provider: str, model: str, api_key: str | list[st
     if last_error:
         raise last_error
     raise GatewayError("No eligible provider credential is currently available.", 503)
+
+
+async def stream_chat_chain(session, routes: list[dict], messages: list, route_state: dict | None = None):
+    """Fail over across this user's explicitly configured providers.
+
+    Every route must contain provider, model and keys (a string or list). A
+    provider/model is only changed before the first output token is emitted.
+    This avoids mixing two model responses into one answer.
+    """
+    retryable = (401, 402, 403, 408, 429, 500, 502, 503, 504)
+    last_error = None
+    for route in routes:
+        provider = str(route.get("provider") or "")
+        model = str(route.get("model") or "")
+        keys = route.get("keys") or route.get("key") or []
+        if isinstance(keys, str):
+            keys = [keys]
+        if not provider or not model or not keys:
+            continue
+        if route_state is not None:
+            route_state.update({"provider": provider, "model": model})
+        emitted = False
+        try:
+            async for event in stream_chat(session, provider, model, keys, messages):
+                if event[0] == "delta" and event[1]:
+                    emitted = True
+                yield event
+            return
+        except GatewayError as exc:
+            last_error = exc
+            if emitted or exc.status not in retryable:
+                raise
+            log.warning(
+                "provider chain exhausted provider=%s model=%s status=%s; trying next configured provider",
+                provider, model, exc.status,
+            )
+    if last_error:
+        raise last_error
+    raise GatewayError("No configured provider has an available free model and working credential.", 503)
 
 
 async def complete(session, provider: str, model: str, api_key: str, messages: list):
