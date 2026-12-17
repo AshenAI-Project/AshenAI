@@ -980,7 +980,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
 
         if self.mode == "done":
             if self.category == "ai":
-                name = provider_branding.provider_label(self.provider)
+                name = provider_branding.get_provider_info(self.provider).get("name", self.provider.title())
             else:
                 registry = providers.catalog.IMAGE_PROVIDERS if self.category == "image" else providers.catalog.VOICE_PROVIDERS
                 name = registry[self.provider].name
@@ -1110,7 +1110,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
             raise ValueError(f"Unsupported setup mode: {self.mode}")
 
         if self.category == "ai":
-            provider_name = provider_branding.provider_label(self.provider)
+            provider_name = provider_branding.get_provider_info(self.provider).get("name", self.provider.title())
         else:
             registry = providers.catalog.IMAGE_PROVIDERS if self.category == "image" else providers.catalog.VOICE_PROVIDERS
             provider_name = registry[self.provider].name
