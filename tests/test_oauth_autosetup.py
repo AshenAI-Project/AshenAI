@@ -32,7 +32,7 @@ class OAuthAutoSetupTests(unittest.TestCase):
         self.assertEqual(setup["model"], "openrouter/free")
         self.assertEqual(setup["key"], "sk-or-oauth-key")
 
-    def test_global_free_mode_skips_oauth_lookup_without_marker(self):
+    def test_oauth_key_is_loaded_even_without_local_marker(self):
         async def fake_fetchone(sql, params=()):
             return None
 
@@ -42,16 +42,31 @@ class OAuthAutoSetupTests(unittest.TestCase):
                 AsyncMock(return_value=("openrouter", "openrouter/free")),
             ),
             patch.object(
-                chat,
-                "load_oauth_key",
-                AsyncMock(side_effect=chat.UserError("gateway unavailable")),
+                chat, "load_oauth_key", AsyncMock(return_value="sk-or-oauth-key")
             ) as load_oauth_key,
             patch.object(chat.db, "fetchone", fake_fetchone),
             patch.dict("os.environ", {"OPENROUTER_API_KEY": "sk-or-global-key"}),
         ):
             setup = asyncio.run(chat.load_setup(42))
 
-        load_oauth_key.assert_not_awaited()
+        load_oauth_key.assert_awaited_once_with(42)
+        self.assertEqual(setup["key"], "sk-or-oauth-key")
+
+    def test_global_free_mode_falls_back_when_no_oauth_credential_exists(self):
+        async def fake_fetchone(sql, params=()):
+            return None
+
+        with (
+            patch(
+                "core.gateway.resolve_provider",
+                AsyncMock(return_value=("openrouter", "openrouter/free")),
+            ),
+            patch.object(chat, "load_oauth_key", AsyncMock(return_value=None)),
+            patch.object(chat.db, "fetchone", fake_fetchone),
+            patch.dict("os.environ", {"OPENROUTER_API_KEY": "sk-or-global-key"}),
+        ):
+            setup = asyncio.run(chat.load_setup(42))
+
         self.assertEqual(setup["key"], "sk-or-global-key")
 
     def test_free_model_uses_users_saved_openrouter_byok_before_global_key(self):
