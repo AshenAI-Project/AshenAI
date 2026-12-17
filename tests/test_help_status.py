@@ -199,9 +199,9 @@ class SetupComponentsV2Tests(unittest.TestCase):
             select = container.children[1].children[0]
             self.assertEqual(select.placeholder, placeholder)
             self.assertEqual([o.value for o in select.options], keys)
-            self.assertEqual([b.label for b in controls.children], ["Back", "Search providers"])
+            self.assertEqual([b.label for b in controls.children], ["← Back", "Search providers"])
             self.assertEqual(len(controls.children), 2)
-            self.assertEqual(controls.children[0].emoji, discord.PartialEmoji(name="arrow_left") if controls.children[0].emoji else None)
+            self.assertIsNone(controls.children[0].emoji)
             self.assertTrue(select.custom_id)
             self.assertTrue(all(b.custom_id for b in controls.children))
             ids = [select.custom_id, *[b.custom_id for b in controls.children]]
