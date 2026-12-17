@@ -1,72 +1,105 @@
-# AshenAI AI Provider Free-Tier Catalog and Failover Plan
+# AshenAI AI Gateway: Free/Paid Provider Policy and Failover
 
 Updated: 2026-12-18
 
-This document distinguishes genuinely free API allowances from trials, paid APIs, and free chat-app subscriptions. Provider quotas are account-, model-, region-, and time-dependent; AshenAI must treat the provider's live response and the user's dashboard as authoritative.
+## Product rules
 
-## Providers integrated for personal BYOK
+1. **Free is the default.** A user with no saved billing-mode preference is treated as Free.
+2. **Paid is opt-in.** A user must explicitly select Paid in Discord with `/aimode paid` or in Dashboard → My AI Providers → AI billing mode.
+3. **No silent spending.** Free mode only allows models explicitly present in the free-model catalogue. It never switches to a paid model when free quota is exhausted.
+4. **Fail over only to the user's configured providers.** The gateway tries the current provider's eligible models/credentials, then the next configured provider in the user's priority order. A provider with no eligible Free model is skipped in Free mode.
+5. **No mid-stream provider switching.** If a response has already emitted a token, AshenAI stops rather than mixing two partial answers.
+6. **Credential isolation.** Discord and Dashboard requests use the signed-in user's saved key(s) for personal BYOK. The operator's global OpenRouter key remains a Discord-only owner fallback; dashboard inference must never use it.
+7. **No default external gateway dependency.** AshenAI's native in-process Python gateway remains the control plane. Bifrost and LiteLLM are not mandatory runtime sidecars; this keeps the bot compatible with the constrained Wispbyte host.
 
-| Provider | Access type | Free model/catalog behavior | Setup requirement | Runtime policy |
-|---|---|---|---|---|
-| Google Gemini API | Conditional free API tier | Free-tier models include the current Flash / Flash-Lite family where the user's project is eligible. Exact models and quotas vary by project. | Google AI Studio API key | Try the configured free model list; a project-level 403/429 advances to the next configured provider. |
-| Groq | Free API plan | Model-specific free request/token limits. Current published model IDs include GPT-OSS 120B/20B and Qwen 3.8 27B. | GroqCloud API key | Try the configured free models in order; respect provider-side quota and cooldown errors. |
-| OpenRouter | Free model routes | `openrouter/free` dynamically selects an available free model. Explicit `:free` variants are also available, but their catalogue changes. | Personal OpenRouter API key or personal OAuth | Prefer `openrouter/free`; do not pin stale free model IDs. The user's own OpenRouter credential is required for personal fallback. |
-| Cloudflare Workers AI | Daily free allocation | 10,000 Neurons/day on Workers Free; usage above the allowance requires a paid plan. Some models require paid billing even within the wider catalog. | Cloudflare Account ID plus an API token with AI Read permission | Setup accepts `ACCOUNT_ID|API_TOKEN` in the private modal. The gateway builds the account-scoped OpenAI-compatible endpoint and redacts both parts from error logs. |
-| Cohere | Limited free trial key | Trial keys are free but capped at 1,000 API calls/month; chat models have per-model request limits. This is a trial allowance, not unlimited permanent free access. | Cohere trial API key | Optional backup only. It participates in failover only after the user explicitly connects it. |
+## User experience
 
-### Verified provider references
+### Discord
 
-- Google Gemini pricing: https://ai.google.dev/gemini-api/docs/pricing
-- Google Gemini rate limits: https://ai.google.dev/gemini-api/docs/rate-limits
-- Groq model catalog: https://console.groq.com/docs/models
-- Groq rate limits: https://console.groq.com/docs/rate-limits
-- OpenRouter free model catalogue: https://openrouter.ai/collections/free-models
-- OpenRouter rate limits: https://openrouter.ai/docs/api-reference/limits
-- Cloudflare Workers AI pricing: https://developers.cloudflare.com/workers-ai/platform/pricing/
-- Cloudflare Workers AI limits: https://developers.cloudflare.com/workers-ai/platform/limits/
-- Cohere API key types and rate limits: https://docs.cohere.com/docs/rate-limits
+- `/setup` → AI Chat Providers: connect a provider and choose a model. Free models are listed first; paid models are labelled as paid.
+- The provider key is tested before being saved encrypted.
+- In Free mode, a paid model is rejected before the test request is sent.
+- `/aimode free`: returns the account to Free mode and disables paid-model routes.
+- `/aimode paid`: explicitly enables paid models for that user's personal Discord requests. Provider usage and charges are billed by the provider to the user's own account.
+- `/model`: view or select the current model. Paid model selections are rejected in Free mode.
+- The existing fallback-order control determines the user's configured provider priority.
 
-## Not advertised as permanent free API providers
+### Website Dashboard
 
-| Provider | Why it is not in the automatic free-tier chain |
-|---|---|
-| Mistral API | Mistral's current documentation says Free mode includes Vibe/Studio allowance but no API usage; API calls fail with HTTP 402 until pay-as-you-go or an API-enabled plan is active. |
-| SambaNova Cloud | Its current Free plan page asks users to add a payment method and purchase credits. Do not label this as a no-payment free API quota. |
-| NVIDIA NIM hosted API catalog | Developer Program access is free for prototyping, research, development, and testing; NVIDIA says production use requires an AI Enterprise license. Keep it as an optional development integration, not a public production failover default. |
-| Cerebras trial | Treat any starter credits as temporary trial credit, not a permanent free tier. Add only after confirming current signup and expiry requirements. |
-| OpenAI, Anthropic, DeepSeek, Together AI | Useful BYOK providers, but their ordinary API usage is paid. They remain selectable for users who intentionally configure paid billing; they are not part of the free-only automatic chain. |
+- Dashboard → My AI Providers has a separate Free/Paid mode control.
+- The mode is saved per Discord user in the local SQLite `meta` table under `ai_billing_mode:<user_id>`; absent or invalid values normalize to Free.
+- Dashboard provider keys are tested and encrypted; Playground and Template Studio use only the authenticated user's saved key pool.
+- The dashboard gateway can rotate among that user's configured providers in priority order. It returns the provider/model that actually answered.
+- The dashboard never reads or falls back to the operator's global Discord OpenRouter key.
+- Free-mode model eligibility is checked before testing/sending a dashboard request. Paid mode is required for a paid model.
 
-References:
-- Mistral API usage and limits: https://docs.mistral.ai/admin/billing-usage/usage-limits
-- SambaNova plans: https://cloud.sambanova.ai/plans
-- NVIDIA NIM API access and production licensing: https://docs.api.nvidia.com/nim/docs/product
+## Provider support in the current native gateway
 
-## Runtime behavior
+Provider IDs are grounded in `core/gateway.py` and `core/models.py`. Availability, model IDs, quota, and pricing can change; a valid API key does not guarantee a free allowance.
 
-1. A user connects multiple providers from `/setup → AI Chat Providers`. Each key is tested before being saved encrypted.
-2. The newest connected provider becomes primary. The **Fallback order** control lets the user select another connected free-tier provider as primary without entering the key again.
-3. The gateway tries free models within the primary provider. A provider in the free catalog is never silently switched to a paid model.
-4. If the provider is rate-limited, out of quota/credit, rejects the credential, or is temporarily unavailable, the gateway tries the next explicitly connected provider in that user's order.
-5. A provider switch is allowed only before the first response token is emitted. If a stream fails after output begins, AshenAI stops instead of concatenating two model answers.
-6. Each provider route uses only that user's own saved credential(s). Keys are encrypted at rest; only one-way fingerprints are retained in in-memory health telemetry.
-7. The existing operator OpenRouter key remains a Discord-only final fallback after the configured user provider chain is exhausted. Dashboard traffic must never use the operator's global Discord key.
+| Provider | Native adapter | Free-mode catalogue | Notes |
+|---|---:|---:|---|
+| OpenRouter | Yes | `openrouter/free`, explicit `:free` model IDs | Dynamic free router preferred over pinning stale model IDs. |
+| Groq | Yes | GPT-OSS 120B/20B and Qwen model entries | Free Developer tier with model-specific rate and daily limits. |
+| Google Gemini | Yes | Flash / Flash-Lite entries | Free eligibility and quotas depend on project/model. |
+| Cloudflare Workers AI | Yes | Listed Workers AI models | 10,000 Neurons/day on Free plan; paid account overage must not be treated as Free. Credential format is `ACCOUNT_ID|API_TOKEN`. |
+| Cohere | Yes | Command trial models | Trial allowance only, not unlimited permanent free API usage. |
+| OpenAI | Yes | None | Paid API usage; Paid mode only. |
+| Anthropic | Yes | None | Paid API usage; Paid mode only. |
+| DeepSeek | Yes | None | Paid API usage; Paid mode only unless a provider publishes a no-charge API model and it is explicitly added to the catalogue. |
+| Mistral | Yes | None | Do not label API usage as permanently free; Paid mode only. |
+| Together AI | Yes | None | Paid API usage; Paid mode only. |
+| Cerebras | Yes | None | Do not treat temporary credits as a permanent free tier; Paid mode only in the current catalogue. |
 
-## Current implementation notes
+The current direct OpenAI-compatible base URLs are maintained in `core/gateway.py`; Anthropic uses its Messages API adapter and Cloudflare uses its account-scoped endpoint. The dashboard provider allowlist mirrors supported native adapters.
 
-- Direct adapters: Groq, Gemini, OpenRouter, Cohere, and Cloudflare Workers AI, plus existing paid BYOK adapters.
-- Free model catalog: OpenRouter dynamic route, Groq GPT-OSS/Qwen, Gemini Flash/Flash-Lite, Cloudflare Workers AI free-allocation models, and Cohere trial models.
-- Cohere is explicitly a limited trial; it should be displayed with a trial label in setup/help text.
-- Google free-tier availability is conditional. The connection test is authoritative; a valid key can still lack free-tier entitlement.
-- Cloudflare credential input is `ACCOUNT_ID|API_TOKEN`. Do not ask users to paste account secrets into public chat.
-- The current fallback order is per Discord user and stored in the local SQLite `meta` table. Dashboard BYOK storage and routing are a separate surface and must use only dashboard-owned credentials.
-- Test file added: `tests/test_ai_provider_failover.py`. Run it in the repository CI/runtime before treating the feature as production-verified.
+## Free catalogue and policy enforcement
 
-## Recommended next steps
+- `core/models.py` is the source of the current model list and explicit `FREE_MODELS` allow-list.
+- `core/ai_policy.py` normalizes billing mode, reads/writes per-user mode, checks model eligibility, and chooses fallback models.
+- Free eligibility is allow-list based, not inferred from a provider's name or whether the provider offers a free chat app.
+- If a provider has no Free model, it is skipped in Free mode. The gateway never sends a paid-only provider/model in Free mode.
+- A Free provider's quota/billing error can advance to the next configured Free provider; when all configured Free routes fail, the request stops with a safe error.
+- Paid mode permits the selected paid model and configured paid-provider fallbacks. Provider charges remain the user's responsibility; no operator budget or provider-side billing cap is assumed.
 
-1. Add the same provider registry, credential ownership, free-model policy, and fallback order to the dashboard API; never read the Discord global key from dashboard routes.
-2. Add live model discovery per user's own credential. Cache provider model lists briefly, filter out models not confirmed free, and keep provider-provided pricing metadata.
-3. Add provider quota telemetry using response headers and retry-after values. Persist only counters/status timestamps, never raw keys.
-4. Add user controls for enable/disable, primary provider, fallback order, and free-only versus explicit paid mode. Default to free-only.
-5. Add integration tests for every provider's exact base URL, auth shape, model IDs, 401/402/403/404/429/5xx behavior, retry-after, and mid-stream errors.
-6. Add an admin-visible provider health dashboard that shows provider/model, remaining quota when exposed, cooldown, latency, and last error without exposing credentials.
-7. Keep global operator keys isolated to Discord-only traffic; require a user-owned credential or OAuth session for every dashboard inference request.
+## Error and retry policy
+
+- 401/403: credential rejected; mark the credential unhealthy and try the next eligible saved credential/provider where safe.
+- 402: billing/credit exhausted; Free mode may try another eligible Free provider, but never a paid route.
+- 404/400 model errors: do not blindly retry a different billing tier; report a model/setup issue.
+- 408/429/5xx: retry the next eligible model/key/provider before output begins; honor provider cooldown state where available.
+- After the first streamed delta, do not switch provider/model. Return an interruption error rather than combining answers.
+- Logs must redact API keys and Cloudflare account/token components. Health telemetry stores only one-way key fingerprints, counts, status, cooldown, and latency.
+
+## Current code paths
+
+- Native gateway: `core/gateway.py`
+- Free/Paid policy: `core/ai_policy.py`
+- Model/free catalogue: `core/models.py`
+- Discord setup and `/aimode`: `bot/commands.py`
+- Discord provider resolution and fallback routes: `bot/chat.py`
+- Encrypted multi-key storage: `core/credentials.py`
+- Dashboard BYOK, mode API, Playground, Template Studio and cross-provider fallback: `bot/provider_api.py`
+- Dashboard routes: `bot/api.py`
+- Dashboard provider-mode UI: `website/dashboard/providers.html`, `website/dashboard/providers.js`
+- Dashboard direct gateway adapter: `core/dashboard_runtime.py`
+
+## Verification
+
+Regression tests added/updated:
+
+- `tests/test_ai_billing_policy.py`: Free default, explicit Paid opt-in, allow-list and gateway route guard.
+- `tests/test_ai_provider_failover.py`: cross-provider fallback and no switching after streamed output.
+- `tests/test_dashboard_provider_keys.py`: personal-key rotation, no global-key fallback, and cross-provider dashboard failover.
+- `tests/test_gateway_key_rotation.py`: same-provider credential rotation.
+- `tests/test_free_defaults.py`: current Free model catalogue and Discord selection behavior.
+
+GitHub Actions is the authoritative verification path. Do not mark deployment complete based only on a successful commit; check the Tests workflow and Docker build separately.
+
+## Known limitations / follow-up work
+
+- Model lists are still hand-maintained. Dynamic model discovery and provider-returned pricing/availability metadata are not yet centralized.
+- Free quotas are provider-managed and often project/model specific. AshenAI can stop before intentionally selecting a paid model, but cannot guarantee a provider will not change its own billing rules or retroactively charge for an allowance that the provider labels free.
+- Paid mode currently has no universal per-user USD budget or spend ceiling. Add provider pricing metadata and enforce a configurable per-user budget before presenting this as cost-controlled Paid mode.
+- Dashboard and Discord share policy and provider priority, but they do not yet expose one unified visual provider registry with live quota and cost estimates.
+- Bifrost is not configured as an active production inference gateway in this repository. Keep the native gateway unless a later measured need justifies an optional proxy.
