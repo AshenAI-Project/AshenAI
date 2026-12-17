@@ -9,7 +9,25 @@
     "retain_content_in_object_storage": false,
     "allow_per_request_content_storage_override": false
   },
-  "governance": {
+  "providers": {
+    "openrouter": {"keys": []},
+    "openai": {"keys": []},
+    "anthropic": {"keys": []},
+    "groq": {"keys": []},
+    "deepseek": {"keys": []},
+    "mistral": {"keys": []},
+    "together": {
+      "keys": [],
+      "network_config": {"base_url": "https://api.together.xyz/v1"},
+      "custom_provider_config": {
+        "base_provider_type": "openai",
+        "allowed_requests": {"chat_completion": true, "chat_completion_stream": true}
+      }
+    },
+    "cerebras": {"keys": []},
+    "gemini": {"keys": []}
+  }
+,  "governance": {
     "auth_config": {
       "is_enabled": true,
       "disable_auth_on_inference": true,
