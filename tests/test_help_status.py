@@ -164,6 +164,7 @@ class HelpStatusTests(unittest.TestCase):
 
 class AboutFeaturePageTests(unittest.TestCase):
     def test_about_has_reference_style_navigation_and_two_links(self):
+        import discord
         from bot.commands import AboutView
         stats = {"Servers": "3", "Users": "20", "User installs": "5", "Shards": "1", "Uptime": "1h", "Ping": "42 ms"}
         view = AboutView(stats, "Live bot overview")
