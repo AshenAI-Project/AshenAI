@@ -69,6 +69,7 @@ async def _generate_question(
                         "content": _make_quiz_prompt(topic, tuple(previous_questions)),
                     },
                 ],
+                billing_mode=setup.get("billing_mode", "free"),
             )
     except gateway.GatewayError as e:
         await chat.record_usage(
