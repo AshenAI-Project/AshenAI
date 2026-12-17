@@ -703,7 +703,7 @@ async def _fetch_owo_image(tag, session, *, nsfw=False, prefer_static=False):
     if tag == "otter":
         data = await _get_json(session, "https://some-random-api.com/animal/raccoon")
         return _image_from_payload(data, "image") or _image_from_payload(data)
-    if tag in WAIFU_IM_TAGS and (prefer_static or tag == "waifu" or random.choice((True, False))):
+    if tag in WAIFU_IM_TAGS and (prefer_static or random.choice((True, False))):
         data = await _get_json(session, "https://api.waifu.im/search", params={"included_tags": tag, "is_nsfw": "false"})
         return _image_from_payload(data, "images")
     if tag in OWO_PICS_TAGS and (prefer_static or tag not in NEKOS_BEST_TAGS or random.choice((True, False))):
