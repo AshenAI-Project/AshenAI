@@ -1507,7 +1507,7 @@ class FeedbackModal(discord.ui.Modal):
 
 
 class AboutView(discord.ui.View):
-    """Dark, stats-first About card with an Overview/Credits switcher."""
+    """Compact, stats-first About card inspired by the clean Discord app profile layout."""
     ADD_BOT_URL = (
         "https://discord.com/oauth2/authorize?client_id=1579022649714155532"
         "&permissions=8&integration_type=0&scope=applications.commands%20bot"
@@ -1518,29 +1518,37 @@ class AboutView(discord.ui.View):
         super().__init__(timeout=300)
         self.stats = dict(stats)
         self.overview_description = overview_description
-        self.add_item(discord.ui.Button(label="Add Bot", style=discord.ButtonStyle.link, url=self.ADD_BOT_URL, row=1))
+        self.add_item(discord.ui.Button(label="Add AshenAI", style=discord.ButtonStyle.link, url=self.ADD_BOT_URL, row=1))
         self.add_item(discord.ui.Button(label="Website", style=discord.ButtonStyle.link, url=self.WEBSITE_URL, row=1))
 
     def build_embed(self, page: str = "overview") -> discord.Embed:
-        embed = discord.Embed(title="AshenAI", description="**LIVE STATISTICS**", color=0x2B2D31)
+        embed = discord.Embed(title="About AshenAI", color=0x2B2D31)
         embed.set_thumbnail(url=BRAND_ICON_URL)
-        for label in ("Servers", "Users", "User installs", "Shards", "Uptime", "Ping"):
-            embed.add_field(name=label, value=f"**{self.stats.get(label, 'Unavailable')}**", inline=True)
         if page == "credits":
-            embed.add_field(name="Development", value=(
-                "**Founder & Main Maintainer**\nMr xYkel\n\n"
-                "**Maintainers**\nAshenAI core maintainers and project contributors."
-            ), inline=False)
-            embed.add_field(name="AI & Media Providers", value=(
+            embed.description = (
+                "**Development**\n"
+                "**Founder & Main Maintainer:** Mr xYkel\n"
+                "**Maintainers:** AshenAI core maintainers and project contributors.\n\n"
+                "**AI & Media Providers**\n"
                 "OpenAI, Anthropic, Google, OpenRouter, Cloudflare Workers AI, Zhipu BigModel, and AI Horde."
-            ), inline=False)
+            )
             embed.set_footer(text="AshenAI • Built and maintained by Mr xYkel")
         else:
-            embed.add_field(name="Overview", value=self.overview_description, inline=False)
+            embed.description = (
+                "**LIVE STATISTICS**\n"
+                f"Servers: **{self.stats.get('Servers', 'Unavailable')}**\n"
+                f"Users: **{self.stats.get('Users', 'Unavailable')}**\n"
+                f"User installs: **{self.stats.get('User installs', 'Unavailable')}**\n"
+                f"Shards: **{self.stats.get('Shards', 'Unavailable')}**\n"
+                f"Uptime: **{self.stats.get('Uptime', 'Unavailable')}**\n"
+                f"Ping: **{self.stats.get('Ping', 'Unavailable')}**\n\n"
+                "**Overview**\n"
+                f"{self.overview_description}"
+            )
             embed.set_footer(text=BRAND_FOOTER)
         return embed
 
-    @discord.ui.button(label="Overview", style=discord.ButtonStyle.primary, custom_id="about:overview", row=0)
+    @discord.ui.button(label="Overview", style=discord.ButtonStyle.secondary, custom_id="about:overview", row=0)
     async def overview(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.edit_message(embed=self.build_embed("overview"), view=self)
 
