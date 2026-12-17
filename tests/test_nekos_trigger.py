@@ -374,7 +374,7 @@ class HandleAshMessageTests(unittest.TestCase):
             self.assertIn("ash help", reply.await_args.args[1])
             reply.reset_mock()
             asyncio.run(handle_ash_message(self._message("ash gif"), client))
-            self.assertTrue(reply.await_args.args[1].startswith("Available Image Types:\\n"))
+            self.assertTrue(reply.await_args.args[1].startswith("Available Image Types:" + chr(10)))
             self.assertIn("`animal_cat`", reply.await_args.args[1])
         client.get_image.assert_not_awaited()
 
