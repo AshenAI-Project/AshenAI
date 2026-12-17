@@ -780,7 +780,7 @@ class UnifiedSetupView(discord.ui.View):
 
     CATEGORY_META = {
         "provider": ("Provider", "Connect your AI chat provider, choose a model, and manage your API key privately.", "🤖"),
-        "voice": ("Voice", "Set up your voice (TTS) provider and model for spoken replies.", "🎙️"),
+        "voice": ("Voice", "Use one consistent Deepgram Aura-2 Zeus voice for all Great Sage speech.", "🎙️"),
         "image": ("Imagine", "Configure your image generation provider and model.", "🖼️"),
     }
     MEDIA_LINKS = {
