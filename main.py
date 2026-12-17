@@ -186,7 +186,7 @@ for _handler in _logging.getLogger().handlers:
 
 
 from bot import api as backend_api, chat, dashboard_relay, games, reminders, webhooks
-from core import bifrost_runtime, config, db, emoji_upload, history, icons, qotd, status_extras
+from core import bifrost_runtime, config, db, emoji_upload, history, icons, qotd, site_runtime, status_extras
 
 
 log = logging.getLogger("ashen")
@@ -508,6 +508,7 @@ def main():
         api_port = int(os.getenv("PORT") or os.getenv("API_PORT") or "9002")
         bifrost_port = int(os.getenv("BIFROST_PORT", "8080"))
         os.environ["API_HOST"] = "0.0.0.0"
+        os.environ["ASHENAI_SITE_DIR"] = site_runtime.ensure_site()
         os.environ["DASHBOARD_API_BASE_URL"] = public_base
         os.environ["DASHBOARD_WEB_ORIGIN"] = public_base
         os.environ["DASHBOARD_ORIGINS"] = public_base
