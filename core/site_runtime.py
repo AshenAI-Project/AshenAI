@@ -102,19 +102,21 @@ def _download_archive(destination: Path) -> None:
 
 def _fallback_from_repository(site_dir: Path) -> bool:
     source = Path(__file__).resolve().parent.parent / "website"
-    legacy_index = source / "ashenai-website.html"
-    if not legacy_index.is_file():
+    index_file = source / "index.html"
+    if not index_file.is_file():
+        index_file = source / "ashenai-website.html"
+    if not index_file.is_file():
         return False
     site_dir.mkdir(parents=True, exist_ok=True)
     for item in source.iterdir():
-        if item.name in {"functions", "ashenai-assets.zip", "AshenAI_Website.zip", "ashenai-website.zip"}:
+        if item.name in {"functions", "ashenai-website.html", "ashenai-assets.zip", "AshenAI_Website.zip", "ashenai-website.zip"}:
             continue
         target = site_dir / item.name
         if item.is_dir():
             shutil.copytree(item, target, dirs_exist_ok=True)
         elif item.is_file() and (item.suffix.lower() in ROOT_EXTENSIONS):
             shutil.copy2(item, target)
-    shutil.copy2(legacy_index, site_dir / "index.html")
+    shutil.copy2(index_file, site_dir / "index.html")
     return True
 
 
