@@ -102,6 +102,28 @@ def start() -> subprocess.Popen:
     raise RuntimeError("Bifrost did not become healthy within 60 seconds.")
 
 
+async def monitor(bot: object, interval: float = 5.0) -> None:
+    """Restart Bifrost if it exits while the Discord bot remains online."""
+    import asyncio
+
+    delay = interval
+    while not bot.is_closed():
+        process = getattr(bot, "bifrost_process", None)
+        if process is not None and process.poll() is not None:
+            log.error("Bifrost exited unexpectedly; restarting the local gateway")
+            try:
+                replacement = await asyncio.to_thread(start)
+                bot.bifrost_process = replacement
+                delay = interval
+                log.info("Bifrost recovery completed")
+            except Exception as exc:
+                log.error("Bifrost recovery failed (%s); retrying in %.0fs", type(exc).__name__, delay)
+                await asyncio.sleep(delay)
+                delay = min(60.0, delay * 2)
+                continue
+        await asyncio.sleep(interval)
+
+
 def stop(process: subprocess.Popen | None) -> None:
     if not process or process.poll() is not None:
         return
