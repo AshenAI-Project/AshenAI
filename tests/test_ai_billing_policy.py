@@ -1,0 +1,81 @@
+"""Regression tests for explicit Free/Paid billing policy."""
+import unittest
+from unittest.mock import patch
+
+from core import ai_policy, gateway
+
+
+class AIBillingPolicyTests(unittest.TestCase):
+    def test_missing_or_invalid_mode_is_free(self):
+        self.assertEqual(ai_policy.normalize_mode(None), "free")
+        self.assertEqual(ai_policy.normalize_mode("unknown"), "free")
+
+    def test_paid_mode_requires_exact_opt_in(self):
+        self.assertEqual(ai_policy.normalize_mode("paid"), "paid")
+        self.assertEqual(ai_policy.normalize_mode("PAID"), "paid")
+        self.assertEqual(ai_policy.normalize_mode("free"), "free")
+
+    def test_free_mode_only_allows_catalogued_free_models(self):
+        self.assertTrue(ai_policy.model_allowed("free", "groq", "openai/gpt-oss-120b"))
+        self.assertTrue(ai_policy.model_allowed("free", "openrouter", "openrouter/free"))
+        self.assertFalse(ai_policy.model_allowed("free", "openai", "gpt-4o"))
+        self.assertFalse(ai_policy.model_allowed("free", "anthropic", "claude-sonnet-4-5"))
+
+    def test_paid_mode_allows_paid_models(self):
+        self.assertTrue(ai_policy.model_allowed("paid", "openai", "gpt-4o"))
+        self.assertTrue(ai_policy.model_allowed("paid", "anthropic", "claude-sonnet-4-5"))
+
+    def test_free_fallback_skips_paid_only_provider(self):
+        self.assertIsNone(ai_policy.fallback_model("free", "openai"))
+        self.assertEqual(ai_policy.fallback_model("free", "groq"), "openai/gpt-oss-120b")
+
+    def test_paid_fallback_uses_provider_catalog(self):
+        self.assertEqual(ai_policy.fallback_model("paid", "openai"), "gpt-4o")
+
+
+class GatewayBillingGuardTests(unittest.IsolatedAsyncioTestCase):
+    async def test_free_route_skips_paid_only_provider_without_sending_request(self):
+        called = []
+
+        async def fake_stream(*args, **kwargs):
+            called.append((args, kwargs))
+            yield ("delta", "should not happen")
+
+        route_state = {}
+        routes = [{
+            "provider": "openai",
+            "model": "gpt-4o",
+            "keys": ["personal-key"],
+            "billing_mode": "free",
+        }]
+        with patch("core.gateway.stream_chat", side_effect=fake_stream):
+            with self.assertRaises(gateway.GatewayError):
+                _ = [event async for event in gateway.stream_chat_chain(
+                    None, routes, [{"role": "user", "content": "hello"}], route_state
+                )]
+        self.assertEqual(called, [])
+
+    async def test_paid_route_is_forwarded_as_paid(self):
+        seen = []
+
+        async def fake_stream(session, provider, model, keys, messages, billing_mode="free"):
+            seen.append((provider, model, billing_mode))
+            yield ("delta", "paid route")
+            yield ("usage", (1, 2))
+
+        routes = [{
+            "provider": "openai",
+            "model": "gpt-4o",
+            "keys": ["personal-key"],
+            "billing_mode": "paid",
+        }]
+        with patch("core.gateway.stream_chat", side_effect=fake_stream):
+            events = [event async for event in gateway.stream_chat_chain(
+                None, routes, [{"role": "user", "content": "hello"}], {}
+            )]
+        self.assertEqual(seen, [("openai", "gpt-4o", "paid")])
+        self.assertEqual(events[0], ("delta", "paid route"))
+
+
+if __name__ == "__main__":
+    unittest.main()
