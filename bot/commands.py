@@ -909,6 +909,14 @@ class UnifiedSetupView(discord.ui.LayoutView):
 
 class MediaSetupLayoutView(discord.ui.LayoutView):
     """Minimal image/voice provider panel with its picker inside the card."""
+    MEDIA_LINKS = {
+        "cloudflare": ("Cloudflare API", "https://dash.cloudflare.com/"),
+        "google": ("Google AI Studio", "https://aistudio.google.com/apikey"),
+        "deepgram": ("Deepgram", "https://console.deepgram.com/"),
+        "zhipu": ("Zhipu API", "https://open.bigmodel.cn/usercenter/apikeys"),
+        "aihorde": ("AI Horde", "https://aihorde.net/register"),
+    }
+
 
     def __init__(self, service: str, bot, owner_id: int, providers_list: list[str] | None = None):
         super().__init__(timeout=300)
@@ -1318,7 +1326,7 @@ class AboutLayoutView(discord.ui.LayoutView):
         super().__init__(timeout=300)
         self.stats = dict(stats)
         self.owner_id = int(owner_id)
-        self.developer_id = int(config.OWNER_ID or owner_id or 0)
+        self.developer_id = int(config.OWNER_ID or 0) or int(owner_id or 0)
         self.page = page if page in ("overview", "credits") else "overview"
 
         if self.page == "overview":
