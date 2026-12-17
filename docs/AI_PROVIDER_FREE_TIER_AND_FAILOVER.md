@@ -43,7 +43,7 @@ Provider IDs are grounded in `core/gateway.py` and `core/models.py`. Availabilit
 | Groq | Yes | GPT-OSS 120B/20B and Qwen model entries | Free Developer tier with model-specific rate and daily limits. |
 | Google Gemini | Yes | Flash / Flash-Lite entries | Free eligibility and quotas depend on project/model. |
 | Cloudflare Workers AI | Yes | None currently | Cloudflare has a 10,000 Neurons/day Free allocation, but AshenAI cannot yet verify the account plan or enforce a pre-billing quota ceiling. Keep it Paid-mode only until that guard exists. Credential format is `ACCOUNT_ID|API_TOKEN`. |
-| Cohere | Yes | Command trial models | Trial allowance only, not unlimited permanent free API usage. |
+| Cohere | Yes | None currently | Trial and production key types are not reliably distinguished by AshenAI. Paid-mode only until trial eligibility can be verified. |
 | OpenAI | Yes | None | Paid API usage; Paid mode only. |
 | Anthropic | Yes | None | Paid API usage; Paid mode only. |
 | DeepSeek | Yes | None | Paid API usage; Paid mode only unless a provider publishes a no-charge API model and it is explicitly added to the catalogue. |
