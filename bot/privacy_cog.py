@@ -277,7 +277,7 @@ class PrivacyView(ui.View):
         await interaction.response.send_message(
             icons.custom("warn", "⚠️")
             + " This permanently deletes your local bot data, including messages, keys, profiles, reminders, and usage history. "
-            "OpenRouter OAuth credentials are stored remotely and must be revoked separately. "
+            "OpenRouter OAuth credentials are stored in your encrypted AshenAI database and will be removed with your local data. "
             "This cannot be undone. Click yes to confirm, or Cancel to stop.",
             view=DeleteConfirmView(self.uid, self.bot),
             ephemeral=True,
@@ -292,12 +292,12 @@ class PrivacyView(ui.View):
 
 
 async def delete_user_data(user_id: int, bot=None) -> bool | None:
-    """Delete local user-owned rows and, when possible, the remote OAuth credential.
+    """Delete local user-owned rows, including every encrypted provider credential.
 
-    Returns True when remote OAuth deletion is confirmed, False when it could
+    Returns True when local OAuth deletion is confirmed, False when it could
     not be completed, and None when no bot/gateway operation was requested.
     """
-    remote_deleted = None
+    oauth_deleted = None
     if bot is not None:
         from bot import chat
 
@@ -308,7 +308,7 @@ async def delete_user_data(user_id: int, bot=None) -> bool | None:
         except chat.UserError:
             remote_deleted = False
             log.warning(
-                "privacy deletion could not confirm remote OAuth removal user=%s",
+                "privacy deletion could not confirm local OAuth removal user=%s",
                 user_id,
             )
 
@@ -328,6 +328,7 @@ async def delete_user_data(user_id: int, bot=None) -> bool | None:
         ("user_personalities", "user_id"),
         ("reminders", "user_id"),
         ("user_keys", "user_id"),
+        ("provider_credentials", "user_id"),
         ("favorite_models", "user_id"),
         ("ratings", "user_id"),
         ("feedback", "user_id"),
@@ -376,12 +377,12 @@ class DeleteConfirmView(ui.View):
         remote_deleted = await delete_user_data(self.uid, self.bot)
         if remote_deleted is True:
             message = (
-                " Your local bot data and remote OpenRouter OAuth credential have been deleted."
+                " Your local bot data and OpenRouter OAuth credential have been deleted."
             )
         elif remote_deleted is False:
             message = (
                 " Your local bot data was deleted, but the remote OAuth credential could not "
-                "be confirmed removed. Once the gateway is available, use /setup → OpenRouter "
+                "be confirmed removed. Once the AshenAI is available, use /setup → OpenRouter "
                 "→ Disconnect OAuth to retry."
             )
         else:
