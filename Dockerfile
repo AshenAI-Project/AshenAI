@@ -2,7 +2,7 @@
 ARG BIFROST_VERSION=v2.9.1-ubi9
 FROM maximhq/bifrost:${BIFROST_VERSION} AS bifrost
 
-FROM alpine/git:2.47.2 AS website
+FROM alpine/git:2.56.1 AS website
 ARG WEBSITE_REF=main
 RUN git clone --depth 1 --branch "${WEBSITE_REF}" https://github.com/resheeruu/ashenai-website.git /site
 
