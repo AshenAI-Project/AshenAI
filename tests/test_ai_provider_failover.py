@@ -41,7 +41,7 @@ class ProviderCatalogTests(unittest.TestCase):
 
 class ProviderChainTests(unittest.IsolatedAsyncioTestCase):
     async def test_quota_failure_switches_to_next_configured_provider(self):
-        async def fake_stream(session, provider, model, keys, messages):
+        async def fake_stream(session, provider, model, keys, messages, billing_mode="free"):
             if provider == "groq":
                 raise gateway.GatewayError("quota exhausted", 429)
             yield ("delta", "hello")
