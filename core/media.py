@@ -348,63 +348,6 @@ async def synthesize_cloudflare_aura(session, text: str, account_id: str, api_to
         raise MediaError("Cloudflare free voice generation is temporarily unavailable.") from exc
 
 
-async def synthesize_gemini_tts(session, text: str, api_key: str, model: str = "gemini-3.8-flash-tts") -> bytes:
-    """Use Gemini Flash TTS on Google's explicitly free Standard tier; return WAV."""
-    if not api_key:
-        raise MediaError("Google AI Studio API key is missing.")
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-    payload = {
-        "contents": [{"parts": [{"text": text}]}],
-        "generationConfig": {
-            "responseModalities": ["AUDIO"],
-            "speechConfig": {
-                "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": "Orus"}}
-            },
-        },
-    }
-    try:
-        async with session.post(
-            url,
-            headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
-            json=payload,
-            timeout=90,
-        ) as response:
-            body = await _read_bounded(response, MAX_AUDIO_BYTES)
-            if response.status >= 400:
-                log.warning("Gemini TTS HTTP failure status=%s", response.status)
-                raise MediaError(f"Google free TTS failed (HTTP {response.status}).")
-            try:
-                result = json.loads(body)
-                part = result["candidates"][0]["content"]["parts"][0]["inlineData"]
-                raw = base64.b64decode(part["data"], validate=True)
-                mime = part.get("mimeType", "audio/L16;rate=24000")
-            except (ValueError, KeyError, IndexError, TypeError, binascii.Error) as exc:
-                raise MediaError("Google TTS returned an unexpected audio response.") from exc
-            if not raw or len(raw) > MAX_AUDIO_BYTES - 44:
-                raise MediaError("Google TTS returned empty or oversized audio.")
-            # Gemini TTS emits raw 16-bit PCM; Discord needs a playable container.
-            import io
-            import wave
-            rate = 24000
-            if "rate=" in mime:
-                try:
-                    rate = int(mime.split("rate=", 1)[1].split(";", 1)[0])
-                except ValueError:
-                    pass
-            output = io.BytesIO()
-            with wave.open(output, "wb") as wav:
-                wav.setnchannels(1)
-                wav.setsampwidth(2)
-                wav.setframerate(rate)
-                wav.writeframes(raw)
-            return output.getvalue()
-    except MediaError:
-        raise
-    except Exception as exc:
-        log.warning("Gemini TTS request failed error_type=%s", type(exc).__name__)
-        raise MediaError("Google free TTS is temporarily unavailable.") from exc
-
-
 async def generate_ai_horde_image(session, prompt: str, api_key: str = "0000000000", model: str = "stable-diffusion") -> bytes:
     """Generate through AI Horde's free volunteer-run image service."""
     import asyncio
