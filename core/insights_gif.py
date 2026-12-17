@@ -60,7 +60,7 @@ def render_insights_gif(
         if frame_index == 15:
             progress = 1.0
         else:
-            t = frame_index / 14
+            t = frame_index / 15
             progress = 1 - (1 - t) ** 3
 
         frame = Image.new("RGB", (width, height), bg)
@@ -71,7 +71,7 @@ def render_insights_gif(
         for i, (value, label) in enumerate(zip(final_values, ("requests", "succeeded", "day streak"))):
             x = outer_x + i * (box_w + gap)
             draw.rounded_rectangle((x, box_y, x + box_w, box_y + box_h), radius=14, fill=card)
-            shown = int(round(value * progress))
+            shown = int(value * progress)
             suffix = "%" if i == 1 else ""
             value_text = f"{shown:,}{suffix}"
             bbox = draw.textbbox((0, 0), value_text, font=stat_font)
@@ -90,8 +90,8 @@ def render_insights_gif(
             center = chart_left + slot * (i + 0.5)
             x0 = int(round(center - bar_width / 2))
             x1 = x0 + bar_width
-            target_h = (count / max_count * max_bar_height) if max_count else 0
-            bar_h = int(round(target_h * progress))
+            target_h = max(2, int(round(count / max_count * max_bar_height))) if max_count and count else 0
+            bar_h = int(target_h * progress)
             if count == 0:
                 draw.rounded_rectangle(
                     (x0, plot_bottom - 2, x1, plot_bottom),
