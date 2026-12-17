@@ -17,7 +17,7 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
         ]
         attempts = []
 
-        async def complete(_client, _provider, _model, key, _system, _message):
+        async def complete(_client, _provider, _model, key, _system, _message, billing_mode="free"):
             attempts.append(key)
             if key == "personal-key-1":
                 raise dashboard_runtime.DashboardProviderError("Rate limited.", status=429)
@@ -25,19 +25,23 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch("bot.provider_api.credentials.list_keys", new=AsyncMock(return_value=entries)),
+            patch("bot.provider_api.db.fetchall", new=AsyncMock(return_value=[])),
+            patch("bot.provider_api.db.fetchall", new=AsyncMock(return_value=[])),
             patch("bot.provider_api.dashboard_runtime.complete_personal", new=AsyncMock(side_effect=complete)),
             patch("bot.provider_api.db.execute", new=AsyncMock()),
         ):
-            answer, usage = await provider_api._complete_with_personal_keys(
+            answer, usage, used_provider, used_model = await provider_api._complete_with_personal_keys(
                 object(), 123, "openai", "gpt-4o-mini", "", "hello"
             )
 
         self.assertEqual(attempts, ["personal-key-1", "personal-key-2"])
         self.assertEqual(answer, "answer from backup")
         self.assertEqual(usage, {"inputTokens": 2, "outputTokens": 3})
+        self.assertEqual((used_provider, used_model), ("openai", "gpt-4o-mini"))
 
     async def test_playground_never_falls_back_to_global_key(self):
-        with patch("bot.provider_api.credentials.list_keys", new=AsyncMock(return_value=[])):
+        with patch("bot.provider_api.credentials.list_keys", new=AsyncMock(return_value=[])),
+            patch("bot.provider_api.db.fetchall", new=AsyncMock(return_value=[])):
             with self.assertRaises(web.HTTPBadRequest):
                 await provider_api._complete_with_personal_keys(
                     object(), 123, "openai", "gpt-4o-mini", "", "hello"
