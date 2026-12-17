@@ -630,15 +630,8 @@ class MediaProviderSearchModal(discord.ui.Modal):
             await interaction.response.send_message("No matching providers found in this category.", ephemeral=True)
             return
         first = registry[matches[0]]
-        result_embeds = []
-        for key in matches[:10]:
-            spec = registry[key]
-            embed = _brand_embed(spec.name, spec.description)
-            embed.set_thumbnail(url=spec.logo_url or BRAND_ICON_URL)
-            result_embeds.append(embed)
         await interaction.response.send_message(
-            embeds=result_embeds,
-            view=MediaProviderPicker(self.service, self.bot, self.owner_id, providers_list=matches),
+            view=MediaSetupLayoutView(self.service, self.bot, self.owner_id, providers_list=matches),
             ephemeral=True,
         )
 
@@ -661,15 +654,8 @@ class ProviderSearchModal(discord.ui.Modal):
         if not matches:
             await interaction.response.send_message("No matching chat providers found. Try OpenAI, Gemini, Groq, or OpenRouter.", ephemeral=True)
             return
-        result_embeds = []
-        for provider in matches[:10]:
-            info = provider_branding.get_provider_info(provider)
-            embed = _brand_embed(info.get("name", provider), info.get("description", ""))
-            embed.set_thumbnail(url=provider_branding.logo_url(provider) or BRAND_ICON_URL)
-            result_embeds.append(embed)
         await interaction.response.send_message(
-            embeds=result_embeds,
-            view=ProviderPicker(self.bot, providers_list=matches, owner_id=self.owner_id),
+            view=UnifiedSetupView(self.bot, self.owner_id, providers_list=matches),
             ephemeral=True,
         )
 
@@ -1659,12 +1645,7 @@ class AshenCog(commands.Cog):
         except Exception as exc:  # noqa: BLE001 - analytics must not block setup
             log.warning("setup event record failed: %s", type(exc).__name__)
         view = UnifiedSetupView(self.bot, interaction.user.id)
-        await interaction.response.defer(ephemeral=True)
-        await interaction.followup.send(
-            embed=await view.build_embed(),
-            view=view,
-            ephemeral=True,
-        )
+        await interaction.response.send_message(view=view, ephemeral=True)
 
     @app_commands.command(
         name="provider", description="Switch to a provider you already added a key for"
