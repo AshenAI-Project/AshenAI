@@ -300,7 +300,7 @@ ASH_HELP_CATEGORIES = ASH_ACTION_CATEGORIES
 def _ash_help_overview() -> str:
     lines = [
         "### <:ai_logo_flame:1580214599481958410> **AshenAI • Ash Actions**",
-        f"Browse **{sum(len(actions) for _, _, _, actions in ASH_HELP_CATEGORIES)} commands across {len(ASH_HELP_CATEGORIES)} categories.**",
+        f"Browse **{len(ASH_ACTIONS)} commands across {len(ASH_HELP_CATEGORIES)} categories.**",
         "",
     ]
     for name, asset, exact_emoji, actions in ASH_HELP_CATEGORIES:
