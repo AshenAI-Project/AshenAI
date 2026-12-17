@@ -65,9 +65,9 @@ Explicit limitations:
 
 1. Update the `website/` directory in AshenAI and run `python3 website/scripts/check_site.py`.
 2. Merge the website and any matching backend changes together in AshenAI `main`.
-5. Confirm Wispbyte's GitHub deployment reports the intended AshenAI commit.
-6. If the Wispbyte free server is off, its owner must start it from the panel; deployment may be waiting until startup.
-7. Verify the official website, guides, dashboard, status, health, readiness and API info routes.
-8. Run authenticated acceptance only with the owner's Discord session and safe test data.
+3. Confirm Wispbyte's GitHub deployment reports the intended AshenAI commit.
+4. If the Wispbyte free server is off, its owner must start it from the panel; deployment may be waiting until startup.
+5. Verify the official website, guides, dashboard, status, health, readiness and API info routes.
+6. Run authenticated acceptance only with the owner's Discord session and safe test data.
 
 Do not restart the server as part of a source-only change. Do not move or delete the persistent database. Never put secrets in this document.
