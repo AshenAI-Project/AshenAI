@@ -941,6 +941,15 @@ class UnifiedSetupView(discord.ui.View):
             link = (self.CHAT_LINKS if self.category == "provider" else self.MEDIA_LINKS).get(self.provider)
             if link:
                 self.add_item(discord.ui.Button(label=link[0], style=discord.ButtonStyle.link, url=link[1], row=3))
+        if self.category in ("voice", "image") and config.OWNER_ID and self.owner_id == int(config.OWNER_ID):
+            shared = discord.ui.Button(
+                label="Set Shared Default",
+                style=discord.ButtonStyle.success,
+                row=4,
+                emoji="🌐",
+            )
+            shared.callback = self.on_configure_global
+            self.add_item(shared)
         back = discord.ui.Button(label="Back", style=discord.ButtonStyle.secondary, row=4)
         back.callback = self.on_back
         self.add_item(back)
@@ -1157,6 +1166,26 @@ class UnifiedSetupView(discord.ui.View):
         self.provider = None
         self.model = None
         await self._edit(interaction)
+
+    async def on_configure_global(self, interaction: discord.Interaction):
+        if not await self._owner(interaction):
+            return
+        if not config.OWNER_ID or interaction.user.id != int(config.OWNER_ID):
+            await interaction.response.send_message("Only the configured AshenAI owner can set shared defaults.", ephemeral=True)
+            return
+        if self.category not in ("voice", "image") or not self.provider:
+            await interaction.response.send_message("Choose an image or voice provider first.", ephemeral=True)
+            return
+        choices = MEDIA_FREE_MODELS[self.category][self.provider]
+        model = self.model or (choices[0][0] if choices else None)
+        if not model:
+            await interaction.response.send_message("No model is available for this provider yet.", ephemeral=True)
+            return
+        await interaction.response.send_modal(
+            FreeMediaCredentialModal(
+                self.category, self.provider, model, self.bot, global_default=True
+            )
+        )
 
     async def on_configure(self, interaction: discord.Interaction):
         if not await self._owner(interaction):
