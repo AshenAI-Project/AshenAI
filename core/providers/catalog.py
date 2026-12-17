@@ -19,5 +19,7 @@ IMAGE_PROVIDERS = {
 # AshenAI deliberately exposes one TTS identity so speech remains consistent
 # across setup, commands, and saved user preferences.
 VOICE_PROVIDERS = {
-    "deepgram": ProviderSpec("deepgram", "Deepgram", "Aura-2 Zeus · the single Great Sage voice", "https://cdn.simpleicons.org/deepgram", (("aura-2-zeus-en", "Aura-2 Zeus · Great Sage voice"),)),
+    "deepgram": ProviderSpec("deepgram", "Deepgram", "Aura-2 Zeus · Great Sage voice", "https://cdn.simpleicons.org/deepgram", (("aura-2-zeus-en", "Aura-2 Zeus · Great Sage voice"),)),
+    "cloudflare": ProviderSpec("cloudflare", "Cloudflare Workers AI", "Aura-1 Zeus · Workers AI allocation", "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/cloudflare-color.png", (("@cf/deepgram/aura-1", "Aura-1 Zeus · Great Sage voice"),)),
+    "google": ProviderSpec("google", "Google AI Studio", "Gemini Flash TTS · Orus voice", "https://aistudio.google.com/favicon.ico", (("gemini-3.8-flash-tts", "Gemini Flash TTS · Orus voice"),)),
 }
