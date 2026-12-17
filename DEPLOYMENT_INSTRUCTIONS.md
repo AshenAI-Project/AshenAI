@@ -21,6 +21,8 @@ Required:
 - `MASTER_KEY` — preserve the exact existing 32-byte base64 key.
 - `SINGLE_HOST_MODE=1`
 - `PUBLIC_BASE_URL=https://<assigned-wispbyte-subdomain>`
+- `DASHBOARD_API_BASE_URL` and `DASHBOARD_WEB_ORIGIN` — set both to the same public origin.
+- `GATEWAY_AUTH_SECRET` — long random secret for internal OpenRouter OAuth requests (only needed if using OpenRouter OAuth).
 - `DB_PATH=/data/ashen.db`
 
 For dashboard OAuth:
