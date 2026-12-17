@@ -24,6 +24,7 @@ from core import (
     history,
     icons,
     insights,
+    insights_gif,
     keyguard,
     limits,
     models,
@@ -2514,38 +2515,70 @@ class AshenCog(commands.Cog):
 
     @app_commands.command(
         name="insights",
-        description="Your usage insights (counts only, never your messages)",
+        description="Your animated usage dashboard (counts only, never your messages)",
     )
     async def insights_cmd(self, interaction: discord.Interaction):
         uid = interaction.user.id
-        s = await insights.user_summary(uid)
+        summary = await insights.user_summary(uid)
         series = await insights.daily_counts(uid, 14)
-        spark = insights.sparkline([n for _, n, _ in series])
-        hour = "n/a" if s["busiest_hour"] is None else f"{s['busiest_hour']:02d}:00 UTC"
-        rate = "n/a" if s["success_rate"] is None else f"{s['success_rate']}%"
-        lines = [
-            f"**Last 30 days:** {s['requests']} requests, {rate} succeeded",
-            f"**Last 14 days:** `{spark}`",
-            f"**Most used:** {s['top_model'] or 'n/a'}",
-            f"**Busiest hour:** {hour}",
-            f"**Reported tokens:** {s['tokens']:,}",
-            f"**Active-day streak:** {s['streak']}",
-        ]
-        for m in s["models"][:5]:
-            ms = "n/a" if m["avg_ms"] is None else f"{m['avg_ms'] / 1000:.1f}s"
-            lines.append(
-                f"-# {provider_branding.provider_label(str(m['provider']))} / {m['model']}: "
-                f"{m['n']} requests, {m['failed']} failed, avg {ms}"
+
+        # Pillow rendering is CPU work: keep it off the Discord event loop.
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        success = summary["success_rate"] if summary["success_rate"] is not None else 0
+        gif_buffer = await asyncio.to_thread(
+            insights_gif.render_insights_gif,
+            series,
+            summary["requests"],
+            success,
+            summary["streak"],
+        )
+        image_file = discord.File(gif_buffer, filename="insights.gif")
+
+        most_used_model = summary["top_model"] or "n/a"
+        busiest_hour = (
+            "n/a"
+            if summary["busiest_hour"] is None
+            else f'{summary["busiest_hour"]:02d}:00 UTC'
+        )
+        if summary["models"]:
+            top_models_list = "\n".join(
+                f"- **{provider_branding.provider_label(str(model['provider']))} / "
+                f"{model['model']}** — {model['n']:,} requests"
+                for model in summary["models"][:5]
             )
-        tip_list = insights.tips(s)
-        if tip_list:
-            bullet = icons.custom("bullet", "•")
-            lines += ["", "**Tips**"] + [f"{bullet} {t}" for t in tip_list]
-        lines += [
-            "",
-            "-# Tokens appear only when your provider reports them. Your real bill is on your provider's dashboard.",
-        ]
-        await interaction.response.send_message("\n".join(lines), ephemeral=True)
+        else:
+            top_models_list = "No model activity yet."
+        breakdown = (
+            f"**Most used:** `{most_used_model}` • **Busiest hour:** `{busiest_hour}`\n"
+            f"**Reported tokens:** `{summary['tokens']:,}`\n\n"
+            f"**Top Models**\n{top_models_list}"
+        )
+        total_requests = summary["requests"]
+        failure_rate = summary["failed"] / total_requests if total_requests else 0.0
+        if failure_rate > 0.20:
+            breakdown += (
+                "\n\nMore than 1 in 5 requests failed. Check your key and model "
+                "name with `/setup` and `/model`."
+            )
+
+        gallery = discord.ui.MediaGallery(
+            discord.MediaGalleryItem(
+                media="attachment://insights.gif",
+                description="Animated 14-day usage and activity dashboard",
+            )
+        )
+        view = discord.ui.LayoutView(timeout=300)
+        view.add_item(
+            discord.ui.Container(
+                gallery,
+                discord.ui.TextDisplay(content=breakdown),
+            )
+        )
+        await interaction.followup.send(
+            view=view,
+            file=image_file,
+            ephemeral=True,
+        )
 
     @app_commands.command(
         name="ownerstats", description="Owner only: bot health and growth (counts only)"
