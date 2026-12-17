@@ -2585,10 +2585,14 @@ class AshenCog(commands.Cog):
                 normalized = normalized[len(provider_prefix):]
             if normalized.lower().startswith(provider_prefix):
                 return normalized
-            return (
-                f"{provider_branding.provider_label(str(provider))} / "
-                f"{normalized}"
+            provider_key = str(provider).strip().lower()
+            provider_name = (
+                "Google"
+                if provider_key == "google"
+                else provider_branding.get_provider_info(provider_key).get("name")
+                or provider_key.title()
             )
+            return f"{provider_name} / {normalized}"
 
         if summary["models"]:
             top_models_list = "\n".join(
