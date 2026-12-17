@@ -304,7 +304,7 @@ ASH_HELP_CATEGORIES = (
 def _ash_help_overview() -> str:
     counts = " | ".join(f"{name}: {len(actions)}" for name, _asset, actions in ASH_HELP_CATEGORIES)
     return (
-        f"**AshenAI - {sum(len(actions) for _name, _asset, actions in ASH_HELP_CATEGORIES)} ash actions**\n"
+        f"**AshenAI - {len(ASH_ACTIONS)} ash actions**\n"
         f"{len(ASH_HELP_CATEGORIES)} categories: {counts}\n\n"
         "**Examples**\n"
         "`ash headpat @friend`  |  `ash ship @friend`  |  `ash hug @friend / hi`"
