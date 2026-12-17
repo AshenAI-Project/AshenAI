@@ -16,8 +16,8 @@ IMAGE_PROVIDERS = {
     "aihorde": ProviderSpec("aihorde", "AI Horde", "Community GPU queue · availability varies", "https://aihorde.net/favicon.ico", (("stable-diffusion", "Stable Diffusion · community-selected worker"),)),
 }
 
-# AshenAI deliberately exposes one TTS identity so speech remains consistent
-# across setup, commands, and saved user preferences.
+# AshenAI keeps one Great Sage voice identity across multiple TTS backends.
+# Each provider exposes the same Zeus/Orus persona through its own adapter.
 VOICE_PROVIDERS = {
     "deepgram": ProviderSpec("deepgram", "Deepgram", "Aura-2 Zeus · Great Sage voice", "https://cdn.simpleicons.org/deepgram", (("aura-2-zeus-en", "Aura-2 Zeus · Great Sage voice"),)),
     "cloudflare": ProviderSpec("cloudflare", "Cloudflare Workers AI", "Aura-1 Zeus · Workers AI allocation", "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/cloudflare-color.png", (("@cf/deepgram/aura-1", "Aura-1 Zeus · Great Sage voice"),)),
