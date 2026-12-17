@@ -180,14 +180,18 @@ class ProviderLogoRenderingTests(unittest.TestCase):
         self.assertNotIn("`anthropic/claude-sonnet-4-5`", output)
 
     def test_insights_includes_provider_logos(self):
+        defer = AsyncMock()
         send = AsyncMock()
         interaction = SimpleNamespace(
             user=SimpleNamespace(id=42),
-            response=SimpleNamespace(send_message=send),
+            response=SimpleNamespace(defer=defer),
+            followup=SimpleNamespace(send=send),
         )
         cog = object.__new__(AshenCog)
         summary = {
             "requests": 3,
+            "ok": 3,
+            "failed": 0,
             "success_rate": 100,
             "top_model": "gpt-4o",
             "busiest_hour": None,
@@ -208,7 +212,6 @@ class ProviderLogoRenderingTests(unittest.TestCase):
                 "bot.commands.insights.user_summary", AsyncMock(return_value=summary)
             ),
             patch("bot.commands.insights.daily_counts", AsyncMock(return_value=[])),
-            patch("bot.commands.insights.tips", return_value=[]),
             patch(
                 "bot.commands.provider_branding.provider_label",
                 side_effect=lambda provider: f"LOGO {provider}",
@@ -216,8 +219,12 @@ class ProviderLogoRenderingTests(unittest.TestCase):
         ):
             asyncio.run(AshenCog.insights_cmd.callback(cog, interaction))
 
-        output = send.await_args.args[0]
-        self.assertIn("LOGO openai / gpt-4o", output)
+        defer.assert_awaited_once_with(ephemeral=True, thinking=True)
+        payload = send.await_args.kwargs
+        self.assertTrue(payload["ephemeral"])
+        self.assertEqual(payload["file"].filename, "insights.gif")
+        container = payload["view"].children[0]
+        self.assertIn("LOGO openai / gpt-4o", container.children[1].content)
 
     def test_topmodels_includes_provider_logos(self):
         send = AsyncMock()
