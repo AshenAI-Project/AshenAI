@@ -201,7 +201,11 @@ async def synthesize_speech(session, text: str, api_key: str, model: str = "aura
     """Speak text using the single fixed Great Sage voice (Aura-2 Zeus)."""
     if not api_key:
         raise MediaError("Text-to-speech is not configured by the bot operator.")
-    url = f"https://api.deepgram.com/v1/speak?model={model}&encoding=mp3&speed=0.90&bit_rate=128000&sample_rate=48000"
+    # MP3 is a containerized encoding: Deepgram does not accept sample_rate
+    # with MP3, and MP3 bitrates are restricted to its documented values.
+    # Keep the Great Sage voice slightly slower while using a supported 48 kbps
+    # output setting for compact Discord attachments.
+    url = f"https://api.deepgram.com/v1/speak?model={model}&encoding=mp3&speed=0.90&bit_rate=48000"
     try:
         async with session.post(
             url,
@@ -212,8 +216,36 @@ async def synthesize_speech(session, text: str, api_key: str, model: str = "aura
             body = await _read_bounded(response, MAX_AUDIO_BYTES)
             content_type = response.headers.get("Content-Type", "").lower()
             if response.status >= 400:
-                log.warning("Deepgram TTS HTTP failure status=%s content_type=%s body_bytes=%s", response.status, content_type, len(body))
-                raise MediaError(f"Deepgram speech generation failed (HTTP {response.status}). Check the API key and project access.")
+                detail = ""
+                error_code = ""
+                request_id = ""
+                try:
+                    payload = json.loads(body)
+                    if isinstance(payload, dict):
+                        error_code = str(payload.get("err_code") or payload.get("category") or "")
+                        detail = str(payload.get("err_msg") or payload.get("message") or payload.get("details") or "")
+                        request_id = str(payload.get("request_id") or "")
+                except (ValueError, UnicodeDecodeError):
+                    pass
+                # Only log provider diagnostics, never request headers or credentials.
+                log.warning(
+                    "Deepgram TTS HTTP failure status=%s code=%s request_id=%s detail=%s",
+                    response.status, error_code[:80], request_id[:80], detail[:240],
+                )
+                if response.status == 400 and error_code == "INVALID_QUERY_PARAMETER":
+                    raise MediaError(
+                        "Deepgram rejected the requested audio format. The voice settings have been corrected; "
+                        "if this continues, check that your Deepgram project can use Aura-2 Zeus."
+                    )
+                if response.status in (401, 403):
+                    raise MediaError(
+                        "Deepgram rejected the API key or this project does not have access to Aura-2 Zeus. "
+                        "Check that the key belongs to the correct Deepgram project and has TTS access."
+                    )
+                raise MediaError(
+                    f"Deepgram speech generation failed (HTTP {response.status}). "
+                    "Check the API key, project access, and available credits."
+                )
             if "json" in content_type or "text/" in content_type:
                 log.warning("Deepgram TTS returned non-audio content_type=%s body_bytes=%s", content_type, len(body))
                 raise MediaError("Deepgram returned an error response instead of speech audio.")
