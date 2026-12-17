@@ -64,6 +64,8 @@ class BifrostConfigTests(unittest.TestCase):
                 self.assertEqual(runtime_config["providers"][provider]["keys"], [])
         self.assertTrue(runtime_config["client"]["allow_direct_keys"])
         self.assertTrue(runtime_config["client"]["enforce_auth_on_inference"])
+        self.assertTrue(runtime_config["client"]["disable_content_logging"])
+        self.assertFalse(runtime_config["client"]["retain_content_in_object_storage"])
         self.assertTrue(
             runtime_config["governance"]["auth_config"]["disable_auth_on_inference"]
         )
