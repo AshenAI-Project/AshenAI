@@ -92,6 +92,25 @@ def _provider_emoji(provider: str):
     return None
 
 
+def _normalize_model_id(model_name: str) -> str:
+    """Collapse duplicated leading provider segments in model IDs."""
+    normalized = "/".join(part.strip() for part in str(model_name).split("/"))
+    parts = normalized.split("/")
+    while len(parts) > 2 and parts[0].lower() == parts[1].lower():
+        parts.pop(1)
+    return "/".join(parts)
+
+
+def _provider_model_label(provider: str, model_name: str) -> str:
+    """Format a provider/model pair without duplicate provider text."""
+    provider_key = str(provider).strip().lower()
+    normalized = _normalize_model_id(model_name)
+    if normalized.lower().startswith(f"{provider_key}/"):
+        emoji = _provider_emoji(provider)
+        return f"{emoji} {normalized}" if emoji else normalized
+    return f"{provider_branding.provider_label(provider)} / {normalized}"
+
+
 def _failure_hint(status: int | None, provider: str | None) -> str:
     """Concise next step for the most common recent failure status."""
     who = provider_branding.provider_label(provider) if provider else "The provider"
@@ -2362,7 +2381,7 @@ class AshenCog(commands.Cog):
 
     @app_commands.command(name="usage", description="See your usage and daily limits")
     async def usage_cmd(self, interaction: discord.Interaction):
-        await interaction.response.defer(ephemeral=True)
+        await interaction.response.defer(ephemeral=True, thinking=True)
         uid = interaction.user.id
         n, t = await limits.today(uid)
         week = int(time.time()) - 7 * 86400
@@ -2377,49 +2396,55 @@ class AshenCog(commands.Cog):
             "WHERE user_id=? GROUP BY provider, model ORDER BY avg DESC, n DESC LIMIT 5",
             (uid,),
         )
-        lines = [
-            f"**Today:** {n}/{config.DAILY_REQUEST_CAP} requests, {t:,}/{config.DAILY_TOKEN_CAP:,} tokens",
-            "",
-        ]
+
+        model_lines = []
+        for row in rows:
+            tokens = (
+                "n/a"
+                if row["i"] is None and row["o"] is None
+                else f"{(row['i'] or 0) + (row['o'] or 0):,}"
+            )
+            model_lines.append(
+                f"- {_provider_model_label(str(row['provider']), str(row['model']))} — "
+                f"{row['n']:,} request{'s' if row['n'] != 1 else ''} • {tokens} tokens"
+            )
+        models_7d_list = "\n".join(model_lines) or "No successful requests in the last 7 days."
+
+        rating_lines = []
+        for row in rated:
+            face = (
+                icons.custom("check", "👍")
+                if row["avg"] > 0
+                else icons.custom("x", "👎")
+            )
+            rating_lines.append(
+                f"- {face} {_provider_model_label(str(row['provider']), str(row['model']))} — "
+                f"{row['avg']:+.1f} from {row['n']} rating(s)"
+            )
+        ratings_list = "\n".join(rating_lines) or "No ratings yet."
+
+        starter_line = ""
         if starter.enabled():
             st = await starter.status(uid)
-            lines += [
-                (
-                    f"**Starter today:** {st['user_used']}/{st['user_limit']} used, "
-                    f"{st['user_left']} left (shared {st['global_used']}/{st['global_limit']})"
-                ),
-                "",
-            ]
-        for r in rows:
-            tok = (
-                "n/a"
-                if r["i"] is None and r["o"] is None
-                else f"{(r['i'] or 0) + (r['o'] or 0):,}"
+            starter_line = (
+                f"\n**Starter today:** {st['user_used']}/{st['user_limit']} used • "
+                f"{st['user_left']} left (shared {st['global_used']}/{st['global_limit']})"
             )
-            lines.append(
-                f"{provider_branding.provider_label(str(r['provider']))} / {r['model']}: "
-                f"{r['n']} requests, {tok} tokens (7 days)"
-            )
-        if not rows:
-            lines.append("No successful requests in the last 7 days.")
-        if rated:
-            lines.append("")
-            lines.append("**Your ratings** (private to you):")
-            for r in rated:
-                face = (
-                    icons.custom("check", "👍")
-                    if r["avg"] > 0
-                    else icons.custom("x", "👎")
-                )
-                lines.append(
-                    f"-# {face} {provider_branding.provider_label(str(r['provider']))} / {r['model']}: "
-                    f"{r['avg']:+.1f} from {r['n']} rating(s)"
-                )
-        lines += [
-            "",
-            "-# Tokens are shown only when your provider reports them. Your real bill is on your provider's dashboard.",
-        ]
-        await interaction.followup.send("\n".join(lines), ephemeral=True)
+
+        content = (
+            "### 📊 Your AI Usage\n"
+            f"**Today:** {n}/{config.DAILY_REQUEST_CAP} requests • "
+            f"{t:,}/{config.DAILY_TOKEN_CAP:,} tokens"
+            f"{starter_line}\n\n"
+            "**Last 7 Days**\n"
+            f"{models_7d_list}\n\n"
+            "**Your Ratings (Private)**\n"
+            f"{ratings_list}\n\n"
+            "*Tokens appear only when reported by your provider.*"
+        )
+        view = discord.ui.LayoutView(timeout=300)
+        view.add_item(discord.ui.Container(discord.ui.TextDisplay(content=content)))
+        await interaction.followup.send(view=view, ephemeral=True)
 
     @app_commands.command(
         name="export",
@@ -2531,24 +2556,29 @@ class AshenCog(commands.Cog):
         description="Your top models by request count and success rate",
     )
     async def topmodels_cmd(self, interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=True, thinking=True)
         uid = interaction.user.id
         rows = await db.fetchall(
-            "SELECT provider, model, COUNT(*) AS n, SUM(CASE WHEN status='success' THEN 1 ELSE 0 END) AS s, "
+            "SELECT provider, model, COUNT(*) AS n, "
+            "SUM(CASE WHEN status='success' THEN 1 ELSE 0 END) AS s, "
             "COALESCE(SUM(CASE WHEN status='success' THEN input_tokens + output_tokens ELSE 0 END),0) AS t "
-            "FROM usage WHERE user_id=? AND status='success' GROUP BY provider, model ORDER BY n DESC LIMIT 10",
+            "FROM usage WHERE user_id=? GROUP BY provider, model ORDER BY n DESC LIMIT 10",
             (uid,),
         )
-        lines = [f"**Top {len(rows)} models:**"]
-        for r in rows:
-            success_pct = f"{(r['s'] / r['n'] * 100):.0f}% " if r["n"] > 0 else ""
-            tok = "n/a" if r["t"] is None else f"{(r['t'] or 0):,}"
-            lines.append(
-                f"-# {provider_branding.provider_label(str(r['provider']))} / {r['model']}: "
-                f"{r['n']} requests, {success_pct}{tok} tokens"
+        count = len(rows)
+        model_lines = []
+        for row in rows:
+            success_pct = round(row["s"] / row["n"] * 100) if row["n"] else 0
+            model_lines.append(
+                f"- {_provider_model_label(str(row['provider']), str(row['model']))} — "
+                f"{row['n']:,} requests • {success_pct}% • "
+                f"{(row['t'] or 0):,} tokens"
             )
-        if not rows:
-            lines.append("No successful requests yet. Use `/setup` to get started.")
-        await interaction.response.send_message("\n".join(lines), ephemeral=True)
+        body = "\n".join(model_lines) if model_lines else "No successful requests yet. Use the /setup command to get started."
+        content = f"### 🏆 Top {count} Models\n{body}"
+        view = discord.ui.LayoutView(timeout=300)
+        view.add_item(discord.ui.Container(discord.ui.TextDisplay(content=content)))
+        await interaction.followup.send(view=view, ephemeral=True)
 
     @app_commands.command(
         name="insights",
