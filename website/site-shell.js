@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   const invite = "https://discord.gg/q98Cx96pA";
-  const addBot = "https://discord.com/oauth2/authorize?client_id=1579022649714155532&permissions=8&integration_type=0&scope=applications.commands%20bot";
+  const addBot = "https://discord.com/oauth2/authorize?client_id=1579022649714155532&permissions=310043077648&integration_type=0&scope=applications.commands%20bot";
   const path = location.pathname.endsWith("/") ? location.pathname.slice(0, -1) : location.pathname;
   const routes = [
     ["Home", "/", path === "" || path === "/"],
