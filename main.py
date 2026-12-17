@@ -505,7 +505,7 @@ def main():
         os.environ["OPENROUTER_OAUTH_REDIRECT_URI"] = public_base + "/oauth/callback"
         os.environ["OPENROUTER_OAUTH_GATEWAY_URL"] = f"http://127.0.0.1:{api_port}"
         config.OPENROUTER_OAUTH_GATEWAY_URL = os.environ["OPENROUTER_OAUTH_GATEWAY_URL"]
-        log.info("single-host stack ready: website, dashboard API, OAuth and the AshenAI built-in AI gateway share one Wispbyte server")
+        log.info("single-host stack ready: website, dashboard API, OAuth and AshenAI Nexus shares one Wispbyte server")
 
     bot = AshenBot()
     bot.run(config.DISCORD_TOKEN, log_handler=None)
