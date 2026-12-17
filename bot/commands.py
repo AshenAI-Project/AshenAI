@@ -933,9 +933,9 @@ class MediaSetupLayoutView(discord.ui.LayoutView):
             body = (
                 f"### {icons.custom('image', '')} AshenAI, Image Setup\n"
                 "Pick a free-tier image provider below to connect your API key.\n\n"
-                f"{icons.custom('cloudflare', '')} **Cloudflare Workers AI** • Free allocation (`FLUX.1 Schnell`)\n"
-                f"{icons.custom('zhipu', '')} **Zhipu BigModel** • Free model (`CogView-3-Flash`)\n"
-                f"{icons.custom('aihorde', '')} **AI Horde** • Free community GPUs (queue-based)"
+                f"{icons.custom('bolt', '')} **Cloudflare Workers AI** • Free allocation (`FLUX.1 Schnell`)\n"
+                f"{icons.custom('spark', '')} **Zhipu BigModel** • Free model (`CogView-3-Flash`)\n"
+                f"{icons.custom('globe', '')} **AI Horde** • Free community GPUs (queue-based)"
             )
             placeholder = "Choose an image provider"
         else:
@@ -943,7 +943,7 @@ class MediaSetupLayoutView(discord.ui.LayoutView):
                 f"### {icons.custom('spark', '')} AshenAI, Great Sage Voice\n"
                 "Pick a voice provider below. Great Sage's voice style stays consistent across providers.\n\n"
                 f"{icons.custom('cloudflare', '')} **Cloudflare Workers AI** • Free allocation (`Aura-1 Zeus`)\n"
-                f"{icons.custom('google', '')} **Google AI Studio** • Free tier (`Gemini Flash TTS Orus`)"
+                f"{icons.custom('globe', '')} **Google AI Studio** • Free tier (`Gemini Flash TTS Orus`)"
             )
             placeholder = "Choose a voice provider"
 
