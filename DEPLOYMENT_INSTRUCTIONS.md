@@ -4,6 +4,15 @@
 
 This document describes the actual production topology. CI publishing an image does not restart Wispbyte. A Pages deployment does not verify the bot API relay. Keep those release steps separate.
 
+## Current source release checkpoint — 17 December 2026
+
+- Bot `main` HEAD: `dc3359728c07b297fef2c1c34d63c6bfa44f9846`.
+- Python unit tests and TypeScript typecheck/Worker tests passed for this exact commit: [GitHub Actions](https://github.com/resheeruu/AshenAI/actions/runs/49947887738).
+- Docker image build/push passed for this exact commit: [GitHub Actions](https://github.com/resheeruu/AshenAI/actions/runs/49947887744).
+- This release includes the fixed Great Sage voice, owner-only encrypted shared image/voice defaults in `/setup`, personal-key priority, and per-user daily caps for shared usage.
+- **Not implied by CI:** Wispbyte deployment/restart, live image or TTS provider requests, audible playback, dashboard sign-in, or OpenRouter OAuth acceptance. Verify these independently using the checklist below.
+
+
 ## 1. Production components
 
 | Component | Purpose | Deployment |
