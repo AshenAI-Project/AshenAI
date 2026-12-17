@@ -507,6 +507,7 @@ class FreeMediaCredentialModal(discord.ui.Modal):
         await _replace_setup_card(interaction, UnifiedSetupView(
             self.bot, uid, mode="done", category=self.service,
             provider=self.provider, selected_model=self.model,
+            credential_saved=bool(secret),
         ))
 
     async def on_error(self, interaction: discord.Interaction, error: Exception):
@@ -704,7 +705,11 @@ class MediaProviderSearchModal(discord.ui.Modal):
         query = self.query.value.strip().lower()
         matches = [key for key, spec in registry.items() if query in key.lower() or query in spec.name.lower() or query in spec.description.lower()]
         if not matches:
-            await interaction.response.send_message("No matching providers found in this category.", ephemeral=True)
+            await interaction.response.edit_message(view=UnifiedSetupView(
+                self.bot, self.owner_id, mode="provider", category=self.service,
+                global_default=self.global_default,
+                notice="No matching providers found in this category.",
+            ))
             return
         await interaction.response.edit_message(view=UnifiedSetupView(
             self.bot, self.owner_id, providers_list=matches,
@@ -891,7 +896,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
         mode: str = "overview", category: str | None = None,
         provider: str | None = None, model_names: list[str] | None = None,
         selected_model: str | None = None, global_default: bool = False,
-        notice: str | None = None,
+        notice: str | None = None, credential_saved: bool = True,
     ):
         super().__init__(timeout=300)
         self.bot, self.owner_id = bot, owner_id
@@ -903,6 +908,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
             and _is_configured_owner(owner_id)
         )
         self.notice = notice
+        self.credential_saved = credential_saved
         self._custom_prefix = f"ashenai:setup:{owner_id}:{uuid.uuid4().hex[:12]}"
         self._build()
 
@@ -981,8 +987,12 @@ class UnifiedSetupView(discord.ui.LayoutView):
             body = (
                 f"### ✅ {name} Connected\n"
                 f"**Model:** {self.selected_model or 'Default'}\n"
-                "Your API key was tested and saved encrypted at rest.\n\n"
-                "AshenAI is ready to use your connected provider."
+                + (
+                    "Your API key was tested and saved encrypted at rest.\n\n"
+                    if self.credential_saved
+                    else "The provider was tested using its anonymous/free access mode; no API key was stored.\n\n"
+                )
+                + "AshenAI is ready to use your connected provider."
             )
             self.add_item(discord.ui.Container(discord.ui.TextDisplay(content=body)))
             return
