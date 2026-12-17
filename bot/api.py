@@ -13,7 +13,7 @@ from bot import dashboard_auth, openrouter_oauth, provider_api, server_api, temp
 from core import config, gateway
 
 log = logging.getLogger("ashen.api")
-DEFAULT_ALLOWED_ORIGINS = {"https://ashenai-website.pages.dev", "https://resheeruu.github.io"}
+DEFAULT_ALLOWED_ORIGINS: set[str] = set()
 
 
 def _allowed_origins() -> set[str]:
