@@ -25,8 +25,10 @@ Required or recommended variables:
 - `MASTER_KEY` — preserve the exact existing 32-byte base64 key; changing it makes existing encrypted credentials unreadable.
 - `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` for dashboard login.
 - `OWNER_ID`
+- `GATEWAY_AUTH_SECRET` — long random secret for internal OpenRouter OAuth requests (required only if using OpenRouter OAuth).
 - `SINGLE_HOST_MODE=1`
 - `PUBLIC_BASE_URL=https://<assigned-wispbyte-subdomain>`
+- `DASHBOARD_API_BASE_URL` and `DASHBOARD_WEB_ORIGIN` — set both to the same `PUBLIC_BASE_URL`.
 - `DB_PATH=/data/ashen.db`
 - Optional provider defaults such as `OPENROUTER_API_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and `DEEPGRAM_API_KEY`.
 
