@@ -107,7 +107,7 @@ class UsageReliabilityTests(unittest.TestCase):
             asyncio.run(AshenCog.usage_cmd.callback(cog, interaction))
 
         out = send.await_args.kwargs["view"].children[0].children[0].content
-        self.assertIn("**Starter today:** 3/10 used, 7 left (shared 40/200)", out)
+        self.assertIn("**Starter today:** 3/10 used • 7 left (shared 40/200)", out)
 
 
 class ProviderLogoRenderingTests(unittest.TestCase):
@@ -234,6 +234,7 @@ class ProviderLogoRenderingTests(unittest.TestCase):
         interaction = SimpleNamespace(
             user=SimpleNamespace(id=42),
             response=SimpleNamespace(defer=AsyncMock(), send_message=send),
+            followup=SimpleNamespace(send=send),
         )
         cog = object.__new__(AshenCog)
         rows = [
