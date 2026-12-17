@@ -142,7 +142,7 @@ def ensure_site() -> str:
             log.warning("Could not refresh the website bundle: %s", type(exc).__name__)
             if (site_dir / "index.html").is_file():
                 _overlay_managed_dashboard_assets(site_dir)
-                marker.write_text(SITE_MARKER + "\\n", encoding="ascii")
+                marker.write_text(SITE_MARKER + "\n", encoding="ascii")
                 return str(site_dir)
             fallback = temp_path / "fallback"
             if _fallback_from_repository(fallback):
