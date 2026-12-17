@@ -85,10 +85,9 @@ class ProviderModelRoutingTests(unittest.TestCase):
         from core.providers.catalog import IMAGE_PROVIDERS, VOICE_PROVIDERS
         for spec in list(IMAGE_PROVIDERS.values()) + list(VOICE_PROVIDERS.values()):
             self.assertTrue(spec.logo_url and spec.logo_url.startswith("https://"), spec.key)
-        self.assertEqual(set(VOICE_PROVIDERS), {"deepgram", "cloudflare", "google"})
+        self.assertEqual(set(VOICE_PROVIDERS), {"deepgram", "cloudflare"})
         self.assertEqual(VOICE_PROVIDERS["deepgram"].models[0][0], "aura-2-zeus-en")
         self.assertEqual(VOICE_PROVIDERS["cloudflare"].models[0][0], "@cf/deepgram/aura-1")
-        self.assertEqual(VOICE_PROVIDERS["google"].models[0][0], "gemini-3.8-flash-tts")
 
     def test_model_family_logos_cover_hosted_image_models(self):
         from core.provider_branding import model_logo_url
@@ -99,16 +98,26 @@ class ProviderModelRoutingTests(unittest.TestCase):
 
 
 class GreatSageIdentityTests(unittest.IsolatedAsyncioTestCase):
-    async def test_saved_cloudflare_and_google_voice_providers_are_honored(self):
+    async def test_saved_zeus_voice_providers_are_honored(self):
         from bot.media_cog import MediaCog
 
         cog = MediaCog(object())
-        for provider in ("cloudflare", "google", "deepgram"):
+        for provider in ("cloudflare", "deepgram"):
             with patch(
                 "bot.media_cog.db.fetchone",
                 new=AsyncMock(return_value={"value": provider}),
             ):
                 self.assertEqual(await cog._selected_provider(123, "voice"), provider)
+
+    async def test_legacy_non_zeus_voice_selection_falls_back_to_great_sage(self):
+        from bot.media_cog import MediaCog
+
+        cog = MediaCog(object())
+        with patch(
+            "bot.media_cog.db.fetchone",
+            new=AsyncMock(side_effect=[{"value": "google"}, None]),
+        ):
+            self.assertEqual(await cog._selected_provider(123, "voice"), "deepgram")
 
     async def test_voice_defaults_to_deepgram_when_no_personal_or_shared_choice(self):
         from bot.media_cog import MediaCog
@@ -127,13 +136,13 @@ class GreatSageIdentityTests(unittest.IsolatedAsyncioTestCase):
         with patch(
             "bot.media_cog.db.fetchone",
             new=AsyncMock(side_effect=[
-                {"value": "google"},
-                {"value": "gemini-3.8-flash-tts"},
+                {"value": "cloudflare"},
+                {"value": "@cf/deepgram/aura-1"},
             ]),
         ):
             self.assertEqual(
-                await cog._selected_model(123, "voice", "google"),
-                "gemini-3.8-flash-tts",
+                await cog._selected_model(123, "voice", "cloudflare"),
+                "@cf/deepgram/aura-1",
             )
 
     async def test_voice_model_defaults_to_each_provider_catalogue_model(self):
