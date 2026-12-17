@@ -21,7 +21,7 @@ class MediaError(RuntimeError):
 
     def __init__(self, message: str, status: int | None = None):
         super().__init__(message)
-        match = re.search(r"\\bHTTP\\s+(\\d{3})\\b", message)
+        match = re.search(r"\bHTTP\s+(\d{3})\b", message)
         self.status = status if status is not None else (int(match.group(1)) if match else None)
 
 
