@@ -731,7 +731,17 @@ async def _handle_owo_image(message, tag, rest, session, *, nsfw=False, prefer_s
         await _reply(message, "The image service is temporarily unavailable. Please try again.")
         return
     try:
-        url = await _fetch_owo_image(tag, session, nsfw=nsfw, prefer_static=prefer_static)
+        try:
+            url = await _fetch_owo_image(tag, session, nsfw=nsfw, prefer_static=prefer_static)
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, RuntimeError) as api_exc:
+            fallback_urls = CUSTOM_GIFS.get(tag, []) if not nsfw else []
+            if not fallback_urls:
+                raise api_exc
+            log.info("ash image API fallback to custom GIF tag=%s", tag)
+            url = random.choice(fallback_urls)
+        if not url and not nsfw:
+            fallback_urls = CUSTOM_GIFS.get(tag, [])
+            url = random.choice(fallback_urls) if fallback_urls else None
         if not url:
             await _reply(message, f"No image is configured for {tag} yet. Please try another type.")
             return
