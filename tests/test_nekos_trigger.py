@@ -367,25 +367,16 @@ class HandleAshMessageTests(unittest.TestCase):
         view = message.channel.send.await_args.kwargs["view"]
         self.assertIsInstance(view.children[0].children[1], discord.ui.MediaGallery)
 
-    def test_bare_ash_and_unknown_ash_action_get_help_instead_of_silence(self):
-        for text, rejected_action in (
-            ("ash", None),
-            ("ash gif", "gif"),
-            ("ASH GIF", "gif"),
-        ):
-            client = SimpleNamespace(get_image=AsyncMock())
-            reply = AsyncMock()
-            with patch("bot.nekos.send_webhook_or_reply", reply):
-                asyncio.run(handle_ash_message(self._message(text), client))
-
-            client.get_image.assert_not_awaited()
-            reply.assert_awaited_once()
-            output = reply.await_args.args[1]
-            self.assertIn("ash dance", output)
-            self.assertIn("ash help", output)
-            if rejected_action:
-                self.assertIn(rejected_action, output)
-                self.assertIn("unknown", output.lower())
+    def test_bare_ash_gets_help_and_gif_without_type_lists_image_catalog(self):
+        client = SimpleNamespace(get_image=AsyncMock())
+        with patch("bot.nekos.send_webhook_or_reply", AsyncMock()) as reply:
+            asyncio.run(handle_ash_message(self._message("ash"), client))
+            self.assertIn("ash help", reply.await_args.args[1])
+            reply.reset_mock()
+            asyncio.run(handle_ash_message(self._message("ash gif"), client))
+            self.assertTrue(reply.await_args.args[1].startswith("Available Image Types:" + chr(10)))
+            self.assertIn("`animal_cat`", reply.await_args.args[1])
+        client.get_image.assert_not_awaited()
 
     def test_ash_help_is_an_author_scoped_components_v2_dropdown(self):
         for text in ("ash help", "ASH HELP"):
@@ -396,9 +387,9 @@ class HandleAshMessageTests(unittest.TestCase):
             view = message.channel.send.await_args.kwargs["view"]
             self.assertIsInstance(view, AshHelpView)
             self.assertEqual(view.timeout, 300)
-            self.assertEqual(len(ASH_HELP_CATEGORIES), 9)
-            self.assertEqual(len(view.children[0].children[1].children[0].options), 10)
-            self.assertIn("99 ash actions", view.children[0].children[0].content)
+            self.assertEqual(len(ASH_HELP_CATEGORIES), 10)
+            self.assertEqual(len(view.children[0].children[1].children[0].options), 11)
+            self.assertIn(f"{len(ASH_ACTIONS)} ash actions", view.children[0].children[0].content)
             self.assertIn("ash headpat @friend", view.children[0].children[0].content)
 
     def test_alias_action_fetches_the_mapped_category(self):

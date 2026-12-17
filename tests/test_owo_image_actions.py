@@ -1,0 +1,118 @@
+"""Coverage for the expanded OwO / Waifu image command router."""
+import asyncio
+import unittest
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import discord
+
+from bot import nekos
+
+
+class OwoImageCatalogTests(unittest.TestCase):
+    def test_all_requested_categories_and_static_pic_types_are_registered(self):
+        self.assertEqual(len(nekos.OWO_CATEGORIES), 63)
+        self.assertEqual(len(nekos.OWO_STATIC_CATEGORIES), 22)
+        self.assertTrue(nekos.OWO_STATIC_CATEGORIES.issubset(nekos.OWO_CATEGORIES))
+        self.assertTrue({"waifu", "nsfw", "animal_cat", "waifu_insult"}.issubset(nekos.OWO_ACTIONS))
+
+    def test_underscore_commands_parse(self):
+        self.assertEqual(nekos.parse_ash_trigger("ash animal_cat"), ("animal_cat", ""))
+        self.assertEqual(nekos.parse_ash_trigger("ash waifu_insult @friend"), ("waifu_insult", "@friend"))
+
+    def test_cat_api_array_payload_is_supported(self):
+        self.assertEqual(
+            nekos._image_from_payload([{"url": "https://images.example/cat.jpg"}]),
+            "https://images.example/cat.jpg",
+        )
+
+    def test_custom_gif_starter_is_created_and_loaded(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "custom_gifs.json"
+            with patch.object(nekos, "CUSTOM_GIFS_PATH", path):
+                loaded = nekos.load_custom_gifs()
+                self.assertTrue(path.exists())
+                self.assertIn("bang", loaded)
+                self.assertEqual(loaded["bang"], [])
+
+    def test_custom_gif_fallback_works_without_http_session(self):
+        message = SimpleNamespace(
+            content="ash bang",
+            author=SimpleNamespace(bot=False, id=42, display_name="User", name="user"),
+            mentions=[],
+            channel=SimpleNamespace(send=AsyncMock()),
+        )
+        with patch.dict(nekos.CUSTOM_GIFS, {"bang": ["https://cdn.example/bang.gif"]}):
+            asyncio.run(nekos.handle_ash_message(message, SimpleNamespace(), session=None))
+        sent = message.channel.send.await_args.kwargs
+        self.assertEqual(sent["embed"].image.url, "https://cdn.example/bang.gif")
+
+    def test_nsfw_text_channel_and_thread_parent_rules(self):
+        text_channel = MagicMock(spec=discord.TextChannel)
+        text_channel.is_nsfw.return_value = True
+        self.assertTrue(nekos._nsfw_channel_allowed(text_channel))
+        thread = MagicMock(spec=discord.Thread)
+        thread.parent = text_channel
+        self.assertTrue(nekos._nsfw_channel_allowed(thread))
+        thread.parent = None
+        self.assertFalse(nekos._nsfw_channel_allowed(thread))
+
+
+class OwoImageCommandTests(unittest.TestCase):
+    def _message(self, content):
+        return SimpleNamespace(
+            content=content,
+            author=SimpleNamespace(bot=False, id=42, display_name="User", name="user"),
+            mentions=[],
+            channel=SimpleNamespace(send=AsyncMock()),
+        )
+
+    def test_gif_without_type_lists_exact_catalog_heading_and_all_types(self):
+        message = self._message("ash gif")
+        with patch("bot.nekos.send_webhook_or_reply", AsyncMock()) as reply:
+            asyncio.run(nekos.handle_ash_message(message, SimpleNamespace(), session=object()))
+        output = reply.await_args.args[1]
+        self.assertTrue(output.startswith("Available Image Types:\n"))
+        self.assertIn("`animal_cat`", output)
+        self.assertIn("`nsfw`", output)
+        self.assertTrue(output.endswith("*Some types will not work on pic*"))
+
+    def test_pic_rejects_gif_only_action_and_suggests_gif_command(self):
+        message = self._message("ash pic hug")
+        with patch("bot.nekos.send_webhook_or_reply", AsyncMock()) as reply:
+            asyncio.run(nekos.handle_ash_message(message, SimpleNamespace(), session=object()))
+        self.assertIn("does not work on pic", reply.await_args.args[1])
+        self.assertIn("ash gif hug", reply.await_args.args[1])
+
+    def test_nsfw_command_stops_before_api_outside_age_restricted_channel(self):
+        message = self._message("ash nsfw")
+        session = SimpleNamespace(closed=False, get=AsyncMock())
+        with (
+            patch("bot.nekos._nsfw_channel_allowed", return_value=False),
+            patch("bot.nekos._fetch_owo_image", AsyncMock()) as fetch,
+            patch("bot.nekos.send_webhook_or_reply", AsyncMock()) as reply,
+        ):
+            asyncio.run(nekos.handle_ash_message(message, SimpleNamespace(), session=session))
+        fetch.assert_not_awaited()
+        self.assertEqual(
+            reply.await_args.args[1],
+            "🔞 This command can only be used in an Age-Restricted (NSFW) channel.",
+        )
+
+    def test_gif_nsfw_and_pic_nsfw_are_both_guarded_before_fetch(self):
+        session = SimpleNamespace(closed=False, get=AsyncMock())
+        for command in ("ash gif nsfw", "ash pic nsfw"):
+            message = self._message(command)
+            with (
+                patch("bot.nekos._nsfw_channel_allowed", return_value=False),
+                patch("bot.nekos._fetch_owo_image", AsyncMock()) as fetch,
+                patch("bot.nekos.send_webhook_or_reply", AsyncMock()),
+            ):
+                asyncio.run(nekos.handle_ash_message(message, SimpleNamespace(), session=session))
+            fetch.assert_not_awaited()
+
+
+if __name__ == "__main__":
+    unittest.main()
