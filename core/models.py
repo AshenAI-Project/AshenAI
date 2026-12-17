@@ -77,8 +77,8 @@ MODELS: dict[str, list[str]] = {
 
 
 # Models eligible for a no-charge provider free tier or explicitly free route.
-# Cohere is a limited trial, not an unlimited permanent free tier. The runtime
-# never silently switches to a paid model for providers listed here.
+# Only provider/model routes that can be safely identified as no-charge are listed.
+# Conditional account-level trials and quota-overage services remain Paid-mode only.
 FREE_MODELS: dict[str, list[str]] = {
     # Dynamic router avoids pinning stale free-model IDs. It selects an
     # available free endpoint at request time.
