@@ -727,12 +727,13 @@ async def _handle_owo_image(message, tag, rest, session, *, nsfw=False, prefer_s
     if nsfw and not _nsfw_channel_allowed(message.channel):
         await _reply(message, NSFW_CHANNEL_MESSAGE)
         return
-    if session is None or getattr(session, "closed", True):
+    session_ready = session is not None and not getattr(session, "closed", True)
+    if not session_ready and (nsfw or not CUSTOM_GIFS.get(tag)):
         await _reply(message, "The image service is temporarily unavailable. Please try again.")
         return
     try:
         try:
-            url = await _fetch_owo_image(tag, session, nsfw=nsfw, prefer_static=prefer_static)
+            url = await _fetch_owo_image(tag, session, nsfw=nsfw, prefer_static=prefer_static) if session_ready else None
         except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, RuntimeError) as api_exc:
             fallback_urls = CUSTOM_GIFS.get(tag, []) if not nsfw else []
             if not fallback_urls:
