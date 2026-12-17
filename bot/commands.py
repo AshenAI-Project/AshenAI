@@ -158,6 +158,7 @@ _PROVIDER_KEY_URLS = {
     "deepseek": "https://platform.deepseek.com/api_keys",
     "mistral": "https://console.mistral.ai/api-keys/",
     "cohere": "https://dashboard.cohere.com/api-keys",
+    "cloudflare": "https://dash.cloudflare.com/profile/api-tokens",
     "xai": "https://console.x.ai/",
     "together": "https://api.together.ai/settings/api-keys",
     "cerebras": "https://cloud.cerebras.ai/platform/",
@@ -193,7 +194,7 @@ class SetupModal(discord.ui.Modal):
         self.bot, self.provider = bot, provider
         self.api_key = discord.ui.TextInput(
             label="API key",
-            placeholder="Paste your key (only you can see this window)",
+            placeholder=("Cloudflare: ACCOUNT_ID|API_TOKEN" if provider == "cloudflare" else "Paste your key (only you can see this window)"),
             min_length=8,
             max_length=300,
         )
@@ -234,6 +235,25 @@ class SetupModal(discord.ui.Modal):
             "ciphertext=excluded.ciphertext, nonce=excluded.nonce, "
             "key_version=excluded.key_version, created_at=excluded.created_at",
             (uid, provider, ct, nonce, vault.KEY_VERSION, now),
+        )
+        # The most recently connected provider becomes primary; previous
+        # configured providers remain ordered fallbacks for this user.
+        order_key = f"ai_provider_order:{uid}"
+        order_row = await db.fetchone("SELECT value FROM meta WHERE key=?", (order_key,))
+        try:
+            provider_order = json.loads(order_row["value"]) if order_row and order_row["value"] else []
+        except (TypeError, ValueError):
+            provider_order = []
+        if not isinstance(provider_order, list):
+            provider_order = []
+        provider_order = [provider] + [
+            item for item in provider_order
+            if isinstance(item, str) and item in gateway.PROVIDERS and item != provider
+        ]
+        await db.execute(
+            "INSERT INTO meta(key, value) VALUES(?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (order_key, json.dumps(provider_order[:len(gateway.PROVIDERS)])),
         )
         await chat.record_usage(uid, provider, model, usage, "success")
         await insights.record_event(uid, "setup_completed")
@@ -290,7 +310,7 @@ class SetupModelSelectView(discord.ui.View):
     @staticmethod
     def model_options(provider: str, selected_model: str | None = None, model_names: list[str] | None = None) -> list[discord.SelectOption]:
         ordered: list[str] = []
-        source = model_names if model_names is not None else models.free_models(provider) + models.catalog(provider)
+        source = model_names if model_names is not None else (models.free_models(provider) or models.catalog(provider))
         for model in source:
             if model not in ordered:
                 ordered.append(model)
@@ -1020,12 +1040,13 @@ class UnifiedSetupView(discord.ui.LayoutView):
         instruction = (
             "Connect your Deepgram API key. AshenAI tests it before saving."
             if self.category == "voice"
-            else "Choose a provider below. Your key is tested before it is saved."
+            else "Connect more than one provider. The newest connection is primary; other connected providers become automatic free-model fallbacks."
         )
         body = (
             f"### {icons.custom(meta['icon'], '')} {meta['label']}\n"
             f"{meta['description']}\n\n"
             f"{instruction}"
+            + ("\n\n**Automatic failover:** AshenAI tries free models within the selected provider, then moves through your other connected providers in setup order. It never uses another user’s key." if self.category == "ai" else "")
         )
         if self.global_default:
             body += (
