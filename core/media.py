@@ -22,7 +22,14 @@ class MediaError(RuntimeError):
     def __init__(self, message: str, status: int | None = None):
         super().__init__(message)
         match = re.search(r"\bHTTP\s+(\d{3})\b", message)
-        self.status = status if status is not None else (int(match.group(1)) if match else None)
+        inferred = int(match.group(1)) if match else None
+        if inferred is None:
+            lowered = message.lower()
+            if "timed out" in lowered:
+                inferred = 408
+            elif "temporarily unavailable" in lowered or "network error" in lowered:
+                inferred = 503
+        self.status = status if status is not None else inferred
 
 
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
