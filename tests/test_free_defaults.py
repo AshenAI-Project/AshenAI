@@ -436,14 +436,13 @@ class SetupModelListTests(unittest.TestCase):
         defer.assert_awaited_once()
         record_event.assert_awaited_once()
         sent = send.await_args.kwargs
-        self.assertEqual(sent["embed"].title, "ASHENAI  /  SETUP")
-        self.assertIn("Choose a section below to configure your chat provider", sent["embed"].description)
-        self.assertEqual(
-            [field.name for field in sent["embed"].fields],
-            ["01  /  CHAT PROVIDER", "02  /  GREAT SAGE VOICE", "03  /  IMAGINE", "SECURITY"],
-        )
-        self.assertEqual(len(sent["view"].children), 1)
-        self.assertIsNotNone(sent["view"])
+        from bot.commands import UnifiedSetupView
+        import discord
+        self.assertIsInstance(sent["view"], UnifiedSetupView)
+        self.assertIsInstance(sent["view"], discord.ui.LayoutView)
+        self.assertTrue(sent["ephemeral"])
+        self.assertEqual(len(sent["view"].children), 2)
+        self.assertIn("AI Chat", sent["view"].children[0].children[0].content)
 
     def test_openrouter_picker_defers_before_db_lookup(self):
         from bot.commands import ProviderPicker
