@@ -52,7 +52,7 @@ class BifrostConfigTests(unittest.TestCase):
 
     def test_render_bootstrap_config_matches_keyless_provider_registry(self):
         render = (ROOT / "render.yaml").read_text()
-        match = re.search(r'key: BIFROST_CONFIG_B64\\s+value: "([^"]+)"', render)
+        match = re.search(r'key: BIFROST_CONFIG_B64\s+value: "([^"]+)"', render)
         self.assertIsNotNone(match, "Render must define BIFROST_CONFIG_B64")
         runtime_config = json.loads(base64.b64decode(match.group(1)))
         self.assertEqual(
