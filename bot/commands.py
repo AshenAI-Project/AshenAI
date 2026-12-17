@@ -2007,7 +2007,11 @@ class AshenCog(commands.Cog):
         await interaction.response.defer(ephemeral=True)
         uid = interaction.user.id
         chosen = name.value
+        from core import ai_policy
+        billing_mode = await ai_policy.get_mode(uid)
         free_default = models.default_free_model(chosen)
+        paid_default = models.catalog(chosen)[0] if models.catalog(chosen) else None
+        selected_default = free_default if billing_mode == "free" else (paid_default or free_default)
         has_key = await db.fetchone(
             "SELECT 1 FROM user_keys WHERE user_id=? AND provider=? UNION ALL SELECT 1 FROM provider_credentials WHERE user_id=? AND provider=? AND enabled=1 LIMIT 1",
             (uid, chosen, uid, chosen),
@@ -2024,10 +2028,10 @@ class AshenCog(commands.Cog):
 
         if has_key:
             effective_provider = chosen
-            effective_model = free_default
-            if free_default:
+            effective_model = selected_default
+            if selected_default:
                 extra = (
-                    f"Free model set to **{free_default}**. "
+                    f"{'Free' if billing_mode == 'free' else 'Default'} model set to **{selected_default}**. "
                     "You can change it anytime with `/model`."
                 )
             else:
@@ -2044,12 +2048,12 @@ class AshenCog(commands.Cog):
                 )
             else:
                 extra = "You have no key for it yet: run `/setup`."
-        elif free_default:
+        elif selected_default:
             effective_provider = chosen
-            effective_model = free_default
+            effective_model = selected_default
             extra = (
                 "You have no key for it yet: run `/setup`. "
-                f"Free model default: **{free_default}**."
+                f"Model default for {billing_mode.title()} mode: **{selected_default}**."
             )
         else:
             effective_provider = "openrouter"
