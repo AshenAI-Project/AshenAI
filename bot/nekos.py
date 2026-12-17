@@ -763,7 +763,7 @@ async def _fetch_owo_image(tag, session, *, nsfw=False, prefer_static=False):
             pass
     endpoint_tag = NEKOS_BEST_ENDPOINTS.get(tag, tag)
     is_static = prefer_static or tag in {"awoo", "eevee", "holo", "husbando", "kitsune", "megumin",
-        "neko", "okami", "senko", "shinobu", "shiro", "tail", "waifu"}
+        "neko", "okami", "senko", "shinobu", "shiro", "tail", "waifu", "awoo"}
     providers = []
     if tag in NEKOS_BEST_TAGS or tag in {"eevee", "holo", "okami", "senko", "shinobu", "shiro", "tail"}:
         providers.append(("nekos.best", f"https://nekos.best/api/v2/{endpoint_tag}", "results.0.url"))
