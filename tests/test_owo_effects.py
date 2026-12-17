@@ -44,7 +44,7 @@ class OwoEffectCatalogTests(unittest.TestCase):
         select = view.children[0].children[1].children[0]
         self.assertEqual(select.placeholder, "Choose an Ash action category...")
         self.assertEqual(len(select.options), 10)
-        self.assertIn(f"Browse **{len(ASH_ACTIONS)} commands**", view.children[0].children[0].content)
+        self.assertIn(f"Browse **{len(ASH_ACTIONS)} commands across 9 categories.**", view.children[0].children[0].content)
         self.assertIn("ash ship @friend", view.children[0].children[0].content)
 
     def test_effect_card_uses_text_display_and_media_gallery(self):
