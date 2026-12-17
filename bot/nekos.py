@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import io
 import json
 import logging
@@ -910,6 +911,9 @@ async def handle_ash_message(
         return
     if action in AVATAR_ACTIONS:
         await handle_avatar_action(message, action, rest, bot)
+        return
+    if action in NEW_REACTION_ACTIONS:
+        await _handle_owo_image(message, action, rest, session)
         return
     if action in {"random", "combo", "rate", "vs"}:
         members = list(getattr(message, "mentions", ()) or ())
