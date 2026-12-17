@@ -62,40 +62,41 @@ class PrivacyCenterCog(commands.Cog):
             else "never"
         )
 
-        # Build the embed
-        embed = discord.Embed(
-            title=icons.custom("lock", "🔒") + " Privacy Center",
-            description="Here is what is stored about you on this server:",
-            color=0x2F9E44,
+        content = (
+            "### 🔒 Privacy Center\\n"
+            "Here is what is stored about you on this server:\\n\\n"
+            "📊 **Statistics**\\n"
+            f"• **Messages:** `{msg_count}`\\n"
+            f"• **Characters:** `{char_count}`\\n"
+            f"• **Notes:** `{note_count}`\\n"
+            f"• **Providers used:** `{prov_count}`\\n"
+            f"• **First use:** `{first_use_str}`\\n\\n"
+            "*Never are your API keys shown. Use the buttons below to export or delete your data.*"
         )
-        embed.add_field(
-            name=icons.custom("chart", "📊") + " Statistics",
-            value=(
-                f"{icons.custom('bullet', '•')} Messages: **{msg_count}**\n"
-                f"{icons.custom('bullet', '•')} Characters: **{char_count}**\n"
-                f"{icons.custom('bullet', '•')} Notes: **{note_count}**\n"
-                f"{icons.custom('bullet', '•')} Providers used: **{prov_count}**\n"
-                f"{icons.custom('bullet', '•')} First use: **{first_use_str}**"
-            ),
-            inline=False,
-        )
-        embed.set_footer(
-            text="Never are your API keys shown. Use the buttons below to export or delete your data."
-        )
-
-        # Buttons view
-        view = PrivacyView(uid, interaction.client)
-        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+        view = PrivacyView(uid, interaction.client, content)
+        await interaction.response.send_message(view=view, ephemeral=True)
 
 
-class PrivacyView(ui.View):
+class PrivacyView(ui.LayoutView):
     """View for privacy center buttons."""
 
-    def __init__(self, uid: int, bot=None):
-        """__init__ command."""
+    def __init__(self, uid: int, bot=None, content: str = "### 🔒 Privacy Center"):
+        """Build a V2 privacy card and its export/delete/cancel action row."""
         super().__init__(timeout=300)
         self.uid = uid
         self.bot = bot
+        self.add_item(discord.ui.Container(discord.ui.TextDisplay(content=content)))
+        actions = discord.ui.ActionRow()
+        export_button = discord.ui.Button(label="Export Data", style=discord.ButtonStyle.primary)
+        export_button.callback = self.export
+        delete_button = discord.ui.Button(label="Delete All Data", style=discord.ButtonStyle.danger)
+        delete_button.callback = self.delete_all
+        cancel_button = discord.ui.Button(label="Cancel", style=discord.ButtonStyle.secondary)
+        cancel_button.callback = self.cancel
+        actions.add_item(export_button)
+        actions.add_item(delete_button)
+        actions.add_item(cancel_button)
+        self.add_item(actions)
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.uid:
@@ -105,7 +106,6 @@ class PrivacyView(ui.View):
             return False
         return True
 
-    @ui.button(label="Export Data", style=discord.ButtonStyle.primary)
     async def export(self, interaction: discord.Interaction, button: ui.Button):
         # Defer before reading the database and preparing a potentially large file.
         await interaction.response.defer(ephemeral=True)
@@ -271,7 +271,6 @@ class PrivacyView(ui.View):
                 ephemeral=True,
             )
 
-    @ui.button(label="Delete All Data", style=discord.ButtonStyle.danger)
     async def delete_all(self, interaction: discord.Interaction, button: ui.Button):
         # Confirm deletion
         await interaction.response.send_message(
@@ -283,7 +282,6 @@ class PrivacyView(ui.View):
             ephemeral=True,
         )
 
-    @ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
     async def cancel(self, interaction: discord.Interaction, button: ui.Button):
         await interaction.response.edit_message(
             content=icons.custom("x_circle", "❌") + " Privacy center cancelled.",
