@@ -109,14 +109,19 @@ async def remove_key(user_id: int, provider: str, credential_id: str) -> bool:
             (user_id, provider),
         ))
     if credential_id.startswith("legacy:"):
+        row = await db.fetchone(
+            "SELECT ciphertext FROM provider_credentials WHERE user_id=? AND provider=? AND credential_id=?",
+            (user_id, provider, credential_id),
+        )
         removed = await db.execute(
             "DELETE FROM provider_credentials WHERE user_id=? AND provider=? AND credential_id=?",
             (user_id, provider, credential_id),
         )
-        removed += await db.execute(
-            "DELETE FROM user_keys WHERE user_id=? AND provider=?",
-            (user_id, provider),
-        )
+        if row:
+            removed += await db.execute(
+                "DELETE FROM user_keys WHERE user_id=? AND provider=? AND ciphertext=?",
+                (user_id, provider, row["ciphertext"]),
+            )
         return bool(removed)
     return bool(await db.execute(
         "DELETE FROM provider_credentials WHERE user_id=? AND provider=? AND credential_id=?",
