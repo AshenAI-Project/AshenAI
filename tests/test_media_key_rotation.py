@@ -16,12 +16,11 @@ class MediaKeyRotationTests(unittest.IsolatedAsyncioTestCase):
             operation_keys.append(key)
             return b"image-bytes"
 
-        attempts = 0
+        attempts = []
 
         async def fake_run_media(provider, credential, callback):
-            nonlocal attempts
-            attempts += 1
-            if attempts == 1:
+            attempts.append(credential)
+            if len(attempts) == 1:
                 raise MediaError("Provider failed (HTTP 429).")
             return await callback()
 
@@ -31,7 +30,8 @@ class MediaKeyRotationTests(unittest.IsolatedAsyncioTestCase):
             )
 
         self.assertEqual(result, b"image-bytes")
-        self.assertEqual(operation_keys, ["rate-limited-key", "backup-key"])
+        self.assertEqual(attempts, ["rate-limited-key", "backup-key"])
+        self.assertEqual(operation_keys, ["backup-key"])
 
 
 if __name__ == "__main__":
