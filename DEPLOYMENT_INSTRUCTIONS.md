@@ -1,183 +1,131 @@
-# AshenAI deployment and production release guide
+# AshenAI production deployment guide
 
-**Last verified:** 17 December 2026
+**Target topology:** one Wispbyte premium server. The Discord bot, Bifrost, static website, dashboard API, Discord OAuth and OpenRouter OAuth all run inside that server. Cloudflare Pages, the dashboard relay Worker, the OpenRouter OAuth Worker and Render Bifrost are not part of the final runtime.
 
-This document describes the actual production topology. CI publishing an image does not restart Wispbyte. A Pages deployment does not verify the bot API relay. Keep those release steps separate.
+This file is the operational checklist. See [SINGLE_HOST_DEPLOYMENT.md](SINGLE_HOST_DEPLOYMENT.md) for the full hosting, environment, storage and rollback specification.
 
-## Current source release checkpoint — 17 December 2026
+## 1. Single-host components
 
-- Functional media release source is in `main` at `dc3359728c07b297fef2c1c34d63c6bfa44f9846`; the latest release/documentation snapshot is `5be32db705506959a96cc4ec65968f3edb14508a`.
-- Python unit tests passed: **459 tests**. TypeScript Worker typecheck and tests passed: **24 tests**. [GitHub Actions](https://github.com/resheeruu/AshenAI/actions/runs/49948389348).
-- Docker image build/push passed: [GitHub Actions](https://github.com/resheeruu/AshenAI/actions/runs/49948389262). Immutable image: `xykel/ashenai:5be32db705506959a96cc4ec65968f3edb14508a` (also tagged `latest` at that build); manifest digest `sha256:da816d070375e8a424ed6f6024266eed10feb08a706d2995c75547990781106d`.
-- This release includes the fixed Great Sage voice, owner-only encrypted shared image/voice defaults in `/setup`, personal-key priority, and per-user daily caps for shared usage.
-- **Not implied by CI:** Wispbyte deployment/restart, live image or TTS provider requests, audible playback, dashboard sign-in, or OpenRouter OAuth acceptance. Verify these independently using the checklist below.
-
-## 1. Production components
-
-| Component | Purpose | Deployment |
+| Component | Production location | Runtime |
 | --- | --- | --- |
-| AshenAI bot + aiohttp API | Discord runtime, authenticated dashboard API, local SQLite | Wispbyte, repository `resheeruu/AshenAI`, branch `main` |
-| Dashboard website | Dashboard frontend and same-origin Pages Functions | Cloudflare Pages from `resheeruu/ashenai-website` |
-| Dashboard proxy Worker | Browser-to-bot WebSocket relay using Durable Objects | Cloudflare Worker `ashenai-dashboard-api-proxy` |
-| OpenRouter OAuth Worker | OpenRouter OAuth/PKCE code exchange and encrypted D1 credentials | Cloudflare Worker `ashenai` |
-| Bifrost (optional; currently disabled in production) | Shared inference gateway with per-request BYOK and virtual-key governance | Direct-provider mode on Wispbyte; legacy Render instance retained temporarily for rollback |
+| Discord bot | Wispbyte | Python 3.12, `python main.py` |
+| Bifrost AI gateway | Same Wispbyte server | Official pinned standalone binary, loopback `127.0.0.1:8080` |
+| Public website | Same Wispbyte server | Static files under persistent `/data/site` |
+| Dashboard API and Discord OAuth | Same Wispbyte server | aiohttp on Wispbyte's assigned public `PORT` |
+| OpenRouter OAuth/PKCE | Same Wispbyte server | Local aiohttp routes and the bot's encrypted SQLite store |
+| Provider APIs | External provider endpoints only | OpenRouter, Deepgram, Cloudflare Workers AI, and user-selected providers |
 
-## 2. Wispbyte bot runtime
+Provider APIs remain external by design. They are not AshenAI hosting services. Cloudflare Workers AI credentials may still be used as an image-generation provider, but Cloudflare Pages/Workers are not needed to host the application.
 
-The startup entry point is `main.py`. The bot starts the aiohttp API through `bot.api.start_api` and starts `bot.dashboard_relay.DashboardRelay`. The API binds to loopback when the authenticated dashboard relay is enabled; the proxy Worker reaches it only through the bot's outbound WebSocket connection.
+## 2. Hosting requirement
 
-Set the following secrets/environment values in Wispbyte:
+The current Wispbyte Free server (512 MB RAM / 1 GB disk) is not sufficient for the full stack. Use Wispbyte Monthly Tier 5 (8 GB RAM / 2 vCores / 32 GB NVMe) for the combined bot and gateway. Bifrost's published minimum is 4 GB RAM and 2 vCPU; the additional memory is for Python, the dashboard/API, SQLite and operating overhead.
 
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `DISCORD_TOKEN` | Yes | Discord bot token |
-| `MASTER_KEY` | Yes | Base64-encoded 32-byte AES-GCM key for encrypted local credentials |
-| `DISCORD_CLIENT_ID` | Dashboard login | Discord OAuth application ID |
-| `DISCORD_CLIENT_SECRET` | Dashboard login | Discord OAuth application secret |
-| `DASHBOARD_RELAY_SECRET` | Dashboard relay | Must match proxy Worker `TUNNEL_UPDATE_SECRET` |
-| `OWNER_ID` | Owner moderation | Discord user ID allowed to review community template submissions |
-| `GATEWAY_AUTH_SECRET` | OpenRouter OAuth | Must match the OpenRouter OAuth Worker secret |
-| `OPENROUTER_API_KEY` | Optional | Operator-owned shared `openrouter/free` Discord route; never used as dashboard fallback |
-| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `DEEPGRAM_API_KEY` | Optional fallback | Shared image/Great Sage credentials if no owner-configured encrypted `/setup` default exists |
-| `BIFROST_URL`, `BIFROST_VIRTUAL_KEY`, `DASHBOARD_BIFROST_VIRTUAL_KEY` | Optional | Only after a separate Bifrost deployment and virtual-key setup |
+Wispbyte creates a new premium server; it does not convert the Free server in place. Keep the current Free server and its database untouched until migration is verified.
 
-Use persistent storage for the bot SQLite database at `DB_PATH` (default `data/ashen.db`). Confirm the actual Wispbyte volume mapping before replacing or clearing containers. Do not expose the aiohttp API on a public port when the relay is enabled.
+## 3. Wispbyte startup and environment
 
-### Wispbyte release steps
+Select the supported **Python 3.12** image. Set the startup command to:
 
-1. Confirm the intended repository and `main` commit.
-2. Confirm all required environment variables exist without printing their values.
-3. Deploy the current Docker image or repository build using Wispbyte's supported deployment controls.
-4. Restart the bot only after confirming the persistent data volume is mounted.
-5. Check logs for Discord connection, API readiness and authenticated dashboard relay connection.
-6. Verify `/healthz` and `/readyz` locally or through the authorized relay diagnostics.
-7. Run the live acceptance tests in section 7.
+```sh
+python main.py
+```
 
-A GitHub Docker image build/push does not perform steps 3–6.
+Set:
 
-## 3. Cloudflare Pages website
+- `SINGLE_HOST_MODE=1`
+- `PUBLIC_BASE_URL=https://<your-wispbyte-subdomain>` (no trailing slash)
+- Existing `DISCORD_TOKEN`
+- Existing `MASTER_KEY` (preserve the exact 32-byte base64 key)
+- Existing `GATEWAY_AUTH_SECRET`
+- Existing `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`
+- Existing `OWNER_ID`
+- Existing provider credentials such as `OPENROUTER_API_KEY`, `DEEPGRAM_API_KEY`, and optional Cloudflare Workers AI credentials
 
-The website repository is `resheeruu/ashenai-website`. It deploys to:
+Wispbyte supplies `PORT`; do not hard-code it. Keep `DB_PATH=/data/ashen.db`.
 
-`https://ashenai-website.pages.dev`
+The runtime downloads Bifrost v2.9.1 from Maxim's official standalone binary endpoint and verifies its SHA-256 sidecar before running it. It downloads the pinned website bundle and stages it on the same persistent volume. Bifrost is mandatory in single-host mode: startup fails closed if the binary is unavailable or its health check fails.
 
-Pages Functions `functions/api/[[path]].js` and `functions/auth/[[path]].js` forward same-origin API/auth requests to the dashboard proxy Worker. Verify both website checks and the Pages deployment workflow after each UI change.
+Do not manually set Bifrost virtual keys, encryption key, setup token or admin credentials. The app generates and persists these under `/data`. The bot and dashboard receive separate virtual keys.
 
-## 4. Dashboard proxy Worker
+The old relay/Worker variables are no longer used after cutover: `DASHBOARD_RELAY_SECRET`, `TUNNEL_UPDATE_SECRET`, `OPENROUTER_OAUTH_GATEWAY_URL`, `OPENROUTER_OAUTH_REDIRECT_URI`, `DASHBOARD_API_BASE_URL`, `DASHBOARD_WEB_ORIGIN`, and `DISCORD_OAUTH_REDIRECT_URI`. The app configures its same-host URLs from `PUBLIC_BASE_URL`.
 
-Worker name: `ashenai-dashboard-api-proxy`
+## 4. Persistent data
 
-Stable Worker URL:
+The Wispbyte `/data` volume must persist across restart and redeploy:
 
-`https://ashenai-dashboard-api-proxy.master-russel159.workers.dev`
+- `/data/ashen.db` — users, bot state and encrypted provider credentials
+- `/data/site` — website files
+- `/data/bifrost` — Bifrost config and state
+- `/data/bifrost/bin/bifrost-http` — checksum-verified Bifrost binary
+- `/data/.ashenai-bifrost-secrets.json` — generated gateway secrets (mode 0600)
 
-It has a Durable Object binding `DASHBOARD_RELAY` (class `DashboardRelay`) and a secret binding `TUNNEL_UPDATE_SECRET`. The bot opens an outbound authenticated WebSocket at `/_internal/agent`; the Worker sends browser requests through this connection to the bot's loopback API.
+Copy the database from the old server using a consistent SQLite backup. Preserve the exact `MASTER_KEY`; changing it makes existing encrypted user credentials unreadable.
 
-Set the same random value as:
+The former OpenRouter OAuth Worker stored user keys encrypted under a separate Worker-only key in Cloudflare D1. Those records are not in the bot SQLite database. Migrate any existing OpenRouter OAuth keys through the authenticated old Worker retrieval endpoint and re-encrypt them under the bot `MASTER_KEY` before retiring the Worker. If there are no such records, users can reconnect using the new local OAuth callback.
 
-- Cloudflare Worker secret: `TUNNEL_UPDATE_SECRET`
-- Wispbyte environment: `DASHBOARD_RELAY_SECRET` (preferred) or `TUNNEL_UPDATE_SECRET`
+## 5. Domain and authentication
 
-The bot-side code uses the stable Pages origin and does not need a public Wispbyte API hostname, Quick Tunnel, or temporary trycloudflare domain. Keep the relay secret private and rotate both sides together.
+Assign a Wispbyte HTTPS subdomain and set `PUBLIC_BASE_URL` to that exact origin.
 
-## 5. OpenRouter OAuth Worker and D1
+Update the Discord Developer Portal OAuth2 redirect URL to:
 
-Worker name: `ashenai`
+```
+https://<your-wispbyte-subdomain>/auth/discord/callback
+```
 
-URL:
+OpenRouter OAuth callback:
 
-`https://ashenai.master-russel159.workers.dev`
+```
+https://<your-wispbyte-subdomain>/oauth/callback
+```
 
-Bindings verified in Cloudflare:
+The dashboard uses same-origin API calls. The public aiohttp listener serves both the website and API; Bifrost remains loopback-only and must never be exposed as a public port.
 
-- `DB_D1` → D1 database `ashenai-oauth-credentials`
-- `KV_NAMESPACE` → KV namespace `ashenai-oauth-sessions`
+## 6. Cutover order
 
-The D1 database schema was queried live and contains `users`, `user_keys`, and `oauth_tickets`. The checked-in migration is `migrations/20261207_oauth_credentials.sql`.
-
-### Required Worker secrets
-
-The current Worker secret inventory has not been re-checked in this source-only pass. Before relying on OpenRouter OAuth, inspect the secret names in Cloudflare (never reveal values) and configure any missing items:
-
-- `OAUTH_SECRET`: base64-encoded random 32-byte secret.
-- `MASTER_KEY_B64`: a separate, random 32-byte base64 key used only by this Worker to encrypt its D1 records. Do **not** reuse the bot's `MASTER_KEY`.
-- `GATEWAY_AUTH_SECRET`: long random bearer secret matching the bot's `GATEWAY_AUTH_SECRET`.
-
-Use Cloudflare Worker Secrets or Wrangler secret commands. Never commit or echo the values. The Worker deployment workflow is manual-only and uses the protected `production` GitHub Environment. Its preflight now checks that all three Worker secrets (`OAUTH_SECRET`, `MASTER_KEY_B64`, `GATEWAY_AUTH_SECRET`) exist and that the D1 tables are present before deploying. It intentionally refuses to deploy while any required secret is missing. Do not deploy it on every push.
-
-After setting secrets, verify OAuth start, callback, encrypted key retrieval, bot-side use and remote credential deletion with a test account. A deployed Worker with missing secrets is not a working OAuth service.
-
-## 6. Optional Bifrost gateway
-
-**Production migration status — 17 December 2026:** Wispbyte is configured with an empty `BIFROST_URL` and no `BIFROST_VIRTUAL_KEY`, selecting AshenAI's supported direct-provider mode on its next restart/deploy. This avoids coupling the bot to the legacy Render gateway and avoids running a second memory-intensive service inside the 512 MB Wispbyte Free container. The Render Bifrost service is retained temporarily as a rollback target until direct-provider and dashboard acceptance tests pass. Do not delete it before those checks.
-
-Bifrost is an optional, separate inference gateway. It does not provide free provider quota. AshenAI uses it to apply gateway-level virtual-key governance while passing each user's provider API key directly per request.
-
-The repository contains a pinned deployment bundle:
-
-- `bifrost/docker-compose.yml`
-- `bifrost/config.json`
-- `bifrost/.env.example`
-- `bifrost/README.md`
-
-The Compose service pins `maximhq/bifrost:v2.9.1`, persists `/app/data`, and binds to loopback by default. If the bot is on another host, bind only to a private interface IP and firewall the port to the bot host; do not expose the admin/API port publicly.
-
-Create two different Bifrost virtual keys:
-
-- `ashenai-runtime` → set as bot secret `BIFROST_VIRTUAL_KEY`.
-- `ashenai-dashboard` → set as bot secret `DASHBOARD_BIFROST_VIRTUAL_KEY`.
-
-Set `BIFROST_URL` only after the private HTTPS endpoint and both keys are tested. Dashboard requests fail closed if the dashboard virtual key is missing. Direct-provider mode remains available when `BIFROST_URL` is empty. See `docs/bifrost.md` and `bifrost/README.md`.
-
-Do not host Bifrost inside the Wispbyte Free bot container without a separate resource assessment. Keep its persistent data and encryption key backed up.
-
-### Shared media defaults
-- [ ] Bot owner can open `/setup` and see **Set Shared Default** in Imagine and Great Sage Voice.
-- [ ] Non-owner users do not see the shared-default action and cannot submit a global-default modal.
-- [ ] Owner can test and save Cloudflare/Zhipu image or Deepgram voice credentials; failed tests leave the prior default unchanged.
-- [ ] Personal media credentials override shared defaults; users without personal keys inherit the owner default.
-- [ ] Shared defaults and environment fallbacks are subject to the per-user daily shared-use cap.
+1. Create the Wispbyte premium Python 3.12 server and assign its HTTPS subdomain.
+2. Configure the required environment variables without printing secret values.
+3. Back up `/data/ashen.db` from the current Wispbyte server and transfer it to the new server, preserving `MASTER_KEY`.
+4. Restore the database before first start.
+5. Set `SINGLE_HOST_MODE=1` and `PUBLIC_BASE_URL`; start with `python main.py`.
+6. Update the Discord OAuth redirect URL.
+7. Complete every acceptance check below, including live Discord and dashboard tests.
+8. Migrate any OpenRouter OAuth D1 credentials that exist.
+9. Only after all tests pass, retire Render Bifrost and stop relying on Cloudflare Pages/Workers. Keep Cloudflare provider API access if Workers AI is still used for image generation.
+10. Keep the old Wispbyte Free server until the final database and credential audit is complete; remove it only after a verified backup exists.
 
 ## 7. Production acceptance checklist
 
-### Bot and relay
-- [ ] Wispbyte is running the intended current `main` image/commit.
-- [ ] SQLite database is on persistent storage and survives a controlled restart.
-- [ ] Discord bot connects and application commands sync.
-- [ ] Authenticated relay connects to the proxy Worker.
-- [ ] Pages `/auth/*` and `/api/*` successfully reach the bot API.
+### Hosting and gateway
+- [ ] `GET /healthz` returns HTTP 200 and reports `gateway_ready: true`.
+- [ ] `GET /readyz` returns HTTP 200 after Discord is ready.
+- [ ] Logs confirm the Bifrost checksum was verified and its loopback health check passed.
+- [ ] Bifrost listens only on `127.0.0.1:8080`; it is not publicly exposed.
+- [ ] Bifrost recovers after a process restart and remains healthy.
+- [ ] The website and API remain available on the same Wispbyte HTTPS origin.
 
-### Discord dashboard
-- [ ] Discord OAuth login/callback works with `identify guilds` scopes.
-- [ ] Session cookie is Secure, HttpOnly, host-only and SameSite policy is correct.
-- [ ] CSRF-protected mutations reject missing/invalid tokens.
-- [ ] Only Manage Server/Administrator guilds with AshenAI installed are visible/manageable.
-- [ ] Provider keys save/test/delete and are never returned to browser.
-- [ ] Dashboard Playground uses only the signed-in user's personal key.
-- [ ] Template preview is read-only; apply creates supported resources; rollback deletes only resources created by that installation.
-- [ ] Community submission review, report moderation, version restore, favorites, reviews and creator notifications work.
-- [ ] Server settings and channel personas persist and render correctly on mobile.
+### Discord and dashboard
+- [ ] Bot logs into Discord and slash commands work.
+- [ ] `/setup` can complete OpenRouter OAuth using the local callback.
+- [ ] OAuth credentials are encrypted in the local SQLite database and survive restart.
+- [ ] Dashboard Discord login, session handling, CSRF-protected key management and Playground work.
+- [ ] Both runtime and dashboard Bifrost virtual keys work independently.
+- [ ] A user's own provider key is used for their requests; no shared key is substituted for a missing personal key.
 
-### OpenRouter OAuth
-- [ ] All three Worker secrets are configured.
-- [ ] OAuth PKCE start/callback/key retrieval works.
-- [ ] The bot can use the user's own OpenRouter credential.
-- [ ] Remote deletion is confirmed by the Worker.
+### Media
+- [ ] Image generation returns a valid image payload.
+- [ ] Great Sage TTS returns clear, correctly paced audio and Discord playback is audible.
+- [ ] Personal media credentials take priority over owner-configured shared defaults.
+- [ ] Shared media defaults remain owner-only and subject to per-user daily usage caps.
 
-### Bifrost (only if enabled)
-- [ ] Private Bifrost endpoint health passes.
-- [ ] Both virtual keys exist and have correct provider/model allowlists.
-- [ ] Direct provider key passthrough works for OpenAI-compatible and Anthropic routes.
-- [ ] Invalid/missing virtual keys fail closed.
-- [ ] Content logging is disabled, and no shared provider-key pool/fallback can substitute another user's credential.
-- [ ] Two test users' provider keys remain isolated.
+### Persistence and capacity
+- [ ] `/data/ashen.db`, website files, Bifrost binary, Bifrost databases and generated secrets persist after restart.
+- [ ] No secrets are printed in logs or exposed by static file routes.
+- [ ] RAM and CPU remain within plan limits under representative Discord + Bifrost + dashboard traffic.
 
-## 8. CI and deployment distinction
+## 8. Retirement and rollback
 
-- Backend Tests workflow validates Python and Worker TypeScript code.
-- Docker workflow builds and pushes the bot image; it does not restart Wispbyte.
-- Website checks validate the website; Pages deployment publishes the website.
-- OpenRouter OAuth Worker deployment is manual-only and must be approved separately.
-- Bifrost deployment is a separate Docker Compose operation.
+Do not delete or stop Render Bifrost, Cloudflare resources, or the old Wispbyte server before the new Wispbyte stack passes every acceptance check and any existing OpenRouter OAuth keys have been migrated.
 
-A green workflow is necessary but does not prove live Discord, Worker secrets, relay connectivity, Bifrost health, provider credentials, or persistent host storage.
+If the new server fails acceptance, route users back to the previous working endpoint and keep the old Wispbyte database and Render Bifrost untouched. Never overwrite the old database with a newer unverified copy. Restore from the last known-good backup and correct the new server before retrying.

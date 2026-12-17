@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import os
 import subprocess
 import sys
 import time
@@ -185,7 +186,7 @@ for _handler in _logging.getLogger().handlers:
 
 
 from bot import api as backend_api, chat, dashboard_relay, games, reminders, webhooks
-from core import config, db, emoji_upload, history, icons, qotd, status_extras
+from core import bifrost_runtime, config, db, emoji_upload, history, icons, qotd, site_runtime, status_extras
 
 
 log = logging.getLogger("ashen")
@@ -242,6 +243,8 @@ class AshenBot(commands.Bot):
         self.sem = asyncio.Semaphore(3)
         self.api_runner = None
         self.dashboard_relay = None
+        self.bifrost_process = None
+        self.bifrost_monitor_task = None
         self.maint_task = None
         self.qotd_task = None
         self.reminder_task = None
@@ -260,8 +263,16 @@ class AshenBot(commands.Bot):
         await db.init()
         self.api_runner = await backend_api.start_api(self)
         self.http_session = aiohttp.ClientSession()
-        self.dashboard_relay = dashboard_relay.DashboardRelay(self.http_session)
-        await self.dashboard_relay.start()
+        if self.bifrost_process is not None:
+            self.bifrost_monitor_task = asyncio.create_task(
+                bifrost_runtime.monitor(self), name="ashen-bifrost-monitor"
+            )
+        if os.getenv("SINGLE_HOST_MODE", "").strip().lower() not in {"1", "true", "yes"}:
+            self.dashboard_relay = dashboard_relay.DashboardRelay(self.http_session)
+            await self.dashboard_relay.start()
+        else:
+            self.dashboard_relay = None
+            log.info("single-host mode: public API and website are served directly; Cloudflare relay is disabled")
         # Prepare and upload the complete bundled emoji pack in the background.
         # Startup and command registration must not wait on Discord's upload rate limits.
         self.emoji_task = asyncio.create_task(
@@ -330,6 +341,7 @@ class AshenBot(commands.Bot):
                 getattr(self, "qotd_task", None),
                 getattr(self, "reminder_task", None),
                 getattr(self, "emoji_task", None),
+                getattr(self, "bifrost_monitor_task", None),
             )
             if task
         ]
@@ -350,6 +362,8 @@ class AshenBot(commands.Bot):
         await self.nekos_client.close()
         webhooks.clear_webhook_cache()
         db.close()
+        bifrost_runtime.stop(getattr(self, "bifrost_process", None))
+        self.bifrost_process = None
         await super().close()
 
 
@@ -485,7 +499,34 @@ def main():
     for handler in logging.getLogger().handlers:
         handler.addFilter(RedactFilter())
 
-    AshenBot().run(config.DISCORD_TOKEN, log_handler=None)
+    single_host = os.getenv("SINGLE_HOST_MODE", "").strip().lower() in {"1", "true", "yes"}
+    bifrost_process = None
+    if single_host:
+        public_base = os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
+        if not public_base.startswith("https://"):
+            raise SystemExit("SINGLE_HOST_MODE requires PUBLIC_BASE_URL to be the HTTPS Wispbyte subdomain.")
+        api_port = int(os.getenv("PORT") or os.getenv("API_PORT") or "9002")
+        bifrost_port = int(os.getenv("BIFROST_PORT", "8080"))
+        os.environ["API_HOST"] = "0.0.0.0"
+        os.environ["ASHENAI_SITE_DIR"] = site_runtime.ensure_site()
+        os.environ["DASHBOARD_API_BASE_URL"] = public_base
+        os.environ["DASHBOARD_WEB_ORIGIN"] = public_base
+        os.environ["DASHBOARD_ORIGINS"] = public_base
+        os.environ["DISCORD_OAUTH_REDIRECT_URI"] = public_base + "/auth/discord/callback"
+        os.environ["OPENROUTER_OAUTH_REDIRECT_URI"] = public_base + "/oauth/callback"
+        os.environ["OPENROUTER_OAUTH_GATEWAY_URL"] = f"http://127.0.0.1:{api_port}"
+        config.OPENROUTER_OAUTH_GATEWAY_URL = os.environ["OPENROUTER_OAUTH_GATEWAY_URL"]
+        config.BIFROST_URL = f"http://127.0.0.1:{bifrost_port}"
+        bifrost_process = bifrost_runtime.start()
+        config.BIFROST_VIRTUAL_KEY = os.environ["BIFROST_VIRTUAL_KEY"]
+        log.info("single-host stack ready: website, dashboard API, OAuth and Bifrost share one Wispbyte server")
+
+    bot = AshenBot()
+    bot.bifrost_process = bifrost_process
+    try:
+        bot.run(config.DISCORD_TOKEN, log_handler=None)
+    finally:
+        bifrost_runtime.stop(bifrost_process)
 
 
 if __name__ == "__main__":

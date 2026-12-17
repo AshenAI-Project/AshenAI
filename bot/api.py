@@ -3,11 +3,14 @@ from __future__ import annotations
 
 import logging
 import os
+from pathlib import Path
 from collections.abc import Awaitable, Callable
 
+import aiohttp
 from aiohttp import web
 
-from bot import dashboard_auth, provider_api, server_api, template_api
+from bot import dashboard_auth, openrouter_oauth, provider_api, server_api, template_api
+from core import config
 
 log = logging.getLogger("ashen.api")
 DEFAULT_ALLOWED_ORIGINS = {"https://ashenai-website.pages.dev", "https://resheeruu.github.io"}
@@ -15,7 +18,7 @@ DEFAULT_ALLOWED_ORIGINS = {"https://ashenai-website.pages.dev", "https://resheer
 
 def _allowed_origins() -> set[str]:
     configured = os.getenv("DASHBOARD_ORIGINS", "")
-    return DEFAULT_ALLOWED_ORIGINS | {
+    return DEFAULT_ALLOWED_ORIGINS | ({os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")} if os.getenv("PUBLIC_BASE_URL", "").strip() else set()) | {
         origin.strip().rstrip("/")
         for origin in configured.split(",")
         if origin.strip()
@@ -49,16 +52,46 @@ async def _security_middleware(request: web.Request, handler: Callable[[web.Requ
     return response
 
 
+async def _gateway_ready() -> bool | None:
+    if not config.BIFROST_URL:
+        return None
+    try:
+        timeout = aiohttp.ClientTimeout(total=2)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.get(config.BIFROST_URL.rstrip("/") + "/health") as response:
+                return response.status == 200
+    except (aiohttp.ClientError, TimeoutError):
+        return False
+
+
 async def healthz(request: web.Request) -> web.Response:
     bot = request.app["bot"]
-    return web.json_response({"status": "ok", "service": "ashenai-api", "bot_ready": bool(bot.is_ready())})
+    gateway_ready = await _gateway_ready()
+    return web.json_response({
+        "status": "ok",
+        "service": "ashenai-api",
+        "bot_ready": bool(bot.is_ready()),
+        "gateway_ready": gateway_ready,
+    })
 
 
 async def readyz(request: web.Request) -> web.Response:
     bot = request.app["bot"]
-    if bot.is_closed() or not bot.is_ready():
-        return web.json_response({"status": "not_ready", "service": "ashenai-api"}, status=503)
-    return web.json_response({"status": "ready", "service": "ashenai-api", "bot_ready": True})
+    gateway_ready = await _gateway_ready()
+    single_host = os.getenv("SINGLE_HOST_MODE", "").strip().lower() in {"1", "true", "yes"}
+    if bot.is_closed() or not bot.is_ready() or (single_host and gateway_ready is not True):
+        return web.json_response({
+            "status": "not_ready",
+            "service": "ashenai-api",
+            "bot_ready": bool(bot.is_ready()),
+            "gateway_ready": gateway_ready,
+        }, status=503)
+    return web.json_response({
+        "status": "ready",
+        "service": "ashenai-api",
+        "bot_ready": True,
+        "gateway_ready": gateway_ready,
+    })
 
 
 async def api_info(request: web.Request) -> web.Response:
@@ -75,6 +108,24 @@ async def api_info(request: web.Request) -> web.Response:
     })
 
 
+def _prepare_site(site_dir: Path) -> None:
+    """Rebase canonical links from Cloudflare Pages to the active Wispbyte origin."""
+    public_base = os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
+    if not public_base.startswith("https://"):
+        return
+    old_origin = "https://ashenai-website.pages.dev"
+    for path in site_dir.rglob("*"):
+        if not path.is_file() or path.suffix.lower() not in {".html", ".js", ".css", ".svg", ".xml", ".json"}:
+            continue
+        try:
+            original = path.read_text("utf-8")
+        except (OSError, UnicodeError):
+            continue
+        updated = original.replace(old_origin, public_base)
+        if updated != original:
+            path.write_text(updated, encoding="utf-8")
+
+
 def create_app(bot: object) -> web.Application:
     app = web.Application(middlewares=[_security_middleware], client_max_size=128 * 1024)
     app["bot"] = bot
@@ -85,6 +136,10 @@ def create_app(bot: object) -> web.Application:
         web.get("/api/v1", api_info),
         web.get("/auth/discord", dashboard_auth.oauth_start),
         web.get("/auth/discord/callback", dashboard_auth.oauth_callback),
+        web.get("/oauth/start", openrouter_oauth.start),
+        web.get("/oauth/callback", openrouter_oauth.callback),
+        web.get("/oauth/webhook", openrouter_oauth.webhook),
+        web.route("*", "/oauth/key", openrouter_oauth.key),
         web.get("/api/v1/me", dashboard_auth.me),
         web.get("/api/v1/dashboard/overview", dashboard_auth.dashboard_overview),
         web.get("/api/v1/dashboard/keys", dashboard_auth.dashboard_keys),
@@ -124,13 +179,21 @@ def create_app(bot: object) -> web.Application:
         web.post("/api/v1/logout", dashboard_auth.logout),
         web.options("/{tail:.*}", lambda request: web.Response(status=204)),
     ])
+    site_dir = Path(os.getenv("ASHENAI_SITE_DIR", str(Path(__file__).resolve().parent.parent / "website")))
+    if site_dir.is_dir():
+        _prepare_site(site_dir)
+        app.router.add_static("/", str(site_dir), show_index=True, append_version=False)
+        log.info("AshenAI website mounted from %s", site_dir)
+    else:
+        log.warning("AshenAI static website directory is missing: %s", site_dir)
     return app
 
 
 async def start_api(bot: object) -> web.AppRunner:
     """Start the API on Wispbyte's allocated port (9002 by default)."""
-    configured_host = os.getenv("API_HOST", "127.0.0.1")
-    relay_enabled = bool(os.getenv("DASHBOARD_RELAY_SECRET") or os.getenv("TUNNEL_UPDATE_SECRET"))
+    single_host_mode = os.getenv("SINGLE_HOST_MODE", "").strip().lower() in {"1", "true", "yes"}
+    configured_host = "0.0.0.0" if single_host_mode else os.getenv("API_HOST", "127.0.0.1")
+    relay_enabled = (not single_host_mode) and bool(os.getenv("DASHBOARD_RELAY_SECRET") or os.getenv("TUNNEL_UPDATE_SECRET"))
     if relay_enabled and configured_host not in {"127.0.0.1", "localhost", "::1"}:
         log.warning("dashboard API bind forced to loopback because the authenticated relay is enabled")
     host = "127.0.0.1" if relay_enabled else configured_host
