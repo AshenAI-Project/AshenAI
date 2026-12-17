@@ -67,6 +67,11 @@ MODELS: dict[str, list[str]] = {
         "gemini-3.8-flash",
         "gemini-3.5-flash-lite",
     ],
+    "cloudflare": [
+        "@cf/zai-org/glm-4.7-flash",
+        "@cf/google/gemma-4-26b-a4b-it",
+        "@cf/nvidia/nemotron-3-120b-a12b",
+    ],
     "anthropic": [
         "claude-sonnet-4-5",
         "claude-opus-4-1",
@@ -91,11 +96,6 @@ FREE_MODELS: dict[str, list[str]] = {
     "gemini": [
         "gemini-3.5-flash-lite",
         "gemini-3.8-flash",
-    ],
-    "cloudflare": [
-        "@cf/zai-org/glm-4.7-flash",
-        "@cf/google/gemma-4-26b-a4b-it",
-        "@cf/nvidia/nemotron-3-120b-a12b",
     ],
 }
 
