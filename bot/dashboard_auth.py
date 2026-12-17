@@ -353,9 +353,11 @@ async def dashboard_openrouter_oauth_start(request: web.Request) -> web.Response
     if not supplied or not hmac.compare_digest(supplied, session["csrf_token"]):
         raise web.HTTPForbidden(text="CSRF validation failed.")
 
-    gateway_url = (config.OPENROUTER_OAUTH_GATEWAY_URL or "").rstrip("/")
+    import os
+    port = os.getenv("PORT") or os.getenv("API_PORT") or "9002"
+    gateway_url = f"http://127.0.0.1:{port}"
     gateway_secret = config.GATEWAY_AUTH_SECRET
-    if not gateway_url or not gateway_secret:
+    if not gateway_secret:
         raise web.HTTPServiceUnavailable(text="OpenRouter OAuth is not configured.")
     user_id = str(int(session["discord_user_id"]))
     timeout = aiohttp.ClientTimeout(total=20)
@@ -368,12 +370,12 @@ async def dashboard_openrouter_oauth_start(request: web.Request) -> web.Response
             ) as response:
                 payload = await response.json(content_type=None)
                 if response.status != 200:
-                    log.warning("dashboard OpenRouter OAuth start rejected status=%s", response.status)
+                    log.warning("local OpenRouter OAuth start rejected status=%s", response.status)
                     raise web.HTTPBadGateway(text="OpenRouter authorization could not be started.")
     except web.HTTPException:
         raise
     except Exception as exc:
-        log.warning("dashboard OpenRouter OAuth start failed: %s", type(exc).__name__)
+        log.warning("local OpenRouter OAuth start failed: %s", type(exc).__name__)
         raise web.HTTPBadGateway(text="OpenRouter authorization service is temporarily unavailable.")
     auth_url = payload.get("authUrl") if isinstance(payload, dict) else None
     if not isinstance(auth_url, str) or not auth_url.startswith("https://"):
