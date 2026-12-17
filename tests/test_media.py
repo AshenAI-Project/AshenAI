@@ -350,9 +350,12 @@ class MediaCredentialFailureTests(unittest.IsolatedAsyncioTestCase):
         from bot.media_cog import MediaCog
 
         cog = MediaCog(object())
-        row = {"ciphertext": b"unreadable", "nonce": b"nonce"}
-        with patch("bot.media_cog.db.fetchone", new=AsyncMock(return_value=row)), \
-             patch("bot.media_cog.vault.decrypt", side_effect=ValueError("invalid tag")):
+        from core.credentials import CredentialDecryptionError
+
+        with patch(
+            "bot.media_cog.credentials.list_keys",
+            new=AsyncMock(side_effect=CredentialDecryptionError("credential cannot be decrypted")),
+        ):
             with self.assertRaisesRegex(MediaError, "saved media API key could not be decrypted"):
                 await cog._personal_secret(123, "media_image_cloudflare")
 
