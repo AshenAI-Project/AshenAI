@@ -90,9 +90,8 @@ class OwoImageCatalogTests(unittest.TestCase):
             })) as get_json:
                 result = await nekos._fetch_owo_image("hug", SimpleNamespace(closed=False))
             self.assertEqual(result, "https://cdn.purrbot.site/sfw/hug/gif/hug_001.gif")
-            self.assertEqual(get_json.await_args.args[1], "https://api.waifu.pics/sfw/hug")
-            # The first provider is nekos.best; the next configured compatible provider is PurrBot.
-            self.assertEqual(get_json.await_args_list[1].args[1], "https://api.purrbot.site/v2/img/sfw/hug/gif")
+             self.assertEqual(get_json.await_args_list[0].args[1], "https://nekos.best/api/v2/hug")
+           self.assertEqual(get_json.await_args_list[1].args[1], "https://api.purrbot.site/v2/img/sfw/hug/gif")
         asyncio.run(run())
 
     def test_static_pic_never_uses_gif_only_provider_or_custom_gif(self):
