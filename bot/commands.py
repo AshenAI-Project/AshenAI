@@ -1408,7 +1408,7 @@ class OpenRouterPicker(discord.ui.View):
 
         await interaction.response.send_message(
             icons.custom_prefix("lock", "🔓")
-            + " Your remote OpenRouter OAuth credential and local connection state were removed. "
+            + " Your OpenRouter OAuth credential and local connection state were removed. "
             "A separately pasted API key is untouched; use /revoke to remove that key.",
             ephemeral=True,
         )
@@ -1852,7 +1852,7 @@ class AshenCog(commands.Cog):
         oauth_key = None
         oauth_error: str | None = None
         if not has_key and chosen == "openrouter":
-            # OAuth credentials live in the gateway, not in local user_keys.
+            # OAuth credentials are stored locally in encrypted SQLite.
             try:
                 oauth_key = await chat.load_oauth_key(uid)
             except chat.UserError as exc:
@@ -1872,7 +1872,7 @@ class AshenCog(commands.Cog):
             effective_provider = "openrouter"
             effective_model = free_default or "openrouter/free"
             if oauth_error:
-                extra = f"OAuth gateway check failed: {oauth_error}"
+                extra = f"Local OAuth check failed: {oauth_error}"
             elif oauth_key:
                 extra = (
                     "Your connected OAuth key is ready. "
@@ -2036,7 +2036,7 @@ class AshenCog(commands.Cog):
         elif remote_deleted is False:
             detail = (
                 " Local data was deleted, but remote OAuth removal could not be confirmed. "
-                "Reconnect to the gateway and use /setup → OpenRouter → Disconnect OAuth."
+                "Reconnect OpenRouter through /setup → OpenRouter → Connect with OAuth."
             )
         else:
             detail = " Local data was deleted; no remote OAuth removal was attempted."
