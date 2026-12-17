@@ -72,6 +72,12 @@ MODELS: dict[str, list[str]] = {
         "@cf/google/gemma-4-26b-a4b-it",
         "@cf/nvidia/nemotron-3-120b-a12b",
     ],
+    "xai": ["grok-4.6"],
+    "fireworks": ["accounts/fireworks/models/llama-v3p3-70b-instruct"],
+    "deepinfra": ["deepseek-ai/DeepSeek-V4-Flash-0731"],
+    "sambanova": ["DeepSeek-R1"],
+    "nvidia": ["openai/gpt-oss-20b", "nvidia/nemotron-3.5-lightning-30b-a3b"],
+    "huggingface": ["deepseek-ai/DeepSeek-V4.1-Flash", "meta-llama/Meta-Llama-3.3-70B-Instruct"],
     "anthropic": [
         "claude-sonnet-4-5",
         "claude-opus-4-1",
