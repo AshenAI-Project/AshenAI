@@ -295,7 +295,7 @@ def ash_help_text() -> str:
 ASH_HELP_CATEGORIES = (
     ("Avatar Overlays & GIFs", "animated_pat", tuple(AVATAR_CATEGORY_OVERLAYS)),
     ("Filters, Ship & Memes", "spark", tuple(AVATAR_CATEGORY_MEMES)),
-    *ASH_ACTION_CATEGORIES,
+    *((name, asset, actions) for name, asset, _fallback, actions in ASH_ACTION_CATEGORIES),
 )
 
 
@@ -696,32 +696,24 @@ async def handle_ash_message(
         return
 
     try:
+        caption = embed.author.name or f"{_author_name(message)} reacts!!"
+        media_url = "attachment://ashenai-reaction.gif" if gif_bytes else (getattr(result, "url", None) or "")
+        card = EffectCard(caption, media_url)
+        if not media_url:
+            await _reply(message, "The GIF service returned no GIF. Try again.")
+            return
+        send_kwargs = {
+            "view": card,
+            "allowed_mentions": discord.AllowedMentions(replied_user=False),
+            "reference": message,
+            "mention_author": False,
+        }
         if gif_bytes:
-            try:
-                await message.channel.send(
-                    embed=embed,
-                    file=discord.File(
-                        io.BytesIO(gif_bytes), filename="ashenai-reaction.gif"
-                    ),
-                    allowed_mentions=discord.AllowedMentions(replied_user=False),
-                )
-                log.info("ash GIF delivered as full media attachment action=%s", action)
-                return
-            except Exception as exc:  # noqa: BLE001 - remote attachment must fall back cleanly
-                log.warning(
-                    "ash GIF attachment delivery failed action=%s status=%s",
-                    action,
-                    getattr(exc, "status", None),
-                )
-                embed = build_gif_embed(action, rest, result, message=message)
-        await send_webhook_or_reply(
-            message,
-            username="AshenAI",
-            avatar_url=DEFAULT_AVATAR_URL,
-            embed=embed,
-            allowed_mentions=discord.AllowedMentions(replied_user=False),
-        )
-        log.info("ash GIF delivered action=%s", action)
+            send_kwargs["file"] = discord.File(
+                io.BytesIO(gif_bytes), filename="ashenai-reaction.gif"
+            )
+        await message.channel.send(**send_kwargs)
+        log.info("ash GIF delivered as Components V2 card action=%s", action)
     except Exception as exc:  # noqa: BLE001 - GIF output must not crash on_message
         log.warning(
             "ash GIF delivery failed action=%s error=%s status=%s",
