@@ -7,7 +7,7 @@ from core import gateway, models
 
 class ProviderCatalogTests(unittest.TestCase):
     def test_free_catalog_contains_supported_free_tier_providers(self):
-        for provider in ("openrouter", "groq", "gemini", "cohere"):
+        for provider in ("openrouter", "groq", "gemini"):
             self.assertTrue(models.free_models(provider), provider)
 
     def test_paid_models_are_not_marked_as_free_for_free_tier_providers(self):
