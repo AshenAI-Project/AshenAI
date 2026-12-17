@@ -731,6 +731,14 @@ class NekosCog(commands.Cog):
         self.bot = bot
         self.client = client
 
+    async def cog_unload(self):
+        # Close only the private fallback session; the bot's shared session is owned by main.py.
+        session = getattr(self.bot, "_owo_effect_session", None)
+        if session is not None and not session.closed:
+            await session.close()
+        if hasattr(self.bot, "_owo_effect_session"):
+            self.bot._owo_effect_session = None
+
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message):
         if getattr(getattr(message, "author", None), "bot", False):
