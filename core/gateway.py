@@ -58,7 +58,14 @@ def _explain(status: int, provider: str = "the provider", body: str = "") -> str
     return f"Unexpected response from the provider (HTTP {status})."
 
 def _redact(text: str, secret: str) -> str:
-    return text.replace(secret, "[redacted]") if secret else text
+    if not secret:
+        return text
+    # Cloudflare BYOK is stored as ACCOUNT_ID|API_TOKEN; redact both parts.
+    parts = secret.split("|", 1) if "|" in secret else [secret]
+    for part in parts:
+        if part:
+            text = text.replace(part, "[redacted]")
+    return text
 
 
 def _stream_options_unsupported(body: str) -> bool:
