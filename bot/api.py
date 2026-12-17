@@ -202,7 +202,7 @@ async def start_api(bot: object) -> web.AppRunner:
     if relay_enabled and configured_host not in {"127.0.0.1", "localhost", "::1"}:
         log.warning("dashboard API bind forced to loopback because the authenticated relay is enabled")
     host = "127.0.0.1" if relay_enabled else configured_host
-    raw_port = os.getenv("PORT") or os.getenv("API_PORT") or "9002"
+    raw_port = (os.getenv("API_PORT") or os.getenv("PORT") or "9002") if single_host_mode else (os.getenv("PORT") or os.getenv("API_PORT") or "9002")
     try:
         port = int(raw_port)
     except ValueError as exc:
