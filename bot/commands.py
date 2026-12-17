@@ -1982,10 +1982,18 @@ class AshenCog(commands.Cog):
                 "ON CONFLICT(user_id) DO UPDATE SET model=excluded.model",
                 (interaction.user.id, clean, int(time.time())),
             )
-            await interaction.followup.send(
-                f"Model set to **{clean}** on {provider_branding.provider_label(provider) if provider else 'your provider'}.{note}",
-                ephemeral=True,
-            )
+            provider_label = provider_branding.provider_label(provider) if provider else "your provider"
+            provider_emoji = _provider_emoji(provider) if provider else None
+            provider_mark = f"{provider_emoji} " if provider_emoji else ""
+            view = discord.ui.LayoutView(timeout=300)
+            view.add_item(discord.ui.Container(discord.ui.TextDisplay(content=(
+                "### 🤖 Active AI Configuration\\n"
+                f"**Provider:** {provider_mark}`{provider_label}`\\n"
+                f"**Model:** `{_normalize_model_id(clean)}`\\n"
+                f"{note.strip()}\\n\\n"
+                "*Use `/setup` to change providers or `/model <name>` to switch models.*"
+            ))))
+            await interaction.followup.send(view=view, ephemeral=True)
         except Exception as exc:  # noqa: BLE001 - user-facing lookup failure
             log.warning(
                 "model lookup/update failed for user %s: %s",
