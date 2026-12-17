@@ -340,19 +340,47 @@ def reset_health() -> None:
     """Clear in-memory health state for deterministic tests."""
     _KEY_HEALTH.clear()
 
-async def stream_chat(session, provider: str, model: str, api_key: str, messages: list):
-    """Built-in gateway entry point with per-key circuit breaking and metrics."""
-    _check_circuit(provider, api_key)
-    started = time.monotonic()
-    try:
-        async for event in _stream_chat_impl(session, provider, model, api_key, messages): yield event
-        _record_health(provider, api_key, True, None, int((time.monotonic() - started) * 1000))
-    except GatewayError as exc:
-        _record_health(provider, api_key, False, exc.status, int((time.monotonic() - started) * 1000))
-        raise
-    except (aiohttp.ClientError, asyncio.TimeoutError):
-        _record_health(provider, api_key, False, 503, int((time.monotonic() - started) * 1000))
-        raise
+async def stream_chat(session, provider: str, model: str, api_key: str | list[str], messages: list):
+    """Try this user's eligible credentials in priority order.
+
+    A different key is attempted only before the first output token is yielded;
+    this prevents duplicated or mixed answers when a stream fails mid-response.
+    """
+    keys = list(dict.fromkeys(api_key if isinstance(api_key, list) else [api_key]))
+    if not keys:
+        raise GatewayError("No eligible provider credentials are configured.")
+    last_error: GatewayError | None = None
+    for index, key in enumerate(keys):
+        try:
+            _check_circuit(provider, key)
+        except GatewayError as exc:
+            last_error = exc
+            continue
+        started = time.monotonic()
+        emitted = False
+        try:
+            async for event in _stream_chat_impl(session, provider, model, key, messages):
+                if event[0] == "delta" and event[1]:
+                    emitted = True
+                yield event
+            _record_health(provider, key, True, None, int((time.monotonic() - started) * 1000))
+            return
+        except GatewayError as exc:
+            _record_health(provider, key, False, exc.status, int((time.monotonic() - started) * 1000))
+            last_error = exc
+            retryable = exc.status in (401, 402, 403, 408, 429, 500, 502, 503, 504)
+            if emitted or not retryable or index == len(keys) - 1:
+                raise
+            log.warning("provider=%s credential attempt failed status=%s; trying next eligible key", provider, exc.status)
+        except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
+            _record_health(provider, key, False, 503, int((time.monotonic() - started) * 1000))
+            last_error = GatewayError("The provider connection failed. AshenAI will try another saved key.", 503)
+            if index == len(keys) - 1:
+                raise last_error from exc
+            log.warning("provider=%s credential attempt had a network failure; trying next eligible key", provider)
+    if last_error:
+        raise last_error
+    raise GatewayError("No eligible provider credential is currently available.", 503)
 
 
 async def complete(session, provider: str, model: str, api_key: str, messages: list):
