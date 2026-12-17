@@ -19,6 +19,22 @@ class BifrostErrorClassificationTests(unittest.TestCase):
         self.assertTrue(_is_bifrost_error(body))
         self.assertIn("runtime virtual key", _explain(401, "openrouter", body).lower())
 
+    def test_actual_model_blocked_response_with_false_marker_is_bifrost_error(self):
+        # Matches the shape returned by the live Bifrost gateway in production.
+        body = (
+            '{"type":"model_blocked","is_bifrost_error":false,"status_code":403,'
+            '"error":{"message":"Model \'openrouter/free\' is not allowed for '
+            'virtual key \'ashenai-runtime\'"},'
+            '"extra_fields":{"provider":"openrouter","original_model_requested":"openrouter/free"}}'
+        )
+        truncated_body = body[:300]
+        self.assertEqual(_bifrost_error_type(truncated_body), "model_blocked")
+        self.assertTrue(_is_bifrost_error(truncated_body))
+        message = _explain(403, "openrouter", truncated_body)
+        self.assertIn("Bifrost gateway denied access", message)
+        self.assertIn("Your provider key may be valid", message)
+        self.assertNotIn("OpenRouter rejected", message)
+
     def test_real_openrouter_403_keeps_oauth_guidance(self):
         body = '{"error":{"message":"invalid token","code":401}}'
         self.assertFalse(_is_bifrost_error(body))
