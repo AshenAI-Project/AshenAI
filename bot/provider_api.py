@@ -37,7 +37,7 @@ async def _complete_with_personal_keys(
     order_row = await db.fetchone("SELECT value FROM meta WHERE key=?", (order_key,))
     try:
         ordered = __import__("json").loads(order_row["value"]) if order_row and order_row["value"] else []
-    except (TypeError, ValueError):
+    except (KeyError, TypeError, ValueError):
         ordered = []
     configured_rows = await db.fetchall(
         "SELECT provider FROM user_keys WHERE user_id=? UNION SELECT provider FROM provider_credentials WHERE user_id=? AND enabled=1",
@@ -173,7 +173,7 @@ async def save_key(request: web.Request) -> web.Response:
 async def delete_key(request: web.Request) -> web.Response:
     session = await _write_session(request)
     provider = request.match_info["provider"]
-    if provider not in (*gateway.OPENAI_COMPAT.keys(), "anthropic"):
+    if provider not in (*gateway.OPENAI_COMPAT.keys(), "anthropic", "cloudflare"):
         raise web.HTTPBadRequest(text="Unsupported provider.")
     changed = await credentials.remove_provider(int(session["discord_user_id"]), provider)
     if not changed:
@@ -189,7 +189,7 @@ async def delete_credential(request: web.Request) -> web.Response:
     session = await _write_session(request)
     provider = request.match_info["provider"]
     credential_id = request.match_info["credential_id"]
-    if provider not in (*gateway.OPENAI_COMPAT.keys(), "anthropic"):
+    if provider not in (*gateway.OPENAI_COMPAT.keys(), "anthropic", "cloudflare"):
         raise web.HTTPBadRequest(text="Unsupported provider.")
     changed = await credentials.remove_key(int(session["discord_user_id"]), provider, credential_id)
     if not changed:
@@ -207,7 +207,7 @@ async def playground(request: web.Request) -> web.Response:
     if not isinstance(payload, dict):
         raise web.HTTPBadRequest(text="A Playground request is required.")
     provider, model = payload.get("provider"), payload.get("model")
-    if not isinstance(provider, str) or provider not in (*gateway.OPENAI_COMPAT.keys(), "anthropic"):
+    if not isinstance(provider, str) or provider not in (*gateway.OPENAI_COMPAT.keys(), "anthropic", "cloudflare"):
         raise web.HTTPBadRequest(text="Unsupported provider.")
     if not isinstance(model, str) or not model.strip() or len(model) > 160:
         raise web.HTTPBadRequest(text="Enter a valid model name.")
@@ -238,7 +238,7 @@ async def suggest_template(request: web.Request) -> web.Response:
         raise web.HTTPBadRequest(text="A template suggestion request is required.")
     provider, model = payload.get("provider"), payload.get("model")
     instruction, template = payload.get("instruction"), payload.get("template")
-    if not isinstance(provider, str) or provider not in (*gateway.OPENAI_COMPAT.keys(), "anthropic"):
+    if not isinstance(provider, str) or provider not in (*gateway.OPENAI_COMPAT.keys(), "anthropic", "cloudflare"):
         raise web.HTTPBadRequest(text="Unsupported provider.")
     if not isinstance(model, str) or not model.strip() or len(model) > 160:
         raise web.HTTPBadRequest(text="Enter a valid model name.")
