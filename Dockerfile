@@ -17,7 +17,8 @@ COPY website/ashenai-assets.zip /tmp/ashenai-assets.zip
 RUN python scripts/extract_discord_assets.py /tmp/ashenai-assets.zip \
     && rm -f /tmp/ashenai-assets.zip
 
-# /data contains the bot database, downloaded website bundle and persistent state.
+# /data stores persistent SQLite state. Wispbyte stages the website bundle under .ashenai/site
+# because its /data mount may be read-only.
 VOLUME ["/data"]
 
 EXPOSE 9002

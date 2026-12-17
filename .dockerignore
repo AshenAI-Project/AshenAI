@@ -41,6 +41,10 @@ PHASE_*.md
 *.zip
 *.docx
 
+# Legacy external gateway sources remain in Git for rollback, but are not part of the single-host runtime image.
+bifrost/
+gateway_oauth.py
+
 # Cloudflare Worker development files are not part of the Discord bot image.
 worker_gateway.ts
 wrangler.toml
