@@ -98,3 +98,80 @@ class InsightsCommandGifTests(unittest.TestCase):
         self.assertIn("**Google / gemini/flash** — 1 request", text)
         self.assertNotIn("1 requests", text)
         self.assertIn("More than 1 in 5 requests failed.", text)
+
+
+class UsageComponentsV2Tests(unittest.TestCase):
+    def _interaction(self):
+        defer = AsyncMock()
+        send = AsyncMock()
+        interaction = SimpleNamespace(
+            user=SimpleNamespace(id=42),
+            response=SimpleNamespace(defer=defer),
+            followup=SimpleNamespace(send=send),
+        )
+        return interaction, defer, send
+
+    def test_usage_uses_private_components_v2_card_and_cleans_model_ids(self):
+        import discord
+        from bot.commands import AshenCog
+
+        interaction, defer, send = self._interaction()
+        rows = [
+            {"provider": "openrouter", "model": "openrouter/openrouter/free",
+             "n": 1, "i": 100, "o": 25},
+        ]
+        rated = [
+            {"provider": "openrouter", "model": "openrouter/openrouter/free",
+             "avg": 1.0, "n": 1},
+        ]
+        cog = object.__new__(AshenCog)
+
+        with (
+            patch("bot.commands.limits.today", AsyncMock(return_value=(1, 125))),
+            patch("bot.commands.db.fetchall", AsyncMock(side_effect=[rows, rated])),
+            patch("bot.commands.starter.enabled", return_value=False),
+            patch("bot.commands._provider_emoji", return_value="<:openrouter:123>"),
+        ):
+            asyncio.run(AshenCog.usage_cmd.callback(cog, interaction))
+
+        defer.assert_awaited_once_with(ephemeral=True, thinking=True)
+        kwargs = send.await_args.kwargs
+        self.assertTrue(kwargs["ephemeral"])
+        view = kwargs["view"]
+        self.assertIsInstance(view, discord.ui.LayoutView)
+        self.assertIsInstance(view.children[0], discord.ui.Container)
+        text = view.children[0].children[0].content
+        self.assertIn("### 📊 Your AI Usage", text)
+        self.assertIn("**Today:** 1/", text)
+        self.assertIn("<:openrouter:123> openrouter/free — 1 request", text)
+        self.assertNotIn("openrouter/openrouter/free", text)
+        self.assertIn("**Your Ratings (Private)**", text)
+        self.assertIn("*Tokens appear only when reported by your provider.*", text)
+
+    def test_topmodels_uses_components_v2_and_real_success_percentage(self):
+        import discord
+        from bot.commands import AshenCog
+
+        interaction, defer, send = self._interaction()
+        rows = [
+            {"provider": "openrouter", "model": "openrouter/openrouter/free",
+             "n": 2, "s": 1, "t": 900},
+        ]
+        cog = object.__new__(AshenCog)
+
+        with (
+            patch("bot.commands.db.fetchall", AsyncMock(return_value=rows)),
+            patch("bot.commands._provider_emoji", return_value="<:openrouter:123>"),
+        ):
+            asyncio.run(AshenCog.topmodels_cmd.callback(cog, interaction))
+
+        defer.assert_awaited_once_with(ephemeral=True, thinking=True)
+        kwargs = send.await_args.kwargs
+        self.assertTrue(kwargs["ephemeral"])
+        view = kwargs["view"]
+        self.assertIsInstance(view, discord.ui.LayoutView)
+        self.assertIsInstance(view.children[0], discord.ui.Container)
+        text = view.children[0].children[0].content
+        self.assertIn("### 🏆 Top 1 Models", text)
+        self.assertIn("<:openrouter:123> openrouter/free — 2 requests • 50% • 900 tokens", text)
+        self.assertNotIn("openrouter/openrouter/free", text)
