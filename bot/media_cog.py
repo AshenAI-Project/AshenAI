@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 import discord
 from discord import app_commands
 from discord.ext import commands
-from core import config, db, media, vault, providers, gateway
+from core import config, db, media, vault, providers, gateway, credentials
 
 log = logging.getLogger("ashen.media")
 
@@ -57,8 +57,30 @@ class MediaCog(commands.Cog):
                 return None
             raise media.MediaError(message) from exc
 
-    async def _personal_secret(self, user_id: int, provider: str) -> str | None:
-        return await self._decrypt_media_secret(user_id, provider, "personal")
+    async def _personal_secret(self, user_id: int, provider: str) -> list[str] | None:
+        try:
+            entries = await credentials.list_keys(user_id, provider)
+        except credentials.CredentialDecryptionError as exc:
+            raise media.MediaError(str(exc)) from exc
+        return [entry["key"] for entry in entries] or None
+
+    async def _run_with_credentials(self, provider: str, keys: list[str], operation):
+        last_error = None
+        retryable = {401, 402, 403, 408, 429, 500, 502, 503, 504}
+        for index, credential in enumerate(keys):
+            try:
+                return await gateway.run_media(
+                    provider, credential, lambda: operation(credential)
+                )
+            except (media.MediaError, gateway.GatewayError) as exc:
+                last_error = exc
+                status = getattr(exc, "status", None)
+                if status not in retryable or index == len(keys) - 1:
+                    raise
+                log.warning("media provider=%s credential attempt failed status=%s; trying next saved key", provider, status)
+        if last_error:
+            raise last_error
+        raise media.MediaError("No eligible provider credential is configured.")
 
     async def _global_secret(self, service: str, provider: str) -> str | None:
         owner_id = int(config.OWNER_ID or 0)
@@ -172,17 +194,18 @@ class MediaCog(commands.Cog):
                 await interaction.followup.send(self._limit_message("image"), ephemeral=True)
                 return
 
-        credential = personal or shared or (
+        fallback_credential = shared or (
             f"{config.CLOUDFLARE_ACCOUNT_ID}|{config.CLOUDFLARE_API_TOKEN}"
             if provider == "cloudflare" else "0000000000"
         )
-        generate = lambda: providers.image.generate(
+        key_pool = personal or [fallback_credential]
+        generate = lambda credential: providers.image.generate(
             self.bot.http_session, provider, model, prompt.strip(), credential
         )
         try:
             try:
                 async with self.bot.sem:
-                    data = await gateway.run_media(provider, credential, generate)
+                    data = await self._run_with_credentials(provider, key_pool, generate)
             except Exception:
                 if reserved:
                     await self._refund_global_use(uid, "image")
@@ -216,20 +239,21 @@ class MediaCog(commands.Cog):
         if not personal and not shared and not config.DEEPGRAM_API_KEY:
             await interaction.followup.send("Connect your Deepgram key in /setup → Great Sage Voice, or ask the operator to set a shared default.", ephemeral=True)
             return
-        credential = personal or shared or config.DEEPGRAM_API_KEY
+        fallback_credential = shared or config.DEEPGRAM_API_KEY
+        key_pool = personal or [fallback_credential]
         if not personal:
             reserved = await self._reserve_global_use(uid, "voice")
             if not reserved:
                 await interaction.followup.send(self._limit_message("voice"), ephemeral=True)
                 return
-        generate = lambda: providers.voice.synthesize(
+        generate = lambda credential: providers.voice.synthesize(
             self.bot.http_session, provider, model, text.strip(), credential
         )
         filename = "ashenai-speech.wav" if provider == "google" else "ashenai-speech.mp3"
         try:
             try:
                 async with self.bot.sem:
-                    data = await generate()
+                    data = await self._run_with_credentials(provider, key_pool, generate)
             except Exception:
                 if reserved:
                     await self._refund_global_use(uid, "voice")
