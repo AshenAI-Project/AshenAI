@@ -58,6 +58,7 @@ The current direct OpenAI-compatible base URLs are maintained in `core/gateway.p
 - `core/models.py` is the source of the current model list and explicit `FREE_MODELS` allow-list.
 - `core/ai_policy.py` normalizes billing mode, reads/writes per-user mode, checks model eligibility, and chooses fallback models.
 - Free eligibility is allow-list based, not inferred from a provider's name or whether the provider offers a free chat app.
+- AshenAI cannot inspect whether a user's Gemini project has billing enabled. In Free mode, use a Google AI Studio project that is genuinely on the no-billing Free tier; a paid-billed project may charge for the same model. Free mode blocks paid model IDs but cannot override the provider account's own billing plan.
 - If a provider has no Free model, it is skipped in Free mode. The gateway never sends a paid-only provider/model in Free mode.
 - A Free provider's quota/billing error can advance to the next configured Free provider; when all configured Free routes fail, the request stops with a safe error.
 - Paid mode permits the selected paid model and configured paid-provider fallbacks. Provider charges remain the user's responsibility; no operator budget or provider-side billing cap is assumed.
