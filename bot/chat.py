@@ -294,6 +294,61 @@ def history_limit(setup: dict) -> int:
     return config.STARTER_HISTORY if setup.get("starter") else config.HISTORY_LIMIT
 
 
+async def configured_provider_fallbacks(user_id: int, primary_provider: str) -> list[dict]:
+    """Resolve only this user's saved providers with a known free model."""
+    from core import models as model_catalog
+    from core.gateway import PROVIDERS
+
+    order_key = f"ai_provider_order:{user_id}"
+    order_row = await db.fetchone("SELECT value FROM meta WHERE key=?", (order_key,))
+    try:
+        ordered = json.loads(order_row["value"]) if order_row and order_row["value"] else []
+    except (TypeError, ValueError):
+        ordered = []
+    if not isinstance(ordered, list):
+        ordered = []
+
+    rows = await db.fetchall(
+        "SELECT provider FROM user_keys WHERE user_id=? "
+        "UNION SELECT provider FROM provider_credentials WHERE user_id=? AND enabled=1",
+        (user_id, user_id),
+    )
+    configured = {str(row["provider"]) for row in rows if row["provider"]}
+    # Legacy OpenRouter OAuth credentials live in user_keys in this process.
+    if await has_oauth_marker(user_id):
+        configured.add("openrouter")
+
+    candidates = []
+    for provider in list(ordered) + sorted(configured):
+        if (
+            not isinstance(provider, str)
+            or provider == primary_provider
+            or provider not in PROVIDERS
+            or provider not in configured
+            or provider in candidates
+        ):
+            continue
+        if not model_catalog.default_free_model(provider):
+            continue
+        candidates.append(provider)
+
+    routes = []
+    for provider in candidates:
+        try:
+            key = None
+            if provider == "openrouter":
+                key = await load_oauth_key(user_id)
+            keys = await load_keys(user_id, provider, key)
+        except UserError:
+            continue
+        routes.append({
+            "provider": provider,
+            "model": model_catalog.default_free_model(provider),
+            "keys": keys,
+        })
+    return routes
+
+
 async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
     from core.gateway import resolve_provider
 
@@ -414,6 +469,7 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
         if personality or custom_prompt
         else "",
         "key": key,
+        "fallbacks": await configured_provider_fallbacks(user_id, provider),
     }
 
 
