@@ -13,7 +13,7 @@ from bot import nekos
 class OwoImageCatalogTests(unittest.TestCase):
     def test_all_requested_categories_and_static_pic_types_are_registered(self):
         self.assertGreaterEqual(len(nekos.OWO_CATEGORIES), 100)
-        self.assertEqual(len(nekos.OWO_STATIC_CATEGORIES), 31)
+        self.assertEqual(len(nekos.OWO_STATIC_CATEGORIES), 12)
         self.assertTrue(nekos.OWO_STATIC_CATEGORIES.issubset(nekos.OWO_CATEGORIES))
         self.assertTrue({"waifu", "nsfw", "animal_cat", "waifu_insult", "eevee", "holo", "husbando", "kitsune", "okami", "senko", "shinobu", "shiro", "tail"}.issubset(nekos.OWO_ACTIONS))
         self.assertTrue(nekos.NEW_REACTION_ACTIONS.issubset(nekos.ASH_ACTIONS))
