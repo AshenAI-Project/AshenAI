@@ -20,7 +20,7 @@ This document describes the actual production topology. CI publishing an image d
 | Dashboard website | Dashboard frontend and same-origin Pages Functions | Cloudflare Pages from `resheeruu/ashenai-website` |
 | Dashboard proxy Worker | Browser-to-bot WebSocket relay using Durable Objects | Cloudflare Worker `ashenai-dashboard-api-proxy` |
 | OpenRouter OAuth Worker | OpenRouter OAuth/PKCE code exchange and encrypted D1 credentials | Cloudflare Worker `ashenai` |
-| Bifrost (optional) | Shared inference gateway with per-request BYOK and virtual-key governance | Separate Docker host/service; not part of Wispbyte's bot container |
+| Bifrost (optional; currently disabled in production) | Shared inference gateway with per-request BYOK and virtual-key governance | Direct-provider mode on Wispbyte; legacy Render instance retained temporarily for rollback |
 
 ## 2. Wispbyte bot runtime
 
@@ -108,6 +108,8 @@ Use Cloudflare Worker Secrets or Wrangler secret commands. Never commit or echo 
 After setting secrets, verify OAuth start, callback, encrypted key retrieval, bot-side use and remote credential deletion with a test account. A deployed Worker with missing secrets is not a working OAuth service.
 
 ## 6. Optional Bifrost gateway
+
+**Production migration status — 17 December 2026:** Wispbyte is configured with an empty `BIFROST_URL` and no `BIFROST_VIRTUAL_KEY`, selecting AshenAI's supported direct-provider mode on its next restart/deploy. This avoids coupling the bot to the legacy Render gateway and avoids running a second memory-intensive service inside the 512 MB Wispbyte Free container. The Render Bifrost service is retained temporarily as a rollback target until direct-provider and dashboard acceptance tests pass. Do not delete it before those checks.
 
 Bifrost is an optional, separate inference gateway. It does not provide free provider quota. AshenAI uses it to apply gateway-level virtual-key governance while passing each user's provider API key directly per request.
 
