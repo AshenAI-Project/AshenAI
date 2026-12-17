@@ -286,26 +286,16 @@ class HandleAshMessageTests(unittest.TestCase):
         asyncio.run(handle_ash_message(self._message("hello"), client))
         client.get_image.assert_not_awaited()
 
-    def test_matching_message_uses_shared_client_and_webhook_delivery(self):
+    def test_matching_message_uses_components_v2_card(self):
         result = SimpleNamespace(url="https://nekos.best/hug.gif")
         client = SimpleNamespace(get_image=AsyncMock(return_value=result))
         message = self._message("ASH HUG @friend / hi")
-        send = AsyncMock()
-        with patch("bot.nekos.send_webhook_or_reply", send):
-            asyncio.run(handle_ash_message(message, client))
-
+        asyncio.run(handle_ash_message(message, client))
         client.get_image.assert_awaited_once_with("hug")
-        kwargs = send.await_args.kwargs
-        embed = kwargs["embed"]
-        self.assertIsInstance(embed, discord.Embed)
-        self.assertEqual(embed.image.url, result.url)
-        self.assertEqual(embed.author.name, "User hugs friend!!")
-        self.assertEqual(
-            embed.author.icon_url,
-            "https://cdn.discordapp.com/avatars/42/a.png",
-        )
-        self.assertEqual(kwargs["username"], "AshenAI")
-        self.assertIsInstance(kwargs["allowed_mentions"], discord.AllowedMentions)
+        kwargs = message.channel.send.await_args.kwargs
+        self.assertIsInstance(kwargs["view"], discord.ui.LayoutView)
+        self.assertEqual(kwargs["view"].children[0].children[0].content, "User hugs friend!!")
+        self.assertNotIn("embed", kwargs)
         self.assertFalse(kwargs["allowed_mentions"].replied_user)
 
     def test_full_media_attachment_is_sent_when_gif_download_succeeds(self):
