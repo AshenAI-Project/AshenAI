@@ -99,7 +99,7 @@ async def start(request: web.Request) -> web.Response:
     verifier = _b64url(secrets.token_bytes(32))
     challenge = _b64url(hashlib.sha256(verifier.encode("ascii")).digest())
     state_hash = hashlib.sha256(state.encode("ascii")).hexdigest()
-    await db.execute("DELETE FROM openrouter_oauth_sessions WHERE expires_at < ? OR used=1", (now,))
+    await db.execute("DELETE FROM openrouter_oauth_sessions WHERE expires_at < ?", (now,))
     await db.execute(
         "INSERT INTO openrouter_oauth_sessions(state_hash,user_id,verifier,expires_at,used) VALUES(?,?,?,?,0)",
         (state_hash, user_id, verifier, now + ttl),
@@ -126,11 +126,16 @@ async def callback(request: web.Request) -> web.Response:
     state_hash = hashlib.sha256(state.encode("utf-8")).hexdigest()
     now = int(time.time())
     row = await db.fetchone(
-        "SELECT user_id,verifier,expires_at,used FROM openrouter_oauth_sessions WHERE state_hash=?",
+        "SELECT user_id,verifier,expires_at,used,completed_at FROM openrouter_oauth_sessions WHERE state_hash=?",
         (state_hash,),
     )
-    if not row or int(row["expires_at"]) < now or int(row["used"]):
-        return _page("error", "This authorization link is invalid, expired, or already used.")
+    if not row or int(row["expires_at"]) < now:
+        return _page("error", "This authorization link is invalid or expired.")
+    if int(row["used"]):
+        completed_at = row["completed_at"]
+        if completed_at is not None and now - int(completed_at) <= 60:
+            return _page("success")
+        return _page("error", "This authorization link has already been used.")
     consumed = await db.execute(
         "UPDATE openrouter_oauth_sessions SET used=1 WHERE state_hash=? AND used=0 AND expires_at>=?",
         (state_hash, now),
@@ -180,7 +185,7 @@ async def callback(request: web.Request) -> web.Response:
     except Exception:
         log.exception("OpenRouter OAuth credential persistence failed user_id=%s", user_id)
         return _page("error", "AshenAI could not securely save the credential. Please try again.")
-    await db.execute("DELETE FROM openrouter_oauth_sessions WHERE state_hash=?", (state_hash,))
+    await db.execute("UPDATE openrouter_oauth_sessions SET completed_at=? WHERE state_hash=?", (now, state_hash))
     return _page("success")
 
 
