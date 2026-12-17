@@ -818,10 +818,22 @@ async def _handle_owo_image(message, tag, rest, session, *, nsfw=False, prefer_s
         if not url:
             await _reply(message, f"No image is configured for {tag} yet. Please try another type.")
             return
-        await message.channel.send(embed=_owo_embed(tag, url, message, rest), allowed_mentions=discord.AllowedMentions.none(), reference=message, mention_author=False)
+        caption = _owo_embed(tag, url, message, rest).description or f"**AshenAI** shares **{tag}**!"
+        await message.channel.send(
+            view=EffectCard(caption, url),
+            allowed_mentions=discord.AllowedMentions.none(),
+            reference=message,
+            mention_author=False,
+        )
     except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, RuntimeError) as exc:
         log.warning("ash image API failed tag=%s error=%s", tag, type(exc).__name__)
         await _reply(message, "The image service is unavailable right now. Please try again.")
+
+async def _send_ash_text_card(message: discord.Message, content: str) -> None:
+    view = discord.ui.LayoutView(timeout=300)
+    view.add_item(discord.ui.Container(discord.ui.TextDisplay(content[:3800])))
+    await message.channel.send(view=view, allowed_mentions=discord.AllowedMentions.none(),
+                              reference=message, mention_author=False)
 
 async def handle_ash_message(
     message: discord.Message,
@@ -899,6 +911,38 @@ async def handle_ash_message(
     if action in AVATAR_ACTIONS:
         await handle_avatar_action(message, action, rest, bot)
         return
+    if action in {"random", "combo", "rate", "vs"}:
+        members = list(getattr(message, "mentions", ()) or ())
+        if action == "random":
+            chosen = random.choice(sorted(ASH_REACTION_ACTIONS - {"random", "combo", "rate", "vs"}))
+            await handle_ash_message(
+                message.__class__(content=f"ash {chosen} {rest}".strip()) if False else
+                SimpleNamespace(content=f"ash {chosen} {rest}".strip(), author=message.author,
+                    mentions=members, channel=message.channel, reference=message.reference),
+                client, session, bot,
+            )
+            return
+        if action == "combo":
+            actions = random.sample(sorted(ASH_REACTION_ACTIONS - {"random", "combo", "rate", "vs"}), 2)
+            await _reply(message, f"**{_author_name(message)}** unleashes a combo: **{actions[0]} → {actions[1]}**!")
+            await _handle_owo_image(message, actions[0], rest, session)
+            return
+        if action == "rate":
+            target = members[0] if members else message.author
+            digest = hashlib.sha256(f"{message.author.id}:{target.id}:{__import__('datetime').date.today().isoformat()}".encode()).digest()
+            score = int.from_bytes(digest[:4], "big") % 101
+            filled = round(score / 10)
+            bar = "🟧" * filled + "⬛" * (10 - filled)
+            await _send_ash_text_card(message, f"### <:ai_logo_flame:1580214599481958410> Daily Vibe Check\\n**{_author_name(target)}** scores **{score}%** today!\\n{bar}")
+            return
+        if action == "vs":
+            first = message.author
+            second = members[0] if members else message.author
+            if len(members) > 1:
+                first, second = members[0], members[1]
+            winner = random.choice((first, second))
+            await _send_ash_text_card(message, f"### <:ai_logo_flame:1580214599481958410> Ash Showdown\\n**{_author_name(first)}** ⚔️ **{_author_name(second)}**\\n\\n🏆 Winner: **{_author_name(winner)}**")
+            return
     if action in OWO_ACTIONS and action not in ASH_REACTION_ACTIONS and action not in AVATAR_ACTIONS:
         await _handle_owo_image(message, action, rest, session)
         return
