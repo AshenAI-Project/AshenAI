@@ -13,6 +13,10 @@ from core import db, vault
 MAX_KEYS_PER_PROVIDER = 5
 
 
+class CredentialDecryptionError(ValueError):
+    pass
+
+
 async def list_keys(user_id: int, provider: str) -> list[dict]:
     rows = await db.fetchall(
         """SELECT credential_id, ciphertext, nonce, key_version, created_at,
@@ -31,8 +35,10 @@ async def list_keys(user_id: int, provider: str) -> list[dict]:
         seen.add(fingerprint)
         try:
             key = vault.decrypt(row["ciphertext"], row["nonce"], user_id, provider)
-        except Exception:
-            continue
+        except Exception as exc:
+            raise CredentialDecryptionError(
+                "A saved provider credential could not be decrypted; reconnect it before use."
+            ) from exc
         result.append({
             "id": str(row["credential_id"]),
             "key": key,
@@ -59,8 +65,10 @@ async def list_keys(user_id: int, provider: str) -> list[dict]:
                 "last_error": legacy["last_error"],
                 "priority": 0,
             })
-        except Exception:
-            pass
+        except Exception as exc:
+            raise CredentialDecryptionError(
+                "A saved provider credential could not be decrypted; reconnect it before use."
+            ) from exc
     return result
 
 
