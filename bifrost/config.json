@@ -16,5 +16,34 @@
       "admin_username": "env.BIFROST_ADMIN_USERNAME",
       "admin_password": "env.BIFROST_ADMIN_PASSWORD"
     }
+  },
+  "providers": {
+    "openrouter": {
+      "keys": []
+    },
+    "openai": {
+      "keys": []
+    },
+    "anthropic": {
+      "keys": []
+    },
+    "groq": {
+      "keys": []
+    },
+    "deepseek": {
+      "keys": []
+    },
+    "mistral": {
+      "keys": []
+    },
+    "together": {
+      "keys": []
+    },
+    "cerebras": {
+      "keys": []
+    },
+    "gemini": {
+      "keys": []
+    }
   }
 }
