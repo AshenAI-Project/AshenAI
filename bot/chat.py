@@ -295,10 +295,11 @@ def history_limit(setup: dict) -> int:
     return config.STARTER_HISTORY if setup.get("starter") else config.HISTORY_LIMIT
 
 
-async def configured_provider_fallbacks(user_id: int, primary_provider: str) -> list[dict]:
-    """Resolve only this user's saved providers with a known free model."""
-    from core import models as model_catalog
+async def configured_provider_fallbacks(user_id: int, primary_provider: str, billing_mode: str = "free") -> list[dict]:
+    """Resolve this user's saved providers under their explicit billing mode."""
+    from core import ai_policy, models as model_catalog
     from core.gateway import PROVIDERS
+    billing_mode = ai_policy.normalize_mode(billing_mode)
 
     order_key = f"ai_provider_order:{user_id}"
     order_row = await db.fetchone("SELECT value FROM meta WHERE key=?", (order_key,))
@@ -329,7 +330,8 @@ async def configured_provider_fallbacks(user_id: int, primary_provider: str) -> 
             or provider in candidates
         ):
             continue
-        if not model_catalog.default_free_model(provider):
+        fallback_model = ai_policy.fallback_model(billing_mode, provider)
+        if not fallback_model:
             continue
         candidates.append(provider)
 
@@ -344,8 +346,9 @@ async def configured_provider_fallbacks(user_id: int, primary_provider: str) -> 
             continue
         routes.append({
             "provider": provider,
-            "model": model_catalog.default_free_model(provider),
+            "model": ai_policy.fallback_model(billing_mode, provider),
             "keys": keys,
+            "billing_mode": billing_mode,
         })
     return routes
 
@@ -405,6 +408,8 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
                     "key": global_key,
                 }
 
+    from core import ai_policy
+    billing_mode = await ai_policy.get_mode(user_id)
     provider, model = await resolve_provider(user_id)
 
     if not provider:
@@ -470,7 +475,8 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
         if personality or custom_prompt
         else "",
         "key": key,
-        "fallbacks": await configured_provider_fallbacks(user_id, provider),
+        "billing_mode": billing_mode,
+        "fallbacks": await configured_provider_fallbacks(user_id, provider, billing_mode),
     }
 
 
@@ -812,7 +818,7 @@ async def _answer(
         # use the operator's separate global OpenRouter free route as the
         # final owner-controlled fallback. Dashboard requests never use it.
         fallback = None
-        if e.status in (401, 402, 403, 408, 429, 500, 502, 503, 504):
+        if setup.get("billing_mode", "free") == "free" and e.status in (401, 402, 403, 408, 429, 500, 502, 503, 504):
             fallback = await fallback_free_setup(user_id, provider)
         if fallback:
             fb_provider = fallback["provider"]
@@ -830,7 +836,7 @@ async def _answer(
             try:
                 async with bot.sem:
                     fb_stream = gateway.stream_chat(
-                        bot.http_session, fb_provider, fb_model, fb_key, msgs
+                        bot.http_session, fb_provider, fb_model, fb_key, msgs, billing_mode="free"
                     )
                     text, usage, last = await stream_to_discord(
                         thinking, send, fb_stream, fb_footer, None, stop
@@ -914,6 +920,7 @@ async def simple_reply(bot, user_id, scope, user_text, system) -> str:
             "provider": setup["provider"],
             "model": setup["model"],
             "keys": await load_keys(user_id, setup["provider"], setup["key"]) if setup["provider"] in gateway.PROVIDERS else [setup["key"]],
+            "billing_mode": setup.get("billing_mode", "free"),
         }] + setup.get("fallbacks", [])
         parts, usage = [], None
         async with bot.sem:
