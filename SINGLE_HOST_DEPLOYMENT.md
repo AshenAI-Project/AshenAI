@@ -15,7 +15,7 @@ AshenAI is an in-process Python module. It calls provider APIs directly and prov
 
 ## Hosting capacity
 
-The current Wispbyte Free server (512 MB RAM / 1 GB disk) can run the lightweight Python bot and in-process gateway without the memory overhead of a second gateway process. Keep concurrency conservative and monitor RAM, disk and restart behaviour. Image generation and TTS are outbound provider API calls; model inference is not run on the Wispbyte machine.
+The 512 MB RAM / 1 GB disk Free server is suitable only for limited testing, not the complete production bot, website, dashboard and persistent database workload. Use a larger Wispbyte tier before production migration and verify memory, disk and restart behaviour under load. Image generation and TTS are outbound provider API calls; model inference is not run on the Wispbyte machine.
 
 ## Environment
 
@@ -30,13 +30,13 @@ Required or recommended variables:
 - `DB_PATH=/data/ashen.db`
 - Optional provider defaults such as `OPENROUTER_API_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and `DEEPGRAM_API_KEY`.
 
-No gateway URL, virtual key, admin account or gateway-specific encryption secret is needed.
+No external gateway URL, virtual key or gateway admin account is needed. The internal OAuth bearer secret is separate from the encryption key.
 
 ## Data and credential preservation
 
 The persistent `/data` volume must retain `/data/ashen.db`. Keep the exact existing `MASTER_KEY` so saved user keys, OAuth credentials and dashboard session data remain decryptable. Back up SQLite consistently before any migration or destructive cleanup.
 
-User API keys remain encrypted with AES-256-GCM and bound to the user/provider identity. Personal credentials are never silently replaced with another user's key. Shared credentials are used only by the existing explicit global-fallback policies. Great Sage remains the one fixed masculine TTS voice.
+User API keys remain encrypted with AES-256-GCM and bound to the user/provider identity. Each user can save up to five keys per provider; chat, image and voice operations rotate to an eligible backup when an upstream fails before output is delivered. Personal credentials are never silently replaced with another user's key. Shared credentials are used only by the existing explicit global-fallback policies. Great Sage remains the one fixed masculine TTS voice.
 
 ## Same-host URLs
 
