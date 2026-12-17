@@ -186,11 +186,23 @@ def _provider_key_link(provider: str) -> discord.ui.Button | None:
     )
 
 
+
+
+async def _replace_setup_card(interaction: discord.Interaction, view: discord.ui.LayoutView):
+    """Replace the originating ephemeral setup card after a modal operation."""
+    if interaction.message is not None:
+        await interaction.message.edit(view=view)
+    else:
+        # Fallback for Discord clients that omit the source message on modal submit.
+        await interaction.followup.send(view=view, ephemeral=True)
+
+
 class SetupModal(discord.ui.Modal):
-    def __init__(self, bot, provider: str, model: str | None = None):
+    def __init__(self, bot, provider: str, model: str | None = None, *, setup_context: dict | None = None):
         """__init__ command."""
         super().__init__(title=f"AshenAI setup: {provider}"[:45])
         self.bot, self.provider = bot, provider
+        self.setup_context = setup_context or {"owner_id": None, "category": "ai", "provider": provider}
         self.api_key = discord.ui.TextInput(
             label="API key",
             placeholder="Paste your key (only you can see this window)",
@@ -219,7 +231,11 @@ class SetupModal(discord.ui.Modal):
                 f"{icons.custom('x_circle', '❌')} Connection test failed",
                 f"Nothing was saved.\n\n{e.user_message}",
             )
-            await interaction.followup.send(embed=embed, ephemeral=True)
+            context = self.setup_context
+            await _replace_setup_card(interaction, UnifiedSetupView(
+                self.bot, uid, mode="model", category="ai", provider=provider,
+                selected_model=model, notice=f"Connection test failed. Nothing was saved. {e.user_message}",
+            ))
             return
         ct, nonce = vault.encrypt(key, uid, provider)
         now = int(time.time())
@@ -237,15 +253,10 @@ class SetupModal(discord.ui.Modal):
         )
         await chat.record_usage(uid, provider, model, usage, "success")
         await insights.record_event(uid, "setup_completed")
-        embed = _brand_embed(
-            f"{icons.custom('check_circle', '✅')} Provider connected",
-            (
-                f"Your key was tested and saved encrypted. You're set to "
-                f"**{provider_branding.provider_label(provider)} / {model}**.\n\n"
-                "The test used a few tokens on your provider account. Try the chat command now."
-            ),
-        )
-        await interaction.followup.send(embed=embed, ephemeral=True)
+        await _replace_setup_card(interaction, UnifiedSetupView(
+            self.bot, uid, mode="done", category="ai", provider=provider,
+            selected_model=model,
+        ))
 
     async def on_error(self, interaction: discord.Interaction, error: Exception):
         log.error("setup modal failed: %s", type(error).__name__)
@@ -385,9 +396,10 @@ def _media_provider_gallery(service: str) -> list[discord.Embed]:
 class FreeMediaCredentialModal(discord.ui.Modal):
     """Test a selected free media model before saving its credentials."""
 
-    def __init__(self, service: str, provider: str, model: str, bot, *, global_default: bool = False):
+    def __init__(self, service: str, provider: str, model: str, bot, *, global_default: bool = False, setup_context: dict | None = None):
         self.service, self.provider, self.model, self.bot = service, provider, model, bot
         self.global_default = global_default
+        self.setup_context = setup_context or {"owner_id": None, "category": service, "provider": provider, "global_default": global_default}
         label = "Shared Default" if global_default else ("Image Generation" if service == "image" else "Great Sage Voice")
         provider_name = {
             "cloudflare": "Cloudflare Workers AI",
@@ -457,7 +469,11 @@ class FreeMediaCredentialModal(discord.ui.Modal):
                 f"{icons.custom('x_circle', '❌')} Connection test failed",
                 f"Nothing was saved.\n\n{detail}",
             )
-            await interaction.followup.send(embed=embed, ephemeral=True)
+            await _replace_setup_card(interaction, UnifiedSetupView(
+                self.bot, uid, mode="model", category=self.service,
+                provider=self.provider, global_default=self.global_default,
+                notice=f"Connection test failed. Nothing was saved. {detail}",
+            ))
             return
 
         try:
@@ -499,18 +515,16 @@ class FreeMediaCredentialModal(discord.ui.Modal):
                 f"{icons.custom('x_circle', '❌')} Secure save failed",
                 "The provider test worked, but credentials could not be saved. Your previous setup was left unchanged.",
             )
-            await interaction.followup.send(embed=embed, ephemeral=True)
+            await _replace_setup_card(interaction, UnifiedSetupView(
+                self.bot, uid, mode="model", category=self.service,
+                provider=self.provider, global_default=self.global_default,
+                notice="The provider test succeeded, but secure saving failed. Your previous setup was left unchanged.",
+            ))
             return
-        embed = _brand_embed(
-            f"{icons.custom('check_circle', '✅')} Connection successful",
-            (
-                f"**{self.provider.title()}** · {self.model} is now selected as "
-                f"{'the shared default for everyone' if self.global_default else 'your personal provider'} "
-                f"for **{self.service}**.\n\n"
-                "Your Great Sage voice or image provider is ready to use."
-            ),
-        )
-        await interaction.followup.send(embed=embed, ephemeral=True)
+        await _replace_setup_card(interaction, UnifiedSetupView(
+            self.bot, uid, mode="done", category=self.service,
+            provider=self.provider, selected_model=self.model,
+        ))
 
     async def on_error(self, interaction: discord.Interaction, error: Exception):
         log.error("media setup modal failed type=%s", type(error).__name__)
