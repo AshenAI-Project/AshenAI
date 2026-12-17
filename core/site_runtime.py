@@ -36,7 +36,7 @@ def _public_files(source: Path):
                     relative = PurePosixPath(path.relative_to(source).as_posix())
                     if _allowed(relative):
                         yield path, relative
-        elif item.is_file():
+        elif item.is_file() and item.name != "ashenai-website.html":
             relative = PurePosixPath(item.name)
             if _allowed(relative):
                 yield item, relative
@@ -54,7 +54,7 @@ def _site_fingerprint(source: Path) -> str:
     return "bundled-v1:" + digest.hexdigest()
 
 
-def _fallback_from_repository(site_dir: Path) -> bool:
+def _copy_bundled_site(site_dir: Path) -> bool:
     source = WEBSITE_SOURCE_DIR
     if not (source / "index.html").is_file():
         return False
@@ -92,7 +92,7 @@ def ensure_site() -> str:
     with tempfile.TemporaryDirectory(prefix="ashenai-site-", dir=site_dir.parent) as temp:
         staged = Path(temp) / "site"
         try:
-            if not _fallback_from_repository(staged):
+            if not _copy_bundled_site(staged):
                 raise RuntimeError("Bundled website could not be staged.")
         except (OSError, ValueError, RuntimeError) as exc:
             log.warning("Could not stage bundled website: %s", type(exc).__name__)
