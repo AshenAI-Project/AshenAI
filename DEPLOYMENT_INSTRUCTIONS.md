@@ -12,7 +12,7 @@
 - Set `PUBLIC_BASE_URL` to the exact assigned HTTPS subdomain, without a trailing slash.
 - Do not hard-code `PORT`; Wispbyte supplies it.
 
-The AshenAI gateway is built into the application. It calls provider APIs directly and handles credential resolution, bounded retries, circuit breaking, provider health, model fallback and safe error handling. It does not need a separate service or process.
+AshenAI Nexus is built into the application. It calls provider APIs directly and handles credential resolution, bounded retries, circuit breaking, provider health, model fallback and safe error handling. It does not need a separate service or process.
 
 ## 2. Environment variables
 
