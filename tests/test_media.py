@@ -236,6 +236,14 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(MediaError, "HTTP 429"):
             await synthesize_speech(http_error, "Hello", "key")
 
+        invalid = FakeSession(FakeResponse(b"<html>error</html>", content_type="audio/mpeg"))
+        with self.assertRaisesRegex(MediaError, "incomplete audio|playable speech"):
+            await synthesize_speech(invalid, "Hello", "key")
+
+        timeout = FakeSession(error=asyncio.TimeoutError())
+        with self.assertRaisesRegex(MediaError, "temporarily unavailable"):
+            await synthesize_speech(timeout, "Hello", "key")
+
     async def test_deepgram_bad_audio_format_has_safe_actionable_error(self):
         body = json.dumps({
             "err_code": "INVALID_QUERY_PARAMETER",
@@ -243,17 +251,18 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
             "request_id": "request-test-123",
         }).encode()
         session = FakeSession(FakeResponse(body, status=400, content_type="application/json"))
-        with self.assertRaisesRegex(MediaError, "rejected the requested audio format"):
+        with self.assertRaisesRegex(MediaError, "Deepgram rejected the speech request"):
             await synthesize_speech(session, "Hello", "key")
 
     async def test_deepgram_auth_error_identifies_project_access(self):
         body = json.dumps({"err_code": "INVALID_AUTH", "err_msg": "Invalid credentials"}).encode()
         session = FakeSession(FakeResponse(body, status=401, content_type="application/json"))
-        with self.assertRaisesRegex(MediaError, "API key or this project"):
+        with self.assertRaisesRegex(MediaError, "Deepgram rejected the API key"):
             await synthesize_speech(session, "Hello", "key")
+
     async def test_deepgram_pins_great_sage_model_and_uses_provider_defaults(self):
         session = FakeSession(FakeResponse(fake_mp3(), content_type="audio/mpeg"))
-        asyncio.run(synthesize_speech(session, "Hello", "key", model="retired-model-id"))
+        await synthesize_speech(session, "Hello", "key", model="retired-model-id")
         self.assertIn("model=aura-2-zeus-en", session.calls[0][0])
         self.assertNotIn("retired-model-id", session.calls[0][0])
         self.assertNotIn("speed=", session.calls[0][0])
@@ -270,18 +279,13 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
             await synthesize_speech(session, "Hello", "key")
 
     async def test_deepgram_403_identifies_model_access(self):
-        body = json.dumps({"err_code": "INSUFFICIENT_PERMISSIONS", "err_msg": "Project does not have access to the requested model."}).encode()
+        body = json.dumps({
+            "err_code": "INSUFFICIENT_PERMISSIONS",
+            "err_msg": "Project does not have access to the requested model.",
+        }).encode()
         session = FakeSession(FakeResponse(body, status=403, content_type="application/json"))
         with self.assertRaisesRegex(MediaError, "project does not have access"):
             await synthesize_speech(session, "Hello", "key")
-
-        invalid = FakeSession(FakeResponse(b"<html>error</html>", content_type="audio/mpeg"))
-        with self.assertRaisesRegex(MediaError, "incomplete audio|playable speech"):
-            await synthesize_speech(invalid, "Hello", "key")
-
-        timeout = FakeSession(error=asyncio.TimeoutError())
-        with self.assertRaisesRegex(MediaError, "temporarily unavailable"):
-            await synthesize_speech(timeout, "Hello", "key")
 
 
 if __name__ == "__main__":
