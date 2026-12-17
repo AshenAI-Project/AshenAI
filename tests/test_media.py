@@ -284,7 +284,7 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("model=flux-cliff-en", session.calls[0][0])
         self.assertIn("encoding=mp3", session.calls[0][0])
         self.assertIn("speed=0.85", session.calls[0][0])
-        self.assertIn("expressivity=-1", session.calls[0][0])
+        self.assertIn("expressivity=0", session.calls[0][0])
         self.assertNotIn("aura-", session.calls[0][0])
         self.assertEqual(session.calls[0][1]["json"], {"text": "Hello there"})
 
