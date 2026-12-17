@@ -2586,12 +2586,15 @@ class AshenCog(commands.Cog):
             if normalized.lower().startswith(provider_prefix):
                 return normalized
             provider_key = str(provider).strip().lower()
-            provider_name = (
-                "Google"
-                if provider_key == "google"
-                else provider_branding.get_provider_info(provider_key).get("name")
-                or provider_key.title()
-            )
+            provider_name = provider_branding.provider_label(str(provider))
+            if provider_name.strip().lower() == provider_key:
+                provider_name = {
+                    "openai": "OpenAI",
+                    "google": "Google",
+                    "openrouter": "OpenRouter",
+                    "deepseek": "DeepSeek",
+                    "mistral": "Mistral AI",
+                }.get(provider_key, provider_key.title())
             return f"{provider_name} / {normalized}"
 
         if summary["models"]:
