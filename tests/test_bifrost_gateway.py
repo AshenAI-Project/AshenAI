@@ -1,6 +1,8 @@
 """Security contract for the optional Bifrost gateway integration."""
 
+import json
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from core import gateway
@@ -100,6 +102,53 @@ class BifrostGatewayTests(unittest.TestCase):
         self.assertEqual(headers["x-api-key"], "sk-ant-user")
         self.assertNotIn("x-bf-vk", headers)
         self.assertNotIn("x-bf-direct-key", headers)
+
+
+    def test_bifrost_registers_keyless_native_provider_routes(self):
+        config_path = Path(__file__).resolve().parents[1] / "bifrost" / "config.json"
+        bifrost_config = json.loads(config_path.read_text(encoding="utf-8"))
+
+        self.assertTrue(bifrost_config["client"]["allow_direct_keys"])
+        for provider in (
+            "openrouter", "openai", "anthropic", "groq", "deepseek",
+            "mistral", "together", "cerebras", "gemini",
+        ):
+            with self.subTest(provider=provider):
+                self.assertIn(provider, bifrost_config["providers"])
+                self.assertEqual(bifrost_config["providers"][provider]["keys"], [])
+
+    def test_bifrost_provider_registration_error_is_not_misreported_as_bad_model(self):
+        body = json.dumps({
+            "is_bifrost_error": False,
+            "error": {
+                "message": "failed to get config for provider openrouter: not found"
+            },
+        })
+        message = gateway._explain(400, "openrouter", body)
+
+        self.assertIn("missing its openrouter provider registration", message.lower())
+        self.assertNotIn("model name may be wrong", message.lower())
+
+    def test_generic_bad_request_does_not_claim_model_name_is_wrong(self):
+        message = gateway._explain(400, "openrouter", '{"error":"invalid request"}')
+
+        self.assertIn("rejected the request", message.lower())
+        self.assertNotIn("model name may be wrong", message.lower())
+
+    def test_stream_options_retry_requires_explicit_parameter_rejection(self):
+        self.assertTrue(
+            gateway._stream_options_unsupported(
+                '{"error":"Unrecognized request argument: stream_options"}'
+            )
+        )
+        self.assertFalse(
+            gateway._stream_options_unsupported(
+                '{"error":"failed to get config for provider openrouter: not found"}'
+            )
+        )
+        self.assertFalse(
+            gateway._stream_options_unsupported('{"error":"invalid model"}')
+        )
 
 
 if __name__ == "__main__":
