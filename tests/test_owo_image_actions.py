@@ -58,7 +58,7 @@ class OwoImageCatalogTests(unittest.TestCase):
 
     def test_ash_help_has_clean_branding_and_dynamic_category_counts(self):
         text = nekos._ash_help_overview()
-        total = sum(len(actions) for _, _, _, actions in nekos.ASH_HELP_CATEGORIES)
+        total = len(nekos.ASH_ACTIONS)
         self.assertIn("AshenAI • Ash Actions", text)
         self.assertIn("Ash Images & Waifu", text)
         self.assertNotIn("OwO", text)
