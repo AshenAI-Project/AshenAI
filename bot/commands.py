@@ -333,18 +333,15 @@ class SetupModelSearchModal(discord.ui.Modal):
     async def on_submit(self, interaction: discord.Interaction):
         matches = models.search(self.provider, self.query.value.strip(), limit=25)
         if not matches:
-            await interaction.response.send_message("No matching models in the catalogue. You can still enter a custom model name in the private credential form.", ephemeral=True)
+            await interaction.response.edit_message(view=UnifiedSetupView(
+                self.bot, self.owner_id, mode="model", category="ai",
+                provider=self.provider, notice="No matching models found. You can still enter a custom model ID.",
+            ))
             return
-        result_embeds = []
-        for model in matches[:10]:
-            embed = _brand_embed(model, models.model_description(self.provider, model))
-            embed.set_thumbnail(url=provider_branding.model_logo_url(model, self.provider) or BRAND_ICON_URL)
-            result_embeds.append(embed)
-        await interaction.response.send_message(
-            embeds=result_embeds,
-            view=SetupModelSelectView(self.bot, self.provider, self.owner_id, selected_model=matches[0], model_names=matches),
-            ephemeral=True,
-        )
+        await interaction.response.edit_message(view=UnifiedSetupView(
+            self.bot, self.owner_id, mode="model", category="ai",
+            provider=self.provider, model_names=matches, selected_model=matches[0],
+        ))
 
 
 # The provider catalogue is the single source of truth for media providers and models.
@@ -598,21 +595,17 @@ class MediaModelSearchModal(discord.ui.Modal):
         query = self.query.value.strip().lower()
         matches = [(model, description) for model, description in choices if query in model.lower() or query in description.lower()]
         if not matches:
-            await interaction.response.send_message("No matching model is listed for this provider. Check its current model availability and try again.", ephemeral=True)
+            await interaction.response.edit_message(view=UnifiedSetupView(
+                self.bot, self.owner_id, mode="model", category=self.service,
+                provider=self.provider, global_default=self.global_default,
+                notice="No matching models were found for this provider.",
+            ))
             return
-        result_embeds = []
-        for model, description in matches[:10]:
-            embed = _brand_embed(model, description)
-            embed.set_thumbnail(url=provider_branding.model_logo_url(model, self.provider) or BRAND_ICON_URL)
-            result_embeds.append(embed)
-        await interaction.response.send_message(
-            embeds=result_embeds,
-            view=MediaModelSelectView(
-                self.service, self.provider, self.owner_id, self.bot,
-                [model for model, _ in matches], global_default=self.global_default,
-            ),
-            ephemeral=True,
-        )
+        await interaction.response.edit_message(view=UnifiedSetupView(
+            self.bot, self.owner_id, mode="model", category=self.service,
+            provider=self.provider, model_names=[model for model, _ in matches],
+            selected_model=matches[0][0], global_default=self.global_default,
+        ))
 
 
 class MediaProviderPicker(discord.ui.View):
@@ -726,20 +719,18 @@ class MediaProviderSearchModal(discord.ui.Modal):
         if not matches:
             await interaction.response.send_message("No matching providers found in this category.", ephemeral=True)
             return
-        await interaction.response.send_message(
-            view=UnifiedSetupView(
-                self.bot, self.owner_id, providers_list=matches,
-                mode="category", category=self.service,
-                global_default=self.global_default,
-            ),
-            ephemeral=True,
-        )
+        await interaction.response.edit_message(view=UnifiedSetupView(
+            self.bot, self.owner_id, providers_list=matches,
+            mode="provider", category=self.service,
+            global_default=self.global_default,
+        ))
 
 
 class ProviderSearchModal(discord.ui.Modal):
-    def __init__(self, bot, owner_id: int):
+    def __init__(self, bot, owner_id: int, *, setup_category: str = "ai"):
         super().__init__(title="Search AI chat providers")
         self.bot, self.owner_id = bot, owner_id
+        self.setup_category = setup_category
         self.query = discord.ui.TextInput(label="Provider name or capability", min_length=1, max_length=80)
         self.add_item(self.query)
 
@@ -752,12 +743,15 @@ class ProviderSearchModal(discord.ui.Modal):
             or query in provider_branding.get_provider_info(provider).get("description", "").lower()
         ]
         if not matches:
-            await interaction.response.send_message("No matching chat providers found. Try OpenAI, Gemini, Groq, or OpenRouter.", ephemeral=True)
+            await interaction.response.edit_message(view=UnifiedSetupView(
+                self.bot, self.owner_id, mode="provider", category=self.setup_category,
+                notice="No matching chat providers found. Try OpenAI, Gemini, Groq, or OpenRouter.",
+            ))
             return
-        await interaction.response.send_message(
-            view=UnifiedSetupView(self.bot, self.owner_id, providers_list=matches, mode="category", category="ai"),
-            ephemeral=True,
-        )
+        await interaction.response.edit_message(view=UnifiedSetupView(
+            self.bot, self.owner_id, providers_list=matches,
+            mode="provider", category=self.setup_category,
+        ))
 
 
 class ProviderPicker(discord.ui.View):
