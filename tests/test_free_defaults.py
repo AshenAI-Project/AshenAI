@@ -465,6 +465,69 @@ class SetupModelListTests(unittest.TestCase):
         self.assertIsNotNone(sent["view"])
 
 
+class SharedMediaSetupTests(unittest.TestCase):
+    @staticmethod
+    def _descendants(items):
+        for item in items:
+            yield item
+            yield from SharedMediaSetupTests._descendants(
+                getattr(item, "children", [])
+            )
+
+    def test_only_configured_owner_sees_shared_default_toggle(self):
+        import discord
+        from bot.commands import UnifiedSetupView
+
+        owner_id = 123456
+        with patch("bot.commands.config.OWNER_ID", str(owner_id)):
+            owner_view = UnifiedSetupView(
+                object(), owner_id, mode="category", category="image"
+            )
+            other_view = UnifiedSetupView(
+                object(), owner_id + 1, mode="category", category="image"
+            )
+
+        owner_buttons = [
+            item for item in self._descendants(owner_view.children)
+            if isinstance(item, discord.ui.Button)
+        ]
+        other_buttons = [
+            item for item in self._descendants(other_view.children)
+            if isinstance(item, discord.ui.Button)
+        ]
+        self.assertTrue(any(item.label == "Make shared default" for item in owner_buttons))
+        self.assertFalse(any("shared default" in item.label.lower() for item in other_buttons))
+
+    def test_shared_default_mode_reaches_the_credential_modal(self):
+        from bot.commands import MEDIA_FREE_MODELS, UnifiedSetupView
+
+        owner_id = 123456
+        with patch("bot.commands.config.OWNER_ID", str(owner_id)):
+            view = UnifiedSetupView(
+                object(), owner_id, mode="category", category="voice",
+                global_default=True,
+            )
+            response = SimpleNamespace(send_message=AsyncMock())
+            interaction = SimpleNamespace(
+                user=SimpleNamespace(id=owner_id),
+                data={"values": ["deepgram"]},
+                response=response,
+            )
+            asyncio.run(view.on_provider(interaction))
+            model_view = response.send_message.await_args.kwargs["view"]
+            self.assertTrue(model_view.global_default)
+
+            model_view.select._values = [MEDIA_FREE_MODELS["voice"]["deepgram"][0][0]]
+            modal_response = SimpleNamespace(send_modal=AsyncMock())
+            modal_interaction = SimpleNamespace(
+                user=SimpleNamespace(id=owner_id),
+                response=modal_response,
+            )
+            asyncio.run(model_view.on_select(modal_interaction))
+            modal = modal_response.send_modal.await_args.args[0]
+            self.assertTrue(modal.global_default)
+
+
 class CrossProviderFallbackTests(unittest.TestCase):
     def test_openrouter_exhaustion_is_not_a_cross_provider_fallback(self):
         setup = asyncio.run(chat.fallback_free_setup(42, "openrouter"))
