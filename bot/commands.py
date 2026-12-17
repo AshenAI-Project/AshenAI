@@ -997,10 +997,15 @@ class UnifiedSetupView(discord.ui.LayoutView):
         if self.category not in self.CATEGORY_META:
             raise ValueError(f"Unsupported setup category: {self.category}")
         meta = self.CATEGORY_META[self.category]
+        instruction = (
+            "Connect your Deepgram API key. AshenAI tests it before saving."
+            if self.category == "voice"
+            else "Choose a provider below. Your key is tested before it is saved."
+        )
         body = (
-            f"### {icons.custom(meta['icon'], '')} {meta['label']}\n"
-            f"{meta['description']}\n\n"
-            ("Connect your Deepgram API key. AshenAI tests it before saving." if self.category == "voice" else ("Connect your Deepgram API key. AshenAI tests it before saving." if self.category == "voice" else "Choose a provider below. Your key is tested before it is saved."))
+            f"### {icons.custom(meta['icon'], '')} {meta['label']}\\n"
+            f"{meta['description']}\\n\\n"
+            f"{instruction}"
         )
         if self.global_default:
             body += (
