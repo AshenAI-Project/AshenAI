@@ -334,7 +334,7 @@ def health_snapshot() -> dict:
         if entry["cooldown_until"] > now: item["cooling_keys"] += 1
         if entry["last_status"] is not None: item["last_status"] = entry["last_status"]
         if entry["last_latency_ms"] is not None: item["last_latency_ms"] = entry["last_latency_ms"]
-    return {"engine": "ashenai", "ready": True, "providers": providers, "tracked_credentials": len(_KEY_HEALTH)}
+    return {"engine": "ashenai-nexus", "ready": True, "providers": providers, "tracked_credentials": len(_KEY_HEALTH)}
 
 def reset_health() -> None:
     """Clear in-memory health state for deterministic tests."""
