@@ -207,14 +207,19 @@ async def handle_avatar_action(message, action: str, rest: str, bot) -> bool:
             pass
         return True
 
-    session = getattr(bot, "http_session", None)
+    session = getattr(bot, "http_session", None) if bot is not None else None
     if session is None or session.closed:
-        await message.channel.send(
-            "The image service is temporarily unavailable. Please try again.",
-            delete_after=5,
-            allowed_mentions=discord.AllowedMentions.none(),
-        )
-        return True
+        session = getattr(bot, "_owo_effect_session", None) if bot is not None else None
+        if session is None or session.closed:
+            if bot is None:
+                await message.channel.send(
+                    "The image service is temporarily unavailable. Please try again.",
+                    delete_after=5,
+                    allowed_mentions=discord.AllowedMentions.none(),
+                )
+                return True
+            session = aiohttp.ClientSession(timeout=EFFECT_TIMEOUT)
+            bot._owo_effect_session = session
 
     try:
         target, remaining_text = _leading_target_and_text(rest, message)
