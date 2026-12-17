@@ -254,22 +254,23 @@ async def synthesize_speech(session, text: str, api_key: str, model: str = "flux
                 )
                 if response.status == 401:
                     if error_code == "INSUFFICIENT_PERMISSIONS":
-                        raise MediaError("Deepgram authenticated the key but it lacks permission for speech generation.")
-                    raise MediaError("Deepgram rejected the API key. Check that it is active and belongs to the intended project.")
+                        raise MediaError("Deepgram authenticated the key but it lacks permission for speech generation.", response.status)
+                    raise MediaError("Deepgram rejected the API key. Check that it is active and belongs to the intended project.", response.status)
                 if response.status == 403:
-                    raise MediaError("The Deepgram project does not have access to Flux TTS Cliff. Check the project's TTS model access.")
+                    raise MediaError("The Deepgram project does not have access to Flux TTS Cliff. Check the project's TTS model access.", response.status)
                 if response.status == 402:
-                    raise MediaError("The Deepgram project has insufficient balance or credits for speech generation.")
+                    raise MediaError("The Deepgram project has insufficient balance or credits for speech generation.", response.status)
                 if response.status == 429:
-                    raise MediaError("Deepgram rate-limited speech generation. Wait briefly and try again.")
+                    raise MediaError("Deepgram rate-limited speech generation. Wait briefly and try again.", response.status)
                 if response.status == 400:
                     reason = safe_detail or error_code or "Invalid request"
                     raise MediaError(
                         f"Deepgram rejected the speech request (HTTP 400): {reason}. "
-                        "This is a request/model error, not proof that the API key is invalid."
+                        "This is a request/model error, not proof that the API key is invalid.",
+                        response.status,
                     )
                 reason = safe_detail or error_code or "No provider details returned"
-                raise MediaError(f"Deepgram speech generation failed (HTTP {response.status}): {reason}")
+                raise MediaError(f"Deepgram speech generation failed (HTTP {response.status}): {reason}", response.status)
             if "json" in content_type or "text/" in content_type:
                 log.warning("Deepgram Flux TTS returned non-audio content_type=%s body_bytes=%s", content_type, len(body))
                 raise MediaError("Deepgram returned an error response instead of speech audio.")
