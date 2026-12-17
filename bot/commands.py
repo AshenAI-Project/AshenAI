@@ -890,6 +890,68 @@ class ProviderPicker(discord.ui.View):
         )
 
 
+class AIProviderPriorityView(discord.ui.View):
+    """Let a user choose which of their saved free providers is primary."""
+
+    def __init__(self, owner_id: int, provider_keys: list[str]):
+        super().__init__(timeout=180)
+        self.owner_id = owner_id
+        self.provider_keys = provider_keys
+        self.select = discord.ui.Select(
+            placeholder="Choose your primary AI provider",
+            min_values=1,
+            max_values=1,
+            options=[
+                discord.SelectOption(
+                    label=provider_branding.get_provider_info(key).get("name", key.title())[:100],
+                    value=key,
+                    description=f"Free fallback: {models.default_free_model(key)}"[:100],
+                    emoji=_provider_emoji(key) or icons.emoji(key),
+                )
+                for key in provider_keys[:25]
+            ],
+        )
+        self.select.callback = self.on_select
+        self.add_item(self.select)
+
+    async def on_select(self, interaction: discord.Interaction):
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
+            return
+        provider = self.select.values[0]
+        model = models.default_free_model(provider)
+        if not model or provider not in gateway.PROVIDERS:
+            await interaction.response.send_message("That provider no longer has a supported free model.", ephemeral=True)
+            return
+        order_key = f"ai_provider_order:{self.owner_id}"
+        row = await db.fetchone("SELECT value FROM meta WHERE key=?", (order_key,))
+        try:
+            previous = json.loads(row["value"]) if row and row["value"] else []
+        except (TypeError, ValueError):
+            previous = []
+        if not isinstance(previous, list):
+            previous = []
+        order = [provider] + [
+            key for key in previous
+            if isinstance(key, str) and key in self.provider_keys and key != provider
+        ] + [key for key in self.provider_keys if key != provider and key not in previous]
+        await db.execute(
+            "INSERT INTO meta(key, value) VALUES(?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (order_key, json.dumps(order[:len(gateway.PROVIDERS)])),
+        )
+        await db.execute(
+            "INSERT INTO users(user_id, provider, model, created_at) VALUES(?,?,?,?) "
+            "ON CONFLICT(user_id) DO UPDATE SET provider=excluded.provider, model=excluded.model",
+            (self.owner_id, provider, model, int(time.time())),
+        )
+        await interaction.response.send_message(
+            f"Primary provider set to **{provider_branding.provider_label(provider)} / {model}**. "
+            "Other connected free-tier providers remain in automatic fallback order.",
+            ephemeral=True,
+        )
+
+
 # ---------------- /setup: unified category-driven setup ----------------
 
 
@@ -1099,7 +1161,17 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 emoji=icons.emoji("search"),
             )
             search.callback = self.on_search
-            self.add_item(discord.ui.ActionRow(back, search))
+            if self.category == "ai":
+                priority = discord.ui.Button(
+                    label="Fallback order",
+                    style=discord.ButtonStyle.primary,
+                    custom_id=self._custom_id("ai-priority"),
+                    emoji=icons.emoji("list", "📋"),
+                )
+                priority.callback = self.on_manage_priority
+                self.add_item(discord.ui.ActionRow(back, search, priority))
+            else:
+                self.add_item(discord.ui.ActionRow(back, search))
         if self.category in {"image", "voice"} and _is_configured_owner(self.owner_id):
             shared_default = discord.ui.Button(
                 label="Shared default: ON" if self.global_default else "Make shared default",
@@ -1160,6 +1232,33 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 self.bot, self.owner_id, mode="category", category=self.category,
                 global_default=not self.global_default,
             )
+        )
+
+    async def on_manage_priority(self, interaction: discord.Interaction):
+        if not await self._owner(interaction):
+            return
+        rows = await db.fetchall(
+            "SELECT provider FROM user_keys WHERE user_id=? "
+            "UNION SELECT provider FROM provider_credentials WHERE user_id=? AND enabled=1",
+            (self.owner_id, self.owner_id),
+        )
+        configured = {str(row["provider"]) for row in rows if row["provider"]}
+        if await chat.has_oauth_marker(self.owner_id):
+            configured.add("openrouter")
+        available = [
+            key for key in gateway.PROVIDERS
+            if key in configured and models.default_free_model(key)
+        ]
+        if not available:
+            await interaction.response.send_message(
+                "Connect at least one free-tier AI provider first. Open **/setup → AI Chat Providers** to add providers.",
+                ephemeral=True,
+            )
+            return
+        await interaction.response.send_message(
+            "Choose your primary provider. AshenAI will try its free models first, then use the other connected providers in the order shown by your setup history.",
+            view=AIProviderPriorityView(self.owner_id, available),
+            ephemeral=True,
         )
 
     async def on_search(self, interaction: discord.Interaction):
