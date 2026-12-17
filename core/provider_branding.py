@@ -96,7 +96,7 @@ PROVIDER_BRANDING = {
         "primary_color": "0000ff",
         "logo_url": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/cohere-color.png",
         "fallback_emoji": "🟧",
-        "description": "Trial API key · up to 1,000 calls per month",
+        "description": "Trial/production key cannot be distinguished · Paid mode required",
     },
     "openrouter": {
         "name": "OpenRouter",
@@ -142,7 +142,7 @@ PROVIDER_DETAILS = {
     "cerebras": ("Cerebras", "High-speed AI inference platform"),
     "gemini": ("Google Gemini", "Google Gemini models and API"),
     "deepgram": ("Deepgram", "Speech generation and voice API"),
-    "cloudflare": ("Cloudflare Workers AI", "Text and multimodal inference · 10,000 free Neurons per day"),
+    "cloudflare": ("Cloudflare Workers AI", "Account billing and daily Neurons quota apply · Paid mode required"),
     "zhipu": ("Zhipu BigModel", "BigModel API and CogView image generation"),
     "aihorde": ("AI Horde", "Volunteer-run community image generation queue"),
 }
