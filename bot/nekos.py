@@ -975,18 +975,26 @@ async def handle_ash_message(
             result = None
             embed = build_gif_embed(action, rest, result, message=message, image_url="attachment://ashenai-reaction.gif")
         else:
-            result = await client.get_image(category)
-            if isinstance(result, list):
-                if not result:
-                    raise NotFound()
-                result = result[0]
-            if not getattr(result, "url", None):
-                await _reply(message, "The GIF service returned no GIF. Try again.")
-                return
-            log.info("ash GIF retrieved action=%s", action)
-            gif_bytes = await download_reaction_gif(session, result.url) if session is not None else None
-            attachment_url = "attachment://ashenai-reaction.gif" if gif_bytes else None
-            embed = build_gif_embed(action, rest, result, message=message, image_url=attachment_url)
+            provider_url = await _fetch_owo_image(category, session) if session is not None else None
+            if provider_url:
+                result = None
+                log.info("ash GIF retrieved through keyless provider fallback action=%s", action)
+                gif_bytes = await download_reaction_gif(session, provider_url) if session is not None else None
+                attachment_url = "attachment://ashenai-reaction.gif" if gif_bytes else provider_url
+                embed = build_gif_embed(action, rest, result, message=message, image_url=attachment_url)
+            else:
+                result = await client.get_image(category)
+                if isinstance(result, list):
+                    if not result:
+                        raise NotFound()
+                    result = result[0]
+                if not getattr(result, "url", None):
+                    await _reply(message, "The GIF service returned no GIF. Try again.")
+                    return
+                log.info("ash GIF retrieved action=%s", action)
+                gif_bytes = await download_reaction_gif(session, result.url) if session is not None else None
+                attachment_url = "attachment://ashenai-reaction.gif" if gif_bytes else result.url
+                embed = build_gif_embed(action, rest, result, message=message, image_url=attachment_url)
     except NotFound:
         await _reply(message, "I couldn't find a GIF for that action. Try again.")
         return
@@ -1003,7 +1011,7 @@ async def handle_ash_message(
 
     try:
         caption = embed.author.name or f"{_author_name(message)} reacts!!"
-        media_url = "attachment://ashenai-reaction.gif" if gif_bytes else (getattr(result, "url", None) or "")
+        media_url = "attachment://ashenai-reaction.gif" if gif_bytes else (getattr(result, "url", None) or getattr(embed.image, "url", None) or "")
         card = EffectCard(caption, media_url)
         if not media_url:
             await _reply(message, "The GIF service returned no GIF. Try again.")
