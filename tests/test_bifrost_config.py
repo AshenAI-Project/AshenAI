@@ -67,10 +67,9 @@ class BifrostConfigTests(unittest.TestCase):
         for provider in runtime_config["providers"]:
             with self.subTest(provider=provider):
                 self.assertEqual(runtime_config["providers"][provider]["keys"], [])
-        self.assertEqual(
-            runtime_config["providers"]["together"]["network_config"]["base_url"],
-            "https://api.together.xyz/v1",
-        )
+        together_runtime = runtime_config["providers"]["together"]
+        self.assertEqual(together_runtime["network_config"]["base_url"], "https://api.together.xyz/v1")
+        self.assertEqual(together_runtime["custom_provider_config"], self.config["providers"]["together"]["custom_provider_config"])
         self.assertTrue(runtime_config["client"]["allow_direct_keys"])
         self.assertTrue(runtime_config["client"]["enforce_auth_on_inference"])
         self.assertTrue(runtime_config["client"]["disable_content_logging"])
