@@ -73,6 +73,9 @@ async def list_keys(user_id: int, provider: str) -> list[dict]:
 
 
 async def add_key(user_id: int, provider: str, api_key: str) -> str:
+    existing = await list_keys(user_id, provider)
+    if any(item["key"] == api_key for item in existing):
+        raise ValueError("That exact provider key is already saved.")
     rows = await db.fetchall(
         "SELECT ciphertext FROM provider_credentials WHERE user_id=? AND provider=? AND enabled=1",
         (user_id, provider),
@@ -105,6 +108,16 @@ async def remove_key(user_id: int, provider: str, credential_id: str) -> bool:
             "DELETE FROM user_keys WHERE user_id=? AND provider=?",
             (user_id, provider),
         ))
+    if credential_id.startswith("legacy:"):
+        removed = await db.execute(
+            "DELETE FROM provider_credentials WHERE user_id=? AND provider=? AND credential_id=?",
+            (user_id, provider, credential_id),
+        )
+        removed += await db.execute(
+            "DELETE FROM user_keys WHERE user_id=? AND provider=?",
+            (user_id, provider),
+        )
+        return bool(removed)
     return bool(await db.execute(
         "DELETE FROM provider_credentials WHERE user_id=? AND provider=? AND credential_id=?",
         (user_id, provider, credential_id),
