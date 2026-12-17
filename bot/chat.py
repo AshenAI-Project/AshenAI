@@ -130,81 +130,32 @@ def oauth_key_error(status: int) -> str | None:
 
 
 async def load_oauth_key(user_id: int, provider: str = "openrouter") -> str | None:
-    """Fetch a decrypted OAuth-held credential from the gateway, if one exists.
-
-    Returns the plaintext key for a personal OpenRouter OAuth connection whose
-    credential was stored by the OAuth gateway, or None when unavailable. This is
-    the chat-side counterpart of the gateway's encrypted-at-rest storage, and lets
-    the personal OpenRouter path be served from the OAuth credential once a user
-    has connected via /setup -> OpenRouter -> Connect with OAuth.
-    """
-    gateway_url = (config.OPENROUTER_OAUTH_GATEWAY_URL or "").rstrip("/")
-    if not gateway_url:
+    """Load an OAuth-connected key from this same host's encrypted SQLite store."""
+    row = await db.fetchone(
+        "SELECT ciphertext,nonce FROM user_keys WHERE user_id=? AND provider=?",
+        (user_id, provider),
+    )
+    if not row:
         return None
     try:
-        async with aiohttp.ClientSession() as http:
-            async with http.get(
-                f"{gateway_url}/oauth/key",
-                params={"userId": str(user_id)},
-                headers=gateway_headers(),
-                timeout=aiohttp.ClientTimeout(total=20),
-            ) as resp:
-                if resp.status != 200:
-                    body = (await resp.text())[:200]
-                    log.warning(
-                        "oauth key fetch failed for user %s: status=%s body=%s",
-                        user_id,
-                        resp.status,
-                        body,
-                    )
-                    message = oauth_key_error(resp.status)
-                    if message:
-                        raise UserError(message)
-                    return None
-                data = await resp.json(content_type=None)
-        key = data.get("accessToken") if isinstance(data, dict) else None
-        if isinstance(key, str) and len(key) >= 8:
-            return key
-    except UserError:
-        raise
+        return vault.decrypt(row["ciphertext"], row["nonce"], user_id, provider)
     except Exception as exc:
-        log.warning("oauth key fetch failed for user %s: %s", user_id, exc)
-        return None
-    return None
-
+        log.warning("OAuth credential decryption failed for user %s provider=%s: %s", user_id, provider, type(exc).__name__)
+        raise UserError("Your saved OAuth credential could not be decrypted. Reconnect it using /setup.") from exc
 
 async def delete_oauth_key(
     user_id: int, session: aiohttp.ClientSession | None = None
 ) -> bool:
-    """Delete this user's remote OpenRouter OAuth credential.
-
-    Returns False when the gateway URL is not configured. Raises UserError
-    when a configured gateway rejects or cannot complete the deletion.
-    """
-    gateway_url = (config.OPENROUTER_OAUTH_GATEWAY_URL or "").rstrip("/")
-    if not gateway_url:
-        return False
-
-    async def _delete(http: aiohttp.ClientSession) -> bool:
-        async with http.delete(
-            f"{gateway_url}/oauth/key",
-            params={"userId": str(user_id)},
-            headers=gateway_headers(),
-            timeout=aiohttp.ClientTimeout(total=20),
-        ) as resp:
-            if resp.status != 200:
-                body = (await resp.text())[:200]
-                log.warning(
-                    "oauth key delete failed for user %s: status=%s body=%s",
-                    user_id,
-                    resp.status,
-                    body,
-                )
-                raise UserError(
-                    "The OAuth gateway could not delete your saved credential. "
-                    "Try again later or contact the bot owner."
-                )
-            return True
+    """Remove this user's OpenRouter OAuth key from the same-host database."""
+    removed = await db.execute(
+        "DELETE FROM user_keys WHERE user_id=? AND provider='openrouter'", (user_id,)
+    )
+    await db.execute(
+        "UPDATE users SET provider=NULL,model=NULL WHERE user_id=? AND provider='openrouter'",
+        (user_id,),
+    )
+    await db.execute("DELETE FROM openrouter_oauth_sessions WHERE user_id=?", (user_id,))
+    return bool(removed)
 
     try:
         if session is not None:
