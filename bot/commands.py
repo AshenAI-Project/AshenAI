@@ -1525,12 +1525,12 @@ class AboutView(discord.ui.View):
         embed = discord.Embed(title="About AshenAI", color=0x2B2D31)
         embed.set_thumbnail(url=BRAND_ICON_URL)
         if page == "credits":
-            embed.description = "📶 **Credits**"
+            embed.description = f"{icons.custom('ai_chart', '')} **Credits**"
             embed.add_field(
                 name="Development",
                 value=(
-                    "👑 **Mr xYkel** — Founder & Main Maintainer\n"
-                    "💻 **AshenAI Core Team** — Maintainers and project contributors"
+                    f"{icons.custom('ai_crown', '')} **Mr xYkel** — Founder & Main Maintainer\n"
+                    f"{icons.custom('ai_code', '')} **AshenAI Core Team** — Maintainers and project contributors"
                 ),
                 inline=False,
             )
