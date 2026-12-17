@@ -1,6 +1,19 @@
 .env
 data/
 backups/
+
+# Runtime-generated website and local host state
+.ashenai/
+.cache/
+.local/
+
+# SQLite database variants
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
 __pycache__/
 *.pyc
 *.db
