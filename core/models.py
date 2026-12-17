@@ -97,10 +97,6 @@ FREE_MODELS: dict[str, list[str]] = {
         "@cf/google/gemma-4-26b-a4b-it",
         "@cf/nvidia/nemotron-3-120b-a12b",
     ],
-    "cohere": [
-        "command-r7b-12-2024",
-        "command-r-08-2024",
-    ],
 }
 
 
