@@ -214,3 +214,55 @@ class AboutFeaturePageTests(unittest.TestCase):
         select = credits.children[0].children[1].children[0]
         self.assertEqual(select.placeholder, "Credits")
         self.assertTrue(next(option for option in select.options if option.value == "credits").default)
+
+
+class SetupComponentsV2Tests(unittest.TestCase):
+    def test_main_setup_is_components_v2_and_keeps_actions_below_card(self):
+        import discord
+        from bot.commands import UnifiedSetupView
+        view = UnifiedSetupView(object(), owner_id=123)
+        self.assertIsInstance(view, discord.ui.LayoutView)
+        self.assertEqual(len(view.children), 2)
+        container, actions = view.children
+        self.assertIsInstance(container, discord.ui.Container)
+        self.assertIsInstance(container.children[0], discord.ui.TextDisplay)
+        self.assertIsInstance(container.children[1], discord.ui.ActionRow)
+        self.assertEqual(
+            [button.label for button in actions.children],
+            ["Search providers", "Set up Image API", "Set up Great Sage Voice API"],
+        )
+        self.assertEqual(container.children[1].children[0].placeholder, "Choose your AI provider")
+
+    def test_image_and_voice_panels_keep_picker_inside_container(self):
+        import discord
+        from bot.commands import MediaSetupLayoutView
+        for service, expected, placeholder in (
+            ("image", "CogView-3-Flash", "Choose an image provider"),
+            ("voice", "Gemini Flash TTS Orus", "Choose a voice provider"),
+        ):
+            view = MediaSetupLayoutView(service, object(), owner_id=123)
+            self.assertIsInstance(view, discord.ui.LayoutView)
+            container = view.children[0]
+            self.assertIsInstance(container, discord.ui.Container)
+            self.assertIsInstance(container.children[0], discord.ui.TextDisplay)
+            self.assertIsInstance(container.children[1], discord.ui.ActionRow)
+            self.assertEqual(container.children[1].children[0].placeholder, placeholder)
+            self.assertIn(expected, container.children[0].content)
+            self.assertEqual(view.children[1].children[0].label, "Back to Setup")
+            self.assertEqual(view.children[1].children[1].label, "Search providers")
+            self.assertTrue(all(
+                child.style == discord.ButtonStyle.link
+                for row in view.children[2:]
+                for child in row.children
+            ))
+
+    def test_setup_panel_copy_has_no_unicode_emoji_fallbacks(self):
+        from bot.commands import UnifiedSetupView, MediaSetupLayoutView
+        views = [
+            UnifiedSetupView(object(), 123),
+            MediaSetupLayoutView("image", object(), 123),
+            MediaSetupLayoutView("voice", object(), 123),
+        ]
+        for view in views:
+            content = view.children[0].children[0].content
+            self.assertFalse(any(ord(char) > 0xFFFF for char in content))
