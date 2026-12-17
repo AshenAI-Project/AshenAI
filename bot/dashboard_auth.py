@@ -353,6 +353,43 @@ async def dashboard_keys(request: web.Request) -> web.Response:
     })
 
 
+async def dashboard_openrouter_oauth_start(request: web.Request) -> web.Response:
+    """Create a per-user OpenRouter OAuth URL without exposing the gateway secret."""
+    session = await current_session(request)
+    if not session:
+        raise web.HTTPUnauthorized(text="Login required.")
+    supplied = request.headers.get("X-CSRF-Token", "")
+    if not supplied or not hmac.compare_digest(supplied, session["csrf_token"]):
+        raise web.HTTPForbidden(text="CSRF validation failed.")
+
+    gateway_url = (config.OPENROUTER_OAUTH_GATEWAY_URL or "").rstrip("/")
+    gateway_secret = config.GATEWAY_AUTH_SECRET
+    if not gateway_url or not gateway_secret:
+        raise web.HTTPServiceUnavailable(text="OpenRouter OAuth is not configured.")
+    user_id = str(int(session["discord_user_id"]))
+    timeout = aiohttp.ClientTimeout(total=20)
+    try:
+        async with aiohttp.ClientSession(timeout=timeout) as client:
+            async with client.get(
+                f"{gateway_url}/oauth/start",
+                params={"userId": user_id},
+                headers={"Authorization": f"Bearer {gateway_secret}"},
+            ) as response:
+                payload = await response.json(content_type=None)
+                if response.status != 200:
+                    log.warning("dashboard OpenRouter OAuth start rejected status=%s", response.status)
+                    raise web.HTTPBadGateway(text="OpenRouter authorization could not be started.")
+    except web.HTTPException:
+        raise
+    except Exception as exc:
+        log.warning("dashboard OpenRouter OAuth start failed: %s", type(exc).__name__)
+        raise web.HTTPBadGateway(text="OpenRouter authorization service is temporarily unavailable.")
+    auth_url = payload.get("authUrl") if isinstance(payload, dict) else None
+    if not isinstance(auth_url, str) or not auth_url.startswith("https://"):
+        raise web.HTTPBadGateway(text="OpenRouter did not return a valid authorization URL.")
+    return web.json_response({"authUrl": auth_url})
+
+
 async def dashboard_settings(request: web.Request) -> web.Response:
     session = await current_session(request)
     if not session:
