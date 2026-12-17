@@ -64,8 +64,8 @@ class NotesCog(commands.Cog):
             remaining = note_count - 10
             if remaining > 0:
                 preview_lines.append(f"... and {remaining} more notes")
-            notes_list = "\\n".join(preview_lines)
-        content = f"### 📝 Your Saved Notes\\n{notes_list}"
+            notes_list = "\n".join(preview_lines)
+        content = f"### 📝 Your Saved Notes\n{notes_list}"
         view = discord.ui.LayoutView(timeout=300)
         view.add_item(discord.ui.Container(discord.ui.TextDisplay(content=content)))
         await interaction.response.send_message(view=view, ephemeral=True)
