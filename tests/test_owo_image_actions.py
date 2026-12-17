@@ -37,6 +37,18 @@ class OwoImageCatalogTests(unittest.TestCase):
                 self.assertIn("bang", loaded)
                 self.assertEqual(loaded["bang"], [])
 
+    def test_custom_gif_fallback_works_without_http_session(self):
+        message = SimpleNamespace(
+            content="ash bang",
+            author=SimpleNamespace(bot=False, id=42, display_name="User", name="user"),
+            mentions=[],
+            channel=SimpleNamespace(send=AsyncMock()),
+        )
+        with patch.dict(nekos.CUSTOM_GIFS, {"bang": ["https://cdn.example/bang.gif"]}):
+            asyncio.run(nekos.handle_ash_message(message, SimpleNamespace(), session=None))
+        sent = message.channel.send.await_args.kwargs
+        self.assertEqual(sent["embed"].image.url, "https://cdn.example/bang.gif")
+
     def test_nsfw_text_channel_and_thread_parent_rules(self):
         text_channel = MagicMock(spec=discord.TextChannel)
         text_channel.is_nsfw.return_value = True
