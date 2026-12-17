@@ -27,7 +27,7 @@ def _read_or_create_secrets(path: Path) -> dict[str, str]:
     except (OSError, ValueError):
         current = {}
     generated = {
-        "BIFROST_ENCRYPTION_KEY": secrets.token_urlsafe(48),
+        "BIFROST_ENCRYPTION_KEY": secrets.token_hex(32),
         "BIFROST_SETUP_TOKEN": secrets.token_urlsafe(48),
         "BIFROST_ADMIN_USERNAME": "ashenai-admin",
         "BIFROST_ADMIN_PASSWORD": secrets.token_urlsafe(48),
