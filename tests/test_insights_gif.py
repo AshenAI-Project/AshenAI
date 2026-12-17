@@ -39,6 +39,8 @@ class InsightsGifRendererTests(unittest.TestCase):
         series = [(f"2026-12-{day:02d}", 0, 0) for day in range(1, 15)]
         result = render_insights_gif(series, 0, 0, 0)
         self.assertTrue(result.getvalue().startswith((b"GIF87a", b"GIF89a")))
+        image = Image.open(result)
+        self.assertEqual(image.n_frames, 16)
 
 
 class InsightsCommandGifTests(unittest.TestCase):
