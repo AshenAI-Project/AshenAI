@@ -10,7 +10,7 @@ import aiohttp
 from aiohttp import web
 
 from bot import dashboard_auth, openrouter_oauth, provider_api, server_api, template_api
-from core import config
+from core import config, gateway
 
 log = logging.getLogger("ashen.api")
 DEFAULT_ALLOWED_ORIGINS = {"https://ashenai-website.pages.dev", "https://resheeruu.github.io"}
@@ -52,17 +52,9 @@ async def _security_middleware(request: web.Request, handler: Callable[[web.Requ
     return response
 
 
-async def _gateway_ready() -> bool | None:
-    if not config.BIFROST_URL:
-        return None
-    try:
-        timeout = aiohttp.ClientTimeout(total=2)
-        async with aiohttp.ClientSession(timeout=timeout) as session:
-            async with session.get(config.BIFROST_URL.rstrip("/") + "/health") as response:
-                return response.status == 200
-    except (aiohttp.ClientError, TimeoutError):
-        return False
-
+async def _gateway_ready() -> bool:
+    """The in-process gateway is ready whenever this Python process is alive."""
+    return bool(gateway.health_snapshot().get("ready"))
 
 async def healthz(request: web.Request) -> web.Response:
     bot = request.app["bot"]
@@ -72,14 +64,14 @@ async def healthz(request: web.Request) -> web.Response:
         "service": "ashenai-api",
         "bot_ready": bool(bot.is_ready()),
         "gateway_ready": gateway_ready,
+        "gateway": gateway.health_snapshot(),
     })
 
 
 async def readyz(request: web.Request) -> web.Response:
     bot = request.app["bot"]
     gateway_ready = await _gateway_ready()
-    single_host = os.getenv("SINGLE_HOST_MODE", "").strip().lower() in {"1", "true", "yes"}
-    if bot.is_closed() or not bot.is_ready() or (single_host and gateway_ready is not True):
+    if bot.is_closed() or not bot.is_ready() or gateway_ready is not True:
         return web.json_response({
             "status": "not_ready",
             "service": "ashenai-api",
@@ -91,6 +83,7 @@ async def readyz(request: web.Request) -> web.Response:
         "service": "ashenai-api",
         "bot_ready": True,
         "gateway_ready": gateway_ready,
+        "gateway": gateway.health_snapshot(),
     })
 
 
