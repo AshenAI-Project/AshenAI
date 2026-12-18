@@ -59,7 +59,8 @@ The authenticated `GET /api/v1/dashboard/provider-usage` endpoint returns daily 
 - `website/dashboard/shared-shell.js` owns the common dashboard sidebar and navigation links.
 - `website/dashboard/api.js` owns the shared dashboard API client and signed-in/preview gate.
 - `website/site-shell.css` and `website/site-shell.js` provide the public-site shell.
-- `website/scripts/check_site.py` validates local HTML/CSS asset references and prevents references escaping the website root.
+- `website/scripts/check_site.py` validates local HTML/CSS asset references and prevents references escaping the website root. It also validates sitemap URL targets and the crawler policy.
+- `website/sitemap.xml` lists public pages only; `website/robots.txt` excludes authenticated dashboard routes from crawling.
 - `website/brand/` and related asset directories contain project-owned visual assets. Provider marks must not be represented as official logos unless the source and usage rights are verified.
 
 ## Validation
