@@ -1730,35 +1730,50 @@ class OpenRouterPicker(discord.ui.View):
 
 
 class StarterView(discord.ui.View):
-    """Consent / fallback buttons for the disabled-by-default starter route."""
+    """Show the optional starter state and route users to safe setup choices."""
 
     def __init__(self, bot):
         super().__init__(timeout=180)
         self.bot = bot
+        self.starter_available = starter.enabled()
+        for item in self.children:
+            if getattr(item, "custom_id", None) == "starter:consent":
+                item.disabled = not self.starter_available
+                if not self.starter_available:
+                    item.label = "Starter currently off"
 
     @discord.ui.button(
         label="Continue with starter",
         style=discord.ButtonStyle.primary,
         emoji=icons.emoji("check_circle", "✅"),
+        custom_id="starter:consent",
     )
     async def consent(self, interaction: discord.Interaction, _button):
+        # Re-check at click time: configuration can change while this view is open.
+        if not starter.enabled():
+            await interaction.response.send_message(
+                "The optional starter service is currently off. No starter access was enabled. "
+                "Connect your own provider with `/setup`, or use the limited Discord-only "
+                "OpenRouter free route when it is available.",
+                ephemeral=True,
+            )
+            return
         await starter.set_consent(interaction.user.id)
         await interaction.response.send_message(
-            "Starter enabled for you. You can now use `/chat` with the daily allowance.",
+            "Starter consent saved. You can now use `/chat` with the configured daily allowance.",
             ephemeral=True,
         )
 
     @discord.ui.button(
-        label="Use my own key",
+        label="Connect my own provider",
         style=discord.ButtonStyle.secondary,
         emoji=icons.emoji("key", "🔑"),
+        custom_id="starter:byok",
     )
     async def own_key(self, interaction: discord.Interaction, _button):
         await interaction.response.send_message(
-            "Choose a model for "
-            f"**{provider_branding.provider_label('openrouter')}**. "
-            "You can edit it in the next window if needed.",
-            view=SetupModelSelectView(self.bot, "openrouter", interaction.user.id),
+            "Choose your provider and model. Your key is tested before it is encrypted and saved.",
+            view=UnifiedSetupView(self.bot, interaction.user.id),
             ephemeral=True,
         )
 
@@ -3349,7 +3364,7 @@ class AshenCog(commands.Cog):
     # ----- starter allowance (disabled by default) -----
 
     @app_commands.command(
-        name="starter", description="Check your daily starter allowance"
+        name="starter", description="Check whether the optional shared starter service is available"
     )
     async def starter_cmd(self, interaction: discord.Interaction):
         s = await starter.status(interaction.user.id)
@@ -3376,7 +3391,7 @@ class AshenCog(commands.Cog):
             )
 
     @app_commands.command(
-        name="mode", description="See whether you use starter or your own key"
+        name="mode", description="View your current chat route and setup options"
     )
     async def mode_cmd(self, interaction: discord.Interaction):
         s = await starter.status(interaction.user.id)
@@ -3390,7 +3405,7 @@ class AshenCog(commands.Cog):
             color=EMBER,
             description=(
                 f"Your current route: **{mode}**.\n"
-                "Use the buttons below to accept the starter terms or add your own key."
+                "The optional starter backend is off unless the owner configures and enables it. Use /aimode to control Free/Paid model access, or choose a provider below."
             ),
         )
         await interaction.response.send_message(
