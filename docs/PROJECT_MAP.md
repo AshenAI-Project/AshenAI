@@ -52,6 +52,13 @@ AshenAI is a Discord bot with an authenticated web dashboard and a native, in-pr
 
 The authenticated `GET /api/v1/dashboard/provider-usage` endpoint returns daily aggregates for dashboard Playground and Template Studio inference. Usage Insights displays current-month totals and up to 30 days of daily rows. Token counts are provider-reported only. No currency cost is estimated. Discord traffic, connection tests, model discovery and unrelated inference are excluded. See [Dashboard Usage Insights](DASHBOARD_USAGE_INSIGHTS.md).
 
+
+### Discord Components V2 UX
+
+Personal command flows use LayoutView cards built from Container, TextDisplay, and ActionRow components. Current V2 migrations include /status, /model, /leaderboard, /budget, /privacy, /notes, and /serversetup.
+
+The message remains Components V2 after it is first sent. Cancellation, timeout, and completion states must remain V2; do not attempt to edit a V2 message back to legacy content or embed fields. Personal settings and credential actions remain ephemeral, and interactive views must enforce their owner/permission checks on callbacks. Global Discord route details are owner-only. See [Discord Components V2 implementation guide](DISCORD_COMPONENTS_V2.md).
+
 ## Website structure
 
 - `website/index.html` and the public command, status, privacy, terms and guide pages form the public site.
