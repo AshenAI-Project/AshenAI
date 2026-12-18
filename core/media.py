@@ -14,10 +14,11 @@ import json
 import logging
 import re
 import socket
-from urllib.parse import urljoin, urlparse
+from urllib.parse import quote, urljoin, urlparse
 from typing import Any
 
 log = logging.getLogger("ashen.media")
+CLOUDFLARE_IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell"
 
 
 class MediaError(RuntimeError):
@@ -248,13 +249,18 @@ def validate_audio(data: bytes) -> bytes:
     return data
 
 
-async def generate_image(session, prompt: str, account_id: str, api_token: str, model: str = "@cf/black-forest-labs/flux-1-schnell") -> bytes:
-    """Generate an image through Cloudflare Workers AI."""
-    if not account_id or not api_token:
+async def generate_image(session, prompt: str, account_id: str, api_token: str, model: str = CLOUDFLARE_IMAGE_MODEL) -> bytes:
+    """Generate an image through the fixed Cloudflare Workers AI endpoint."""
+    if not isinstance(account_id, str) or not re.fullmatch(r"[0-9a-fA-F]{32}", account_id):
+        raise MediaError("Cloudflare account ID must be a 32-character hexadecimal value.")
+    if not api_token:
         raise MediaError("Image generation is not configured by the bot operator.")
+    if model != CLOUDFLARE_IMAGE_MODEL:
+        raise MediaError("This Cloudflare image adapter supports only the configured FLUX Schnell model.")
+    account_path = quote(account_id, safe="")
     url = (
         "https://api.cloudflare.com/client/v4/accounts/"
-        f"{account_id}/ai/run/{model}"
+        f"{account_path}/ai/run/{CLOUDFLARE_IMAGE_MODEL}"
     )
     try:
         async with session.post(
