@@ -1,0 +1,54 @@
+name: Refresh provider intelligence
+
+on:
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: provider-intelligence-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Refresh discovery snapshot
+        run: python scripts/refresh_provider_intelligence.py
+      - name: Validate generated snapshot and policy
+        run: |
+          python -m unittest tests.test_provider_intelligence -v
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("data/provider-intelligence.json").read_text())
+          assert data["schema_version"] == 1
+          assert data["summary"]["provider_count"] > 0
+          assert data["policy"]["automatic_free_enrollment"] is False
+          assert all(not model["routable"] and model["billing_classification"] == "unverified"
+                     for provider in data["providers"].values()
+                     for model in provider["models"])
+          PY
+      - name: Commit refreshed snapshot
+        run: |
+          if git diff --quiet -- data/provider-intelligence.json; then
+            echo "Provider intelligence is already current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/provider-intelligence.json
+          git commit -m "chore: refresh provider intelligence snapshot"
+          git push origin HEAD:main
