@@ -74,6 +74,8 @@ These are operational checks, not claims that the integrations have already been
 - [x] Change the starter fallback button to open the general provider setup flow rather than silently assuming OpenRouter.
 - [x] Correct public homepage, provider guide, commands, privacy and terms copy to distinguish the disabled optional starter backend from the limited Discord-only OpenRouter free fallback.
 - [x] Document `/aimode` Free/Paid behavior and the no-paid-fallback rule in the public command reference.
+- [x] Add verified Chutes and Z.ai Mono marks to the dashboard provider registry; keep SiliconFlow and LLM7 on the explicit text fallback because the pinned package has no matching marks.
+- [x] Correct dashboard provider copy so it no longer implies Bifrost virtual-key integration is already available; full user-owned Bifrost support remains a separate unimplemented security-reviewed feature.
 - [x] Run the complete GitHub Actions test suite and Docker build for this branch; latest code-bearing head `e2ea25bbc4640460a32dafa1d708fa5c1aa8cb67` passed Tests (`50236038762`) and Docker (`50236038695`). The follow-up commits are documentation-only. The separate Vercel status is red only because its account exceeded the daily deployment API quota; it is not a failing test/build.
 - [ ] Reconcile PR #43's historical base metadata/diff discrepancy before any merge.
 - [ ] Design and implement the requested user-owned Bifrost connection as a separate optional dashboard gateway, with SSRF/DNS-rebinding defenses, encrypted per-user virtual keys, Free/Paid policy enforcement and isolated tests. Do not reuse the hundreds-of-commits-behind shared-gateway branch wholesale.
