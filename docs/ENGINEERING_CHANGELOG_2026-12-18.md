@@ -196,3 +196,10 @@
 - Strengthened server-scoped routing coverage to assert that an explicitly enabled server global-free fallback is attributed as `global_free`, preserving the operator budget boundary.
 - The existing atomic daily request/token reservation, personal OpenRouter BYOK exclusion, output ceiling, usage settlement and cap rejection tests remain in place.
 - CI validation is pending for the latest test commits. No provider calls or production changes were made.
+
+## Phase 34 — OpenRouter internal credential endpoint hardening
+
+- Restricted the bot-to-local OpenRouter credential endpoint to its intended `GET` (retrieve) and `DELETE` (disconnect) methods. Unsupported methods now receive HTTP 405 instead of falling through to credential retrieval.
+- Added endpoint tests proving retrieval is scoped to the requested Discord user, deletion removes that user's OpenRouter credentials and clears the active provider selection and OAuth sessions, and unsupported methods are rejected.
+- Tests workflow passed on commit `846a799ef3cb6df13ccd905400f11f27b64416e7`. Docker build-and-push was queued at the time of this update.
+- Live OAuth start/callback/key retrieval/chat/disconnect still requires an owner-controlled test account; no live credentials were requested or used. No deployment was performed.
