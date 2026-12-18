@@ -668,8 +668,8 @@ class MediaCredentialModal(discord.ui.Modal):
         self.api_key = None
         if provider == "cloudflare":
             self.account_id = discord.ui.TextInput(
-                label="Cloudflare Account ID", min_length=8, max_length=80,
-                placeholder="Your Cloudflare account ID",
+                label="Cloudflare Account ID", min_length=32, max_length=32,
+                placeholder="32-character hexadecimal account ID",
             )
             self.api_key = discord.ui.TextInput(
                 label="Cloudflare API token", min_length=8, max_length=300,
