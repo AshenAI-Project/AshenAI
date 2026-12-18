@@ -79,3 +79,10 @@ jobs:
             --head "$branch" \
             --title "chore: refresh provider intelligence snapshot" \
             --body "Automated provider/model discovery refresh. This PR updates discovery metadata only; it does not grant Free eligibility or enable new routing. Review the diff and CI before merging."
+
+          # Pull requests created with GITHUB_TOKEN do not automatically
+          # trigger pull_request workflows. Dispatch the safe validation
+          # workflow explicitly against this exact automation branch.
+          # Do not dispatch docker.yml here: its workflow_dispatch path
+          # publishes the image, which is reserved for reviewed releases.
+          gh workflow run tests.yml --ref "$branch"
