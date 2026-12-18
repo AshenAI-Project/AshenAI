@@ -3,7 +3,7 @@
 **Updated:** 19 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main:** `07370baea748948391bd7ecc5860c75618188962`
+**Current main:** `b8e5648d70697d0ec405cbfddfd409547da8c34f`
 
 This is the current architecture and delivery roadmap. For the only active task list, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
@@ -33,13 +33,13 @@ This is the current architecture and delivery roadmap. For the only active task 
 
 `worker_gateway.ts`, `wrangler.toml`, `.github/workflows/deploy-worker.yml`, `gateway_oauth.py` and `migrations/20261207_oauth_credentials.sql` describe an older Cloudflare OAuth Worker path. They are not part of the active Wispbyte runtime. Earlier read-only audits confirmed deployed legacy Workers and D1/KV bindings still exist, so these files must not be deleted until callback traffic, external consumers, stored credentials and migration/revocation paths are reviewed and explicitly retired.
 
-`website/ashenai-assets.zip` is not an obsolete website export: Docker, CI and `main.py` use it to extract Discord emoji assets. The redundant website bundle ZIP exports are removed by the repository-hygiene change.
+`website/ashenai-assets.zip` is not an obsolete website export: Docker, CI and `main.py` use it to extract Discord emoji assets. The redundant website bundle ZIP exports are removed by PR #67. The same PR corrected `.dockerignore`: the real website source is now included in the Docker context while prototypes/docs and non-runtime archives stay excluded; the Docker build asserts the required public pages exist.
 
 ## Delivery status
 
-- PRs #58–#64 are merged. They cover Usage Insights accessibility/analytics, My Servers rendering, the QOTD channel selector, static image accessibility, Great Sage pacing/loudness, roadmap reconciliation and the real seven-day bot-request metric.
+- PRs #58–#64 and #67 are merged. PR #67 consolidated stale planning docs, excluded prototype/reference content from public website staging, and corrected the Docker build context so the single-host image includes its required website source. They cover Usage Insights accessibility/analytics, My Servers rendering, the QOTD channel selector, static image accessibility, Great Sage pacing/loudness, roadmap reconciliation and the real seven-day bot-request metric.
 - PR #64 exact-head validation passed 724 Python tests, TypeScript typecheck/tests, Docker build and CodeQL.
-- The latest `main` push passed the Python/TypeScript test workflow and Docker build. Confirm the latest CodeQL run's final result before calling the whole push fully green.
+- PR #67 exact-head Tests and Docker image build passed; the subsequent `main` push repeated both successfully. CodeQL on the latest push was still running at the last check.
 - Wispbyte read-only deployment history last showed the latest main SHA queued. Source merge is not proof of production deployment.
 - No live media, authenticated dashboard, OAuth mutation, restart-persistence or backup/restore acceptance is claimed from offline CI.
 
