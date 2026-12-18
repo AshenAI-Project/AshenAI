@@ -20,7 +20,6 @@ class PrivacyCenterCog(commands.Cog):
 
     def __init__(self, bot):
         """__init__ command."""
-        self.bot = bot
 
     @app_commands.command(name="privacy", description="Show what is stored about you")
     async def privacy_cmd(self, interaction: discord.Interaction):
@@ -73,14 +72,14 @@ class PrivacyCenterCog(commands.Cog):
             f"• **First use:** `{first_use_str}`\n\n"
             "*Never are your API keys shown. Use the buttons below to export or delete your data.*"
         )
-        view = PrivacyView(uid, interaction.client, content)
+        view = PrivacyView(uid, content=content)
         await interaction.response.send_message(view=view, ephemeral=True)
 
 
 class PrivacyView(ui.LayoutView):
     """View for privacy center buttons."""
 
-    def __init__(self, uid: int, bot=None, content: str = "### 🔒 Privacy Center"):
+    def __init__(self, uid: int, content: str = "### 🔒 Privacy Center"):
         """Build a V2 privacy card and its export/delete/cancel action row."""
         super().__init__(timeout=300)
         self.uid = uid
@@ -365,7 +364,7 @@ class PrivacyView(ui.LayoutView):
             + " This permanently deletes your local bot data, including messages, keys, profiles, reminders, and usage history. "
             "OpenRouter OAuth credentials are stored in your encrypted AshenAI database and will be removed with your local data. "
             "This cannot be undone. Click yes to confirm, or Cancel to stop.",
-            view=DeleteConfirmView(self.uid, self.bot),
+            view=DeleteConfirmView(self.uid),
             ephemeral=True,
         )
 
@@ -507,11 +506,10 @@ async def delete_user_data(user_id: int) -> bool:
 class DeleteConfirmView(ui.View):
     """Confirmation view for deleting all data."""
 
-    def __init__(self, uid: int, bot=None):
+    def __init__(self, uid: int):
         """__init__ command."""
         super().__init__(timeout=60)
         self.uid = uid
-        self.bot = bot
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.uid:
@@ -544,20 +542,9 @@ class DeleteConfirmView(ui.View):
                 view=None,
             )
             return
-        if oauth_deleted is True:
-            message = (
-                " Your local bot data and any stored OpenRouter OAuth credentials have been deleted."
-            )
-        elif oauth_deleted is False:
-            message = (
-                " Your local bot data was deleted, but an OpenRouter OAuth credential could not "
-                "be confirmed removed. Use /setup → OpenRouter "
-                "→ Disconnect OAuth to retry."
-            )
-        else:
-            message = (
-                " Your local bot data was deleted. No OpenRouter OAuth credential was present."
-            )
+        message = (
+            " Your local bot data and any stored OpenRouter OAuth credentials have been deleted."
+        )
         await interaction.edit_original_response(
             content=icons.custom("check_circle", "✅") + message,
             view=None,
