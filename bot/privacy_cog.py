@@ -325,6 +325,55 @@ async def delete_user_data(user_id: int, bot=None) -> bool | None:
         (user_id, user_id),
     )
     await db.execute("DELETE FROM arena_rounds WHERE started_by=?", (user_id,))
+    # Delete dependent records before their parent records. Keep this list
+    # explicit so guild-wide configuration and other users' shared activity survive.
+    await db.execute(
+        "DELETE FROM arena_votes WHERE user_id=? OR round_id IN "
+        "(SELECT id FROM arena_rounds WHERE started_by=?)",
+        (user_id, user_id),
+    )
+    await db.execute("DELETE FROM arena_rounds WHERE started_by=?", (user_id,))
+
+    # Dashboard sessions contain encrypted Discord OAuth access/refresh tokens.
+    await db.execute(
+        "DELETE FROM dashboard_sessions WHERE discord_user_id=?",
+        (str(user_id),),
+    )
+    await db.execute("DELETE FROM openrouter_oauth_sessions WHERE user_id=?", (user_id,))
+    await db.execute("DELETE FROM global_route_reservations WHERE user_id=?", (user_id,))
+    await db.execute("DELETE FROM global_media_usage WHERE user_id=?", (user_id,))
+
+    # Remove templates owned by the user and their dependent marketplace records.
+    owned_templates = await db.fetchall(
+        "SELECT template_id FROM templates WHERE owner_id=?", (user_id,)
+    )
+    template_ids = [str(row["template_id"]) for row in owned_templates]
+    for template_id in template_ids:
+        for table in (
+            "template_versions", "template_favorites", "template_reviews",
+            "template_reports", "template_notifications", "template_submissions",
+            "template_installations",
+        ):
+            await db.execute(f"DELETE FROM {table} WHERE template_id=?", (template_id,))
+    await db.execute("DELETE FROM templates WHERE owner_id=?", (user_id,))
+    await db.execute("DELETE FROM template_favorites WHERE user_id=?", (user_id,))
+    await db.execute("DELETE FROM template_reviews WHERE user_id=?", (user_id,))
+    await db.execute("DELETE FROM template_reports WHERE reporter_id=?", (user_id,))
+    await db.execute("DELETE FROM template_submissions WHERE submitted_by=?", (user_id,))
+    await db.execute(
+        "DELETE FROM template_notifications WHERE recipient_id=? OR actor_id=?",
+        (user_id, user_id),
+    )
+    await db.execute("DELETE FROM template_installations WHERE installed_by=?", (user_id,))
+    await db.execute(
+        "UPDATE template_submissions SET reviewed_by=NULL WHERE reviewed_by=?",
+        (user_id,),
+    )
+    await db.execute(
+        "UPDATE template_reports SET reviewed_by=NULL WHERE reviewed_by=?",
+        (user_id,),
+    )
+
     for table, column in (
         ("messages", "user_id"),
         ("characters", "owner_id"),
@@ -348,6 +397,11 @@ async def delete_user_data(user_id: int, bot=None) -> bool | None:
     ):
         await db.execute(f"DELETE FROM {table} WHERE {column}=?", (user_id,))
 
+    # Per-user preferences and OAuth markers use user IDs in their key names.
+    await db.execute(
+        "DELETE FROM meta WHERE key LIKE ? OR key LIKE ?",
+        (f"%:{user_id}", f"%:{user_id}:%"),
+    )
     if oauth_deleted is True:
         for key in (
             f"openrouter_oauth:{user_id}",
