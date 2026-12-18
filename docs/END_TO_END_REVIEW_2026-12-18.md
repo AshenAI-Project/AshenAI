@@ -174,3 +174,15 @@ The provider image download path was tightened after source review found that Zh
 ### Zhipu source correction
 
 A second lookup in the current docs.bigmodel.cn documentation confirms CogView-3-Flash is a free image model. Its current API schema accepts cogview-3-flash and returns data[0].url. The earlier finding based on the older open.bigmodel.cn site was incomplete and is superseded. The current provider billing document links the new official model overview, pricing page and image API reference.
+## Latest continuation update — 18 December 2026
+
+This section supersedes earlier branch/PR and live-provider-UI statements where they conflict.
+
+- Active remediation PR is #46, branch `fix/full-audit-auto-provider-discovery`, retargeted to current `main` at `61e77e62e4266f1cffcd96cee95cbd82d198f585`. It remains open and unmerged. Duplicate PR #47 was closed as superseded.
+- Latest code-bearing commit `1641fbc00b847a8ca4695e55827719b833b5ab63` passed 701 Python tests, Worker TypeScript tests/typecheck and the single-host Docker image build. Later commits refreshed docs and public privacy copy; check the current PR head's latest CI before release.
+- A second privacy review found the original template JSON could remain inside guild installation rollback snapshots after `/deletedata`. The PR now scrubs those snapshots, makes removed template tombstones private, and defers the long-running deletion interaction. The privacy notice now explains marketplace removal, snapshot scrubbing and anonymized community references.
+- Live Firecrawl verification confirms homepage, Insights, Providers and privacy pages return HTTP 200. The public provider catalog API returns HTTP 200 and reports 27 providers / 81 model records with explicit discovery-only policy and no automatic Free enrollment.
+- The live Providers page's signed-out discovery error is confirmed in the deployed JS: it batches the public catalog and two authenticated personalization endpoints in one `Promise.all`, so an expected 401 hides the public catalog. PR #46 separates public metadata loading from personalized data and handles 401 as a sign-in notice. This client fix is not live until an approved release.
+- The public homepage now states that Free mode is the default and provider billing remains the user's responsibility; it does not advertise a daily starter allowance. The earlier daily-starter copy observation is historical and superseded by the latest scrape.
+- Wispbyte MCP's free-server AI pass is expired. Live deployed SHA, server runtime health and restart persistence remain unverified. Do not deploy, merge, restart or mutate production data without explicit release approval.
+- Graphify's repository index is behind the current PR head and its monthly PR-review allowance is exhausted (10/10 until 1 January UTC); its impact results are treated as stale architecture hints, not current-branch validation.
