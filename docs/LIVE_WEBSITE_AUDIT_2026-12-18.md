@@ -87,3 +87,12 @@ Additional source changes:
 - Reworded provider guide metadata so API-key setup is not described as a guaranteed free tier.
 - Corrected Cerebras, Gemini, Groq, Mistral and OpenRouter billing disclosures using current official documentation.
 - Added a website design-system reference based on CSS tokens and Firecrawl branding extraction. A signed screenshot URL was returned but could not be inspected pixel-by-pixel in the visual runtime; desktop/mobile visual regression capture remains a follow-up task.
+## Live discovery API spot-check — 18 December 2026
+
+A direct read-only request to `https://ashenai.freesrv.com/api/v1/provider-catalog` returned HTTP 200 and a generated discovery snapshot. The live response reported 27 providers and 81 model records, source timestamps, a six-hour refresh cadence, and explicit `discovery_only` policy: no automatic Free enrollment and no billing authority. This confirms the public discovery metadata endpoint is serving data; it does not prove every provider adapter works or that any listed account/model is free.
+
+The Providers page scrape also surfaced a `Login required` message in its rendered text. The source implementation intentionally loads the public catalog separately from personalized OAuth-only models/favorites; the exact live UI behavior needs a real browser session test to distinguish a scrape-rendering artifact from a client-side error. Do not mark that UI issue closed based only on the public API response.
+
+## Privacy deletion follow-up
+
+Repository review found that guild installation rollback snapshots could retain the deleted owner's original template JSON even after the marketplace template was anonymized. The current PR now replaces those snapshots with the neutral tombstone payload and marks the tombstone private so it is not listed publicly. This is covered by the in-memory SQLite lifecycle test, but has not been run against production data.
