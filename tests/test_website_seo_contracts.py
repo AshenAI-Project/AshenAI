@@ -192,6 +192,15 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         self.assertIn("meta.textContent", html)
         self.assertIn("chip.textContent=role", html)
 
+
+    def test_template_studio_preview_syncs_after_load_starter_and_import(self):
+        html = (ROOT / "website" / "dashboard" / "template-studio.html").read_text(encoding="utf-8")
+        self.assertIn("await loadVersions();syncVisual();", html)
+        self.assertIn('editor.value=JSON.stringify(starter,null,2);syncVisual();dirty=true;', html)
+        self.assertIn('editor.value=JSON.stringify(imported.config,null,2);syncVisual();dirty=false;', html)
+        self.assertIn('editor.value=JSON.stringify(current,null,2);syncVisual();dirty=true;', html)
+
+
     def test_template_marketplace_filters_have_accessible_names(self):
         html = (ROOT / "website" / "dashboard" / "templates.html").read_text(encoding="utf-8")
         self.assertIn('aria-label="Search templates by name, description or category"', html)
