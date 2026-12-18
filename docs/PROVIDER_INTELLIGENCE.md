@@ -109,3 +109,12 @@ The Provider & model discovery panel displays source-reported model context size
 A model appearing in the catalog means only that an upstream source listed its ID. It does not prove that the provider currently serves the model, that the user's account can access it, or that a particular API protocol supports every modality. AshenAI does not infer unsupported capabilities or retirement status from missing metadata. Unknown fields remain absent rather than being guessed.
 
 Billing remains a separate evidence-gated state. Model metadata marked `unverified` is not an approved Free route. The dashboard's existing Free allow-list and `core.ai_policy` remain the only routing authorization; catalog discovery and model capability display never change them.
+
+
+## Model favorites, history and comparison
+
+The dashboard stores each signed-in user's model favorites (up to 20) and recently selected models (up to 10) in the existing metadata store, keyed by Discord user ID. The preference API requires a valid Discord session; writes additionally require the dashboard CSRF token. Stored entries contain only provider and model IDs—never API keys, prompts or inference data.
+
+The picker can filter to favorites or recently used models. Selecting a model adds it to the recent list. Favorites can be toggled without changing the selected model or billing mode. A side-by-side comparison tray supports up to three models and displays only available catalog metadata (provider, allow-list status, context, maximum output and modalities). Missing metadata remains unknown. Comparison is a local UI operation and never changes routing.
+
+The backend revalidates provider IDs and model IDs against AshenAI's current native provider catalog before persisting preferences. Stale or unsupported entries are discarded when preferences are read, so removed models do not remain actionable in the picker. These preferences do not affect provider priority, automatic fallback, Free eligibility or Paid opt-in.
