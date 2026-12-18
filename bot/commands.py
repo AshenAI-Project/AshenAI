@@ -1164,10 +1164,23 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 emoji=icons.emoji("spark"),
             )
             connect.callback = self.on_voice_connect
-            self.add_item(discord.ui.Container(
+            logo_url = provider_branding.logo_url("deepgram") or BRAND_ICON_URL
+            self.add_item(discord.ui.Section(
                 discord.ui.TextDisplay(content=body),
-                discord.ui.ActionRow(connect),
+                accessory=discord.ui.Thumbnail(
+                    logo_url,
+                    description="Official Deepgram logo",
+                ),
             ))
+            image_url = provider_branding.image_url("deepgram")
+            if image_url:
+                self.add_item(discord.ui.MediaGallery(
+                    discord.MediaGalleryItem(
+                        image_url,
+                        description="Official Deepgram brand image",
+                    )
+                ))
+            self.add_item(discord.ui.ActionRow(connect))
             self.add_item(discord.ui.ActionRow(back))
         else:
             provider_select = self._provider_select()
