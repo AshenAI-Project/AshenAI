@@ -42,12 +42,38 @@ ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
 
 
 class GatewayError(Exception):
-    """user_message is safe to show in Discord. It never contains keys or raw provider bodies."""
+    """Safe provider failure plus selected, non-secret quota response metadata."""
 
-    def __init__(self, user_message: str, status: int | None = None):
+    def __init__(self, user_message: str, status: int | None = None, quota: dict | None = None):
         super().__init__(user_message)
         self.user_message = user_message
         self.status = status
+        self.quota = quota if isinstance(quota, dict) else {}
+
+
+def _quota_response_metadata(headers) -> dict:
+    """Extract only recognized numeric quota headers; never persist arbitrary headers."""
+    import re
+    source = {str(key).lower(): str(value).strip() for key, value in headers.items()}
+    aliases = {
+        "requestsLimit": ("x-ratelimit-limit-requests", "ratelimit-limit-requests", "anthropic-ratelimit-requests-limit"),
+        "requestsRemaining": ("x-ratelimit-remaining-requests", "ratelimit-remaining-requests", "anthropic-ratelimit-requests-remaining"),
+        "requestsReset": ("x-ratelimit-reset-requests", "ratelimit-reset-requests", "anthropic-ratelimit-requests-reset"),
+        "tokensLimit": ("x-ratelimit-limit-tokens", "ratelimit-limit-tokens", "anthropic-ratelimit-tokens-limit"),
+        "tokensRemaining": ("x-ratelimit-remaining-tokens", "ratelimit-remaining-tokens", "anthropic-ratelimit-tokens-remaining"),
+        "tokensReset": ("x-ratelimit-reset-tokens", "ratelimit-reset-tokens", "anthropic-ratelimit-tokens-reset"),
+    }
+    result = {}
+    for field, names in aliases.items():
+        for name in names:
+            value = source.get(name)
+            if value and len(value) <= 64 and re.fullmatch(r"[0-9]+(?:\\.[0-9]+)?", value):
+                result[field] = value
+                break
+    retry = source.get("retry-after")
+    if retry and len(retry) <= 32 and re.fullmatch(r"[0-9]+(?:\\.[0-9]+)?", retry):
+        result["retryAfterSeconds"] = min(86400, max(0, int(float(retry))))
+    return result
 
 
 def _explain(status: int, provider: str = "the provider", body: str = "") -> str:
@@ -217,6 +243,7 @@ async def _stream_chat_impl(
         # for a non-200 response before any streamed output has been yielded.
         candidates = ([model] if billing_mode == "paid" else models.free_candidates(provider, model))
         last_status: int | None = None
+        last_quota: dict = {}
         for candidate in candidates:
             url, body_model, headers = _openai_target(provider, candidate, api_key)
             for include_usage in (True, False):
@@ -250,10 +277,12 @@ async def _stream_chat_impl(
                             safe_body[:300],
                         )
                         last_status = resp.status
+                        last_quota = _quota_response_metadata(resp.headers)
                         if resp.status in (402, 429, 503):
                             break  # try the next eligible candidate for the same credential
                         raise GatewayError(
-                            _explain(resp.status, provider, safe_body), resp.status
+                            _explain(resp.status, provider, safe_body), resp.status,
+                            last_quota,
                         )
                     async for line in _lines(resp):
                         for kind, val in parse_openai_line(line):
@@ -264,7 +293,7 @@ async def _stream_chat_impl(
                             if kind in ("delta", "usage"):
                                 yield kind, val
                     return
-        raise GatewayError(_explain(last_status or 503, provider), last_status or 503)
+        raise GatewayError(_explain(last_status or 503, provider), last_status or 503, last_quota)
     except asyncio.TimeoutError:
         log.warning("provider=%s model=%s request timed out", provider, model)
         raise GatewayError("The provider took too long to answer. Try again.", 408)
@@ -313,7 +342,8 @@ async def _stream_anthropic(session, model, api_key, messages, timeout):
                 "provider=anthropic status=%s body=%s", resp.status, safe_body[:300]
             )
             raise GatewayError(
-                _explain(resp.status, "anthropic", safe_body), resp.status
+                _explain(resp.status, "anthropic", safe_body), resp.status,
+                _quota_response_metadata(resp.headers),
             )
         async for line in _lines(resp):
             for kind, val in parser.feed(line):
