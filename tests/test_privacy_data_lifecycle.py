@@ -6,7 +6,7 @@ from bot.privacy_cog import delete_user_data
 
 class PrivacyLifecycleTests(unittest.IsolatedAsyncioTestCase):
     async def test_delete_revokes_dashboard_and_shared_resource_records(self):
-        with patch("bot.privacy_cog.db.fetchall", new=AsyncMock(return_value=[])), patch(
+        with patch("bot.privacy_cog.db.fetchall", new=AsyncMock(return_value=[{"template_id": "owned-template"}])), patch(
             "bot.privacy_cog.db.execute", new=AsyncMock(return_value=1)
         ) as execute:
             result = await delete_user_data(424242, bot=None)
