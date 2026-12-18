@@ -179,6 +179,68 @@ async def save_key(request: web.Request) -> web.Response:
     })
 
 
+
+async def discover_models(request: web.Request) -> web.Response:
+    """Discover model IDs with the key supplied by this signed-in user; never save it."""
+    session = await _write_session(request)
+    try:
+        payload = await request.json()
+    except (ValueError, web.HTTPException):
+        raise web.HTTPBadRequest(text="A valid JSON request is required.")
+    if not isinstance(payload, dict):
+        raise web.HTTPBadRequest(text="A provider discovery request is required.")
+    provider, api_key = payload.get("provider"), payload.get("apiKey")
+    if not isinstance(provider, str) or provider not in (*gateway.OPENAI_COMPAT.keys(), "anthropic", "cloudflare"):
+        raise web.HTTPBadRequest(text="Unsupported provider.")
+    if not isinstance(api_key, str) or not 8 <= len(api_key) <= 4096:
+        raise web.HTTPBadRequest(text="Enter a valid provider API key.")
+    timeout = aiohttp.ClientTimeout(total=10)
+    async with aiohttp.ClientSession(timeout=timeout) as client:
+        try:
+            discovered = await dashboard_runtime.discover_personal_models(client, provider, api_key)
+        except dashboard_runtime.DashboardProviderError as exc:
+            return web.json_response({
+                "ok": False,
+                "error": str(exc),
+                "diagnostic": dashboard_runtime.failure_diagnostic(provider, "model-list", exc.status),
+            }, status=400)
+
+    from core import models as model_catalog
+    live_ids = discovered.get("models", []) if discovered.get("supported") else []
+    merged: list[dict] = []
+    seen: set[str] = set()
+    for model_id in live_ids:
+        if model_id in seen:
+            continue
+        seen.add(model_id)
+        merged.append({
+            "id": model_id, "source": "live",
+            "freeEligible": model_catalog.is_free_model(provider, model_id),
+        })
+    for model_id in model_catalog.catalog(provider):
+        if model_id in seen:
+            continue
+        seen.add(model_id)
+        merged.append({
+            "id": model_id, "source": "curated",
+            "freeEligible": model_catalog.is_free_model(provider, model_id),
+        })
+    merged.sort(key=lambda item: (not item["freeEligible"], item["id"].casefold()))
+    return web.json_response({
+        "ok": True, "provider": provider,
+        "supported": bool(discovered.get("supported")),
+        "source": discovered.get("source", "curated"),
+        "cached": bool(discovered.get("cached", False)),
+        "billingVerified": False,
+        "message": discovered.get("message") or (
+            "Live provider model IDs loaded. Billing and free-tier eligibility are not verified."
+            if discovered.get("supported") else
+            "Live listing is unavailable; showing the curated catalog."
+        ),
+        "models": merged,
+    })
+
+
 async def delete_key(request: web.Request) -> web.Response:
     session = await _write_session(request)
     provider = request.match_info["provider"]
