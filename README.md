@@ -13,6 +13,7 @@ A free Discord AI bot with personal BYOK and an optional capped global OpenRoute
 - **Buttons** — Regenerate, Shorter, Continue, Delete under every answer.
 - **`/compare`** — ask two models the same question side by side.
 - **`/model` `/provider` `/keys` `/personality` `/style` `/language` `/reset`** — switch model/provider, privately manage and rotate saved keys, four personality presets plus your own custom prompt, reply length and reply language.
+- **`/aimode`** — keep Free mode as the default or explicitly opt in to Paid models; Free mode never falls back to a paid model.
 
 **People and servers**
 
@@ -176,7 +177,7 @@ Automated CI runs the Python unit suite and TypeScript checks. A green CI run do
 
 ## Provider guides
 
-AshenAI works with personal provider API keys and an optional shared starter allowance. These selected guides explain how to create a key and connect it with `/setup`. Provider free tiers, prices, rate limits and model availability change; verify current terms with each provider.
+AshenAI works with personal provider API keys and a limited operator-managed OpenRouter free-only fallback for eligible Discord requests. The separate shared starter backend is disabled by default and is not currently offered. These selected guides explain how to create a key and connect it with `/setup`. Free mode is the default; Paid mode requires explicit opt-in. Provider free tiers, prices, rate limits and model availability change; verify current terms with each provider.
 
 | Provider                                     | Quick start                               |
 | -------------------------------------------- | ----------------------------------------- |
