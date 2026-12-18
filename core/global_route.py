@@ -98,6 +98,11 @@ async def reserve_request(
     limits = await get_limits()
     input_tokens = _input_token_reserve(messages)
     reservation_id = uuid.uuid4().hex
+    # The dashboard only needs today's usage; keep this request ledger bounded.
+    await db.execute(
+        "DELETE FROM global_route_reservations WHERE created_at<?",
+        (start - 30 * 86400,),
+    )
 
     # Both request and token capacity are checked and reserved in the same
     # INSERT statement. The output allowance is capped by the remaining budget.
