@@ -26,6 +26,20 @@ class DashboardMediaProviderContractTests(unittest.TestCase):
             ["flux-cliff-en"],
         )
 
+    def test_fal_image_provider_accepts_only_the_reviewed_model(self):
+        result = provider_api._validate_media_setup("image", {
+            "provider": "fal",
+            "model": "fal-ai/flux/schnell",
+            "apiKey": "fal-test-key-123456",
+        })
+        self.assertEqual(result, ("fal", "fal-ai/flux/schnell", "fal-test-key-123456"))
+        with self.assertRaisesRegex(ValueError, "model listed"):
+            provider_api._validate_media_setup("image", {
+                "provider": "fal",
+                "model": "unreviewed-model",
+                "apiKey": "fal-test-key-123456",
+            })
+
     def test_unknown_provider_is_not_connectable(self):
         with self.assertRaisesRegex(ValueError, "supported provider"):
             provider_api._validate_media_setup("image", {
