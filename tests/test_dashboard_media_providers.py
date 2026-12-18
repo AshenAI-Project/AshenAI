@@ -15,7 +15,7 @@ class DashboardMediaProviderContractTests(unittest.TestCase):
     def test_image_catalog_matches_native_media_adapters(self):
         self.assertEqual(
             set(provider_api._media_registry("image")),
-            {"cloudflare", "zhipu", "aihorde"},
+            {"cloudflare", "zhipu", "aihorde", "fal"},
         )
 
     def test_voice_catalog_keeps_one_great_sage_engine(self):
