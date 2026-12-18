@@ -287,7 +287,7 @@ async def synthesize_speech(session, text: str, api_key: str, model: str = "flux
 
 
 async def generate_zhipu_image(session, prompt: str, api_key: str, model: str = "cogview-3-flash") -> bytes:
-    """Use BigModel's explicitly free CogView-3-Flash image endpoint."""
+    """Use BigModel CogView image generation; account billing depends on the provider plan."""
     if not api_key:
         raise MediaError("Zhipu API key is missing.")
     url = "https://open.bigmodel.cn/api/paas/v4/images/generations"
@@ -301,7 +301,7 @@ async def generate_zhipu_image(session, prompt: str, api_key: str, model: str = 
             body = await _read_bounded(response, 1024 * 1024)
             if response.status >= 400:
                 log.warning("Zhipu image HTTP failure status=%s", response.status)
-                raise MediaError(f"Zhipu free image generation failed (HTTP {response.status}).")
+                raise MediaError(f"Zhipu image generation failed (HTTP {response.status}).")
             try:
                 payload = json.loads(body)
                 image_url = payload["data"][0]["url"]
@@ -319,7 +319,7 @@ async def generate_zhipu_image(session, prompt: str, api_key: str, model: str = 
         raise
     except Exception as exc:
         log.warning("Zhipu image request failed error_type=%s", type(exc).__name__)
-        raise MediaError("Zhipu free image generation is temporarily unavailable.") from exc
+        raise MediaError("Zhipu image generation is temporarily unavailable.") from exc
 
 
 async def synthesize_cloudflare_aura(session, text: str, account_id: str, api_token: str, model: str = "@cf/deepgram/aura-1") -> bytes:
