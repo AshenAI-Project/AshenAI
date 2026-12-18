@@ -309,7 +309,8 @@ class PrivacyView(ui.LayoutView):
         )
         export_data.update(
             settings=dict(user_row) if user_row else None,
-            saved_key_metadata=[dict(r) for r in key_rows],\n            managed_key_metadata=[dict(r) for r in managed_key_rows],
+            saved_key_metadata=[dict(r) for r in key_rows],
+            managed_key_metadata=[dict(r) for r in managed_key_rows],
             favorite_models=[dict(r) for r in favorite_rows],
             ratings=[dict(r) for r in rating_rows],
             feedback=[dict(r) for r in feedback_rows],
