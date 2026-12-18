@@ -53,6 +53,11 @@ AshenAI is a Discord bot with an authenticated web dashboard and a native, in-pr
 The authenticated `GET /api/v1/dashboard/provider-usage` endpoint returns daily aggregates for dashboard Playground and Template Studio inference. Usage Insights displays current-month totals and up to 30 days of daily rows. Token counts are provider-reported only. No currency cost is estimated. Discord traffic, connection tests, model discovery and unrelated inference are excluded. See [Dashboard Usage Insights](DASHBOARD_USAGE_INSIGHTS.md).
 
 
+
+### Provider branding
+
+The shared provider registry lives in core/provider_branding.py. Dashboard AI provider/model icons use the pinned LobeHub Mono asset registry in website/dashboard/provider-icons.js. The fixed Deepgram Great Sage Voice flow is separate: it uses Deepgram's current official PNG icon and official homepage brand image in the Discord setup card and /speak response. See docs/provider-model-logo-assets.md.
+
 ### Discord Components V2 UX
 
 Personal command flows use LayoutView cards built from Container, TextDisplay, and ActionRow components. Current V2 migrations include /status, /model, /leaderboard, /budget, /privacy, /notes, and /serversetup.
