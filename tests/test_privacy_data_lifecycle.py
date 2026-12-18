@@ -10,7 +10,7 @@ class PrivacyLifecycleTests(unittest.IsolatedAsyncioTestCase):
     async def test_delete_confirmation_defers_before_long_cleanup(self):
         from types import SimpleNamespace
 
-        view = DeleteConfirmView(424242, bot=None)
+        view = DeleteConfirmView(424242)
         interaction = SimpleNamespace(
             response=SimpleNamespace(defer=AsyncMock()),
             edit_original_response=AsyncMock(),
@@ -73,7 +73,7 @@ class PrivacyLifecycleTests(unittest.IsolatedAsyncioTestCase):
         with patch(
             "bot.privacy_cog.db.execute_transaction", new=AsyncMock(return_value=[])
         ) as execute_transaction:
-            result = await delete_user_data(424242, bot=None)
+            result = await delete_user_data(424242)
 
         self.assertIsNone(result)
         statements = [sql for sql, _params in execute_transaction.await_args.args[0]]
