@@ -103,15 +103,15 @@ async def reserve_request(
     # INSERT statement. The output allowance is capped by the remaining budget.
     inserted = await db.execute(
         "INSERT INTO global_route_reservations("
-        "reservation_id,user_id,reserved_tokens,created_at) "
-        "SELECT ?,?,? + MIN(?, MAX(0, ? - "
+        "reservation_id,user_id,input_tokens,reserved_tokens,created_at) "
+        "SELECT ?,?,?,? + MIN(?, MAX(0, ? - "
         "(SELECT COALESCE(SUM(COALESCE(actual_tokens,reserved_tokens)),0) "
         "FROM global_route_reservations WHERE created_at>=?) - ?)),? "
         "WHERE (SELECT COUNT(*) FROM global_route_reservations WHERE created_at>=?) < ? "
         "AND (? - (SELECT COALESCE(SUM(COALESCE(actual_tokens,reserved_tokens)),0) "
         "FROM global_route_reservations WHERE created_at>=?) - ?) > 0",
         (
-            reservation_id, int(user_id), input_tokens,
+            reservation_id, int(user_id), input_tokens, input_tokens,
             _MAX_OUTPUT_TOKENS, limits["tokens"], start, input_tokens, timestamp,
             start, limits["requests"], limits["tokens"], start, input_tokens,
         ),
@@ -145,10 +145,16 @@ async def reserve_request(
     return True, None, reservation_id, max_output_tokens
 
 
-async def complete_request(reservation_id: str, usage: tuple | None) -> None:
-    """Replace the estimate with actual provider usage; unknown usage stays reserved."""
+async def complete_request(
+    reservation_id: str,
+    usage: tuple | None,
+    *,
+    emitted: bool = False,
+    completed: bool = False,
+) -> None:
+    """Settle provider usage; charge input only for failures before any output."""
     row = await db.fetchone(
-        "SELECT reserved_tokens FROM global_route_reservations WHERE reservation_id=?",
+        "SELECT input_tokens,reserved_tokens FROM global_route_reservations WHERE reservation_id=?",
         (reservation_id,),
     )
     if not row:
@@ -160,7 +166,11 @@ async def complete_request(reservation_id: str, usage: tuple | None) -> None:
         except (TypeError, ValueError, OverflowError):
             actual = None
     if actual is None:
-        actual = int(row["reserved_tokens"] or 0)
+        actual = (
+            int(row["reserved_tokens"] or 0)
+            if emitted or completed
+            else int(row["input_tokens"] or 0)
+        )
     await db.execute(
         "UPDATE global_route_reservations SET actual_tokens=?, completed_at=? "
         "WHERE reservation_id=?",
