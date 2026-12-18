@@ -12,6 +12,11 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
+# SINGLE_HOST_MODE requires the bundled public website at startup.
+RUN test -f website/index.html \
+    && test -f website/dashboard/index.html \
+    && test -f website/commands.html
+
 # Extract only Discord-ready emoji from the retained source pack.
 COPY website/ashenai-assets.zip /tmp/ashenai-assets.zip
 RUN python scripts/extract_discord_assets.py /tmp/ashenai-assets.zip \
