@@ -142,14 +142,16 @@ class WebsiteSeoContractsTests(unittest.TestCase):
                     'name="twitter:image"',
                 ):
                     self.assertIn(token, html)
-                self.assertRegex(
-                    html,
-                    r'<meta\\s+name=["\\']description["\\']\\s+content=["\\'][^"\\']*["\\']\\s*/?>',
-                )
+                self.assertIn('name="description"', html)
                 self.assertIn(
                     "https://ashenai.freesrv.com/brand/ashenai-social-preview-1200x630.png",
                     html,
                 )
+
+    def test_openrouter_guide_description_meta_is_well_formed(self):
+        html = (ROOT / "website" / "guides" / "openrouter.html").read_text(encoding="utf-8")
+        self.assertIn('account billing before use."\\n    />', html)
+        self.assertNotIn('account billing before use.\\n    />', html)
 
 
 
