@@ -12,7 +12,7 @@
     groq:"groq", deepseek:"deepseek", mistral:"mistral", openrouter:"openrouter",
     together:"together", cerebras:"cerebras", cohere:"cohere", cloudflare:"workersai",
     xai:"xai", fireworks:"fireworks", deepinfra:"deepinfra", sambanova:"sambanova",
-    nvidia:"nvidia", huggingface:"huggingface", elevenlabs:"elevenlabs",
+    nvidia:"nvidia", huggingface:"huggingface", siliconflow:"siliconflow", elevenlabs:"elevenlabs",
     workersai:"workersai", meta:"meta", qwen:"qwen"
   });
   const MODEL_ICONS = Object.freeze({
