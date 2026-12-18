@@ -247,8 +247,8 @@ class WebsiteSeoContractsTests(unittest.TestCase):
     def test_dashboard_overview_quota_bars_expose_accessible_progress_values(self):
         html = (ROOT / "website" / "dashboard" / "index.html").read_text(encoding="utf-8")
         script = (ROOT / "website" / "dashboard" / "api.js").read_text(encoding="utf-8")
-        self.assertIn('role="progressbar" aria-label="Today’s request quota used"', html)
-        self.assertIn('role="progressbar" aria-label="Today’s token quota used"', html)
+        self.assertIn('role="progressbar" aria-label="Today’s Discord bot request quota used"', html)
+        self.assertIn('role="progressbar" aria-label="Today’s Discord bot token quota used"', html)
         self.assertIn('aria-valuenow', script)
         self.assertIn('daily requests used', script)
         self.assertIn('daily tokens used', script)
