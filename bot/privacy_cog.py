@@ -361,7 +361,7 @@ class PrivacyView(ui.LayoutView):
         await interaction.response.send_message(
             icons.custom("warn", "⚠️")
             + " This permanently deletes your local bot data, including messages, keys, profiles, reminders, and usage history. "
-            "OpenRouter OAuth credentials are stored in your encrypted AshenAI database and will be removed with your local data. "
+            "OpenRouter OAuth credentials stored by AshenAI are removed with your local data. This does not revoke provider-side credentials copied or issued outside AshenAI. "
             "This cannot be undone. Click yes to confirm, or Cancel to stop.",
             view=DeleteConfirmView(self.uid),
             ephemeral=True,
@@ -541,7 +541,7 @@ class DeleteConfirmView(ui.View):
             )
             return
         message = (
-            " Your local bot data and any stored OpenRouter OAuth credentials have been deleted."
+            " Your local bot data and locally stored OpenRouter OAuth credentials have been deleted. Manage any provider-side keys separately in your OpenRouter account."
         )
         await interaction.edit_original_response(
             content=icons.custom("check_circle", "✅") + message,
