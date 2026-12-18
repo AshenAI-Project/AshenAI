@@ -83,7 +83,7 @@ These are operational checks, not claims that the integrations have already been
 - [ ] Verify live image generation and Great Sage voice delivery with configured provider credentials.
 - [x] Recheck the production website listener: the root and status page now serve AshenAI again instead of the Wispbyte holding page.
 - [ ] Confirm Wispbyte Console/Startup state, deployed commit SHA and restart persistence through the client panel; no Wispbyte MCP connection is currently available in this ChatGPT session.
-- [ ] Deploy corrected public website copy after release approval; live homepage and Terms still advertise the disabled starter allowance.
+- [x] Corrected the public product-policy copy in the merged source. Live confirmation remains pending the queued Wispbyte deployment and a read-only post-deploy check.
 - [ ] Verify Wispbyte deployment SHA, restart persistence and storage behavior after explicit release approval.
 - [ ] Review legacy Cloudflare Workers and observability configuration before any cleanup or production deployment.
 - [ ] Reconcile public product copy after source changes are merged and deployed; do not claim live website updates from branch-only changes.
@@ -164,7 +164,7 @@ The maintained phase-by-phase plan is now [docs/ASHENAI_END_TO_END_IMPLEMENTATIO
 
 ### Immediate release gates
 
-- [ ] Fresh Python/website/TypeScript/Docker CI passes on the exact latest PR #46 head.
+- [x] PR #46 passed exact-head Python/website/TypeScript/Docker checks before its approved merge.
 - [ ] Review the SQLite-backed privacy lifecycle test and anonymized marketplace tombstones.
 - [ ] Verify mediareset removes both legacy and managed credential rows.
 - [ ] Complete authenticated Discord OAuth, BYOK, /imagine and Great Sage audio acceptance.
@@ -175,9 +175,9 @@ The maintained phase-by-phase plan is now [docs/ASHENAI_END_TO_END_IMPLEMENTATIO
 - [x] Search automatic provider discovery in /setup by provider name, description and model ID; only native adapters are selectable, and unintegrated providers remain informational.
 - [x] Correct Mistral API billing guidance: Mistral Free mode includes no API usage; require explicit Paid mode and API allowance/prepaid credits.
 - [x] Add regression tests for discovery search, metadata escaping, privacy lifecycle, media quotas and credential revocation.
-- [ ] Reconcile PR #46 with current main and split the broad 57-file patch into reviewable phases where possible.
-- [ ] Confirm exact-head Python, Worker, website and Docker checks for PR #46 after the latest docs/search changes.
-- [ ] Merge the narrow PR #47 only after its exact-head checks pass and the owner explicitly approves the production-triggering release.
+- [x] PR #46 was reconciled with main and merged; later dashboard polish is split into focused PRs #58–#61.
+- [x] PR #46 exact-head Python, Worker, website and Docker checks passed before merge.
+- [x] PR #47 was closed as superseded; its relevant remediation was included in PR #46.
 - [ ] Renew Wispbyte MCP AI pass and verify the deployed commit/status through read-only deployment metadata; do not read console output.
 - [ ] Complete authenticated Discord setup/provider/media tests and dashboard OAuth/provider/marketplace/server-management journeys.
 - [ ] Perform isolated backup/restore and restart-persistence acceptance without modifying production DB location or MASTER_KEY.
