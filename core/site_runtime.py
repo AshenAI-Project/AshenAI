@@ -16,7 +16,7 @@ log = logging.getLogger("ashen.site")
 ROOT_EXTENSIONS = {".html", ".css", ".js", ".svg", ".xml", ".txt"}
 PUBLIC_EXTENSIONS = ROOT_EXTENSIONS | {".png", ".jpg", ".jpeg", ".webp", ".gif", ".ico", ".woff", ".woff2"}
 PUBLIC_DIRECTORIES = {"brand", "images", "dashboard", "guides"}
-ROOT_REFERENCE_FILES = {"ashenai-website.html", "landing-v2-source.html"}
+ROOT_REFERENCE_FILES = {"ashenai-website.html", "landing-v2-source.html", "README.txt"}
 WEBSITE_SOURCE_DIR = Path(__file__).resolve().parent.parent / "website"
 
 
