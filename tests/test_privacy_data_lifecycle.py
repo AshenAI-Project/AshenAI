@@ -1,3 +1,4 @@
+import json
 import unittest
 from unittest.mock import AsyncMock, patch
 
@@ -31,7 +32,7 @@ class PrivacyLifecycleTests(unittest.IsolatedAsyncioTestCase):
 
         statements = [call.args[0] for call in execute.await_args_list]
         version_index = next(i for i, sql in enumerate(statements) if "DELETE FROM template_versions" in sql)
-        parent_index = next(i for i, sql in enumerate(statements) if "DELETE FROM templates WHERE owner_id" in sql)
+        parent_index = next(i for i, sql in enumerate(statements) if "UPDATE templates SET owner_id=0" in sql)
         self.assertLess(version_index, parent_index)
 
 
