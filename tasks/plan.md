@@ -29,8 +29,10 @@ This file tracks current work. Historical phase reports and old test counts are 
 - [x] Chat and dashboard requests use direct provider URLs. Discord uses the caller's selected personal credential except for explicitly designated operator-global free routes; dashboard inference is personal-key-only.
 - [x] Per-credential health tracking uses one-way fingerprints; raw API keys and fingerprints are never exposed in health responses or logs.
 - [x] Circuit cooldowns isolate invalid, exhausted, rate-limited and temporarily unavailable credentials.
-- [x] Bounded model fallback, provider-safe errors and in-process gateway health are wired into API readiness and bot status.\n- [x] Operator-global Discord free routing is permanently free-only, isolated from personal BYOK, and protected by persistent daily request/token caps plus a dedicated concurrency gate.
-- [x] Add regression coverage for the shared-route concurrency ceiling and server-scoped global-free request attribution.\n- [x] Owner controls persist request/token cap changes; status exposes current shared-route usage and limits.
+- [x] Bounded model fallback, provider-safe errors and in-process gateway health are wired into API readiness and bot status.
+- [x] Operator-global Discord free routing is permanently free-only, isolated from personal BYOK, and protected by persistent daily request/token caps plus a dedicated concurrency gate.
+- [x] Add regression coverage for the shared-route concurrency ceiling and server-scoped global-free request attribution.
+- [x] Owner controls persist request/token cap changes; status exposes current shared-route usage and limits.
 - [x] Same-host Wispbyte deployment docs no longer require a separate gateway process or virtual keys.
 - [x] Add offline regression coverage for personal/shared image and voice routing, fail-closed personal-key errors, shared quota/refund behavior (including UTC-midnight-safe refunds), media key reset, and key rotation.\n- [ ] Complete live image/voice provider delivery smoke tests and restart-persistence verification.
 - [x] Add encrypted multi-key-per-provider setup and user-facing `/keys` controls for adding backups, promoting a primary key and removing retired credentials.
@@ -70,7 +72,7 @@ These are operational checks, not claims that the integrations have already been
 - [x] Change the starter fallback button to open the general provider setup flow rather than silently assuming OpenRouter.
 - [x] Correct public homepage, provider guide, commands, privacy and terms copy to distinguish the disabled optional starter backend from the limited Discord-only OpenRouter free fallback.
 - [x] Document `/aimode` Free/Paid behavior and the no-paid-fallback rule in the public command reference.
-- [ ] Run the complete GitHub Actions test suite and Docker build for this branch; resolve all regressions.
+- [x] Run the complete GitHub Actions test suite and Docker build for this branch; latest verified head `e2ea25bbc4640460a32dafa1d708fa5c1aa8cb67` passed Tests (`50236038762`) and Docker (`50236038695`). The separate Vercel status is red only because its account exceeded the daily deployment API quota; it is not a failing test/build.
 - [ ] Reconcile PR #43's historical base metadata/diff discrepancy before any merge.
 - [ ] Design and implement the requested user-owned Bifrost connection as a separate optional dashboard gateway, with SSRF/DNS-rebinding defenses, encrypted per-user virtual keys, Free/Paid policy enforcement and isolated tests. Do not reuse the hundreds-of-commits-behind shared-gateway branch wholesale.
 - [ ] Complete authenticated Discord OAuth, provider key, Template Studio, Marketplace, My Servers, Playground and server-install browser acceptance with owner-controlled test data.
