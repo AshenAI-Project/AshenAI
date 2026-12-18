@@ -56,6 +56,21 @@ class ServiceProviderIntelligenceTests(unittest.TestCase):
         self.assertIsNone(_safe_https("javascript:alert(1)"))
         self.assertEqual(_safe_https("https://example.test/docs"), "https://example.test/docs")
 
+    def test_malformed_snapshot_metadata_is_sanitized(self):
+        result = service_catalog({
+            "generated_at": {"unexpected": "object"},
+            "providers": {
+                "groq": {
+                    "name": "Groq",
+                    "adapter_id": "x" * 200,
+                    "adapter_status": "native",
+                    "models": [],
+                }
+            },
+        })
+        self.assertIsNone(result["chat"]["generatedAt"])
+        self.assertEqual(len(result["chat"]["providers"][0]["adapterId"]), 80)
+
     def test_candidate_documentation_urls_are_https(self):
         result = service_catalog({})
         for service in ("image", "voice"):
