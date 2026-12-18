@@ -325,3 +325,66 @@ class BotInvitePermissionTests(unittest.TestCase):
         self.assertIn(f"&permissions={permissions}&integration_type=0", site_shell)
         self.assertNotIn("&amp;permissions=8&amp;integration_type=0", website_index)
         self.assertNotIn("&permissions=8&integration_type=0", site_shell)
+
+class SingleCardSetupRegressionTests(unittest.TestCase):
+    def test_provider_model_and_confirmation_states(self):
+        import discord
+        from bot.commands import UnifiedSetupView
+
+        provider = UnifiedSetupView(object(), 123, mode="provider", category="ai")
+        self.assertEqual(len(provider.children), 2)
+        self.assertIsInstance(provider.children[0], discord.ui.Container)
+        self.assertEqual(
+            [button.label for button in provider.children[1].children],
+            ["← Back", "Search providers"],
+        )
+        self.assertEqual(
+            provider.children[0].children[1].children[0].placeholder,
+            "Choose your AI provider",
+        )
+
+        model = UnifiedSetupView(
+            object(), 123, mode="model", category="ai", provider="openai"
+        )
+        self.assertEqual(len(model.children), 2)
+        self.assertEqual(
+            model.children[0].children[1].children[0].placeholder,
+            "Choose a model",
+        )
+        self.assertEqual(
+            [button.label for button in model.children[1].children],
+            ["← Back", "Search models", "Get OpenAI API Key"],
+        )
+
+        voice = UnifiedSetupView(
+            object(), 123, mode="model", category="voice", provider="deepgram"
+        )
+        self.assertEqual(
+            voice.children[0].children[1].children[0].label,
+            "Enter API Key",
+        )
+
+        done = UnifiedSetupView(
+            object(), 123, mode="done", category="ai",
+            provider="openai", selected_model="gpt-4o-mini",
+        )
+        confirmation = done.children[0].children[0].content
+        self.assertIn("OpenAI Connected", confirmation)
+        self.assertIn("gpt-4o-mini", confirmation)
+        self.assertIn("saved encrypted at rest", confirmation)
+
+    def test_openrouter_oauth_controls_stay_inside_single_card(self):
+        from bot.commands import UnifiedSetupView
+
+        view = UnifiedSetupView(
+            object(), 123, mode="model", category="ai", provider="openrouter"
+        )
+        labels = [item.label for item in view.children[1].children]
+        self.assertEqual(
+            labels,
+            [
+                "← Back", "Search models", "Get OpenRouter API Key",
+                "Connect OAuth", "Disconnect OAuth",
+            ],
+        )
+
