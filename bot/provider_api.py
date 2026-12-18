@@ -275,7 +275,7 @@ async def get_provider_usage_analytics(request: web.Request) -> web.Response:
         "daily": [
             {"date": date, **{field: value for field, value in day.items()
                               if field in ("requests", "successes", "failures", "reportedUsageRequests", "inputTokens", "outputTokens")}}
-            for date, day in sorted(days.items()) if date >= last_30_start and isinstance(day, dict)
+            for date, day in sorted(days.items()) if isinstance(date, str) and date >= last_30_start and isinstance(day, dict)
         ],
         "retentionDays": 90,
         "timezone": "UTC",
