@@ -139,8 +139,9 @@ class OpenRouterOAuthEndpointTests(unittest.IsolatedAsyncioTestCase):
         }
         with (
             patch.object(openrouter_oauth.db, "fetchone", new=AsyncMock(side_effect=[
-                state_row, None, None, [],
+                state_row, None, None,
             ])),
+            patch.object(openrouter_oauth.credentials, "list_keys", new=AsyncMock(return_value=[])),
             patch.object(openrouter_oauth.db, "execute", new=AsyncMock(return_value=1)) as execute,
             patch.object(openrouter_oauth.aiohttp, "ClientSession", FakeHttpSession),
             patch.object(openrouter_oauth.aiohttp, "ClientTimeout", return_value=object()),
