@@ -106,7 +106,7 @@ async def reserve_request(
         "reservation_id,user_id,reserved_tokens,created_at) "
         "SELECT ?,?,? + MIN(?, MAX(0, ? - "
         "(SELECT COALESCE(SUM(COALESCE(actual_tokens,reserved_tokens)),0) "
-        "FROM global_route_reservations WHERE created_at>=?) - ?)) "
+        "FROM global_route_reservations WHERE created_at>=?) - ?)),? "
         "WHERE (SELECT COUNT(*) FROM global_route_reservations WHERE created_at>=?) < ? "
         "AND (? - (SELECT COALESCE(SUM(COALESCE(actual_tokens,reserved_tokens)),0) "
         "FROM global_route_reservations WHERE created_at>=?) - ?) > 0",
