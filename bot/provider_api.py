@@ -307,6 +307,120 @@ async def get_provider_attempt_history(request: web.Request) -> web.Response:
     })
 
 
+
+def _usage_limits_key(user_id: int) -> str:
+    return f"dashboard_ai_usage_limits:{int(user_id)}"
+
+
+def _clean_usage_limits(payload: object) -> dict:
+    if not isinstance(payload, dict):
+        raise web.HTTPBadRequest(text="Usage limits must be an object.")
+    bounds = {"dailyRequests": 100000, "monthlyRequests": 1000000, "dailyTokens": 10**12, "monthlyTokens": 10**12}
+    cleaned = {}
+    for field, maximum in bounds.items():
+        value = payload.get(field, 0)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0 or value > maximum:
+            raise web.HTTPBadRequest(text=f"{field} must be a whole number between 0 and {maximum}.")
+        cleaned[field] = value
+    stop = payload.get("stopAtLimit", True)
+    if not isinstance(stop, bool):
+        raise web.HTTPBadRequest(text="stopAtLimit must be true or false.")
+    cleaned["stopAtLimit"] = stop
+    cleaned["warningThresholds"] = [50, 75, 90, 100]
+    return cleaned
+
+
+async def _get_usage_limits(user_id: int) -> dict:
+    row = await db.fetchone("SELECT value FROM meta WHERE key=?", (_usage_limits_key(user_id),))
+    try:
+        stored = __import__("json").loads(row["value"]) if row and row["value"] else {}
+    except (KeyError, TypeError, ValueError):
+        stored = {}
+    if not isinstance(stored, dict):
+        stored = {}
+    result = {"dailyRequests": 0, "monthlyRequests": 0, "dailyTokens": 0, "monthlyTokens": 0, "stopAtLimit": True}
+    for field, maximum in (("dailyRequests", 100000), ("monthlyRequests", 1000000), ("dailyTokens", 10**12), ("monthlyTokens", 10**12)):
+        value = stored.get(field, 0)
+        if isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= maximum:
+            result[field] = value
+    if isinstance(stored.get("stopAtLimit"), bool):
+        result["stopAtLimit"] = stored["stopAtLimit"]
+    result["warningThresholds"] = [50, 75, 90, 100]
+    return result
+
+
+async def _usage_limit_snapshot(user_id: int) -> dict:
+    limits = await _get_usage_limits(user_id)
+    row = await db.fetchone("SELECT value FROM meta WHERE key=?", (_usage_analytics_key(user_id),))
+    try:
+        stored = __import__("json").loads(row["value"]) if row and row["value"] else {}
+    except (KeyError, TypeError, ValueError):
+        stored = {}
+    days = stored.get("days", {}) if isinstance(stored, dict) else {}
+    if not isinstance(days, dict):
+        days = {}
+    today = datetime.datetime.now(datetime.timezone.utc).date()
+    today_data = days.get(today.isoformat(), {})
+    if not isinstance(today_data, dict):
+        today_data = {}
+    month = _sum_usage_days(days, today.replace(day=1).isoformat())
+    usage = {
+        "dailyRequests": int(today_data.get("requests", 0) or 0),
+        "monthlyRequests": int(month.get("requests", 0) or 0),
+        "dailyTokens": int(today_data.get("inputTokens", 0) or 0) + int(today_data.get("outputTokens", 0) or 0),
+        "monthlyTokens": int(month.get("inputTokens", 0) or 0) + int(month.get("outputTokens", 0) or 0),
+    }
+    progress = {}
+    reached = []
+    for field, used in usage.items():
+        limit = limits[field]
+        percent = min(100, int(used * 100 / limit)) if limit else 0
+        progress[field] = {"used": used, "limit": limit, "percent": percent, "enabled": bool(limit)}
+        if limit and used >= limit:
+            reached.append(field)
+    warning_percent = max((item["percent"] for item in progress.values() if item["enabled"]), default=0)
+    warning = next((threshold for threshold in reversed(limits["warningThresholds"]) if warning_percent >= threshold), None)
+    return {
+        "limits": limits, "usage": usage, "progress": progress,
+        "reached": reached, "warningPercent": warning,
+        "timezone": "UTC", "scope": "signed_in_user_dashboard_ai_only",
+        "enforcement": "pre_request_best_effort",
+    }
+
+
+async def get_usage_limits(request: web.Request) -> web.Response:
+    session = await current_session(request)
+    if not session:
+        raise web.HTTPUnauthorized(text="Login required.")
+    return web.json_response(await _usage_limit_snapshot(int(session["discord_user_id"])))
+
+
+async def save_usage_limits(request: web.Request) -> web.Response:
+    session = await _write_session(request)
+    try:
+        payload = await request.json()
+    except (ValueError, web.HTTPException):
+        raise web.HTTPBadRequest(text="A valid JSON request is required.")
+    limits = _clean_usage_limits(payload)
+    user_id = int(session["discord_user_id"])
+    await db.execute(
+        "INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        (_usage_limits_key(user_id), __import__("json").dumps(limits, separators=(",", ":"))),
+    )
+    return web.json_response(await _usage_limit_snapshot(user_id))
+
+
+async def _enforce_usage_limits(user_id: int) -> None:
+    snapshot = await _usage_limit_snapshot(user_id)
+    limits = snapshot["limits"]
+    if limits["stopAtLimit"] and snapshot["reached"]:
+        labels = {"dailyRequests": "daily request", "monthlyRequests": "monthly request", "dailyTokens": "daily reported-token", "monthlyTokens": "monthly reported-token"}
+        reached = ", ".join(labels[item] for item in snapshot["reached"])
+        raise web.HTTPTooManyRequests(
+            text=f"Your dashboard AI usage limit has been reached ({reached}). Adjust your limits in My AI Providers to continue."
+        )
+
+
 async def _complete_with_personal_keys(
     client: aiohttp.ClientSession,
     user_id: int,
@@ -317,6 +431,7 @@ async def _complete_with_personal_keys(
     billing_mode: str = "free",
 ) -> tuple[str, dict | None, str, str]:
     """Complete with this user's saved keys and record a redacted attempt trail."""
+    await _enforce_usage_limits(user_id)
     from core import models
     order_key = f"ai_provider_order:{user_id}"
     order_row = await db.fetchone("SELECT value FROM meta WHERE key=?", (order_key,))
