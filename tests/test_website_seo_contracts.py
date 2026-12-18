@@ -77,6 +77,25 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         self.assertIn("documented free cogview-3-flash", source)
         self.assertNotIn("zhipu free image generation failed", source)
 
+    def test_dashboard_global_navigation_has_accessible_mobile_menu(self):
+        shell = (ROOT / "website" / "dashboard" / "shared-shell.js").read_text(encoding="utf-8")
+        styles = (ROOT / "website" / "dashboard" / "css" / "dashboard.css").read_text(encoding="utf-8")
+        self.assertIn('class="site-nav-toggle"', shell)
+        self.assertIn('aria-controls="site-nav-links"', shell)
+        self.assertIn('aria-expanded', shell)
+        self.assertIn('event.key === "Escape"', shell)
+        self.assertIn('closeSiteMenu(true)', shell)
+        self.assertIn(".site-nav.has-mobile-menu .site-nav-links.is-open", styles)
+        self.assertIn("min-height: 44px", styles)
+        self.assertIn("scroll-snap-type: x proximity", styles)
+
+    def test_public_mobile_navigation_closes_on_escape_and_restores_focus(self):
+        shell = (ROOT / "website" / "site-shell.js").read_text(encoding="utf-8")
+        self.assertIn('event.key === "Escape"', shell)
+        self.assertIn("closeMenu(true)", shell)
+        self.assertIn("if (restoreFocus) toggle.focus()", shell)
+        self.assertIn('aria-expanded', shell)
+
 
 
 if __name__ == "__main__":
