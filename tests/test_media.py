@@ -290,6 +290,7 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
         session = FakeFalSession([
             FakeResponse(json.dumps({
                 "request_id": request_id, "status_url": status_url, "response_url": response_url,
+                "cancel_url": f"https://queue.fal.run/fal-ai/flux/requests/{request_id}/cancel",
             }).encode(), content_type="application/json"),
             FakeResponse(b'{"status":"IN_QUEUE"}', content_type="application/json"),
             FakeResponse(b'{"status":"COMPLETED"}', content_type="application/json"),
@@ -317,6 +318,7 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
                 "request_id": request_id,
                 "status_url": f"https://attacker.invalid/fal-ai/flux/requests/{request_id}/status",
                 "response_url": f"https://queue.fal.run/fal-ai/flux/requests/{request_id}",
+                "cancel_url": f"https://queue.fal.run/fal-ai/flux/requests/{request_id}/cancel",
             }).encode(), content_type="application/json"),
         ])
         with self.assertRaisesRegex(MediaError, "untrusted image URL"):
