@@ -4,6 +4,8 @@ import time
 import unittest
 from unittest.mock import AsyncMock, patch
 
+from aiohttp import web
+
 from bot import dashboard_auth
 
 
@@ -88,9 +90,9 @@ class OAuthRefreshConcurrencyTests(unittest.IsolatedAsyncioTestCase):
             "discord_user_id": 42,
         }
         with patch.object(dashboard_auth.db, "fetchone", new=AsyncMock(return_value=None)):
-            with self.assertRaises(Exception) as raised:
+            with self.assertRaises(web.HTTPUnauthorized) as raised:
                 await dashboard_auth.oauth_access_token(session)
-        self.assertEqual(getattr(raised.exception, "status", None), 401)
+        self.assertEqual(raised.exception.status, 401)
 
 
 if __name__ == "__main__":
