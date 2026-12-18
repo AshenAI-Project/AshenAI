@@ -152,7 +152,7 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         html = (ROOT / "website" / "guides" / "openrouter.html").read_text(encoding="utf-8")
         self.assertRegex(
             html,
-            r'content="How to create an OpenRouter API key and connect it to AshenAI\\. Check current model availability and account billing before use\\."\\s*/>',
+            r'content="How to create an OpenRouter API key and connect it to AshenAI\. Check current model availability and account billing before use\."\s*/>',
         )
 
 
