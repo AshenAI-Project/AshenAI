@@ -553,7 +553,23 @@ class DeleteConfirmView(ui.View):
         # revocation so Discord does not expire the interaction mid-deletion.
         await interaction.response.defer(ephemeral=True)
         # Delete local data and remove the local OpenRouter OAuth credential.
-        oauth_deleted = await delete_user_data(self.uid, self.bot)
+        try:
+            oauth_deleted = await delete_user_data(self.uid, self.bot)
+        except Exception:
+            # The local transaction rolls back as a unit. The remote OAuth key
+            # may already have been revoked, so report partial uncertainty and
+            # never tell the user that the complete deletion succeeded.
+            log.exception("privacy deletion transaction failed user=%s", self.uid)
+            await interaction.edit_original_response(
+                content=(
+                    icons.custom("x_circle", "❌")
+                    + " Data deletion could not be completed. Local records were rolled back; "
+                    "the OpenRouter credential may already have been revoked. Please retry "
+                    "from /privacy or contact the server operator."
+                ),
+                view=None,
+            )
+            return
         if oauth_deleted is True:
             message = (
                 " Your local bot data and OpenRouter OAuth credential have been deleted."
