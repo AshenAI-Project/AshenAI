@@ -68,3 +68,12 @@ These adapters reuse AshenAI's native streaming parser, timeout handling, per-us
 
 
 The four newly added PNG assets are compact AshenAI monogram fallback marks (CH, SF, ZA and L7), not official provider artwork. They keep Discord's provider picker complete while official logo licensing and source verification are handled separately.
+
+
+## Personal provider connection diagnostics
+
+When a user connects a provider in the dashboard, AshenAI sends one minimal, single-turn streaming inference request to the selected model using only the key submitted by that user. The key is tested before encrypted storage and is never returned to the browser. The dashboard reports the adapter protocol, measured round-trip time, whether usage metadata was returned, and whether that specific model produced a response.
+
+Failed tests are classified into safe categories: authentication rejected (401/403), billing or credits required (402), model/endpoint not found (404), quota/rate limited (429), timeout, provider unavailable (5xx), or request/model rejected (400). Raw provider response bodies and credentials are not included in diagnostic output.
+
+A successful test proves only that one request worked at that moment. It does **not** prove the account is free, has no payment method, has no paid overage, that every model is available, or that future requests will succeed. The test itself is an inference request and may consume provider quota or incur charges; Paid mode must be explicitly selected before paid models can be tested. Dashboard diagnostics never change the Free allow-list.
