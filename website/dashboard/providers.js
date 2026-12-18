@@ -280,7 +280,7 @@
    const meta=document.createElement("div");meta.className="form-hint";
    const observed=credentialHealth.get(key.provider+":"+key.credentialId);
    const healthLabel=observed?(observed.state==="not_tested"?"Health not tested":observed.state.replaceAll("_"," ")+(observed.successRatePercent===null?"":" · "+observed.successRatePercent+"% success")+(observed.lastLatencyMs===null?"":" · "+observed.lastLatencyMs+" ms")+(observed.cooldownRemainingSeconds>0?" · cooldown "+observed.cooldownRemainingSeconds+"s":"")):"Health not available";
-   meta.textContent=(key.enabled===false?"Disabled · ":"")+(key.lastError?"Last test/request failed · ":key.status==="error"?"Needs attention · ":"Saved · ")+(key.priority>0?"Priority "+key.priority+" · ":"")+
+   meta.textContent=(key.enabled===false?"Disabled · ":"")+(key.lastError?"Last test/request failed · ":key.status==="error"?"Needs attention · ":"Saved · ")+(key.priority>0?"Priority "+key.priority+" · ":"")+(key.credentialId?"Credential "+key.credentialId.slice(0,8)+" · ":"")+
     healthLabel+" · added "+(key.createdAt?new Date(key.createdAt*1000).toLocaleDateString():"date unavailable")+
     (key.lastUsed?" · last used "+new Date(key.lastUsed*1000).toLocaleString():" · not used yet");
    details.append(name,meta);identity.append(details);
