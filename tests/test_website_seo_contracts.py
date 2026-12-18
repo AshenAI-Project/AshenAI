@@ -103,6 +103,18 @@ class WebsiteSeoContractsTests(unittest.TestCase):
                 self.assertIn(href, shell)
         self.assertIn("const visibleRoutes = path === \"\" || path === \"/\" ? homeRoutes : routes;", shell)
 
+    def test_homepage_feature_tour_has_pause_and_keyboard_controls(self):
+        html = (ROOT / "website" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="tourToggle"', html)
+        self.assertIn('aria-pressed="false"', html)
+        self.assertIn("function pauseTour(paused)", html)
+        self.assertIn("e.key==='ArrowRight'", html)
+        self.assertIn("e.key==='ArrowLeft'", html)
+        self.assertIn("e.key==='Home'", html)
+        self.assertIn("e.key==='End'", html)
+        self.assertIn("prefers-reduced-motion: reduce", html)
+        self.assertIn("setAttribute('aria-hidden',i!==cur)", html)
+
 
 
 if __name__ == "__main__":
