@@ -149,3 +149,12 @@ Health observations are held in process memory only and reset when the bot resta
 The dashboard can generate alternatives after a provider failure. Recommendations are limited to providers for which the signed-in user has at least one saved credential and a model permitted by the user's current billing mode. Free mode uses only AshenAI's explicit Free fallback model for each candidate provider; if no Free model is allow-listed, that provider is omitted. Paid mode may show catalog models, but only when Paid mode was already explicitly enabled.
 
 Candidates are ordered using the user's own in-process gateway observations: previously successful connections first, then untested, then degraded, then cooling down. An untested connection is explicitly labeled unknown, not healthy. These are historical observations, not live probes or availability guarantees. The user must press **Review this provider** and then separately save/test the connection. The feature does not automatically retry, switch providers, modify provider order, change billing mode, or use a global Discord credential.
+
+
+## Per-key connection management
+
+The dashboard connection list represents each saved API key independently. It exposes only opaque credential IDs and non-secret metadata; decrypted key material is never returned to the browser. Users can test one selected saved key, make it the preferred key for that provider, disable it without deleting it, or remove that one key. A disabled key is excluded from the normal credential list and automatic fallback order but remains encrypted at rest until explicitly removed.
+
+Making a key primary raises its priority within that user's provider credentials. It does not change billing mode, select a paid model, or test the key. The explicit Test key action sends one small inference request through the native gateway using only the selected key and the current billing-mode-eligible model; it does not fall back to another credential. The test may consume provider quota or incur charges, and a successful request does not verify free-tier status.
+
+All management writes require the authenticated dashboard session and CSRF token. Every credential lookup and mutation is scoped by Discord user ID, provider, and credential ID. API responses contain no key values, ciphertext, nonce, or credential fingerprints. Existing legacy credentials are preserved; if a legacy entry cannot be managed individually, the dashboard requires reconnecting it rather than silently migrating or deleting it.
