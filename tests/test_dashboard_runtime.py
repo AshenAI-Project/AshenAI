@@ -35,6 +35,42 @@ class DashboardRuntimeIsolationTests(unittest.TestCase):
     def test_dashboard_runtime_never_reads_global_provider_key(self):
         self.assertNotIn("OPENROUTER_API_KEY", dashboard_runtime.__doc__ or "")
 
+    def test_success_diagnostic_reports_observed_capabilities_without_billing_claims(self):
+        result = dashboard_runtime.success_diagnostic("openai", "gpt-4o-mini", 123, (10, 4))
+        self.assertEqual(result["connectionStatus"], "accepted")
+        self.assertEqual(result["authenticationStatus"], "accepted")
+        self.assertEqual(result["inferenceStatus"], "passed")
+        self.assertEqual(result["latencyMs"], 123)
+        self.assertTrue(result["streaming"])
+        self.assertTrue(result["usageReported"])
+        self.assertFalse(result["billingVerified"])
+        self.assertIn("one successful request", result["note"])
+
+    def test_success_diagnostic_identifies_native_protocols(self):
+        self.assertEqual(
+            dashboard_runtime.success_diagnostic("anthropic", "claude", 1, None)["protocol"],
+            "anthropic_messages",
+        )
+        self.assertEqual(
+            dashboard_runtime.success_diagnostic("cloudflare", "model", 1, None)["protocol"],
+            "cloudflare_openai_compatible_chat",
+        )
+
+    def test_failure_diagnostics_classify_auth_quota_billing_and_outages(self):
+        cases = {
+            401: "authentication_rejected",
+            402: "billing_or_credits_required",
+            404: "model_or_endpoint_not_found",
+            429: "rate_limited_or_quota_exhausted",
+            503: "provider_unavailable",
+        }
+        for status, category in cases.items():
+            with self.subTest(status=status):
+                result = dashboard_runtime.failure_diagnostic("openai", "model", status)
+                self.assertEqual(result["category"], category)
+                self.assertFalse(result["billingVerified"])
+                self.assertNotIn("apiKey", result)
+
 
 if __name__ == "__main__":
     unittest.main()
