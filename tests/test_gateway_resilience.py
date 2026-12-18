@@ -60,5 +60,34 @@ class BuiltInGatewayHealthTests(unittest.TestCase):
             self.assertGreaterEqual(gateway._health_entry("mistral", "key-one")["cooldown_until"], 1045)
 
 
+    def test_quota_response_metadata_only_keeps_known_numeric_headers(self):
+        metadata = gateway._quota_response_metadata({
+            "x-ratelimit-limit-requests": "100",
+            "x-ratelimit-remaining-requests": "7",
+            "x-ratelimit-reset-requests": "12.5",
+            "x-ratelimit-remaining-tokens": "2500",
+            "retry-after": "30",
+            "x-provider-account": "private-account-value",
+            "authorization": "Bearer secret",
+        })
+        self.assertEqual(metadata["requestsLimit"], "100")
+        self.assertEqual(metadata["requestsRemaining"], "7")
+        self.assertEqual(metadata["requestsReset"], "12.5")
+        self.assertEqual(metadata["tokensRemaining"], "2500")
+        self.assertEqual(metadata["retryAfterSeconds"], 30)
+        self.assertNotIn("private-account-value", str(metadata))
+        self.assertNotIn("secret", str(metadata))
+
+    def test_quota_response_metadata_ignores_invalid_values_and_bounds_retry(self):
+        metadata = gateway._quota_response_metadata({
+            "x-ratelimit-remaining-requests": "unknown",
+            "x-ratelimit-limit-tokens": "1e99",
+            "retry-after": "999999999",
+        })
+        self.assertNotIn("requestsRemaining", metadata)
+        self.assertNotIn("tokensLimit", metadata)
+        self.assertEqual(metadata["retryAfterSeconds"], 86400)
+
+
 if __name__ == "__main__":
     unittest.main()
