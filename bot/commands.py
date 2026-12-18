@@ -189,7 +189,12 @@ def _provider_key_link(provider: str) -> discord.ui.Button | None:
 
 
 async def _replace_setup_card(interaction: discord.Interaction, view: discord.ui.LayoutView):
-    """Replace the originating ephemeral setup card after a modal operation."""
+    """Show a private setup result, editing a source message only when available.
+
+    Discord modal submissions are separate interactions and may not include
+    the ephemeral message that opened the modal. In that case a follow-up
+    ephemeral card is the supported fallback.
+    """
     if getattr(interaction, "message", None) is not None:
         await interaction.message.edit(view=view)
     else:
