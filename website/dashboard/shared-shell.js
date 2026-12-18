@@ -43,6 +43,7 @@
     ["My AI Providers", "providers.html"],
     ["Template Marketplace", "templates.html"],
     ["Template Studio", "template-studio.html"],
+    ["Usage Insights", "insights.html"],
     ["Server Settings", "server-settings.html"]
   ];
   const ownerPage = current === "owner.html" || current === "template-review.html";
