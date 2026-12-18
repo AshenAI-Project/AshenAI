@@ -62,6 +62,7 @@ class ProviderChainTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(route_state, {
             "provider": "gemini",
             "model": "gemini-3.5-flash-lite",
+            "request_source": "personal_byok",
         })
 
     async def test_does_not_switch_after_output_has_started(self):
