@@ -272,3 +272,14 @@
 ### Phase 39 correction — Zhipu official docs rechecked
 
 A second search against the current docs.bigmodel.cn documentation (rather than the older open.bigmodel.cn pricing route) confirms that CogView-3-Flash is listed as a free image model. The current image API enum includes cogview-3-flash and returns data[0].url with a 30-day temporary URL. The media adapter and provider catalog now accurately identify it as a documented free model while retaining account eligibility/quota caveats. The source-linked billing verification document uses the current docs.bigmodel.cn URLs.
+
+## Phase 25 — Searchable automatic provider discovery
+
+- /setup now searches the periodic discovery snapshot by provider name, description and model ID.
+- Search results with a native adapter open the existing supported provider setup flow.
+- Discovered providers without a native adapter are shown as research-only, with unverified billing labels and no connect/routing action.
+- Upstream names, model IDs and billing labels are escaped before rendering; malformed records are skipped.
+- Added regression tests for native-adapter discovery and pending-provider search.
+- Corrected the Mistral guide: Free mode includes no API usage; connect only with an API-enabled plan or prepaid pay-as-you-go, use explicit Paid mode, and check spending limits.
+- Exact-head CI for the earlier discovery/Mistral revision passed 697 Python tests and TypeScript/Worker checks. Follow-up search UI changes are undergoing fresh exact-head CI; do not treat queued checks as passed.
+- No merge, deployment or production restart was performed.
