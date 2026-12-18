@@ -37,11 +37,14 @@ def keyed_fingerprint(value: str, purpose: str) -> str:
     """Return a purpose-separated HMAC fingerprint using the application master key."""
     if not isinstance(value, str) or not isinstance(purpose, str) or not purpose:
         raise ValueError("A value and fingerprint purpose are required.")
-    derived_key = hmac.new(
-        config.master_key(), b"ashenai-keyed-fingerprint-v1", hashlib.sha256
+    master_key = config.master_key()
+    salt = hmac.new(
+        master_key, b"ashenai-keyed-fingerprint-salt-v1", hashlib.sha512
     ).digest()
     message = (purpose + "\0" + value).encode("utf-8")
-    return hmac.new(derived_key, message, hashlib.sha256).hexdigest()
+    # PBKDF2 keeps fingerprints resistant to offline guessing if a metadata
+    # snapshot is exposed; the application master key provides per-install salt.
+    return hashlib.pbkdf2_hmac("sha256", message, salt, 120_000, dklen=32).hex()
 
 
 def encrypt(plaintext: str, user_id: int, provider: str) -> tuple[bytes, bytes]:
