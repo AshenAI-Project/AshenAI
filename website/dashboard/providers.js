@@ -40,8 +40,12 @@
    const summary=data.summary||{};
    const modelSourceDate=data.sources?.mnfst_catalog?.updated_at||"not reported";
    const healthSourceDate=data.sources?.open_free_status?.updated_at||"not reported";
+   const changes=data.changes||{},delta=changes.summary||{};
+   const changeText=changes.baseline_available
+    ? " · changes since previous sync: +"+(delta.added_providers||0)+" / -"+(delta.removed_providers||0)+" providers, +"+(delta.added_models||0)+" / -"+(delta.removed_models||0)+" models, "+(delta.changed_providers||0)+" provider updates"
+    : " · initial comparison baseline";
    catalogStatus.textContent=data.generated_at
-    ? "Last synced "+new Date(data.generated_at).toLocaleString()+" · "+(summary.provider_count||0)+" providers · "+(summary.model_count||0)+" models · model source updated "+modelSourceDate+" · health source updated "+healthSourceDate+". Sync runs daily; upstream source dates are shown separately."
+    ? "Last synced "+new Date(data.generated_at).toLocaleString()+" · "+(summary.provider_count||0)+" providers · "+(summary.model_count||0)+" models"+changeText+" · model source updated "+modelSourceDate+" · health source updated "+healthSourceDate+". Sync runs daily; upstream source dates are shown separately."
     : "The automatic catalog refresh has not completed yet. It will populate after the first scheduled run.";
    renderProviderCatalog();
   }catch(e){catalogStatus.textContent="Provider discovery feed is temporarily unavailable: "+e.message;}
