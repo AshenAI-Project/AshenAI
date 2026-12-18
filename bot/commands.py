@@ -19,6 +19,7 @@ from bot import chat
 from core.discord_invite import DISCORD_INVITE_PERMISSIONS, discord_invite_url
 from core import (
     config,
+    credentials,
     db,
     emoji_upload,
     gateway,
@@ -232,19 +233,22 @@ class SetupModal(discord.ui.Modal):
             )
             await interaction.followup.send(embed=embed, ephemeral=True)
             return
-        ct, nonce = vault.encrypt(key, uid, provider)
+        try:
+            await credentials.add_key(uid, provider, key)
+        except ValueError as exc:
+            await interaction.followup.send(
+                _brand_embed(
+                    f"{icons.custom('x_circle', '❌')} Key not saved",
+                    f"{exc} Your existing credentials were left unchanged.",
+                ),
+                ephemeral=True,
+            )
+            return
         now = int(time.time())
         await db.execute(
             "INSERT INTO users(user_id, provider, model, created_at) VALUES(?,?,?,?) "
             "ON CONFLICT(user_id) DO UPDATE SET provider=excluded.provider, model=excluded.model",
             (uid, provider, model, now),
-        )
-        await db.execute(
-            "INSERT INTO user_keys(user_id, provider, ciphertext, nonce, key_version, created_at) "
-            "VALUES(?,?,?,?,?,?) ON CONFLICT(user_id, provider) DO UPDATE SET "
-            "ciphertext=excluded.ciphertext, nonce=excluded.nonce, "
-            "key_version=excluded.key_version, created_at=excluded.created_at",
-            (uid, provider, ct, nonce, vault.KEY_VERSION, now),
         )
         # The most recently connected provider becomes primary; previous
         # configured providers remain ordered fallbacks for this user.
