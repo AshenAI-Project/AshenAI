@@ -55,13 +55,20 @@ async def _generate_question(
     bot, user_id: int, setup: dict, system: str, topic: str, previous_questions=()
 ):
     """Generate one parsed question, recording usage/failure with status."""
+    route_state = {"provider": setup["provider"], "model": setup["model"]}
+    route = {
+        "provider": setup["provider"],
+        "model": setup["model"],
+        "keys": [setup["key"]],
+        "billing_mode": setup.get("billing_mode", "free"),
+        "request_source": setup.get("request_source", "personal_byok"),
+        "user_id": user_id,
+    }
     try:
         async with bot.sem:
-            raw, usage = await gateway.complete(
+            raw, usage = await gateway.complete_route(
                 bot.http_session,
-                setup["provider"],
-                setup["model"],
-                setup["key"],
+                route,
                 [
                     {"role": "system", "content": system},
                     {
@@ -69,20 +76,22 @@ async def _generate_question(
                         "content": _make_quiz_prompt(topic, tuple(previous_questions)),
                     },
                 ],
-                billing_mode=setup.get("billing_mode", "free"),
+                route_state,
             )
     except gateway.GatewayError as e:
         await chat.record_usage(
             user_id,
-            setup["provider"],
-            setup["model"],
+            route_state["provider"],
+            route_state["model"],
             None,
             "failed",
             error_status=e.status,
+            request_source=route_state.get("request_source", setup.get("request_source", "personal_byok")),
         )
         raise
     await chat.record_usage(
-        user_id, setup["provider"], setup["model"], usage, "success"
+        user_id, route_state["provider"], route_state["model"], usage, "success",
+        request_source=route_state.get("request_source", setup.get("request_source", "personal_byok")),
     )
     return parse_question(raw)
 
