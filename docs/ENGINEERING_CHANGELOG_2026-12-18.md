@@ -94,6 +94,6 @@
 - Updated the unified Discord setup view to show a Components V2 Section with the Deepgram logo and a MediaGallery with the official brand image.
 - Updated /speak response embeds to include the same provider logo and brand image alongside the generated audio attachment.
 - Added tests/test_voice_branding.py and updated the existing setup-view regression test to cover the new component tree.
-- The latest Tests workflow on commit b8b9860d54027a0f18a811296c77653271202161 passed Python unit tests, Worker typecheck/test harness, dashboard JavaScript syntax checks and website validation.
-- The Docker image build for this latest commit was still pending at the time of this update. Earlier Docker build-and-push workflow runs passed on commits 523c1a018954342d2cd049ab5b2a99495b86c293 and 298d3bc05cd3ae2d01a5f4da7d8d07898ace0629.
+- The latest Tests workflow on current main commit 50a7535a9c08f8a7e1dafd4643680fc36fc8d7a2 (run 50220695771) passed Python unit tests, Worker typecheck/test harness, dashboard JavaScript syntax checks and website validation.
+- The Docker image build-and-push workflow for that same latest commit was pending at the time of this update. Earlier Docker build-and-push workflow runs passed on commits 523c1a018954342d2cd049ab5b2a99495b86c293 and 298d3bc05cd3ae2d01a5f4da7d8d07898ace0629.
 - No manual website, Worker, or Wispbyte deployment was initiated. The live Usage Insights page still needs a hosting deployment to replace its stale placeholder.
