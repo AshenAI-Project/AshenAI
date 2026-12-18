@@ -453,6 +453,20 @@ def _run_id(sql: str, params: tuple) -> int:
     return cur.lastrowid
 
 
+def _run_transaction(statements: list[tuple[str, tuple]]) -> list[int]:
+    """Execute a related group of statements atomically on the shared connection."""
+    _conn.execute("BEGIN IMMEDIATE")
+    try:
+        row_counts = []
+        for sql, params in statements:
+            row_counts.append(_conn.execute(sql, params).rowcount)
+        _conn.commit()
+        return row_counts
+    except BaseException:
+        _conn.rollback()
+        raise
+
+
 def _one(sql: str, params: tuple):
     return _conn.execute(sql, params).fetchone()
 
@@ -470,6 +484,12 @@ async def insert_id(sql: str, params: tuple = ()) -> int:
     """Run an INSERT and return the new row's INTEGER PRIMARY KEY."""
     async with _lock:
         return await asyncio.to_thread(_run_id, sql, params)
+
+
+async def execute_transaction(statements: list[tuple[str, tuple]]) -> list[int]:
+    """Run related SQL statements atomically; any failure rolls back the entire group."""
+    async with _lock:
+        return await asyncio.to_thread(_run_transaction, statements)
 
 
 async def fetchone(sql: str, params: tuple = ()):
