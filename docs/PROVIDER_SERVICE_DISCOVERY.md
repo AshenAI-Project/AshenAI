@@ -36,6 +36,7 @@ AshenAI exposes three separate provider catalogs through the public
    prove account billing, ongoing quota, or future availability.
 7. Great Sage keeps one configured voice identity. New TTS candidates remain
    informational until a deliberate voice-quality and consistency review.
+8. Media timeouts and ambiguous 5xx failures do not automatically rotate to a backup key, because the original generation may already have been accepted and billed.
 
 ## Current native media adapters
 
