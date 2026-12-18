@@ -64,6 +64,20 @@ class CredentialManagementTests(unittest.IsolatedAsyncioTestCase):
             "primary-secret", "backup-secret", "legacy-secret",
         ])
 
+    async def test_add_key_uses_priority_above_existing_primary(self):
+        with (
+            patch.object(credentials, "list_keys", new=AsyncMock(return_value=[])),
+            patch.object(credentials.db, "fetchall", new=AsyncMock(return_value=[])),
+            patch.object(credentials.db, "fetchone", new=AsyncMock(side_effect=[
+                None, {"value": 7},
+            ])),
+            patch.object(credentials.vault, "encrypt", return_value=(b"cipher", b"nonce")),
+            patch.object(credentials.db, "execute", new=AsyncMock(return_value=1)) as execute,
+        ):
+            credential_id = await credentials.add_key(42, "openai", "new-secret")
+        self.assertTrue(credential_id)
+        self.assertEqual(execute.await_args.args[1][-1], 8)
+
     async def test_set_primary_is_scoped_and_only_promotes_enabled_managed_keys(self):
         with (
             patch.object(credentials.db, "fetchone", new=AsyncMock(side_effect=[
