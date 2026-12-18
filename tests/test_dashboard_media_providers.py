@@ -5,6 +5,8 @@ import time
 import unittest
 from unittest.mock import AsyncMock, patch
 
+from aiohttp import web
+
 from bot import provider_api
 
 
@@ -87,7 +89,7 @@ class MediaSetupRateLimitTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_recent_media_test_is_rate_limited(self):
         with patch("bot.provider_api.db.execute", new=AsyncMock(return_value=0)):
-            with self.assertRaises(Exception) as raised:
+            with self.assertRaises(web.HTTPTooManyRequests) as raised:
                 await provider_api._reserve_media_setup_test_slot(123, "voice")
         self.assertEqual(getattr(raised.exception, "status", None), 429)
         self.assertEqual(raised.exception.headers.get("Retry-After"), "15")
