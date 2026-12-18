@@ -91,6 +91,30 @@
  async function request(path,options={}){const r=await fetch(api+path,{...options,credentials:"include",cache:"no-store",headers:{...(options.headers||{}),...(options.body?{"Content-Type":"application/json"}:{})}});const text=await r.text();let data={};try{data=JSON.parse(text)}catch{}if(!r.ok)throw Object.assign(new Error(data.error||data.message||text||"Request failed"),{status:r.status,data});return data;}
  function updateProviderMode(){const isOpenRouter=provider.value==="openrouter";oauthPanel.hidden=!isOpenRouter;window.AshenProviderIcons?.refresh(provider);if(isOpenRouter){oauthStatus.textContent=oauthState==="connected"?"OpenRouter is authorized for this Discord account.":oauthState==="unavailable"?"OAuth status is temporarily unavailable. You can retry or use a manual API key.":"Authorize your OpenRouter account with one click.";oauthButton.textContent=oauthState==="connected"?"Reconnect OpenRouter":"Authorize with OpenRouter";}}
  async function load(){setControlsEnabled(false);save.disabled=true;try{const me=await request("/api/v1/me");csrf=me.csrfToken||"";const billing=await request("/api/v1/dashboard/ai-mode");aiMode.value=billing.mode||"free";aiModeStatus.textContent=billing.description||"Free mode is the default.";const data=await request("/api/v1/dashboard/keys");oauthState=data.oauth?.status||"not_connected";const keys=data.keys||[];listStatus.textContent=keys.length+" saved connection"+(keys.length===1?"":"s")+". Keys are masked and never displayed.";renderSavedConnections(keys);setControlsEnabled(true);save.disabled=false;updateProviderMode();if(shouldConnectOpenRouter&&provider.value==="openrouter"&&oauthState!=="connected"){oauthStatus.textContent="Discord connected. Redirecting to OpenRouter authorization…";startOpenRouterOAuth();}if(new URLSearchParams(location.search).get("connected")==="openrouter"){oauthStatus.textContent="OpenRouter authorization completed. Your encrypted key is connected.";history.replaceState(null,"",location.pathname);}}catch(e){csrf="";setControlsEnabled(false);save.disabled=true;if(e.status===401){provider.value="openrouter";oauthPanel.hidden=false;oauthButton.hidden=false;oauthButton.disabled=false;oauthButton.textContent="Sign in with Discord to connect OpenRouter";oauthStatus.textContent="Sign in once with Discord. AshenAI will continue directly to OpenRouter authorization.";listStatus.textContent="Sign in with Discord to connect your OpenRouter account.";}else{listStatus.textContent=e.message;}}}
+
+ const discoverButton=document.getElementById("discover-models"),discoveredModels=document.getElementById("discovered-models"),discoveryStatus=document.getElementById("model-discovery-status");
+ discoverButton?.addEventListener("click",async()=>{
+  const apiKey=document.getElementById("apiKey").value,selectedProvider=provider.value;
+  if(!csrf){discoveryStatus.textContent="Sign in with Discord before discovering models.";return;}
+  if(!selectedProvider){discoveryStatus.textContent="Choose a provider first.";return;}
+  if(!apiKey){discoveryStatus.textContent="Enter your provider API key first. It is used only for this discovery request and is not saved.";return;}
+  discoverButton.disabled=true;discoveryStatus.textContent="Requesting the model list with your personal key…";discoveredModels.hidden=true;discoveredModels.replaceChildren();
+  try{
+   const result=await request("/api/v1/dashboard/providers/models",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({provider:selectedProvider,apiKey})});
+   const items=result.models||[];
+   discoveredModels.replaceChildren();
+   const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Choose a discovered model";discoveredModels.append(placeholder);
+   for(const item of items){
+    const option=document.createElement("option");option.value=item.id;
+    option.textContent=item.id+" · "+(item.source==="live"?"Live":"Curated")+" · "+(item.freeEligible?"Free allow-listed":"Paid/unknown");
+    discoveredModels.append(option);
+   }
+   discoveredModels.hidden=!items.length;
+   discoveryStatus.textContent=(result.message||"Model discovery complete.")+" "+items.length+" models shown. Free eligibility is only based on AshenAI's curated allow-list; billing is not verified.";
+  }catch(e){discoveryStatus.textContent=e.data?.diagnostic?.nextAction||e.message;}
+  finally{discoverButton.disabled=false;}
+ });
+ discoveredModels?.addEventListener("change",()=>{if(discoveredModels.value)document.getElementById("model").value=discoveredModels.value;});
  provider.addEventListener("change",updateProviderMode);
  aiMode.addEventListener("change",async()=>{aiMode.disabled=true;aiModeStatus.textContent="Saving billing mode…";try{const result=await request("/api/v1/dashboard/ai-mode",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({mode:aiMode.value})});aiModeStatus.textContent=result.description||"Billing mode saved.";}catch(e){aiModeStatus.textContent=e.message;try{const current=await request("/api/v1/dashboard/ai-mode");aiMode.value=current.mode||"free";}catch{aiMode.value="free";}}finally{aiMode.disabled=!csrf;}});
  async function startOpenRouterOAuth(){if(!csrf){sessionStorage.setItem(connectIntentKey,"1");window.location.assign(api+"/auth/discord");return;}oauthButton.disabled=true;oauthStatus.textContent="Preparing secure OpenRouter authorization…";try{const result=await request("/api/v1/dashboard/openrouter/oauth/start",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({})});if(!result.authUrl||!result.authUrl.startsWith("https://"))throw new Error("The authorization service returned an invalid link.");sessionStorage.removeItem(connectIntentKey);window.location.assign(result.authUrl);}catch(e){sessionStorage.removeItem(connectIntentKey);oauthStatus.textContent=e.message;oauthButton.disabled=false;}}
