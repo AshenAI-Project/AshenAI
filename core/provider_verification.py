@@ -90,6 +90,7 @@ def apply_verification(snapshot: dict, registry: dict, native_adapters: set[str]
         # Preserve the discovery claim separately; only the review registry can
         # change the authoritative classification field.
         item["billing_classification"] = state["billing_classification"]
+        verified_models = []
         for model in item.get("models", []):
             if isinstance(model, dict):
                 model = dict(model)
@@ -98,6 +99,8 @@ def apply_verification(snapshot: dict, registry: dict, native_adapters: set[str]
                 # sole runtime authorization and is deliberately not modified.
                 model["free_eligible_candidate"] = state["free_eligible_candidate"]
                 model["routable"] = False
+                verified_models.append(model)
+        item["models"] = verified_models
         providers[provider_id] = item
     result["providers"] = providers
     result["verification_summary"] = {
