@@ -655,7 +655,7 @@ class FreeMediaCredentialModal(discord.ui.Modal):
             label = {"zhipu": "Zhipu BigModel API key", "deepgram": "Deepgram API key"}[provider]
             self.api_key = discord.ui.TextInput(
                 label=label, min_length=8, max_length=300,
-                placeholder="Paste your free-tier API key",
+                placeholder="Paste your API key; provider quota and billing depend on your account",
             )
             self.add_item(self.api_key)
         else:
@@ -694,7 +694,7 @@ class FreeMediaCredentialModal(discord.ui.Modal):
                 detail = str(exc)
             else:
                 log.warning("media provider connection test failed service=%s provider=%s type=%s", self.service, self.provider, type(exc).__name__)
-                detail = "The provider could not complete the test request. Check the key, account permissions, free-tier access, and try again."
+                detail = "The provider could not complete the test request. Check the key, account permissions, available quota, billing status, and try again."
             embed = _brand_embed(
                 f"{icons.custom('x_circle', '❌')} Connection test failed",
                 f"Nothing was saved.\n\n{detail}",
@@ -1032,7 +1032,7 @@ class ProviderPicker(discord.ui.View):
     async def on_image_setup(self, interaction: discord.Interaction):
         embed = _brand_embed(
             f"{icons.custom('image', '🖼️')} AshenAI • Image Generation",
-            "Choose a free-tier provider, select its model, and test the connection before saving your key.",
+            "Choose a supported provider, select its model, and test the connection before saving your key. Provider quota and billing depend on your account plan.",
         )
         await interaction.response.send_message(
             embeds=[embed, *_media_provider_gallery("image")],
