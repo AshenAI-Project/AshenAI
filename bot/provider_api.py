@@ -74,6 +74,68 @@ async def save_backup_key_settings(request: web.Request) -> web.Response:
     })
 
 
+def _provider_attempt_history_key(user_id: int) -> str:
+    return f"dashboard_provider_attempt_history:{int(user_id)}"
+
+
+async def _record_provider_attempt_history(user_id: int, event: dict) -> None:
+    """Keep a small per-user audit trail containing IDs and statuses, never secrets."""
+    key = _provider_attempt_history_key(user_id)
+    row = await db.fetchone("SELECT value FROM meta WHERE key=?", (key,))
+    try:
+        history = __import__("json").loads(row["value"]) if row and row["value"] else []
+    except (KeyError, TypeError, ValueError):
+        history = []
+    if not isinstance(history, list):
+        history = []
+    safe_event = {
+        "timestamp": int(event.get("timestamp") or time.time()),
+        "requestedProvider": str(event.get("requestedProvider") or "")[:48],
+        "requestedModel": str(event.get("requestedModel") or "")[:160],
+        "usedProvider": str(event.get("usedProvider") or "")[:48] or None,
+        "usedModel": str(event.get("usedModel") or "")[:160] or None,
+        "outcome": "success" if event.get("outcome") == "success" else "failed",
+        "attempts": [
+            {
+                "provider": str(item.get("provider") or "")[:48],
+                "model": str(item.get("model") or "")[:160],
+                "credentialId": str(item.get("credentialId") or "")[:80],
+                "status": int(item["status"]) if isinstance(item.get("status"), int) else None,
+                "latencyMs": max(0, int(item.get("latencyMs") or 0)),
+                "outcome": "success" if item.get("outcome") == "success" else "failed",
+            }
+            for item in event.get("attempts", []) if isinstance(item, dict)
+        ][:12],
+    }
+    history.insert(0, safe_event)
+    await db.execute(
+        "INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        (key, __import__("json").dumps(history[:20], separators=(",", ":"))),
+    )
+
+
+async def get_provider_attempt_history(request: web.Request) -> web.Response:
+    session = await current_session(request)
+    if not session:
+        raise web.HTTPUnauthorized(text="Login required.")
+    user_id = int(session["discord_user_id"])
+    row = await db.fetchone(
+        "SELECT value FROM meta WHERE key=?", (_provider_attempt_history_key(user_id),)
+    )
+    try:
+        history = __import__("json").loads(row["value"]) if row and row["value"] else []
+    except (KeyError, TypeError, ValueError):
+        history = []
+    if not isinstance(history, list):
+        history = []
+    return web.json_response({
+        "events": history[:20],
+        "retention": "last_20_dashboard_ai_requests",
+        "scope": "signed_in_user_only",
+        "containsCredentials": False,
+    })
+
+
 async def _complete_with_personal_keys(
     client: aiohttp.ClientSession,
     user_id: int,
