@@ -342,3 +342,8 @@ A second search against the current docs.bigmodel.cn documentation (rather than 
 - Fresh CodeQL v4 analysis completed successfully after the explicit-click fix and reported no new alerts in code changed by PR #46.
 - The first run's high-severity alert is no longer reported as a new finding on the corrected head. This does not establish that the default branch has zero pre-existing alerts.
 - At the verified code-bearing head: 704 Python tests, TypeScript checks and the single-host Docker PR build passed. The Cloudflare Worker PR preview build also passed; no production Worker deployment occurred.
+## Phase 37 — least-privilege provider automation dispatch
+
+- Tightened scheduled provider-intelligence automation after reviewing the dispatch permission requirement: it now uses repository_dispatch, which relies on its existing contents:write permission, instead of granting actions:write.
+- The Tests workflow accepts only the provider-intelligence-validation dispatch type and checks out the exact branch carried in the event payload in both Python and TypeScript jobs.
+- Docker publishing remains outside this automation path.
