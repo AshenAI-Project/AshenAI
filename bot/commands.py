@@ -1300,14 +1300,31 @@ class UnifiedSetupView(discord.ui.LayoutView):
             return
 
         if self.mode == "overview":
+            discovery = provider_intelligence.snapshot()
+            discovered_providers = discovery.get("providers", {})
+            discovered_count = len(discovered_providers) if isinstance(discovered_providers, dict) else 0
+            discovered_preview = []
+            if isinstance(discovered_providers, dict):
+                discovered_preview = [
+                    discord.utils.escape_markdown(str(item.get("name") or key))
+                    for key, item in list(discovered_providers.items())[:4]
+                    if isinstance(item, dict)
+                ]
+            discovery_line = (
+                f"**Automatic discovery:** {discovered_count} providers / "
+                f"{discovery.get('summary', {}).get('model_count', 0)} models indexed"
+                + (f" · {', '.join(discovered_preview)}" if discovered_preview else "")
+                + ". Discovered entries are not treated as verified free or connectable automatically."
+            )
             body = (
                 f"### {icons.custom('spark', '')} AshenAI, Setup\n"
-                "Hi! Connect your own free-tier or paid API keys privately.\n"
+                "Hi! Connect your own provider API keys privately.\n"
                 "Pick a category from the menu below to get started.\n\n"
                 f"{icons.custom('chat', '')} **AI Chat Providers**, Connect OpenRouter, Gemini, Groq, DeepSeek, OpenAI, and more.\n"
                 f"{icons.custom('image', '')} **Image Generation**, Create images with Cloudflare Workers AI, Zhipu, or AI Horde.\n"
                 f"{icons.custom('spark', '')} **Great Sage Voice**, Set up Deepgram Flux Cliff for /speak.\n"
                 f"{icons.custom('lock', '')} **Encrypted & Private**, Keys are tested before saving and stored encrypted at rest.\n\n"
+                + discovery_line + "\n\n"
                 "Select a category below to get started."
             )
             select = discord.ui.Select(
