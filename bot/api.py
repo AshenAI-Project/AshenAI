@@ -10,7 +10,7 @@ import aiohttp
 from aiohttp import web
 
 from bot import dashboard_auth, openrouter_oauth, provider_api, server_api, template_api
-from core import config, gateway
+from core import config, gateway, provider_intelligence
 
 log = logging.getLogger("ashen.api")
 DEFAULT_ALLOWED_ORIGINS: set[str] = set()
@@ -50,6 +50,11 @@ async def _security_middleware(request: web.Request, handler: Callable[[web.Requ
         response.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, DELETE, OPTIONS"
         response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-CSRF-Token"
     return response
+
+
+async def provider_catalog(request: web.Request) -> web.Response:
+    """Public discovery metadata only; imported models are never billing-approved here."""
+    return web.json_response(provider_intelligence.snapshot())
 
 
 async def _gateway_ready() -> bool:
@@ -127,7 +132,7 @@ def create_app(bot: object) -> web.Application:
     app.add_routes([
         web.get("/healthz", healthz),
         web.get("/readyz", readyz),
-        web.get("/api/v1", api_info),
+        web.get("/api/v1", api_info),\n        web.get("/api/v1/provider-catalog", provider_catalog),
         web.get("/auth/discord", dashboard_auth.oauth_start),
         web.get("/auth/discord/callback", dashboard_auth.oauth_callback),
         web.get("/oauth/start", openrouter_oauth.start),
