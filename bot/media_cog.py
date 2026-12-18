@@ -91,7 +91,7 @@ class MediaCog(commands.Cog):
     @staticmethod
     def _limit_message(service: str) -> str:
         label = "image generation" if service == "image" else "Great Sage voice generation"
-        return f"You've used all **10 daily shared {label} uses**. Your allowance resets at **00:00 UTC**. Connect your own free-tier API key in /setup to use that provider's separate free allowance."
+        return f"You've reached the shared **{label}** daily limit. The operator-wide allowance resets at **00:00 UTC**. Connect your own provider key to use your account's separate quota."
 
     async def _decrypt_media_secret(self, owner_id: int, storage_provider: str, label: str) -> str | None:
         row = await db.fetchone(
