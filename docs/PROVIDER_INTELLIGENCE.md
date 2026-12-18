@@ -4,7 +4,7 @@ AshenAI maintains a discovery-only snapshot of provider and model information fr
 
 ## Automatic refresh
 
-GitHub Actions runs `.github/workflows/provider-intelligence.yml` daily at 04:23 UTC and supports manual dispatch. It retrieves:
+GitHub Actions runs `.github/workflows/provider-intelligence.yml` every six hours at minute 23 (UTC) and supports manual dispatch. It retrieves:
 
 - [open-free-llm-api status.json](https://github.com/open-free-llm-api/awesome-freellm-apis/blob/main/status.json): provider health observations, protocol claims, aggregate model counts and provider endpoints.
 - [mnfst data.json](https://github.com/mnfst/awesome-free-llm-apis/blob/main/data.json): provider metadata and model IDs, context, modalities and rate-limit descriptions.
