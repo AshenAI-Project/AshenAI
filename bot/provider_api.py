@@ -208,6 +208,52 @@ async def get_provider_health(request: web.Request) -> web.Response:
     return web.json_response(gateway.health_for_credentials(observed))
 
 
+async def recommend_provider_fallback(request: web.Request) -> web.Response:
+    """Suggest configured alternatives for manual approval; never routes a request."""
+    session = await _write_session(request)
+    try:
+        payload = await request.json()
+    except (ValueError, web.HTTPException):
+        raise web.HTTPBadRequest(text="A valid JSON request is required.")
+    if not isinstance(payload, dict):
+        raise web.HTTPBadRequest(text="A fallback recommendation request is required.")
+    failed = payload.get("failedProvider")
+    if failed is not None and (
+        not isinstance(failed, str)
+        or failed not in (*gateway.OPENAI_COMPAT.keys(), "anthropic", "cloudflare")
+    ):
+        raise web.HTTPBadRequest(text="Unsupported failed provider.")
+    user_id = int(session["discord_user_id"])
+    mode = await ai_policy.get_mode(user_id)
+    rows = await db.fetchall(
+        "SELECT provider FROM user_keys WHERE user_id=? UNION SELECT provider FROM provider_credentials WHERE user_id=? AND enabled=1",
+        (user_id, user_id),
+    )
+    configured = []
+    observed_credentials = []
+    for row in rows:
+        provider_name = str(row["provider"] or "")
+        if provider_name not in (*gateway.OPENAI_COMPAT.keys(), "anthropic", "cloudflare"):
+            continue
+        keys = await credentials.list_keys(user_id, provider_name)
+        if keys:
+            configured.append(provider_name)
+            observed_credentials.extend(
+                (provider_name, entry["key"])
+                for entry in keys if isinstance(entry.get("key"), str) and entry["key"]
+            )
+    health = gateway.health_for_credentials(observed_credentials)
+    from core.provider_recommendations import recommend_alternatives
+    recommendations = recommend_alternatives(mode, failed, configured, health)
+    return web.json_response({
+        "mode": mode,
+        "failedProvider": failed,
+        "recommendations": recommendations,
+        "approvalRequired": True,
+        "automaticSwitch": False,
+    })
+
+
 async def get_ai_mode(request: web.Request) -> web.Response:
     session = await current_session(request)
     if not session:
