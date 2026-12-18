@@ -37,7 +37,8 @@ class ServiceProviderIntelligenceTests(unittest.TestCase):
         self.assertEqual(image["fal"]["connectionStatus"], "connectable")
         self.assertEqual(image["fal"]["adapterStatus"], "native")
         self.assertEqual(image["fal"]["models"][0]["id"], "fal-ai/flux/schnell")
-        self.assertEqual(image["fal"]["billingClassification"], "unverified")
+        self.assertEqual(image["fal"]["billingClassification"], "usage_based")
+        self.assertEqual(image["fal"]["freeEligibility"], "not_free_allowlisted")
         self.assertEqual(image["runware"]["connectionStatus"], "discovery_only")
 
     def test_voice_catalog_preserves_fixed_great_sage_voice(self):
