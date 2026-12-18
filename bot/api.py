@@ -146,6 +146,7 @@ def create_app(bot: object) -> web.Application:
         web.get("/api/v1/dashboard/models", provider_api.get_model_catalog),
         web.get("/api/v1/dashboard/provider-health", provider_api.get_provider_health),
         web.get("/api/v1/dashboard/provider-attempt-history", provider_api.get_provider_attempt_history),
+        web.get("/api/v1/dashboard/provider-quota-status", provider_api.get_provider_quota_status),
         web.get("/api/v1/dashboard/provider-usage", provider_api.get_provider_usage_analytics),
         web.get("/api/v1/dashboard/usage-limits", provider_api.get_usage_limits),
         web.put("/api/v1/dashboard/usage-limits", provider_api.save_usage_limits),
