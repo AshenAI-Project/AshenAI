@@ -69,6 +69,12 @@ The Cloudflare read-only Worker diagrams confirmed that legacy Workers named `as
 
 Cloudflare reported Workers Logs and Traces disabled for the inspected Workers. This is a monitoring gap to review before the next Worker release. No Cloudflare resources, secrets, databases or deployments were changed during this review.
 
+## Bifrost self-service product gap
+
+The current `main` architecture does not include an active Bifrost inference integration. Historical Bifrost branches contain an older shared-gateway design: AshenAI would own one Bifrost virtual key and send each user's provider key as a direct key. That is not the same as the requested public self-service experience where each user connects their own Bifrost endpoint and virtual key.
+
+Do not restore the historical branch wholesale: it is hundreds of commits behind current `main`, and its Bifrost configuration includes an authentication-setting conflict that must be reconciled against the pinned Bifrost version. A user-owned Bifrost connection would also make the AshenAI server call user-supplied URLs, creating an SSRF boundary. A new implementation must validate HTTPS endpoints, reject private/link-local/loopback/metadata destinations, defend against DNS rebinding and redirects, enforce request timeouts/response-size limits, keep virtual keys encrypted and user-scoped, and preserve Free/Paid and provider-isolation policies. This is a separate security-reviewed feature, not a safe one-line provider addition.
+
 ## Open PR #43 reconciliation
 
 PR #43 remains open and draft. Its current API metadata reports an older base SHA and a large historical changed-file count, while a direct compare of its head to current `main` reported 17 commits ahead, zero behind and only three effective changed files. This discrepancy must be reconciled by refreshing the PR base/diff before merging. Passing CI does not resolve this metadata discrepancy. No merge was performed.
