@@ -154,11 +154,24 @@ class MediaSetupRateLimitTests(unittest.IsolatedAsyncioTestCase):
     async def test_first_media_test_slot_is_reserved(self):
         with patch("bot.provider_api.db.execute", new=AsyncMock(return_value=1)) as execute:
             await provider_api._reserve_media_setup_test_slot(123, "image")
-        sql, params = execute.await_args.args
+        self.assertEqual(execute.await_count, 2)
+        sql, params = execute.await_args_list[0].args
         self.assertIn("ON CONFLICT(key) DO UPDATE", sql)
         self.assertIn("WHERE CAST(meta.value AS INTEGER) <=", sql)
         self.assertEqual(params[0], "media_setup_test_rate:image:123")
         self.assertIsInstance(params[2], int)
+        daily_sql, daily_params = execute.await_args_list[1].args
+        self.assertIn("global_media_usage", daily_sql)
+        self.assertEqual(daily_params[0], 123)
+        self.assertEqual(daily_params[1], "image")
+        self.assertEqual(daily_params[3], 10)
+
+    async def test_daily_media_setup_test_cap_is_enforced(self):
+        with patch("bot.provider_api.db.execute", new=AsyncMock(side_effect=[1, 0])):
+            with self.assertRaises(web.HTTPTooManyRequests) as raised:
+                await provider_api._reserve_media_setup_test_slot(123, "image")
+        self.assertIn("daily media setup test limit", raised.exception.text)
+        self.assertGreater(int(raised.exception.headers.get("Retry-After", "0")), 0)
 
     async def test_recent_media_test_is_rate_limited(self):
         with patch("bot.provider_api.db.execute", new=AsyncMock(return_value=0)):
