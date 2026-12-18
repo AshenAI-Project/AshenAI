@@ -279,6 +279,23 @@ class SetupComponentsV2Tests(unittest.TestCase):
         self.assertNotIn("this-is-a-secret", embed.description)
         self.assertEqual(len(view.children), 4)
 
+    async def test_keys_view_rejects_another_users_interaction(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+        from bot.commands import ManageKeysView
+
+        view = ManageKeysView(
+            object(), 123, "openai",
+            [{"id": "key-1", "key": "secret", "created_at": 1, "last_used": None}],
+        )
+        interaction = SimpleNamespace(
+            user=SimpleNamespace(id=999),
+            response=SimpleNamespace(send_message=AsyncMock()),
+        )
+        self.assertFalse(await view.interaction_check(interaction))
+        interaction.response.send_message.assert_awaited_once()
+        self.assertTrue(interaction.response.send_message.await_args.kwargs["ephemeral"])
+
     def test_setup_copy_uses_custom_assets_without_unicode_emoji(self):
         from bot.commands import UnifiedSetupView
         views = [
