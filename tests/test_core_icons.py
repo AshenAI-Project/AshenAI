@@ -167,7 +167,7 @@ class DiscordEmojiAssetTests(unittest.TestCase):
         self.assertEqual(
             {path.stem for path in files},
             {"openai", "anthropic", "groq", "deepseek", "openrouter",
-             "mistral", "together", "cerebras", "gemini", "cohere", "cloudflare", "xai", "fireworks", "deepinfra", "sambanova", "nvidia", "huggingface"},
+             "mistral", "together", "cerebras", "gemini", "cohere", "cloudflare", "xai", "fireworks", "deepinfra", "sambanova", "nvidia", "huggingface", "chutes", "siliconflow", "zai", "llm7"},
         )
         for path in files:
             self.assertTrue(path.read_bytes()[:4] == bytes((137, 80, 78, 71)), path.name)
