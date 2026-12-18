@@ -22,7 +22,7 @@ async def _get_limit(key: str, default: int) -> int:
     row = await db.fetchone("SELECT value FROM meta WHERE key=?", (key,))
     try:
         value = int(row["value"]) if row and row["value"] is not None else int(default)
-    except (TypeError, ValueError):
+    except (KeyError, TypeError, ValueError):
         value = int(default)
     return max(1, value)
 
