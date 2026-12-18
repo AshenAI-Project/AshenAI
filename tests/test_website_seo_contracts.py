@@ -83,6 +83,8 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         self.assertIn('class="site-nav-toggle"', shell)
         self.assertIn('aria-controls="site-nav-links"', shell)
         self.assertIn('aria-expanded', shell)
+        self.assertIn("permissions=310043077648&amp;integration_type=0", shell)
+        self.assertNotIn("permissions=8&amp;integration_type=0", shell)
         self.assertIn('event.key === "Escape"', shell)
         self.assertIn('closeSiteMenu(true)', shell)
         self.assertIn(".site-nav.has-mobile-menu .site-nav-links.is-open", styles)
