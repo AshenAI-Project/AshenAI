@@ -20,6 +20,7 @@
 
 ## Operations and hosting
 
+- [Wispbyte MCP setup for OpenCode and other operator clients](WISPBYTE_MCP_SETUP.md)
 - [Single-host deployment](../SINGLE_HOST_DEPLOYMENT.md)
 - [Deployment instructions](../DEPLOYMENT_INSTRUCTIONS.md)
 - [Operational and security portal](ashenai-portal/README.md)
