@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "policy": {
+    "purpose": "human_reviewed_official_billing_evidence",
+    "automatic_free_enrollment": false,
+    "required_evidence": [
+      "official_docs_url",
+      "billing_evidence",
+      "reviewed_at",
+      "explicit_payment_method_requirement",
+      "explicit_paid_overage_policy"
+    ]
+  },
+  "providers": {}
+}
