@@ -6,6 +6,7 @@
   const PACKAGE_VERSION = "1.107.0";
   const CATALOG_URL = "https://lobehub.com/icons?type=mono";
   const BASE_URL = "https://unpkg.com/@lobehub/icons-static-svg@" + PACKAGE_VERSION + "/icons/";
+  // Deepgram is intentionally absent: the current LobeHub Mono catalog has no Deepgram mark.
   const PROVIDER_ICONS = Object.freeze({
     openai:"openai", anthropic:"anthropic", gemini:"aistudio", google:"google",
     groq:"groq", deepseek:"deepseek", mistral:"mistral", openrouter:"openrouter",
