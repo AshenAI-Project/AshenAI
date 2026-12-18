@@ -117,6 +117,75 @@ async def get_model_catalog(request: web.Request) -> web.Response:
     })
 
 
+def _model_preference_key(user_id: int) -> str:
+    return f"dashboard_model_preferences:{user_id}"
+
+
+def _clean_model_preferences(payload: object) -> dict:
+    """Validate model preference records against native providers and known IDs."""
+    from core import models as model_catalog
+    if not isinstance(payload, dict):
+        raise web.HTTPBadRequest(text="Model preferences must be an object.")
+
+    def clean_items(value, limit):
+        if not isinstance(value, list):
+            raise web.HTTPBadRequest(text="Model preference lists must be arrays.")
+        result, seen = [], set()
+        for item in value[:limit]:
+            if not isinstance(item, dict):
+                continue
+            provider, model = item.get("provider"), item.get("model")
+            if not isinstance(provider, str) or provider not in (*gateway.OPENAI_COMPAT.keys(), "anthropic", "cloudflare"):
+                continue
+            if not isinstance(model, str) or not model.strip() or len(model) > 160:
+                continue
+            model = model.strip()
+            if model not in model_catalog.catalog(provider):
+                continue
+            identity = (provider, model)
+            if identity in seen:
+                continue
+            seen.add(identity)
+            result.append({"provider": provider, "model": model})
+        return result
+
+    return {
+        "favorites": clean_items(payload.get("favorites", []), 20),
+        "recent": clean_items(payload.get("recent", []), 10),
+    }
+
+
+async def get_model_preferences(request: web.Request) -> web.Response:
+    session = await current_session(request)
+    if not session:
+        raise web.HTTPUnauthorized(text="Login required.")
+    user_id = int(session["discord_user_id"])
+    row = await db.fetchone("SELECT value FROM meta WHERE key=?", (_model_preference_key(user_id),))
+    try:
+        stored = __import__("json").loads(row["value"]) if row and row["value"] else {}
+    except (KeyError, TypeError, ValueError):
+        stored = {}
+    try:
+        preferences = _clean_model_preferences(stored)
+    except web.HTTPException:
+        preferences = {"favorites": [], "recent": []}
+    return web.json_response(preferences)
+
+
+async def save_model_preferences(request: web.Request) -> web.Response:
+    session = await _write_session(request)
+    try:
+        payload = await request.json()
+    except (ValueError, web.HTTPException):
+        raise web.HTTPBadRequest(text="A valid JSON request is required.")
+    preferences = _clean_model_preferences(payload)
+    await db.execute(
+        "INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        (_model_preference_key(int(session["discord_user_id"])), __import__("json").dumps(preferences)),
+    )
+    return web.json_response(preferences)
+
+
 async def get_ai_mode(request: web.Request) -> web.Response:
     session = await current_session(request)
     if not session:
