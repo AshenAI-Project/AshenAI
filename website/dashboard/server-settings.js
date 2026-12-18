@@ -32,8 +32,8 @@
    const keys=await request("/api/v1/dashboard/keys");
    const providerSelect=document.getElementById("aiProvider");
    providerSelect.innerHTML='<option value="">No server override — use member settings</option>'+(keys.keys||[]).filter(k=>k.status==="saved").map(k=>'<option value="'+String(k.provider).replace(/[^a-z0-9_-]/gi,"")+'">'+String(k.provider).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))+'</option>').join("");
-   const select=document.getElementById("allowed"),personaSelect=document.getElementById("persona-channel");
-   for(const c of channels){if(c.type!=="text")continue;const option=document.createElement("option");option.value=c.id;option.textContent="# "+c.name;select.append(option);const personaOption=document.createElement("option");personaOption.value=c.id;personaOption.textContent="# "+c.name;personaSelect.append(personaOption);}
+   const select=document.getElementById("allowed"),qotdSelect=document.getElementById("qotdChannel"),personaSelect=document.getElementById("persona-channel");
+   for(const c of channels){if(c.type!=="text")continue;const option=document.createElement("option");option.value=c.id;option.textContent="# "+c.name;select.append(option);const qotdOption=document.createElement("option");qotdOption.value=c.id;qotdOption.textContent="# "+c.name;qotdSelect.append(qotdOption);const personaOption=document.createElement("option");personaOption.value=c.id;personaOption.textContent="# "+c.name;personaSelect.append(personaOption);}
    select.value=settings.allowedChannelId||"";
    document.getElementById("qotdChannel").value=settings.qotdChannelId||"";
    document.getElementById("keyguard").checked=!!settings.keyguard;
