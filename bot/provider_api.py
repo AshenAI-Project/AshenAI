@@ -1177,11 +1177,11 @@ def _validate_media_setup(service: str, payload: dict) -> tuple[str, str, str]:
     if provider == "cloudflare":
         account_id = payload.get("accountId")
         token = payload.get("apiKey")
-        if not isinstance(account_id, str) or not 8 <= len(account_id.strip()) <= 80:
+        if not isinstance(account_id, str):
             raise ValueError("Enter a valid Cloudflare account ID.")
         account_id = account_id.strip()
-        if not all(char.isalnum() or char in "-_" for char in account_id):
-            raise ValueError("Cloudflare account ID format is invalid.")
+        if not re.fullmatch(r"[0-9a-fA-F]{32}", account_id):
+            raise ValueError("Cloudflare account ID must be 32 hexadecimal characters.")
         if not isinstance(token, str) or not 8 <= len(token.strip()) <= 4096:
             raise ValueError("Enter a valid Cloudflare API token.")
         secret = account_id + "|" + token.strip()
