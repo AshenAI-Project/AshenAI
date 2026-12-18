@@ -71,7 +71,7 @@ class DashboardMediaProviderContractTests(unittest.TestCase):
         ))
 
     def test_cloudflare_account_id_rejects_invalid_characters(self):
-        with self.assertRaisesRegex(ValueError, "format is invalid"):
+        with self.assertRaisesRegex(ValueError, "32 hexadecimal"):
             provider_api._validate_media_setup("image", {
                 "provider": "cloudflare",
                 "model": "@cf/black-forest-labs/flux-1-schnell",
@@ -98,12 +98,12 @@ class MediaSetupEndpointTests(unittest.IsolatedAsyncioTestCase):
             match_info={"service": "image"},
             json=AsyncMock(return_value={
                 "provider": "cloudflare", "model": "model-x",
-                "accountId": "account-id", "apiKey": "high-entropy-key",
+                "accountId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "apiKey": "high-entropy-key",
             }),
         )
         with patch("bot.provider_api._write_session", new=AsyncMock(return_value={"discord_user_id": 123})), patch(
             "bot.provider_api._validate_media_setup",
-            return_value=("cloudflare", "model-x", "account-id|high-entropy-key"),
+            return_value=("cloudflare", "model-x", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|high-entropy-key"),
         ), patch("bot.provider_api._reserve_media_setup_test_slot", new=AsyncMock()) as reserve, patch(
             "bot.provider_api._run_media_setup_test", new=AsyncMock()
         ) as run_test, patch(
@@ -144,7 +144,7 @@ class MediaSetupEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status, 200)
         self.assertTrue(payload["saved"])
         consume.assert_awaited_once_with(
-            123, "image", "cloudflare", "model-x", "account-id|high-entropy-key", "one-use-ticket"
+            123, "image", "cloudflare", "model-x", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|high-entropy-key", "one-use-ticket"
         )
         reserve.assert_not_awaited()
         run_test.assert_not_awaited()
