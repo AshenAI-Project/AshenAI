@@ -278,14 +278,15 @@ class RevisionWebsiteTests(unittest.TestCase):
 
 
 class StarterWebsiteTests(unittest.TestCase):
-    def test_legal_pages_carry_the_starter_paragraphs(self):
-        privacy = (ROOT / "website" / "privacy.html").read_text(encoding="utf8")
-        terms = (ROOT / "website" / "terms.html").read_text(encoding="utf8")
-        self.assertIn("<h2>Starter allowance</h2>", privacy)
-        for phrase in ("Starter limits", "What we store for the starter", "Fair use"):
-            self.assertIn(phrase, privacy)
-        self.assertIn("<h2>Starter</h2>", terms)
-        self.assertIn("limited per person and in total each day", terms)
+    def test_legal_pages_describe_the_current_shared_route_and_disabled_starter(self):
+        privacy = (ROOT / "website" / "privacy.html").read_text(encoding="utf8").lower()
+        terms = (ROOT / "website" / "terms.html").read_text(encoding="utf8").lower()
+        self.assertIn("shared discord route and optional starter backend", privacy)
+        self.assertIn("disabled by default", privacy)
+        self.assertIn("dashboard inference", privacy)
+        self.assertIn("shared discord route and optional starter backend", terms)
+        self.assertIn("disabled by default", terms)
+        self.assertIn("no daily starter allowance", terms)
 
     def test_pages_set_the_share_image_meta(self):
         for name in (
