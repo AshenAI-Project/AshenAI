@@ -43,3 +43,10 @@
 - [End-to-end product and release review — 18 December 2026](END_TO_END_REVIEW_2026-12-18.md)
 - [Live website audit — 18 December 2026](LIVE_WEBSITE_AUDIT_2026-12-18.md)
 - [Earlier engineering changelog — 16 December 2026](ENGINEERING_CHANGELOG_2026-12-16.md)
+
+
+## Current project status
+
+- Active checklist: [`tasks/plan.md`](../tasks/plan.md)
+- Architecture and delivery roadmap: [`ASHENAI_END_TO_END_IMPLEMENTATION_ROADMAP.md`](ASHENAI_END_TO_END_IMPLEMENTATION_ROADMAP.md)
+- Repository cleanup audit: [`REPOSITORY_CLEANUP_AUDIT_2026-12-19.md`](REPOSITORY_CLEANUP_AUDIT_2026-12-19.md)
