@@ -97,3 +97,14 @@
 - The latest Tests workflow on current main commit 50a7535a9c08f8a7e1dafd4643680fc36fc8d7a2 (run 50220695771) passed Python unit tests, Worker typecheck/test harness, dashboard JavaScript syntax checks and website validation.
 - The Docker image build-and-push workflow for that same latest commit was pending at the time of this update. Earlier Docker build-and-push workflow runs passed on commits 523c1a018954342d2cd049ab5b2a99495b86c293 and 298d3bc05cd3ae2d01a5f4da7d8d07898ace0629.
 - No manual website, Worker, or Wispbyte deployment was initiated. The live Usage Insights page still needs a hosting deployment to replace its stale placeholder.
+
+
+## Phase 24 — Setup policy regression and stale-branch review
+
+- Added a direct regression test around the real SetupModal.on_submit path. In Free mode, a paid-only model is rejected before the provider test request, encryption, or credential database writes; the user receives an ephemeral instruction to opt into Paid mode explicitly.
+- Re-audited draft PR #43 (feature/setup-single-card-components-v2) against current main.
+- The PR is 10 commits ahead but 390 commits behind current main; its two-file diff is therefore not safe to merge as-is.
+- Confirmed its SetupModal implementation does not enforce the current core.ai_policy Free/Paid guard and calls the provider test without the current billing_mode argument. The PR's base commit predates core/ai_policy.py, so copying only the guard would create a broken import. The main branch remains protected by its existing guard.
+- Restored ordered provider-priority persistence in the PR branch after finding the redesign had dropped the current main behavior that makes a newly connected provider primary while retaining existing fallbacks.
+- The PR remains draft and unmerged. It needs a real rebase/port onto current main, followed by full current-main test coverage, before it can be considered for merge.
+- Current main's Tests and Docker workflows had both passed on c9e73c8; the new regression test triggers fresh CI on this follow-up commit.
