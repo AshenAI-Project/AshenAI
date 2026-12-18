@@ -63,6 +63,8 @@ python main.py
 
 You need a bot application from the [Discord Developer Portal](https://discord.com/developers/applications) with the **Message Content Intent** enabled. Full step-by-step setup is in the deployment guide that ships with this project.
 
+**Documentation:** start with [the documentation index](docs/INDEX.md) and [the repository/system map](docs/PROJECT_MAP.md).
+
 ### Built-in AI gateway
 
 Every AI request goes through AshenAI's own in-process gateway. It connects directly to provider APIs and manages provider adapters, encrypted credentials, request limits, model retries, per-credential circuit breakers, health metrics and safe failover. There is no external gateway service, sidecar, virtual key, or second hosting requirement. A user's personal key stays isolated to that user; global defaults are used only where the existing feature policy explicitly allows them.
