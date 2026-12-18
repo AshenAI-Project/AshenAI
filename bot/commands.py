@@ -1580,7 +1580,14 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 "search-providers", self.on_search_providers,
                 emoji=icons.emoji("search"),
             )
-            self.add_item(discord.ui.ActionRow(back, search))
+            actions = [back, search]
+            if self.category in {"image", "voice"}:
+                actions.append(self._button(
+                    "View discovery", discord.ButtonStyle.primary,
+                    "discover-providers", self.on_discover_providers,
+                    emoji=icons.emoji("spark"),
+                ))
+            self.add_item(discord.ui.ActionRow(*actions))
             return
 
         if self.mode != "model" or not self.provider:
@@ -1821,64 +1828,56 @@ class UnifiedSetupView(discord.ui.LayoutView):
     async def on_discover_providers(self, interaction):
         if not await self._owner(interaction):
             return
-        # The scheduled discovery workflow refreshes this snapshot. Upstream
-        # records are informational only: no model is auto-enabled or treated
-        # as free without the curated verification registry.
         snapshot = provider_intelligence.snapshot()
-        discovered = snapshot.get("providers", {})
-        if not isinstance(discovered, dict) or not discovered:
-            await interaction.response.send_message(
-                "Provider discovery is temporarily unavailable. The verified provider catalogue remains usable; try again after the next refresh.",
-                ephemeral=True,
-            )
-            return
-        native, pending = [], []
-        for key, item in sorted(discovered.items(), key=lambda pair: str(pair[1].get("name", pair[0]) if isinstance(pair[1], dict) else pair[0]).casefold()):
-            if not isinstance(item, dict):
-                continue
-            name = discord.utils.escape_markdown(discord.utils.escape_mentions(str(item.get("name") or key)))[:80]
-            adapter = item.get("adapter_id")
-            try:
-                model_count = max(0, int(item.get("model_count") or 0))
-            except (TypeError, ValueError):
-                model_count = 0
-            billing = discord.utils.escape_markdown(
-                discord.utils.escape_mentions(str(item.get("billing_classification") or "unverified"))
-            )[:40]
-            line = f"• **{name}** — {model_count} discovered models · billing: {billing}"
-            if item.get("adapter_status") == "native" and adapter in gateway.PROVIDERS:
-                native.append(line + " · supported adapter")
-            else:
-                pending.append(line + " · adapter not yet available")
+        catalog = providers.intelligence.service_catalog(snapshot)
         sections = []
-        if native:
-            sections.append("**Connectable through existing adapters**\n" + "\n".join(native[:12]))
-        if pending:
-            sections.append("**Discovered; integration pending**\n" + "\n".join(pending[:12]))
+
+        chat = catalog["chat"]
+        chat_native, chat_pending = [], []
+        for item in chat["providers"]:
+            name = discord.utils.escape_markdown(discord.utils.escape_mentions(item["name"]))[:80]
+            line = f"• **{name}** — {item['modelCount']} models · billing: {item['billingClassification']}"
+            (chat_native if item["connectionStatus"] == "connectable" else chat_pending).append(line)
+        sections.append(
+            "**AI Chat · " + str(chat["providerCount"]) + " discovered providers**\n"
+            + ("\n".join(chat_native[:8]) or "No native adapter entries.")
+            + ("\n\n**Adapter needed**\n" + "\n".join(chat_pending[:8]) if chat_pending else "")
+        )
+
+        for service, title in (("image", "Imagine / Image Generation"), ("voice", "Great Sage Voice")):
+            catalog_service = catalog[service]
+            supported, candidates = [], []
+            for item in catalog_service["providers"]:
+                name = discord.utils.escape_markdown(discord.utils.escape_mentions(item["name"]))[:80]
+                docs = item.get("documentationUrl")
+                suffix = f" · [API docs]({docs})" if docs else ""
+                line = f"• **{name}** — {item['connectionStatus'].replace('_', ' ')}{suffix}"
+                (supported if item["connectionStatus"] == "connectable" else candidates).append(line)
+            section = (
+                f"**{title} · {catalog_service['connectableCount']} connectable / "
+                f"{catalog_service['candidateCount']} candidates**\n"
+                + "\n".join(supported[:8])
+            )
+            if candidates:
+                section += "\n\n**Research candidates · adapter needed**\n" + "\n".join(candidates[:8])
+            if service == "voice":
+                section += "\nGreat Sage remains locked to the configured Deepgram Flux Cliff voice."
+            sections.append(section)
+
         generated = discord.utils.escape_markdown(
             discord.utils.escape_mentions(str(snapshot.get("generated_at") or "not recorded"))
         )[:80]
+        description = "\n\n".join(sections)
         embed = _brand_embed(
-            "AshenAI · Automatic Provider Discovery",
-            ("\n\n".join(sections) or "No providers were returned by the discovery snapshot.")[:4000],
+            "AshenAI · Service Provider Discovery",
+            (description + "\n\nDiscovery does not enable a provider, verify billing, or change your saved setup.")[:4000],
         )
-        summary = snapshot.get("summary")
-        if not isinstance(summary, dict):
-            summary = {}
-        try:
-            provider_count = max(0, int(summary.get("provider_count", len(discovered)) or 0))
-        except (TypeError, ValueError):
-            provider_count = len(discovered)
-        try:
-            model_count = max(0, int(summary.get("model_count", 0) or 0))
-        except (TypeError, ValueError):
-            model_count = 0
         embed.add_field(
-            name="Discovery snapshot",
-            value=f"{provider_count} providers · {model_count} models\nUpdated: {generated}",
+            name="Chat discovery snapshot",
+            value=f"{chat['providerCount']} providers · {chat['modelCount']} models\nUpdated: {generated}",
             inline=False,
         )
-        embed.set_footer(text="Discovery is automatic; billing and connection support require verification.")
+        embed.set_footer(text="Only native adapters are connectable. Billing and account eligibility remain unverified.")
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
     async def on_search_providers(self, interaction):
