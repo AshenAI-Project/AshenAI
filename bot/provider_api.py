@@ -140,9 +140,15 @@ async def save_key(request: web.Request) -> web.Response:
     timeout = aiohttp.ClientTimeout(total=22)
     async with aiohttp.ClientSession(timeout=timeout) as client:
         try:
-            await dashboard_runtime.test_personal_key(client, provider, model, api_key, billing_mode=mode)
+            diagnostic = await dashboard_runtime.test_personal_key(
+                client, provider, model, api_key, billing_mode=mode
+            )
         except dashboard_runtime.DashboardProviderError as exc:
-            raise web.HTTPBadRequest(text=str(exc))
+            failure = dashboard_runtime.failure_diagnostic(provider, model.strip(), exc.status)
+            return web.json_response(
+                {"ok": False, "error": str(exc), "diagnostic": failure},
+                status=400,
+            )
     try:
         credential_id = await credentials.add_key(user_id, provider, api_key)
     except ValueError as exc:
@@ -167,7 +173,10 @@ async def save_key(request: web.Request) -> web.Response:
         "INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
         (order_key, __import__("json").dumps(provider_order[:len(gateway.PROVIDERS)])),
     )
-    return web.json_response({"ok": True, "provider": provider, "credentialId": credential_id, "model": model.strip(), "tested": True})
+    return web.json_response({
+        "ok": True, "provider": provider, "credentialId": credential_id,
+        "model": model.strip(), "tested": True, "diagnostic": diagnostic,
+    })
 
 
 async def delete_key(request: web.Request) -> web.Response:
