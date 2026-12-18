@@ -14,6 +14,7 @@ The app stages public assets from this directory at startup. `core/site_runtime.
 - `dashboard/`: dashboard frontend and browser-side API client.
 - `guides/`: provider setup guides.
 - `brand/`, `images/`: official brand and design assets.
+- `landing-v2-source.html`, `ashenai-website.html` and `revision/` are retained source/reference material and are deliberately excluded from production staging.
 - `site-shell.js`, `site-shell.css`: shared site navigation and footer.
 - `scripts/check_site.py`: dependency-free local-link and CSS asset validation.
 - `ASSET_GUIDE.md`: brand and design asset reference.
