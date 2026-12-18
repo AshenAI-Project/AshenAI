@@ -407,7 +407,6 @@ async def generate_zhipu_image(session, prompt: str, api_key: str, model: str = 
 
 async def generate_ai_horde_image(session, prompt: str, api_key: str = "0000000000", model: str = "stable-diffusion") -> bytes:
     """Generate through AI Horde's free volunteer-run image service."""
-    import asyncio
     headers = {
         "apikey": api_key or "0000000000",
         "Client-Agent": "AshenAI:1.0:free-media",
