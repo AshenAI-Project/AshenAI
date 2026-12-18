@@ -196,3 +196,10 @@ This section supersedes earlier branch/PR and live-provider-UI statements where 
 - GitHub's Cloudflare integration created a Worker PR preview for the feature branch; it is not the production Worker. No manual Worker deployment was run. Vercel's automated preview attempt was skipped due to the account's daily deployment limit; no Vercel production deployment was performed.
 - Daybreak Security access returned `access=denied`, with no GitHub connector IDs, so no Daybreak scan could be launched. Treat manual source review and CI as the only current security evidence; do not call this a clean security scan.
 - No PR merge, intentional Wispbyte deployment/restart, production DB mutation, database-path change, MASTER_KEY change, manual Worker deployment, or legacy cleanup was performed during this continuation.
+## CodeQL remediation verification — 18 December 2026
+
+- The first CodeQL scan identified one high-severity `js/user-controlled-bypass` finding at the Providers dashboard's automatic OpenRouter OAuth start. A URL query parameter could initiate provider authorization without an explicit click.
+- The dashboard now uses URL/session intent only to preselect OpenRouter and show a prompt; provider authorization starts only after the user clicks the button. A regression test enforces this.
+- Fresh CodeQL v4 scan on head `1b56d953d4e6f155de55806a2cbe7cb247068d50` completed successfully and reports **no new alerts in code changed by this pull request**. This is not a claim that the repository has zero pre-existing alerts.
+- Exact-head Python suite: 704 tests passed; TypeScript tests passed; single-host Docker PR build passed; Cloudflare Worker preview build passed. The Cloudflare result is a PR preview only, not a production Worker deployment.
+- Daybreak Security remains inaccessible (`access=denied`), and Graphify's monthly PR-review limit is exhausted. These tools did not provide an additional review.
