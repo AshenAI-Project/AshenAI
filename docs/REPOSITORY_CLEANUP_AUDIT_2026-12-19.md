@@ -7,7 +7,7 @@ Read-only inventory of the `main` tree, pull requests, branches, build configura
 ## Baseline
 
 - Main was inspected at `07370baea748948391bd7ecc5860c75618188962`.
-- The repository tree contained 484 tracked files across 30 directories.
+- The repository tree contained 483 tracked files across 30 directories.
 - PR #64 was merged after its exact-head Python, TypeScript, Docker and CodeQL checks passed.
 - The post-merge main push passed Tests and Docker; CodeQL was still running at the time of this audit.
 - Wispbyte read-only deploy history showed the newest main SHA queued, not yet confirmed live.
@@ -46,4 +46,4 @@ The connected GitHub actions available for this session do not expose a branch-r
 
 ## Safety
 
-No production deployment, restart, credential mutation, database migration, database-path change, `MASTER_KEY` change or Cloudflare resource change was performed.
+PR #67 was merged at `b8e5648d70697d0ec405cbfddfd409547da8c34f`. Tests and Docker build passed on the PR head and the subsequent main push; CodeQL on the main push was still in progress at the last check. No manual production deployment/restart, credential mutation, database migration, database-path change, `MASTER_KEY` change or Cloudflare resource change was performed.
