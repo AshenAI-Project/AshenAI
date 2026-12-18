@@ -122,3 +122,11 @@
 - Added `tests/test_global_route.py` for concurrent request/token reservations, output ceilings, settlement, persisted settings, gateway enforcement, and personal OpenRouter BYOK isolation. CI passed on commit `c6fa27c085ae06ab251ce3079c1bf9a6f5fd7c8a` (627 Python tests plus TypeScript tests). The Docker build-and-push workflow for that commit was queued at the time of this update.
 - Updated the public command reference to describe the real owner controls. No deployment was performed.
 
+## Phase 26 — Repository and draft-PR disposition
+
+- Rechecked the GitHub repository after the global-route work. `main` remains the active source of truth; 31 non-main branches remain present.
+- The prior branch-diff audit recorded 27 branches with commits ahead of main and four branches already behind main. No branches were deleted in this pass: the ahead branches contain distinct Bifrost, media/voice, UI, deployment and documentation work that has not been proven equivalent to current main.
+- Rechecked the only open pull request, #43 (`feature/setup-single-card-components-v2`). It remains draft and GitHub reports it as not mergeable; it contains 12 commits and changes only `bot/commands.py` and `tests/test_help_status.py`. Its setup implementation still needs a current-main port/rebase and the existing Free/Paid guard, provider-order persistence and OAuth/shared-media behavior must be retained.
+- No branch deletion, PR merge, Wispbyte deployment or manual website deployment was performed.
+- CI and Docker image build-and-push both passed on commit `f6ddcb44c056e0d50a63397226436d59d903d969`; the next documentation commit triggers its own validation run.
+
