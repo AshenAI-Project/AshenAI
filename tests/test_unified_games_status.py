@@ -298,7 +298,7 @@ class UnifiedStatusTests(unittest.TestCase):
 
         message = _response_text(send)
         self.assertIn("bot owner", message)
-        self.assertNotIn("Global OpenRouter Configuration", message)
+        self.assertNotIn("Global Discord Free Route", message)
 
 
 if __name__ == "__main__":
