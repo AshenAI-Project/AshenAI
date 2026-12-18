@@ -78,6 +78,39 @@ class GatewayBillingGuardTests(unittest.IsolatedAsyncioTestCase):
 
 
 class SetupModalBillingGuardTests(unittest.IsolatedAsyncioTestCase):
+    async def test_successful_setup_adds_managed_key_without_overwriting_legacy(self):
+        from types import SimpleNamespace
+        from bot.commands import SetupModal
+
+        modal = SimpleNamespace(
+            bot=SimpleNamespace(http_session=object()),
+            provider="openai",
+            api_key=SimpleNamespace(value="new-secret-key"),
+            model=SimpleNamespace(value="gpt-4o-mini"),
+        )
+        interaction = SimpleNamespace(
+            user=SimpleNamespace(id=42),
+            response=SimpleNamespace(defer=AsyncMock()),
+            followup=SimpleNamespace(send=AsyncMock()),
+        )
+        with (
+            patch("core.ai_policy.get_mode", new=AsyncMock(return_value="free")),
+            patch("core.ai_policy.model_allowed", return_value=True),
+            patch("bot.commands.providers.chat.test_connection", new=AsyncMock(return_value=(1, 2))) as test_connection,
+            patch("bot.commands.credentials.add_key", new=AsyncMock(return_value="credential-id")) as add_key,
+            patch("bot.commands.db.execute", new=AsyncMock(return_value=1)),
+            patch("bot.commands.db.fetchone", new=AsyncMock(return_value=None)),
+            patch("bot.commands.chat.record_usage", new=AsyncMock()) as record_usage,
+            patch("bot.commands.insights.record_event", new=AsyncMock()),
+        ):
+            await SetupModal.on_submit(modal, interaction)
+
+        test_connection.assert_awaited_once()
+        add_key.assert_awaited_once_with(42, "openai", "new-secret-key")
+        record_usage.assert_awaited_once()
+        self.assertTrue(interaction.followup.send.await_args.kwargs["ephemeral"])
+        self.assertIn("saved encrypted", interaction.followup.send.await_args.args[0].description)
+
     async def test_free_mode_rejects_paid_model_before_testing_or_saving(self):
         from types import SimpleNamespace
         from bot.commands import SetupModal
