@@ -208,7 +208,7 @@ class SetupModal(discord.ui.Modal):
         self.bot, self.provider = bot, provider
         self.api_key = discord.ui.TextInput(
             label="API key",
-            placeholder=("Cloudflare: ACCOUNT_ID|API_TOKEN" if provider == "cloudflare" else "Paste your key (only you can see this window)"),
+            placeholder=("Cloudflare: 32_HEX_ACCOUNT_ID|API_TOKEN" if provider == "cloudflare" else "Paste your key (only you can see this window)"),
             min_length=8,
             max_length=300,
         )
