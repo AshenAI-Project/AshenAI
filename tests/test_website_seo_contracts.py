@@ -227,6 +227,34 @@ class WebsiteSeoContractsTests(unittest.TestCase):
             with self.subTest(page=page.name):
                 self.assertNotIn("\\n", page.read_text(encoding="utf-8"))
 
+    def test_usage_insights_announces_a_daily_summary_and_keeps_table_headers_scoped(self):
+        html = (ROOT / "website" / "dashboard" / "insights.html").read_text(encoding="utf-8")
+        script = (ROOT / "website" / "dashboard" / "insights.js").read_text(encoding="utf-8")
+        self.assertIn('id="daily-summary" class="form-hint" role="status" aria-live="polite"', html)
+        self.assertIn('<th scope="col">UTC date</th>', html)
+        self.assertIn('dailySummary.textContent', script)
+        self.assertIn('busiest day: ', script)
+        self.assertIn('dailySummary.textContent = signedOut', script)
+        self.assertIn('track.setAttribute("aria-label"', script)
+
+    def test_usage_insights_sanitizes_non_finite_metrics_before_rendering(self):
+        script = (ROOT / "website" / "dashboard" / "insights.js").read_text(encoding="utf-8")
+        self.assertIn("Number.isFinite(parsed)", script)
+        self.assertIn("const normalizedDays = days.map(day => ({", script)
+        self.assertIn("const totalRequests = normalizedDays.reduce", script)
+        self.assertIn("empty.hidden = totalRequests > 0", script)
+
+    def test_dashboard_overview_quota_bars_expose_accessible_progress_values(self):
+        html = (ROOT / "website" / "dashboard" / "index.html").read_text(encoding="utf-8")
+        script = (ROOT / "website" / "dashboard" / "api.js").read_text(encoding="utf-8")
+        self.assertIn('role="progressbar" aria-label="Today’s request quota used"', html)
+        self.assertIn('role="progressbar" aria-label="Today’s token quota used"', html)
+        self.assertIn('aria-valuenow', script)
+        self.assertIn('daily requests used', script)
+        self.assertIn('daily tokens used', script)
+        self.assertIn('class="table-responsive" role="region"', html)
+        self.assertIn('<th scope="col">Provider</th>', html)
+
 
 if __name__ == "__main__":
     unittest.main()

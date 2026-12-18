@@ -4,9 +4,14 @@
   const status = document.getElementById("insights-status");
   const summary = document.getElementById("month-summary");
   const chart = document.getElementById("daily-chart");
+  const dailySummary = document.getElementById("daily-summary");
   const empty = document.getElementById("daily-empty");
   const rows = document.getElementById("daily-rows");
-  const number = value => Number(value || 0).toLocaleString();
+  const count = value => {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  };
+  const number = value => count(value).toLocaleString();
   const metric = (label, value, note, formatNumber = true) => {
     const card = document.createElement("div");
     card.className = "insight-stat";
@@ -28,27 +33,48 @@
   async function load() {
     if (!window.AshenAI || typeof window.AshenAI.api !== "function") {
       status.textContent = "Dashboard API is not ready. Reload this page to try again.";
+      dailySummary.textContent = "Daily totals are unavailable until the dashboard API is ready.";
       return;
     }
     try {
       const payload = await window.AshenAI.api("/api/v1/dashboard/provider-usage");
       const month = payload.periods?.currentMonth || {};
-      const requests = Number(month.requests || 0);
-      const successes = Number(month.successes || 0);
+      const requests = count(month.requests);
+      const successes = count(month.successes);
+      const failures = count(month.failures);
       const rate = requests > 0 ? (successes / requests * 100).toFixed(1) + "%" : "—";
       summary.replaceChildren(
         metric("Requests", requests, "Current calendar month, UTC"),
-        metric("Success rate", rate, number(month.successes) + " succeeded · " + number(month.failures) + " failed", false),
+        metric("Success rate", rate, number(successes) + " succeeded · " + number(failures) + " failed", false),
         metric("Input tokens", month.inputTokens, "Provider-reported only"),
         metric("Output tokens", month.outputTokens, "Provider-reported only")
       );
       const days = Array.isArray(payload.daily) ? payload.daily : [];
-      const max = Math.max(1, ...days.map(day => Number(day.requests || 0)));
+      const normalizedDays = days.map(day => ({
+        date: String(day.date || "Unknown date"),
+        requests: count(day.requests),
+        successes: count(day.successes),
+        failures: count(day.failures),
+        tokens: count(day.inputTokens) + count(day.outputTokens)
+      }));
+      const totalRequests = normalizedDays.reduce((total, day) => total + day.requests, 0);
+      const totalSuccesses = normalizedDays.reduce((total, day) => total + day.successes, 0);
+      const totalFailures = normalizedDays.reduce((total, day) => total + day.failures, 0);
+      const peakDay = normalizedDays.reduce((peak, day) => day.requests > (peak?.requests ?? 0) ? day : peak, null);
+      if (totalRequests > 0) {
+        dailySummary.textContent = number(totalRequests) + " requests across " + number(days.length) +
+          " available days · " + number(totalSuccesses) + " succeeded · " + number(totalFailures) +
+          " failed · busiest day: " + peakDay.date + " (" + number(peakDay.requests) + ").";
+      } else if (days.length) {
+        dailySummary.textContent = "No dashboard AI requests were recorded across " + number(days.length) + " available days.";
+      } else {
+        dailySummary.textContent = "No daily usage records are available for this period yet.";
+      }
+      const max = Math.max(1, ...normalizedDays.map(day => day.requests));
       chart.replaceChildren();
       rows.replaceChildren();
-      empty.hidden = days.some(day => Number(day.requests || 0) > 0);
-      for (const day of [...days].reverse()) {
-        const count = Number(day.requests || 0);
+      empty.hidden = totalRequests > 0;
+      for (const day of [...normalizedDays].reverse()) {
         const line = document.createElement("div");
         line.className = "insight-day";
         const date = document.createElement("span");
@@ -56,13 +82,13 @@
         const track = document.createElement("div");
         track.className = "insight-track";
         track.setAttribute("role", "img");
-        track.setAttribute("aria-label", day.date + ": " + count + " requests");
+        track.setAttribute("aria-label", day.date + ": " + number(day.requests) + " requests");
         const bar = document.createElement("div");
         bar.className = "insight-bar";
-        bar.style.width = (count / max * 100) + "%";
+        bar.style.width = (day.requests / max * 100) + "%";
         track.append(bar);
         const total = document.createElement("span");
-        total.textContent = number(count);
+        total.textContent = number(day.requests);
         line.append(date, track, total);
         chart.append(line);
         const tr = document.createElement("tr");
@@ -70,7 +96,7 @@
         cell(tr, number(day.requests));
         cell(tr, number(day.successes));
         cell(tr, number(day.failures));
-        cell(tr, number(Number(day.inputTokens || 0) + Number(day.outputTokens || 0)));
+        cell(tr, number(day.tokens));
         rows.append(tr);
       }
       if (!days.length) {
@@ -81,11 +107,16 @@
         tr.append(td);
         rows.append(tr);
       }
-      status.textContent = "Updated from stored dashboard analytics · " + (payload.timezone || "UTC") + " · " + number(days.length) + " days available.";
+      status.textContent = "Updated from stored dashboard analytics · " + (payload.timezone || "UTC") +
+        " · " + number(days.length) + " days available.";
     } catch (error) {
-      status.textContent = error?.status === 401
+      const signedOut = error?.status === 401;
+      status.textContent = signedOut
         ? "Sign in with Discord to view your private usage analytics."
         : "Usage analytics could not be loaded. Please reload and try again.";
+      dailySummary.textContent = signedOut
+        ? "Sign in to view your daily usage summary."
+        : "Daily totals are temporarily unavailable.";
     }
   }
   load();

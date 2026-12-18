@@ -119,7 +119,7 @@
               <div class="stat-label">Today's Requests</div>
               <div class="stat-value">—</div>
               <div class="stat-sub">Live data loads after sign-in</div>
-              <div class="progress-bar" style="margin-top: 12px">
+              <div class="progress-bar" role="progressbar" aria-label="Today’s request quota used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="margin-top: 12px">
                 <div class="progress-fill" style="width: 0%"></div>
               </div>
             </div>
@@ -128,7 +128,7 @@
               <div class="stat-label">Reported Tokens</div>
               <div class="stat-value">—</div>
               <div class="stat-sub">Live data loads after sign-in</div>
-              <div class="progress-bar" style="margin-top: 12px">
+              <div class="progress-bar" role="progressbar" aria-label="Today’s token quota used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="margin-top: 12px">
                 <div class="progress-fill" style="width: 0%"></div>
               </div>
             </div>
@@ -152,13 +152,14 @@
               <h2 class="card-title">Key Health</h2>
               <a class="btn btn-secondary" href="providers.html">Manage keys</a>
             </div>
+            <div class="table-responsive" role="region" aria-label="Saved provider key status" tabindex="0">
             <table class="table">
               <thead>
                 <tr>
-                  <th>Provider</th>
-                  <th>Saved</th>
-                  <th>Last Used</th>
-                  <th>Status</th>
+                  <th scope="col">Provider</th>
+                  <th scope="col">Saved</th>
+                  <th scope="col">Last Used</th>
+                  <th scope="col">Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -167,6 +168,7 @@
                 </tr>
               </tbody>
             </table>
+            </div>
           </div>
 
           <!-- Usage analytics -->

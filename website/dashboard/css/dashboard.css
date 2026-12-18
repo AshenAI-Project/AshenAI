@@ -713,3 +713,8 @@ h3 {
 @media (prefers-reduced-motion: reduce) {
   .site-nav-toggle { transition: none; }
 }
+
+
+/* Keep dense data tables usable on narrow screens without forcing page overflow. */
+.table-responsive { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+.table-responsive:focus-visible { outline: 3px solid var(--acc); outline-offset: 3px; }
