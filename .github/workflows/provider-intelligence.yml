@@ -18,6 +18,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
   group: provider-intelligence-refresh
@@ -58,14 +59,23 @@ jobs:
           assert all(provider["verification"]["free_enrollment"] == "manual_allowlist_required"
                      for provider in data["providers"].values())
           PY
-      - name: Commit refreshed snapshot
+      - name: Open discovery update pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           if git diff --quiet -- data/provider-intelligence.json; then
             echo "Provider intelligence is already current."
             exit 0
           fi
+          branch="automation/provider-intelligence-$(date -u +%Y%m%d%H%M%S)"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
           git add -f data/provider-intelligence.json
           git commit -m "chore: refresh provider intelligence snapshot"
-          git push origin HEAD:main
+          git push origin "$branch"
+          gh pr create \
+            --base main \
+            --head "$branch" \
+            --title "chore: refresh provider intelligence snapshot" \
+            --body "Automated provider/model discovery refresh. This PR updates discovery metadata only; it does not grant Free eligibility or enable new routing. Review the diff and CI before merging."
