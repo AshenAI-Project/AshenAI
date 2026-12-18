@@ -42,7 +42,7 @@ Provider IDs are grounded in `core/gateway.py` and `core/models.py`. The native 
 | OpenRouter | Yes | `openrouter/free`, explicit `:free` model IDs | Dynamic free router preferred over pinning stale model IDs. |
 | Groq | Yes | GPT-OSS 120B/20B and Qwen model entries | Free Developer tier with model-specific rate and daily limits. |
 | Google Gemini | Yes | Flash / Flash-Lite entries | Free eligibility and quotas depend on project/model. |
-| Cloudflare Workers AI | Yes | None currently | Cloudflare has a 10,000 Neurons/day Free allocation, but AshenAI cannot yet verify the account plan or enforce a pre-billing quota ceiling. Keep it Paid-mode only until that guard exists. Credential format is `ACCOUNT_ID|API_TOKEN`. |
+| Cloudflare Workers AI | Yes | Llama 3.2 1B, Llama 3.2 3B, Llama 3.1 8B Fast | Cloudflare provides 10,000 Neurons/day at no charge. Workers Free fails requests after the allocation; Workers Paid bills overage at $0.011/1,000 Neurons. AshenAI cannot detect plan type or aggregate account usage, so use a Workers Free account for strict no-charge mode. Credential format is `ACCOUNT_ID|API_TOKEN`. |
 | Cohere | Yes | None currently | Trial and production key types are not reliably distinguished by AshenAI. Paid-mode only until trial eligibility can be verified. |
 | OpenAI | Yes | None | Paid API usage; Paid mode only. |
 | Anthropic | Yes | None | Paid API usage; Paid mode only. |
@@ -66,6 +66,8 @@ The current direct OpenAI-compatible base URLs are maintained in `core/gateway.p
 - Free eligibility is allow-list based, not inferred from a provider's name or whether the provider offers a free chat app.
 - AshenAI cannot inspect whether a user's Gemini project has billing enabled. In Free mode, use a Google AI Studio project that is genuinely on the no-billing Free tier; a paid-billed project may charge for the same model. Free mode blocks paid model IDs but cannot override the provider account's own billing plan.
 - If a provider has no Free model, it is skipped in Free mode. The gateway never sends a paid-only provider/model in Free mode.
+- Cloudflare Workers AI is now eligible for Free mode on three low-to-medium cost models under its 10,000-Neuron daily allocation. The official pricing docs state that excess usage fails on Workers Free, but is billed on Workers Paid; users wanting strict zero-cost must connect a Workers Free account and monitor their shared daily allocation.
+- Mistral's official usage-limits documentation says API calls in its Free mode return HTTP 402; its free Vibe/Studio allowance is not free API inference. Do not include Mistral API models in Free mode unless Mistral changes its API pricing policy.
 - A Free provider's quota/billing error can advance to the next configured Free provider; when all configured Free routes fail, the request stops with a safe error.
 - Paid mode permits the selected paid model and configured paid-provider fallbacks. Provider charges remain the user's responsibility; no operator budget or provider-side billing cap is assumed.
 
