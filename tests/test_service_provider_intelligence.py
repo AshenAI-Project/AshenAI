@@ -1,7 +1,7 @@
 """Service-specific provider discovery must never cross-enable capabilities."""
 import unittest
 
-from core.providers.intelligence import service_catalog
+from core.providers.intelligence import service_catalog, _safe_https
 
 
 class ServiceProviderIntelligenceTests(unittest.TestCase):
@@ -48,6 +48,12 @@ class ServiceProviderIntelligenceTests(unittest.TestCase):
         self.assertEqual(voice["elevenlabs"]["connectionStatus"], "discovery_only")
         self.assertEqual(voice["elevenlabs"]["models"], [])
         self.assertTrue(result["policy"]["greatSageVoiceLocked"])
+
+    def test_untrusted_catalog_urls_reject_non_https_and_credentials(self):
+        self.assertIsNone(_safe_https("http://example.test"))
+        self.assertIsNone(_safe_https("https://user:pass@example.test/docs"))
+        self.assertIsNone(_safe_https("javascript:alert(1)"))
+        self.assertEqual(_safe_https("https://example.test/docs"), "https://example.test/docs")
 
     def test_candidate_documentation_urls_are_https(self):
         result = service_catalog({})
