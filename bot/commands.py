@@ -33,6 +33,7 @@ from core import (
     models,
     personalities,
     provider_branding,
+    provider_intelligence,
     providers,
     starter,
     vault,
@@ -552,9 +553,15 @@ class SetupModelSearchModal(discord.ui.Modal):
 
     async def on_submit(self, interaction: discord.Interaction):
         matches = models.search(self.provider, self.query.value.strip(), limit=25)
-        free_catalog = models.free_models(self.provider)
-        if free_catalog:
-            matches = [name for name in matches if name in free_catalog]
+        # Search must honor the user's selected billing mode. Previously any
+        # provider with at least one free model silently hid paid matches.
+        from core import ai_policy
+        billing_mode = await ai_policy.get_mode(self.owner_id)
+        if billing_mode == "free":
+            matches = [
+                name for name in matches
+                if ai_policy.model_allowed(billing_mode, self.provider, name)
+            ]
         if not matches:
             await interaction.response.send_message("No matching models in the catalogue. You can still enter a custom model name in the private credential form.", ephemeral=True)
             return
@@ -1319,7 +1326,12 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 "search-providers", self.on_search_providers,
                 emoji=icons.emoji("search"),
             )
-            self.add_item(discord.ui.ActionRow(search))
+            discover = self._button(
+                "Auto-discover providers", discord.ButtonStyle.primary,
+                "discover-providers", self.on_discover_providers,
+                emoji=icons.emoji("spark"),
+            )
+            self.add_item(discord.ui.ActionRow(search, discover))
             return
 
         if self.category not in self.CATEGORY_META:
@@ -1630,6 +1642,52 @@ class UnifiedSetupView(discord.ui.LayoutView):
                     global_default=self.global_default,
                 )
             )
+
+    async def on_discover_providers(self, interaction):
+        if not await self._owner(interaction):
+            return
+        # The scheduled discovery workflow refreshes this snapshot. Upstream
+        # records are informational only: no model is auto-enabled or treated
+        # as free without the curated verification registry.
+        snapshot = provider_intelligence.snapshot()
+        discovered = snapshot.get("providers", {})
+        if not isinstance(discovered, dict) or not discovered:
+            await interaction.response.send_message(
+                "Provider discovery is temporarily unavailable. The verified provider catalogue remains usable; try again after the next refresh.",
+                ephemeral=True,
+            )
+            return
+        native, pending = [], []
+        for key, item in sorted(discovered.items(), key=lambda pair: str(pair[1].get("name", pair[0])).casefold()):
+            if not isinstance(item, dict):
+                continue
+            name = discord.utils.escape_markdown(str(item.get("name") or key))[:80]
+            adapter = item.get("adapter_id")
+            model_count = int(item.get("model_count") or 0)
+            billing = str(item.get("billing_classification") or "unverified")
+            line = f"• **{name}** — {model_count} discovered models · billing: {billing}"
+            if item.get("adapter_status") == "native" and adapter in gateway.PROVIDERS:
+                native.append(line + " · supported adapter")
+            else:
+                pending.append(line + " · adapter not yet available")
+        sections = []
+        if native:
+            sections.append("**Connectable through existing adapters**\n" + "\n".join(native[:12]))
+        if pending:
+            sections.append("**Discovered; integration pending**\n" + "\n".join(pending[:12]))
+        generated = snapshot.get("generated_at") or "not recorded"
+        embed = _brand_embed(
+            "AshenAI · Automatic Provider Discovery",
+            ("\n\n".join(sections) or "No providers were returned by the discovery snapshot.")[:4000],
+        )
+        summary = snapshot.get("summary", {})
+        embed.add_field(
+            name="Discovery snapshot",
+            value=f"{summary.get('provider_count', len(discovered))} providers · {summary.get('model_count', 0)} models\nUpdated: {str(generated)[:80]}",
+            inline=False,
+        )
+        embed.set_footer(text="Discovery is automatic; billing and connection support require verification.")
+        await interaction.response.send_message(embed=embed, ephemeral=True)
 
     async def on_search_providers(self, interaction):
         if not await self._owner(interaction):
