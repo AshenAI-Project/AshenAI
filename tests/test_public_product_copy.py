@@ -66,7 +66,7 @@ class DashboardProviderIconRegistryTests(unittest.TestCase):
         self.assertIn("https://deepgram.com/apple-icon.png", docs)
 
     def test_privacy_notice_covers_dashboard_sessions_and_marketplace_erasure(self):
-        privacy = self.read("website/privacy.html")
+        privacy = (ROOT / "website/privacy.html").read_text(encoding="utf-8").lower()
         self.assertIn("dashboard session metadata", privacy)
         self.assertIn("template marketplace and studio records", privacy)
         self.assertIn("community reviews, favorites, reports", privacy)
