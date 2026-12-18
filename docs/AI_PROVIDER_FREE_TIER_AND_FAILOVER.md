@@ -45,7 +45,7 @@ The `/starter` command reports whether the optional starter backend is available
 
 ## Provider support in the current native gateway
 
-Provider IDs are grounded in `core/gateway.py` and `core/models.py`. The native gateway currently supports 17 provider IDs: OpenAI, Anthropic, OpenRouter, Groq, Google Gemini, DeepSeek, Mistral, Together AI, Cerebras, Cohere, Cloudflare Workers AI, xAI, Fireworks AI, DeepInfra, SambaNova, NVIDIA NIM, and Hugging Face Inference Providers. Availability, model IDs, quota, and pricing can change; a valid API key does not guarantee a free allowance.
+Provider IDs are grounded in `core/gateway.py` and `core/models.py`. The native gateway currently supports 21 provider IDs: OpenAI, Anthropic, OpenRouter, Groq, Google Gemini, DeepSeek, Mistral, Together AI, Cerebras, Cohere, Cloudflare Workers AI, xAI, Fireworks AI, DeepInfra, SambaNova, NVIDIA NIM, Hugging Face Inference Providers, Chutes, SiliconFlow, Z.ai, and LLM7. Availability, model IDs, quota, and pricing can change; a valid API key does not guarantee a free allowance.
 
 | Provider | Native adapter | Free-mode catalogue | Notes |
 |---|---:|---:|---|
@@ -66,6 +66,10 @@ Provider IDs are grounded in `core/gateway.py` and `core/models.py`. The native 
 | DeepInfra | Yes | None | OpenAI-compatible API at `/v1/openai`; Paid mode only. |
 | NVIDIA NIM | Yes | None | OpenAI-compatible hosted NIM endpoint; Paid mode only. |
 | Hugging Face Inference Providers | Yes | None | Router supports OpenAI-compatible chat completions; provider billing applies, Paid mode only. |
+| Chutes | Yes | None currently | OpenAI-compatible adapter is available; no model is in the verified Free allow-list. Check account terms and pricing. |
+| SiliconFlow | Yes | None currently | OpenAI-compatible adapter is available; no model is in the verified Free allow-list. Check account terms and pricing. |
+| Z.ai | Yes | None currently | OpenAI-compatible adapter is available; no model is in the verified Free allow-list. Check account terms and pricing. |
+| LLM7 | Yes | None currently | OpenAI-compatible adapter is available; no model is in the verified Free allow-list. Check current access and limits.
 
 SambaNova uses the existing direct OpenAI-compatible adapter at `https://api.sambanova.ai/v1`; no gateway/dependency change is required. The current direct OpenAI-compatible base URLs are maintained in `core/gateway.py`; Anthropic uses its Messages API adapter and Cloudflare uses its account-scoped endpoint. The dashboard provider allowlist mirrors supported native adapters.
 
