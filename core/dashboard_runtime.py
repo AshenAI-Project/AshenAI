@@ -11,9 +11,10 @@ from core.gateway import OPENAI_COMPAT, ANTHROPIC_URL, GatewayError
 
 
 class DashboardProviderError(ValueError):
-    def __init__(self, message: str, status: int | None = None):
+    def __init__(self, message: str, status: int | None = None, quota: dict | None = None):
         super().__init__(message)
         self.status = status
+        self.quota = quota if isinstance(quota, dict) else {}
 
 
 def failure_diagnostic(provider: str, model: str, status: int | None) -> dict:
@@ -98,7 +99,7 @@ async def test_personal_key(
             billing_mode=billing_mode,
         )
     except GatewayError as exc:
-        raise DashboardProviderError(exc.user_message, status=exc.status) from exc
+        raise DashboardProviderError(exc.user_message, status=exc.status, quota=exc.quota) from exc
     except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
         raise DashboardProviderError("The provider connection timed out or could not be reached.") from exc
     if not answer.strip():
@@ -134,7 +135,7 @@ async def complete_personal(
             session, provider, model, api_key, messages, billing_mode=billing_mode
         )
     except GatewayError as exc:
-        raise DashboardProviderError(exc.user_message, status=exc.status) from exc
+        raise DashboardProviderError(exc.user_message, status=exc.status, quota=exc.quota) from exc
     if not answer:
         raise DashboardProviderError("The provider returned an empty response.")
     safe_usage = None
