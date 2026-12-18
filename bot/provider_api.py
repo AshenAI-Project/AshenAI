@@ -346,12 +346,24 @@ async def get_provider_quota_status(request: web.Request) -> web.Response:
             else:
                 state, message = "clear" if attempt.get("outcome") == "success" else "no_quota_signal", "No current quota signal was observed."
             quota = attempt.get("quota") if isinstance(attempt.get("quota"), dict) else {}
+            approaching = []
+            for remaining_field, limit_field, label in (("requestsRemaining", "requestsLimit", "requests"), ("tokensRemaining", "tokensLimit", "tokens")):
+                try:
+                    remaining_value = float(quota[remaining_field])
+                    limit_value = float(quota[limit_field])
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if limit_value > 0 and 0 <= remaining_value / limit_value <= 0.10:
+                    approaching.append(label)
+            if state == "clear" and approaching:
+                state = "approaching_limit"
+                message = "Provider-reported remaining " + " and ".join(approaching) + " quota is at or below 10%."
             latest[identity] = {
                 "provider": provider, "credentialId": credential_id,
                 "model": str(attempt.get("model") or "")[:160],
                 "state": state, "message": message, "httpStatus": status if isinstance(status, int) else None,
                 "timestamp": event.get("timestamp"),
-                "quota": quota,
+                "quota": quota, "approachingLimits": approaching,
                 "retryAfterSeconds": attempt.get("retryAfterSeconds"),
                 "remainingIsProviderReported": bool(quota.get("requestsRemaining") is not None or quota.get("tokensRemaining") is not None),
             }
