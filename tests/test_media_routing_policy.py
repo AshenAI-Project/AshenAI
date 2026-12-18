@@ -41,6 +41,24 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(run.await_args.args[1], ["personal-key"])
         interaction.followup.send.assert_awaited_once()
 
+    async def test_image_prompt_echo_disables_all_discord_mentions(self):
+        cog = self.make_cog()
+        interaction = self.make_interaction()
+        png = b"\\x89PNG\\r\\n\\x1a\\n" + b"test-image"
+        with (
+            patch.object(cog, "_selected_provider", new=AsyncMock(return_value="zhipu")),
+            patch.object(cog, "_selected_model", new=AsyncMock(return_value="cogview-3-flash")),
+            patch.object(cog, "_personal_secret", new=AsyncMock(return_value=["personal-key"])),
+            patch.object(cog, "_run_with_credentials", new=AsyncMock(return_value=png)),
+        ):
+            await MediaCog.imagine_cmd.callback(cog, interaction, "@everyone please inspect this image")
+
+        allowed = interaction.followup.send.await_args.kwargs["allowed_mentions"]
+        self.assertFalse(allowed.everyone)
+        self.assertFalse(allowed.users)
+        self.assertFalse(allowed.roles)
+        self.assertFalse(allowed.replied_user)
+
     async def test_shared_image_uses_per_user_daily_reservation(self):
         cog = self.make_cog()
         interaction = self.make_interaction()
