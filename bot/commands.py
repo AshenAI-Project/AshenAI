@@ -563,7 +563,12 @@ class SetupModelSearchModal(discord.ui.Modal):
                 if ai_policy.model_allowed(billing_mode, self.provider, name)
             ]
         if not matches:
-            await interaction.response.send_message("No matching models in the catalogue. You can still enter a custom model name in the private credential form.", ephemeral=True)
+            message = (
+                "No matching verified Free models are available. Use /aimode paid only if you accept possible provider charges."
+                if billing_mode == ai_policy.FREE else
+                "No matching models in the catalogue. You can still enter a custom model name in the private credential form."
+            )
+            await interaction.response.send_message(message, ephemeral=True)
             return
         result_embeds = []
         for model in matches[:10]:
@@ -1194,7 +1199,7 @@ class ProviderPicker(discord.ui.View):
             return
         description = "Choose a model below. You can edit the model name in the private API-key window."
         if notice:
-            description += "\\n\\n" + notice
+            description += "\n\n" + notice
         embed = _brand_embed(
             f"{icons.custom('logo_flame', '🔥')} AshenAI • {provider_branding.provider_label(provider)}",
             description,
@@ -2004,7 +2009,7 @@ class OpenRouterPicker(discord.ui.View):
             return
         description = "Choose a model for **OpenRouter**. You can review or edit it in the next step."
         if notice:
-            description += "\\n\\n" + notice
+            description += "\n\n" + notice
         embed = _brand_embed("AshenAI • OpenRouter", description)
         await interaction.response.send_message(
             embed=embed,
