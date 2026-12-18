@@ -34,6 +34,35 @@ class CredentialManagementTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(changed)
         self.assertEqual(execute.await_args.args[1], (0, 5, 42, "openai", "cred-1"))
 
+    async def test_list_keys_keeps_explicit_priority_ahead_of_legacy_key(self):
+        rows = [
+            {
+                "credential_id": "backup", "ciphertext": b"backup-cipher",
+                "nonce": b"backup-nonce", "created_at": 10, "last_used": None,
+                "last_error": None, "priority": 1, "enabled": 1,
+            },
+            {
+                "credential_id": "primary", "ciphertext": b"primary-cipher",
+                "nonce": b"primary-nonce", "created_at": 20, "last_used": None,
+                "last_error": None, "priority": 5, "enabled": 1,
+            },
+        ]
+        legacy = {
+            "ciphertext": b"legacy-cipher", "nonce": b"legacy-nonce",
+            "created_at": 5, "last_used": None, "last_error": None,
+        }
+        with patch.object(credentials.db, "fetchall", new=AsyncMock(return_value=rows)), \
+             patch.object(credentials.db, "fetchone", new=AsyncMock(return_value=legacy)), \
+             patch.object(credentials.vault, "decrypt", side_effect=[
+                 "backup-secret", "primary-secret", "legacy-secret",
+             ]):
+            result = await credentials.list_keys(42, "openai")
+
+        self.assertEqual([item["id"] for item in result], ["primary", "backup", "legacy"])
+        self.assertEqual([item["key"] for item in result], [
+            "primary-secret", "backup-secret", "legacy-secret",
+        ])
+
     async def test_legacy_credential_is_not_silently_reconfigured(self):
         with patch.object(credentials.db, "execute", new=AsyncMock()) as execute:
             self.assertFalse(await credentials.configure_key(
