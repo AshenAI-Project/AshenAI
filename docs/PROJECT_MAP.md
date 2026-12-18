@@ -41,6 +41,7 @@ AshenAI is a Discord bot with an authenticated web dashboard and a native, in-pr
 7. The operator-owned OpenRouter route is Discord-only and permanently free-only. It has persistent owner-set daily request/token caps, an atomic request reservation, and a separate concurrency gate.
 8. Route-source attribution distinguishes operator-global free traffic from personal OpenRouter OAuth/BYOK and other BYOK credentials. Only operator-global usage consumes the shared caps. Each shared request reserves an estimated input budget and receives an output-token ceiling; final provider usage settles the reservation. Tokenizer-estimation variance can still cause a small overrun.
 9. The shared-route guard is applied to chat, character replies, /compare, /quiz, code-helper completions and the final global fallback.
+10. Discord users can add up to five encrypted credentials per provider and use `/keys` to promote a primary key or remove retired keys without exposing secret material.
 
 ### Dashboard BYOK
 
