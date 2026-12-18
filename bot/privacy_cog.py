@@ -414,6 +414,14 @@ async def delete_user_data(user_id: int, bot=None) -> bool | None:
     await db.execute("DELETE FROM openrouter_oauth_sessions WHERE user_id=?", (user_id,))
     await db.execute("DELETE FROM global_route_reservations WHERE user_id=?", (user_id,))
     await db.execute("DELETE FROM global_media_usage WHERE user_id=?", (user_id,))
+    # Remove this account as a server's personal AI credential owner. Preserve
+    # unrelated guild settings while preventing a stale user ID from routing
+    # future requests to a credential that has just been deleted.
+    await db.execute(
+        "UPDATE guild_settings SET ai_owner_id=NULL, ai_provider=NULL, ai_model=NULL, "
+        "allow_personal_fallback=0 WHERE ai_owner_id=?",
+        (user_id,),
+    )
 
     # Keep marketplace references valid without retaining the deleted owner's
     # content or identity. A published tombstone preserves other users' reviews,
