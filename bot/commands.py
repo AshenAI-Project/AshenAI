@@ -591,6 +591,27 @@ MEDIA_MODELS = {
 }
 
 
+async def _setup_model_names_for_user(user_id: int, provider: str):
+    """Return the model IDs visible in /setup for this user's billing mode."""
+    from core import ai_policy
+
+    mode = await ai_policy.get_mode(user_id)
+    if mode != ai_policy.FREE:
+        return None, None
+    candidates = list(dict.fromkeys(
+        models.free_models(provider) + models.catalog(provider)
+    ))
+    allowed = [
+        name for name in candidates
+        if ai_policy.model_allowed(mode, provider, name)
+    ]
+    notice = (
+        "Free mode is active. Only AshenAI's verified Free allow-list is shown. "
+        "Use /aimode paid only if you accept possible provider charges, then reopen /setup."
+    )
+    return allowed, notice
+
+
 def _media_provider_gallery(service: str) -> list[discord.Embed]:
     """Build a branded provider gallery so every image/voice option is visible."""
     registry = (
@@ -1164,14 +1185,26 @@ class ProviderPicker(discord.ui.View):
                 ephemeral=True,
             )
             return
+        model_names, notice = await _setup_model_names_for_user(interaction.user.id, provider)
+        if model_names == []:
+            await interaction.response.send_message(
+                "No verified Free models are available for this provider. Use /aimode paid only if you accept possible provider charges, then reopen /setup.",
+                ephemeral=True,
+            )
+            return
+        description = "Choose a model below. You can edit the model name in the private API-key window."
+        if notice:
+            description += "\\n\\n" + notice
         embed = _brand_embed(
             f"{icons.custom('logo_flame', '🔥')} AshenAI • {provider_branding.provider_label(provider)}",
-            "Choose a model below. You can edit the model name in the private API-key window.",
+            description,
         )
         embed.set_thumbnail(url=provider_branding.logo_url(provider) or BRAND_ICON_URL)
         await interaction.response.send_message(
             embed=embed,
-            view=SetupModelSelectView(self.bot, provider, interaction.user.id),
+            view=SetupModelSelectView(
+                self.bot, provider, interaction.user.id, model_names=model_names
+            ),
             ephemeral=True,
         )
 
@@ -1716,23 +1749,10 @@ class UnifiedSetupView(discord.ui.LayoutView):
         if not await self._owner(interaction):
             return
         provider = interaction.data["values"][0]
-        model_names = None
-        notice = None
-        if self.category == "ai":
-            from core import ai_policy
-            billing_mode = await ai_policy.get_mode(self.owner_id)
-            if billing_mode == ai_policy.FREE:
-                candidates = list(dict.fromkeys(
-                    models.free_models(provider) + models.catalog(provider)
-                ))
-                model_names = [
-                    name for name in candidates
-                    if ai_policy.model_allowed(billing_mode, provider, name)
-                ]
-                notice = (
-                    "Free mode is active. Only AshenAI's verified Free allow-list is shown. "
-                    "Use /aimode paid only if you accept possible provider charges, then reopen /setup."
-                )
+        model_names, notice = (
+            await _setup_model_names_for_user(self.owner_id, provider)
+            if self.category == "ai" else (None, None)
+        )
         await interaction.response.edit_message(view=UnifiedSetupView(
             self.bot, self.owner_id, mode="model", category=self.category,
             provider=provider, global_default=self.global_default,
@@ -1975,13 +1995,22 @@ class OpenRouterPicker(discord.ui.View):
             self.add_item(disconnect)
 
     async def on_paste_key(self, interaction: discord.Interaction):
-        embed = _brand_embed(
-            "AshenAI • OpenRouter",
-            "Choose a model for **OpenRouter**. You can review or edit it in the next step.",
-        )
+        model_names, notice = await _setup_model_names_for_user(interaction.user.id, "openrouter")
+        if model_names == []:
+            await interaction.response.send_message(
+                "No verified Free OpenRouter models are available. Use /aimode paid only if you accept possible provider charges, then reopen /setup.",
+                ephemeral=True,
+            )
+            return
+        description = "Choose a model for **OpenRouter**. You can review or edit it in the next step."
+        if notice:
+            description += "\\n\\n" + notice
+        embed = _brand_embed("AshenAI • OpenRouter", description)
         await interaction.response.send_message(
             embed=embed,
-            view=SetupModelSelectView(self.bot, "openrouter", interaction.user.id),
+            view=SetupModelSelectView(
+                self.bot, "openrouter", interaction.user.id, model_names=model_names
+            ),
             ephemeral=True,
         )
 
