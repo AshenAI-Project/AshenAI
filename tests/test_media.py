@@ -96,8 +96,12 @@ class ProviderModelRoutingTests(unittest.TestCase):
     def test_cloudflare_image_model_is_used_in_endpoint(self):
         png = b"\x89PNG\r\n\x1a\nimage-data"
         session = FakeSession(FakeResponse(png))
-        asyncio.run(generate_image(session, "test", "account", "token", model="@cf/test/image-model"))
-        self.assertIn("/ai/run/@cf/test/image-model", session.calls[0][0])
+        account_id = "a" * 32
+        asyncio.run(generate_image(session, "test", account_id, "token"))
+        self.assertIn(
+            "/ai/run/@cf/black-forest-labs/flux-1-schnell",
+            session.calls[0][0],
+        )
 
     def test_provider_catalog_has_logo_assets_and_great_sage_voice(self):
         from core.providers.catalog import IMAGE_PROVIDERS, VOICE_PROVIDERS
@@ -310,7 +314,7 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
                 session, "prompt", "a" * 32, "cloudflare-test-key",
                 model="@cf/attacker/redirect",
             )
-        self.assertEqual(session.requested, [])
+        self.assertEqual(session.calls, [])
 
     async def test_fal_queue_image_generation_polls_and_downloads_safe_result(self):
         request_id = "764cabcf-b745-4b3e-ae38-1200304cf45b"
