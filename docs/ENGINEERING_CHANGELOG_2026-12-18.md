@@ -319,3 +319,9 @@ A second search against the current docs.bigmodel.cn documentation (rather than 
 - Fixed a GitHub Actions event gap: provider-intelligence PRs are created with `GITHUB_TOKEN`, so GitHub does not automatically start `pull_request` workflows for those bot-created PRs.
 - The refresh workflow now explicitly dispatches the safe `tests.yml` workflow against the exact generated branch after opening its PR.
 - It deliberately does not dispatch `docker.yml`, because that workflow's manual dispatch path publishes the image. Automated metadata refreshes must never publish a release artifact.
+## Phase 32 — repository security maintenance automation
+
+- Added weekly grouped Dependabot updates for Python packages, npm packages and GitHub Actions.
+- Added scheduled CodeQL security analysis for Python and JavaScript/TypeScript using the current CodeQL Action v4 major, with the security-extended query suite.
+- CodeQL is configured for main pushes, pull requests, weekly scheduled scans and manual dispatch. The first run must complete before claiming findings are clean.
+- Daybreak Security access is unavailable in this workspace (`access=denied`); CodeQL and Dependabot provide repository-native continuous coverage but do not replace a broader manual threat-model review.
