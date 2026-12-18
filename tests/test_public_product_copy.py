@@ -94,6 +94,18 @@ class DashboardProviderIconRegistryTests(unittest.TestCase):
         self.assertIn("sign in with discord to see your personalized selectable models", source)
         self.assertNotIn("provider/model discovery is temporarily unavailable: "+'"login required"', source)
 
+    def test_openrouter_oauth_requires_explicit_user_click(self):
+        source = (ROOT / "website/dashboard/providers.js").read_text(encoding="utf-8")
+        self.assertNotIn(
+            'if(shouldConnectOpenRouter&&provider.value==="openrouter"&&oauthState!=="connected")',
+            source,
+        )
+        self.assertIn(
+            "Review and click Authorize with OpenRouter to continue.",
+            source,
+        )
+        self.assertIn('oauthButton.addEventListener("click",startOpenRouterOAuth)', source)
+
 
 
 if __name__ == "__main__":
