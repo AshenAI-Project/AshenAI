@@ -31,6 +31,11 @@ OPENAI_COMPAT = {
     "sambanova": "https://api.sambanova.ai/v1",
     "nvidia": "https://integrate.api.nvidia.com/v1",
     "huggingface": "https://router.huggingface.co/v1",
+    # Additional providers confirmed to expose OpenAI-compatible Chat Completions.
+    "chutes": "https://llm.chutes.ai/v1",
+    "siliconflow": "https://api.siliconflow.com/v1",
+    "zai": "https://open.bigmodel.cn/api/paas/v4",
+    "llm7": "https://api.llm7.io/v1",
 }
 PROVIDERS = list(OPENAI_COMPAT) + ["anthropic", "cloudflare"]
 ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
