@@ -281,5 +281,5 @@ A second search against the current docs.bigmodel.cn documentation (rather than 
 - Upstream names, model IDs and billing labels are escaped before rendering; malformed records are skipped.
 - Added regression tests for native-adapter discovery and pending-provider search.
 - Corrected the Mistral guide: Free mode includes no API usage; connect only with an API-enabled plan or prepaid pay-as-you-go, use explicit Paid mode, and check spending limits.
-- Exact-head CI for the earlier discovery/Mistral revision passed 697 Python tests and TypeScript/Worker checks. Follow-up search UI changes are undergoing fresh exact-head CI; do not treat queued checks as passed.
+- The earlier discovery/Mistral revision ran 697 Python tests but failed one new guide-copy assertion because HTML line wrapping was not normalized. The assertion was corrected; subsequent provider-search UI changes are undergoing fresh exact-head CI. Do not treat queued checks as passed.
 - No merge, deployment or production restart was performed.
