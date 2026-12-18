@@ -78,3 +78,22 @@
 - The latest GitHub Actions Tests run on 74248f2be859e8651c2d7f33c7ef28d332e74139 passed Python unit tests, website reference validation, Worker typecheck, Worker test harness and dashboard JavaScript syntax checks.
 - The Docker image build for that commit was still in progress at the time of this update.
 - No Wispbyte deployment or manual website deployment was performed.
+
+
+## Phase 22 — Dashboard Usage Insights correctness
+
+- Fixed the success-rate metric so percentages such as 90.0% are rendered as percentages rather than passed through numeric formatting (which produced NaN).
+- Preserved numeric formatting for request and token totals.
+- Added browser-free Vitest coverage for a populated month and an empty month in tests/dashboard-insights.test.ts.
+- The endpoint contract was rechecked against bot/provider_api.py: the dashboard receives currentMonth aggregates and daily rows scoped to the authenticated user, with provider-reported token counts and no cost estimate.
+
+## Phase 23 — Great Sage Voice branding
+
+- Replaced the stale third-party Deepgram icon with the current official Deepgram PNG icon.
+- Added the official Deepgram homepage social image as the Great Sage Voice banner asset. The source and exact asset URLs are recorded in docs/provider-model-logo-assets.md.
+- Updated the unified Discord setup view to show a Components V2 Section with the Deepgram logo and a MediaGallery with the official brand image.
+- Updated /speak response embeds to include the same provider logo and brand image alongside the generated audio attachment.
+- Added tests/test_voice_branding.py and updated the existing setup-view regression test to cover the new component tree.
+- The latest Tests workflow on commit b8b9860d54027a0f18a811296c77653271202161 passed Python unit tests, Worker typecheck/test harness, dashboard JavaScript syntax checks and website validation.
+- The Docker image build for this latest commit was still pending at the time of this update. Earlier Docker build-and-push workflow runs passed on commits 523c1a018954342d2cd049ab5b2a99495b86c293 and 298d3bc05cd3ae2d01a5f4da7d8d07898ace0629.
+- No manual website, Worker, or Wispbyte deployment was initiated. The live Usage Insights page still needs a hosting deployment to replace its stale placeholder.
