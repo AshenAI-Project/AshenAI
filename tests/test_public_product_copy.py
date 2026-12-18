@@ -65,6 +65,23 @@ class DashboardProviderIconRegistryTests(unittest.TestCase):
         self.assertIn("Deepgram is the current voice provider", docs)
         self.assertIn("https://deepgram.com/apple-icon.png", docs)
 
+    def test_privacy_notice_covers_dashboard_sessions_and_marketplace_erasure(self):
+        privacy = self.read("website/privacy.html")
+        self.assertIn("dashboard session metadata", privacy)
+        self.assertIn("template marketplace and studio records", privacy)
+        self.assertIn("community reviews, favorites, reports", privacy)
+        self.assertIn("/mediareset", privacy)
+
+    def test_status_page_does_not_imply_media_is_live_monitored(self):
+        status = self.read("website/status.html")
+        self.assertIn("image generation and great sage voice delivery are not probed", status)
+
+    def test_provider_discovery_signed_out_state_is_not_an_outage_message(self):
+        source = self.read("website/dashboard/providers.js")
+        self.assertIn("sign in with discord to see your personalized selectable models", source)
+        self.assertNotIn("provider/model discovery is temporarily unavailable: "+'"login required"', source)
+
+
 
 if __name__ == "__main__":
     unittest.main()
