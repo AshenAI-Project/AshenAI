@@ -56,6 +56,35 @@ class ProviderIntelligenceTests(unittest.TestCase):
         self.assertEqual(provider["model_count"], 0)
         self.assertEqual(provider["billing_classification"], "unverified")
 
+    def test_change_report_tracks_new_removed_and_changed_models(self):
+        previous = {
+            "generated_at": "yesterday",
+            "providers": {
+                "groq": {
+                    "name": "Groq", "category": "inference_provider",
+                    "website": "https://groq.com", "base_url": "https://api.groq.com/openai/v1",
+                    "description": "Old description", "adapter_id": "groq", "adapter_status": "native",
+                    "models": [{"id": "old-model"}, {"id": "removed-model"}],
+                },
+                "retired": {"name": "Retired", "models": [{"id": "retired-model"}]},
+            },
+        }
+        result = refresh.build_snapshot(self.open_status, self.catalog, self.evidence, "today", previous)
+        changes = result["changes"]
+        self.assertEqual(changes["previous_generated_at"], "yesterday")
+        self.assertIn("new-api", changes["added_providers"])
+        self.assertIn("retired", changes["removed_providers"])
+        self.assertIn({"provider": "groq", "id": "llama-3.3-70b-versatile"}, changes["added_models"])
+        self.assertIn({"provider": "groq", "id": "removed-model"}, changes["removed_models"])
+        self.assertIn({"provider": "retired", "id": "retired-model"}, changes["removed_models"])
+        self.assertIn("groq", changes["changed_providers"])
+        self.assertEqual(changes["summary"]["added_providers"], 1)
+
+    def test_first_snapshot_marks_no_comparison_baseline(self):
+        result = refresh.build_snapshot(self.open_status, self.catalog, self.evidence, "today")
+        self.assertFalse(result["changes"]["baseline_available"])
+        self.assertIsNone(result["changes"]["previous_generated_at"])
+
     def test_rejects_malformed_upstream_payloads(self):
         with self.assertRaises(ValueError):
             refresh.build_snapshot({}, self.catalog, self.evidence)
