@@ -267,3 +267,8 @@
 - Added regression tests for malformed URLs, lookalike vendor domains, private IPs, DNS rebinding indicators, redirect revalidation and private redirect targets.
 
 **Validation note:** The new URL-safety tests and current exact-head CI must pass before this hardening is considered complete.
+
+
+### Phase 39 correction — Zhipu official docs rechecked
+
+A second search against the current docs.bigmodel.cn documentation (rather than the older open.bigmodel.cn pricing route) confirms that CogView-3-Flash is listed as a free image model. The current image API enum includes cogview-3-flash and returns data[0].url with a 30-day temporary URL. The media adapter and provider catalog now accurately identify it as a documented free model while retaining account eligibility/quota caveats. The source-linked billing verification document uses the current docs.bigmodel.cn URLs.
