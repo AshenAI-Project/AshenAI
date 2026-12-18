@@ -38,6 +38,8 @@ Optional global provider credentials:
 
 No external gateway URL, virtual key or gateway admin credentials are required. `GATEWAY_AUTH_SECRET` protects the local OAuth start route only.
 
+The operator-owned Discord OpenRouter route is permanently free-only. Its default daily caps are 100 requests and 50,000 estimated/reported tokens, with up to 10 concurrent requests. Set `OPENROUTER_GLOBAL_REQUEST_CAP`, `OPENROUTER_GLOBAL_TOKEN_CAP`, and `OPENROUTER_GLOBAL_CONCURRENT` before startup to change the defaults. The owner can change the request and token caps immediately with `/set_global_request_limit` and `/set_global_token_limit`; those values persist in SQLite across restarts. Personal Discord BYOK and dashboard inference do not consume these shared caps. Shared-route output is capped to 2,048 tokens or the remaining daily token budget, whichever is lower.
+
 ## 3. Data preservation
 
 Before deployment, create a consistent SQLite backup of `/data/ashen.db`. Preserve the exact existing `MASTER_KEY`; changing it makes existing encrypted user credentials unreadable. Do not print secrets into logs or chat.
