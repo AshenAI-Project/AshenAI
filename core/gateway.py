@@ -67,11 +67,11 @@ def _quota_response_metadata(headers) -> dict:
     for field, names in aliases.items():
         for name in names:
             value = source.get(name)
-            if value and len(value) <= 64 and re.fullmatch(r"[0-9]+(?:\\.[0-9]+)?", value):
+            if value and len(value) <= 64 and re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", value):
                 result[field] = value
                 break
     retry = source.get("retry-after")
-    if retry and len(retry) <= 32 and re.fullmatch(r"[0-9]+(?:\\.[0-9]+)?", retry):
+    if retry and len(retry) <= 32 and re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", retry):
         result["retryAfterSeconds"] = min(86400, max(0, int(float(retry))))
     return result
 
