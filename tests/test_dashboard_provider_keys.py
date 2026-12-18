@@ -338,22 +338,6 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
         async def execute(_sql, params):
             captured["value"] = params[1]
 
-        await provider_api._record_provider_attempt_history(123, {
-            "requestedProvider": "openai",
-            "requestedModel": "gpt-4o-mini",
-            "outcome": "failed",
-            "attempts": [{
-                "provider": "openai", "model": "gpt-4o-mini",
-                "credentialId": "cred-1", "status": 429,
-                "outcome": "failed", "quota": {
-                    "requestsRemaining": "3",
-                    "requestsLimit": "100",
-                    "authorization": "Bearer secret",
-                    "accountId": "private-account",
-                },
-                "retryAfterSeconds": 20,
-            }],
-        }) if False else None
         with (
             patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value=None)),
             patch("bot.provider_api.db.execute", new=AsyncMock(side_effect=execute)),
