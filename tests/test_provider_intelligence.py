@@ -63,8 +63,10 @@ class ProviderIntelligenceTests(unittest.TestCase):
             refresh.build_snapshot(self.open_status, {}, self.evidence)
 
     def test_reader_returns_safe_fallback_when_snapshot_missing(self):
+        provider_intelligence.snapshot.cache_clear()
         with patch.object(provider_intelligence, "SNAPSHOT_PATH", Path("/path/that/does/not/exist")):
             result = provider_intelligence.snapshot()
+        provider_intelligence.snapshot.cache_clear()
         self.assertEqual(result["refresh_status"], "not_yet_generated")
         self.assertFalse(result["policy"]["automatic_free_enrollment"])
 
