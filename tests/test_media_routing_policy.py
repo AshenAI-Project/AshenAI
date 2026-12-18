@@ -218,16 +218,17 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
 
         cog = self.make_cog()
         interaction = self.make_interaction()
-        with patch("bot.media_cog.db.execute", new=AsyncMock(side_effect=[1, 1])) as execute:
+        with patch("bot.media_cog.db.execute", new=AsyncMock(side_effect=[1, 1, 1])) as execute:
             await MediaCog.mediareset_cmd.callback(
                 cog,
                 interaction,
                 app_commands.Choice(name="Image · Zhipu CogView", value="media_image_zhipu"),
             )
-        self.assertEqual(execute.await_count, 2)
+        self.assertEqual(execute.await_count, 3)
         self.assertEqual(execute.await_args_list[0].args[1], (42, "media_image_zhipu"))
+        self.assertEqual(execute.await_args_list[1].args[1], (42, "media_image_zhipu"))
         self.assertEqual(
-            execute.await_args_list[1].args[1],
+            execute.await_args_list[2].args[1],
             ("media_provider:image:42", "media_model:image:42"),
         )
         interaction.response.send_message.assert_awaited_once()
