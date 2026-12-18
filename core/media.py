@@ -39,7 +39,7 @@ class MediaError(RuntimeError):
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 MAX_AUDIO_BYTES = 8 * 1024 * 1024
 MIN_AUDIO_BYTES = 512
-GREAT_SAGE_SPEED = 0.75  # 25% slower than normal for clearer, measured delivery.
+GREAT_SAGE_SPEED = 0.65  # Slower, deliberate pacing for clearer Great Sage diction.
 
 
 def _parse_safe_https_url(raw_url: str, allowed_domains: tuple[str, ...] | None = None):
@@ -299,6 +299,24 @@ async def generate_image(session, prompt: str, account_id: str, api_token: str, 
         ) from exc
 
 
+def normalize_speech_text(text: str) -> str:
+    """Normalize whitespace and add natural pauses without changing spoken words."""
+    if not isinstance(text, str):
+        raise MediaError("Enter text for Great Sage to speak.")
+    paragraphs = [
+        re.sub(r"\s+", " ", paragraph).strip()
+        for paragraph in text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    ]
+    normalized = ". ".join(part for part in paragraphs if part)
+    normalized = re.sub(r"\s+([,.;:!?])", r"\1", normalized)
+    normalized = re.sub(r"([,;:]){2,}", r"\1", normalized)
+    if not normalized:
+        raise MediaError("Enter text for Great Sage to speak.")
+    if not re.search(r"[.!?…][\"')\]]?$", normalized):
+        normalized += "."
+    return normalized
+
+
 async def synthesize_speech(session, text: str, api_key: str, model: str = "flux-cliff-en") -> bytes:
     """Speak with the single fixed Great Sage voice: Deepgram Flux Cliff.
 
@@ -308,9 +326,10 @@ async def synthesize_speech(session, text: str, api_key: str, model: str = "flux
     """
     if not api_key:
         raise MediaError("Text-to-speech is not configured by the bot operator.")
+    speech_text = normalize_speech_text(text)
     fixed_model = "flux-cliff-en"
-    # Flux batch supports speed from 0.5 to 1.5 in 0.05 increments. 0.75 is
-    # deliberately slower for clearer Great Sage diction. Keep expressivity
+    # Flux batch supports speed from 0.5 to 1.5 in 0.05 increments. 0.65 is
+    # deliberately measured for clearer Great Sage diction. Keep expressivity
     # at Deepgram's production-tuned default (0), and normalize loudness.
     url = (
         "https://api.deepgram.com/v2/speak?"
@@ -321,7 +340,7 @@ async def synthesize_speech(session, text: str, api_key: str, model: str = "flux
         async with session.post(
             url,
             headers={"Authorization": f"Token {api_key}", "Content-Type": "application/json"},
-            json={"text": text},
+            json={"text": speech_text},
             timeout=60,
         ) as response:
             body = await _read_bounded(response, MAX_AUDIO_BYTES)
