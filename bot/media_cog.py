@@ -265,7 +265,7 @@ class MediaCog(commands.Cog):
         )
         label = service.name.split(" · ", 1)[-1]
         await interaction.response.send_message(
-            f"Your personal **{label}** key and selection were reset. Shared defaults will be used when available."
+            f"Your personal **{label}** key was reset and its selection cleared. Shared defaults will be used when available."
             if removed else
             f"You had no personal **{label}** key saved. Your personal selection was reset.",
             ephemeral=True,
