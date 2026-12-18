@@ -236,3 +236,8 @@ Each engineering pass should: re-read current main/PRs/tree/docs/site; select th
 - `/deletedata` defers the component interaction before long-running cleanup and updates the original ephemeral confirmation when complete.
 - The live Providers UI defect is now traced: deployed `providers.js` requests the public catalog and two authenticated personalization endpoints in one `Promise.all`, so a signed-out 401 hides public discovery. PR #46 splits those requests and treats the 401 as a personalization sign-in notice; the fix is not live until release.
 - Current Wispbyte MCP access is read-only unavailable until the free-server AI pass is renewed. Do not infer the live deployed SHA or restart state.
+## Phase 31 — automated discovery PR validation
+
+- Provider-intelligence refreshes create review PRs rather than pushing metadata directly to main.
+- Because GitHub suppresses automatic `pull_request` workflows for PRs created with `GITHUB_TOKEN`, the refresh workflow explicitly dispatches `tests.yml` against the generated branch.
+- The automation never dispatches `docker.yml`, whose manual workflow path publishes the Docker image.
