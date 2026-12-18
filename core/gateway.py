@@ -607,6 +607,7 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
                     if not allowed:
                         raise GatewayError(reason or "The shared free route is at its daily limit.", 429)
                     reported_usage = None
+                    completed = False
                     try:
                         async for event in stream_chat(
                             session, provider, model, keys, messages,
@@ -617,9 +618,13 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
                             elif event[0] == "usage":
                                 reported_usage = event[1]
                             yield event
+                        completed = True
                     finally:
                         try:
-                            await global_route.complete_request(reservation_id, reported_usage)
+                            await global_route.complete_request(
+                                reservation_id, reported_usage,
+                                emitted=emitted, completed=completed,
+                            )
                         except Exception:  # noqa: BLE001 - do not mask the provider result
                             log.exception("failed to settle shared route token reservation")
             else:
