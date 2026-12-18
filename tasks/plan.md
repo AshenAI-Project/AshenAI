@@ -43,16 +43,16 @@ The gateway is an AshenAI subsystem, not a separately branded product. It must p
 - [x] Confirmed the dashboard Pages deployment and public unauthenticated transport smoke tests are recorded in the companion website repository's `DASHBOARD_STATUS.md`.
 - [x] Confirmed Cloudflare Worker `ashenai-dashboard-api-proxy` has its `DASHBOARD_RELAY` Durable Object binding and `TUNNEL_UPDATE_SECRET` secret binding.
 - [x] Confirmed Cloudflare Worker `ashenai` is deployed with `DB_D1` and `KV_NAMESPACE`; queried D1 and verified `users`, `user_keys`, and `oauth_tickets` tables exist.
-- [ ] Configure the OpenRouter OAuth Worker secrets `OAUTH_SECRET`, `MASTER_KEY_B64`, and `GATEWAY_AUTH_SECRET`. Live secret inventory was empty at inspection; do not claim OpenRouter OAuth is production-ready until configured and tested.
-- [ ] Redeploy/restart Wispbyte from the latest backend `main`. The last recorded live commit `fd8e7768d825fc9378abac03f70ddac1b01dabb3` is 11 commits behind the inspected backend `main` commit at that checkpoint.
+- [x] Legacy Cloudflare OAuth Worker inventory checked: `ashenai` and `ashenai-oauth-gateway` expose the expected secret binding names (`OAUTH_SECRET`, `MASTER_KEY_B64`, `GATEWAY_AUTH_SECRET`). Secret values are not readable through the API, so value pairing was not asserted. The active dashboard OAuth path uses the same-host loopback gateway, not these Workers.
+- [ ] Confirm Wispbyte is running the latest backend `main` commit. Public health/readiness are good, but the live deployed commit SHA was not exposed or verified. Restart/deploy only after explicit owner approval.
 - [ ] Re-run authenticated Discord dashboard acceptance tests after the latest Wispbyte deployment; existing public transport smoke tests do not cover signed-in mutations.
 
 ## Current release gates
 
 These are operational checks, not claims that the integrations have already been verified live.
 
-- [ ] Verify Cloudflare Worker secrets are present and correctly paired with the bot's `MASTER_KEY` and `GATEWAY_AUTH_SECRET`.
-- [ ] Verify the remote D1 migration has been applied using the authenticated `/admin/d1-check` endpoint.
+- [x] Inventory legacy Cloudflare Worker secret bindings. Names are present, but secret values cannot be read and pairing with Wispbyte secrets was not verified; the current same-host OAuth path does not depend on these Worker secrets.
+- [x] Read-only Cloudflare D1 inspection confirmed the legacy OAuth database has `users`, `user_keys`, and `oauth_tickets` with the expected columns and expiry index. The active same-host OAuth path uses local SQLite; no D1 mutation was performed.
 - [x] Replace placeholder OAuth protocol assertions with executable tests for the current Python OAuth endpoints, PKCE state binding, replay rejection, bearer authentication and encrypted credential persistence.
 - [ ] Complete a test-account OpenRouter OAuth cycle: start, callback, key retrieval, chat use and remote deletion.
 - [ ] Verify Discord application emoji upload and permissions with the live bot.
