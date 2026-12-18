@@ -1306,6 +1306,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
         provider: str | None = None, model_names: list[str] | None = None,
         selected_model: str | None = None, global_default: bool = False,
         notice: str | None = None, credential_saved: bool = True,
+        provider_page: int = 0,
     ):
         super().__init__(timeout=300)
         self.bot, self.owner_id = bot, owner_id
@@ -1318,6 +1319,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
         )
         self.notice = notice
         self.credential_saved = credential_saved
+        self.provider_page = max(0, int(provider_page))
         self._custom_prefix = f"ashenai:setup:{owner_id}:{uuid.uuid4().hex[:12]}"
         self._build()
 
@@ -1356,7 +1358,11 @@ class UnifiedSetupView(discord.ui.LayoutView):
     def _provider_options(self):
         keys, registry = self._provider_keys()
         options = []
-        for key in keys[:25]:
+        keys = list(keys)
+        page_count = max(1, (len(keys) + 24) // 25)
+        self.provider_page = min(self.provider_page, page_count - 1)
+        start = self.provider_page * 25
+        for key in keys[start:start + 25]:
             if registry is None:
                 info = provider_branding.get_provider_info(key)
                 label = info.get("name", key.title())
@@ -1370,6 +1376,28 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 emoji=_provider_emoji(key) or icons.emoji(key),
             ))
         return options
+
+    def _provider_page_count(self) -> int:
+        keys, _registry = self._provider_keys()
+        return max(1, (len(list(keys)) + 24) // 25)
+
+    def _provider_page_controls(self):
+        page_count = self._provider_page_count()
+        if page_count <= 1:
+            return []
+        previous = self._button(
+            f"Previous · {self.provider_page + 1}/{page_count}",
+            discord.ButtonStyle.secondary, "providers-previous",
+            lambda interaction: self.on_provider_page(interaction, -1),
+        )
+        following = self._button(
+            f"Next · {self.provider_page + 1}/{page_count}",
+            discord.ButtonStyle.secondary, "providers-next",
+            lambda interaction: self.on_provider_page(interaction, 1),
+        )
+        previous.disabled = self.provider_page <= 0
+        following.disabled = self.provider_page >= page_count - 1
+        return [previous, following]
 
     def _model_choices(self):
         if self.category == "ai":
@@ -1546,6 +1574,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
                         "ai-priority", self.on_manage_priority,
                         emoji=icons.emoji("list"),
                     ))
+                actions.extend(self._provider_page_controls())
                 self.add_item(discord.ui.ActionRow(*actions))
             if self.category in {"image", "voice"} and _is_configured_owner(self.owner_id):
                 shared = self._button(
@@ -1587,6 +1616,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
                     "discover-providers", self.on_discover_providers,
                     emoji=icons.emoji("spark"),
                 ))
+            actions.extend(self._provider_page_controls())
             self.add_item(discord.ui.ActionRow(*actions))
             return
 
@@ -1769,6 +1799,17 @@ class UnifiedSetupView(discord.ui.LayoutView):
         await interaction.response.edit_message(view=UnifiedSetupView(
             self.bot, self.owner_id, mode="provider", category=self.category,
             global_default=self.global_default,
+        ))
+
+    async def on_provider_page(self, interaction, delta: int):
+        if not await self._owner(interaction):
+            return
+        page = max(0, min(self._provider_page_count() - 1, self.provider_page + delta))
+        await interaction.response.edit_message(view=UnifiedSetupView(
+            self.bot, self.owner_id, providers_list=self.providers_list,
+            mode=self.mode, category=self.category,
+            global_default=self.global_default, notice=self.notice,
+            provider_page=page,
         ))
 
     async def on_provider(self, interaction):
