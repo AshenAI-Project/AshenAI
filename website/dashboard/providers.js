@@ -417,7 +417,7 @@
  }
  async function saveMediaProvider(){
   if(!mediaProvider.value||!mediaModel.value){mediaStatus.textContent="Choose a provider and model first.";return;}
-  if(!confirm("Test and save this "+mediaService.value+" provider? This performs one real generation request and may consume quota or incur charges."))return;
+  if(!confirm("Save this "+mediaService.value+" setup? A recent exact-match test will be reused; otherwise AshenAI will send one real generation request that may consume quota or incur charges."))return;
   mediaSave.disabled=true;mediaStatus.textContent="Testing, then encrypting and saving…";
   try{const payload=mediaPayload();payload.testTicket=mediaTestTicket;const result=await request("/api/v1/dashboard/media-providers/"+encodeURIComponent(mediaService.value),{method:"PUT",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(payload)});mediaTestTicket="";mediaKey.value="";mediaAccount.value="";mediaStatus.textContent="Saved and synchronized with Discord /setup for this account. Exact-model test passed; billing remains unverified.";await loadMediaProviders();}
   catch(e){mediaStatus.textContent="Could not save media provider. "+e.message;}
