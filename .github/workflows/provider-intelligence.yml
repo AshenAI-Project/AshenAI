@@ -6,7 +6,10 @@ on:
     paths:
       - "scripts/refresh_provider_intelligence.py"
       - "core/provider_intelligence.py"
+      - "core/provider_verification.py"
+      - "data/provider-verification.json"
       - "tests/test_provider_intelligence.py"
+      - "tests/test_provider_verification.py"
       - ".github/workflows/provider-intelligence.yml"
   schedule:
     - cron: "23 */6 * * *"
@@ -40,6 +43,7 @@ jobs:
       - name: Validate generated snapshot and policy
         run: |
           python -m unittest discover -s tests -p test_provider_intelligence.py -v
+          python -m unittest discover -s tests -p test_provider_verification.py -v
           python - <<'PY'
           import json
           from pathlib import Path
@@ -47,9 +51,12 @@ jobs:
           assert data["schema_version"] == 1
           assert data["summary"]["provider_count"] > 0
           assert data["policy"]["automatic_free_enrollment"] is False
-          assert all(not model["routable"] and model["billing_classification"] == "unverified"
+          assert data["verification_summary"]["automatic_free_enrollment"] is False
+          assert all(not model["routable"]
                      for provider in data["providers"].values()
                      for model in provider["models"])
+          assert all(provider["verification"]["free_enrollment"] == "manual_allowlist_required"
+                     for provider in data["providers"].values())
           PY
       - name: Commit refreshed snapshot
         run: |
