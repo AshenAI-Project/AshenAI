@@ -1421,12 +1421,17 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 self.add_item(discord.ui.ActionRow(*actions))
             if self.category in {"image", "voice"} and _is_configured_owner(self.owner_id):
                 shared = self._button(
-                    "Shared default: ON" if self.global_default else "Make shared default",
+                    "Shared-key entry mode: ON" if self.global_default else "Enter shared-key setup mode",
                     discord.ButtonStyle.success if self.global_default else discord.ButtonStyle.secondary,
                     "legacy-shared-default", self.on_toggle_default,
                     emoji=icons.emoji("users"),
                 )
-                self.add_item(discord.ui.ActionRow(shared))
+                revoke = self._button(
+                    "Revoke stored shared key", discord.ButtonStyle.danger,
+                    "revoke-shared-default", self.on_revoke_shared_default,
+                    emoji=icons.emoji("trash"),
+                )
+                self.add_item(discord.ui.ActionRow(shared, revoke))
             return
 
         if self.mode == "provider":
@@ -1586,6 +1591,38 @@ class UnifiedSetupView(discord.ui.LayoutView):
             self.bot, self.owner_id, mode="category", category=self.category,
             global_default=not self.global_default,
         ))
+
+    async def on_revoke_shared_default(self, interaction):
+        if not await self._owner(interaction):
+            return
+        if not _is_configured_owner(interaction.user.id):
+            await interaction.response.send_message(
+                "Only the configured AshenAI owner can revoke shared media defaults.",
+                ephemeral=True,
+            )
+            return
+        service = self.category
+        owner_id = int(config.OWNER_ID)
+        # Remove every stored shared credential for this service, not just the
+        # currently selected provider. Environment variables are separate and
+        # must be removed from the host configuration if they are also set.
+        await db.execute(
+            "DELETE FROM user_keys WHERE user_id=? AND provider GLOB ?",
+            (owner_id, f"global_media_{service}_*"),
+        )
+        await db.execute(
+            "DELETE FROM provider_credentials WHERE user_id=? AND provider GLOB ?",
+            (owner_id, f"global_media_{service}_*"),
+        )
+        await db.execute(
+            "DELETE FROM meta WHERE key IN (?, ?)",
+            (f"media_global_provider:{service}", f"media_global_model:{service}"),
+        )
+        await interaction.response.send_message(
+            f"Stored shared {service} credentials and the shared default selection have been revoked. "
+            "Any matching environment-variable fallback remains configured on the host and must be removed there separately.",
+            ephemeral=True,
+        )
 
     async def on_category(self, interaction):
         if not await self._owner(interaction):
