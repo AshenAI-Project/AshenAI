@@ -55,7 +55,7 @@ Image API candidates currently listed for evaluation: Replicate, Runware,
 and Black Forest Labs.
 
 TTS API candidates currently listed for evaluation: ElevenLabs, Cartesia,
-OpenAI Realtime speech output, Google Cloud Text-to-Speech, and Azure AI Speech.
+OpenAI Realtime Audio, Google Cloud Text-to-Speech, and Azure AI Speech.
 
 These are documentation-backed research starting points, not claims of
 free access, current model availability, adapter compatibility, or
