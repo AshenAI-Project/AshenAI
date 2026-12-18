@@ -34,9 +34,11 @@ This file tracks current work. Historical phase reports and old test counts are 
 - [x] Add regression coverage for the shared-route concurrency ceiling and server-scoped global-free request attribution.
 - [x] Owner controls persist request/token cap changes; status exposes current shared-route usage and limits.
 - [x] Same-host Wispbyte deployment docs no longer require a separate gateway process or virtual keys.
-- [x] Add offline regression coverage for personal/shared image and voice routing, fail-closed personal-key errors, shared quota/refund behavior (including UTC-midnight-safe refunds), media key reset, and key rotation.\n- [ ] Complete live image/voice provider delivery smoke tests and restart-persistence verification.
+- [x] Add offline regression coverage for personal/shared image and voice routing, fail-closed personal-key errors, shared quota/refund behavior (including UTC-midnight-safe refunds), media key reset, and key rotation.
+- [ ] Complete live image/voice provider delivery smoke tests and restart-persistence verification.
 - [x] Add encrypted multi-key-per-provider setup and user-facing `/keys` controls for adding backups, promoting a primary key and removing retired credentials.
-- [x] Verify provider failover and recovery with controlled mock failures and regression tests.\n- [ ] Verify provider failover and recovery with live provider smoke tests.
+- [x] Verify provider failover and recovery with controlled mock failures and regression tests.
+- [ ] Verify provider failover and recovery with live provider smoke tests.
 - [ ] Deploy to Wispbyte and verify health/readiness, Discord chat, dashboard, image generation, Great Sage TTS and restart persistence.
 
 The gateway is an AshenAI subsystem, not a separately branded product. It must preserve per-user key isolation, keep the existing global fallback policy explicit, and never retry a non-idempotent request in a way that could duplicate a paid operation.
