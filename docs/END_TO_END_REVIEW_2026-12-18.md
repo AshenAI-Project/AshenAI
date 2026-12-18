@@ -95,3 +95,16 @@ PR #43 remains open and draft. Its current API metadata reports an older base SH
 ## Safety boundaries
 
 No production deploy, Wispbyte restart, Cloudflare mutation, secret read/write, D1/KV/DO deletion, branch deletion, PR merge or legal placeholder invention was performed. The production database and encryption key must remain untouched during website-only releases.
+
+
+## Production website outage observed on 18 December 2026
+
+A second, live read-only scrape contradicted the earlier point-in-time status observation: the homepage, `/status.html`, `/commands.html`, `/privacy.html`, and `/dashboard/insights.html` all returned the Wispbyte holding page titled **“Web server isn't running”**. The page explicitly says the subdomain is configured but nothing is listening on the configured public port `9002`.
+
+This is a production availability incident, not a website HTML/CSS defect. The latest read-only checks did not reach AshenAI's actual website, dashboard or status handlers. Consequently:
+- Mobile/desktop layout and accessibility checks could not be completed against the real website.
+- The branch's website copy changes are not deployed and cannot be verified on the public site.
+- The current hosting process or port binding needs inspection in the Wispbyte panel. Confirm the process is running and listening on `0.0.0.0:9002`, then re-check the root and status page.
+- No Wispbyte panel connector/action was available in this session, so no restart or server-side mutation was attempted. Do not assume the Discord bot process is also offline; this observation only proves the website listener is unavailable through the public subdomain.
+
+This live outage supersedes the earlier point-in-time status-page observation above.
