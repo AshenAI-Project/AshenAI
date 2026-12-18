@@ -454,10 +454,8 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
     # including in free mode: signing in should actually use that user's key.
     # The owner's global key is only a fallback for users without OAuth.
     if provider == "openrouter":
-        # The OAuth callback persists credentials in the Worker D1 database,
-        # not this bot's local SQLite database. Always check the remote store:
-        # requiring a local marker can silently ignore a successful OAuth
-        # connection until the user revisits /setup.
+        # The OAuth callback persists the encrypted credential in this same-host
+        # SQLite store. Read it directly so it is available immediately after callback completion.
         if not oauth_key:
             oauth_key = await load_oauth_key(user_id)
         if oauth_key:
