@@ -374,6 +374,39 @@ def health_snapshot() -> dict:
         if entry["last_latency_ms"] is not None: item["last_latency_ms"] = entry["last_latency_ms"]
     return {"engine": "ashenai", "ready": True, "providers": providers, "tracked_credentials": len(_KEY_HEALTH)}
 
+def health_for_credentials(credentials: list[tuple[str, str]]) -> dict:
+    """Return only health metrics for the supplied user's own credentials."""
+    now = time.time()
+    providers: dict[str, dict] = {}
+    for provider, api_key in credentials:
+        entry = _KEY_HEALTH.get(_key_fingerprint(provider, api_key))
+        item = providers.setdefault(provider, {
+            "requests": 0, "successes": 0, "failures": 0,
+            "lastLatencyMs": None, "lastStatus": None,
+            "lastSuccessAt": None, "coolingDown": False,
+            "state": "not_tested",
+        })
+        if not entry:
+            continue
+        for field in ("requests", "successes", "failures"):
+            item[field] += int(entry.get(field, 0))
+        if entry.get("last_latency_ms") is not None:
+            item["lastLatencyMs"] = entry["last_latency_ms"]
+        if entry.get("last_status") is not None:
+            item["lastStatus"] = entry["last_status"]
+        if entry.get("last_success_at") is not None:
+            item["lastSuccessAt"] = max(item["lastSuccessAt"] or 0, entry["last_success_at"])
+        item["coolingDown"] = item["coolingDown"] or entry.get("cooldown_until", 0) > now
+        item["state"] = "degraded" if item["failures"] else "healthy"
+    for item in providers.values():
+        if item["state"] == "not_tested" and item["requests"]:
+            item["state"] = "healthy"
+        item["successRatePercent"] = round(item["successes"] * 100 / item["requests"], 1) if item["requests"] else None
+        if item["coolingDown"]:
+            item["state"] = "cooling_down"
+    return {"providers": providers, "scope": "signed_in_user_credentials", "retention": "process_memory_only"}
+
+
 def reset_health() -> None:
     """Clear in-memory health state for deterministic tests."""
     _KEY_HEALTH.clear()
