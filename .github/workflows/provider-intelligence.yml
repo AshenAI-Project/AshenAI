@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "scripts/refresh_provider_intelligence.py"
+      - "core/provider_intelligence.py"
+      - "tests/test_provider_intelligence.py"
       - ".github/workflows/provider-intelligence.yml"
   schedule:
     - cron: "23 4 * * *"
