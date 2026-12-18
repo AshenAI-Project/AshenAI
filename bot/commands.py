@@ -1549,7 +1549,11 @@ class UnifiedSetupView(discord.ui.LayoutView):
         if notice:
             children.append(notice)
         choices = self._model_choices()
-        if self.category == "ai" or len(choices) > 1:
+        if self.category == "ai" and self.model_names == []:
+            children.append(discord.ui.TextDisplay(
+                content="No verified Free models are available for this provider. Use /aimode paid only if you accept possible provider charges, then reopen /setup."
+            ))
+        elif self.category == "ai" or len(choices) > 1:
             default = self.selected_model or (
                 models.default_free_model(self.provider) if self.category == "ai"
                 else (choices[0][0] if choices else None)
@@ -1712,9 +1716,27 @@ class UnifiedSetupView(discord.ui.LayoutView):
         if not await self._owner(interaction):
             return
         provider = interaction.data["values"][0]
+        model_names = None
+        notice = None
+        if self.category == "ai":
+            from core import ai_policy
+            billing_mode = await ai_policy.get_mode(self.owner_id)
+            if billing_mode == ai_policy.FREE:
+                candidates = list(dict.fromkeys(
+                    models.free_models(provider) + models.catalog(provider)
+                ))
+                model_names = [
+                    name for name in candidates
+                    if ai_policy.model_allowed(billing_mode, provider, name)
+                ]
+                notice = (
+                    "Free mode is active. Only AshenAI's verified Free allow-list is shown. "
+                    "Use /aimode paid only if you accept possible provider charges, then reopen /setup."
+                )
         await interaction.response.edit_message(view=UnifiedSetupView(
             self.bot, self.owner_id, mode="model", category=self.category,
             provider=provider, global_default=self.global_default,
+            model_names=model_names, notice=notice,
         ))
 
 
