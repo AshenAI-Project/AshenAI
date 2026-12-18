@@ -308,6 +308,13 @@
    const result=await request("/api/v1/dashboard/provider-health");
    healthList.replaceChildren();
    const entries=Object.entries(result.providers||{});
+   if(failedProviderSelect){
+    const selected=failedProviderSelect.value;
+    failedProviderSelect.replaceChildren();
+    const any=document.createElement("option");any.value="";any.textContent="Find alternatives generally";failedProviderSelect.append(any);
+    for(const [name] of entries){const option=document.createElement("option");option.value=name;option.textContent=name;failedProviderSelect.append(option);}
+    if(entries.some(([name])=>name===selected))failedProviderSelect.value=selected;
+   }
    if(!entries.length){healthStatus.textContent="No saved provider credentials or runtime observations yet.";return;}
    for(const [name,item] of entries){
     const row=document.createElement("div");row.className="provider-health-row";
