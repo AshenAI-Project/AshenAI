@@ -17,6 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from core.provider_verification import apply_verification
+from core.llm_adapters import NATIVE_ADAPTER_IDS
 
 OUTPUT = ROOT / "data" / "provider-intelligence.json"
 VERIFICATION_REGISTRY = ROOT / "data" / "provider-verification.json"
@@ -241,7 +242,7 @@ def main():
             raise RuntimeError("Provider verification registry is missing or invalid") from exc
         if not isinstance(registry, dict) or registry.get("schema_version") != 1:
             raise RuntimeError("Unsupported provider verification registry schema")
-        snapshot = apply_verification(snapshot, registry, set(ADAPTERS.values()))
+        snapshot = apply_verification(snapshot, registry, set(NATIVE_ADAPTER_IDS))
         if snapshot["summary"]["provider_count"] < 1:
             raise RuntimeError("Refusing to publish an empty provider snapshot")
         OUTPUT.parent.mkdir(parents=True, exist_ok=True)
