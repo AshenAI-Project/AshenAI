@@ -12,7 +12,7 @@ AshenAI uses **one Wispbyte production host**:
 4. SQLite remains on the configured persistent `/data` volume. Generated website files are staged beside the application, not on the read-only data mount.
 5. The built-in AshenAI gateway routes provider requests in-process.
 
-There is no active production dependency on Cloudflare Pages Functions, a Cloudflare Worker relay, Durable Objects, Bifrost, a second API host, or a second database. The legacy Cloudflare Pages project is retained for reference, but automatic production and preview deployments are disabled; existing Pages deployments are not the production site. Cloudflare Workers AI may still be used as an AI provider; that is distinct from hosting the website or backend.
+There is no active production dependency on Cloudflare Pages Functions, a Cloudflare Worker relay, Durable Objects, Bifrost, a second API host, or a second database. The legacy Cloudflare Pages project is retained for reference, but automatic production and preview deployments are disabled; existing Pages deployments are not the production site. Cloudflare Workers AI may still be used as an AI provider; that is distinct from hosting the website or backend. The legacy `ashenai` and `ashenai-oauth-gateway` Workers and their D1/KV resources remain in the account, but the current dashboard OpenRouter OAuth start path calls the same-host loopback API; those Worker resources are not part of the active request path. Their secret binding names are present, but secret values were not read and pairing with Wispbyte environment secrets was not asserted.
 
 ## Official URLs
 
