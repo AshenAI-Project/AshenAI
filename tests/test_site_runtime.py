@@ -20,6 +20,11 @@ class SiteRuntimeTests(unittest.TestCase):
         (root / "brand" / "icon.svg").write_text("<svg />", encoding="utf-8")
         (root / "private.py").write_text("SECRET = True", encoding="utf-8")
         (root / "bundle.zip").write_bytes(b"not-public")
+        (root / "ashenai-website.html").write_text("legacy source", encoding="utf-8")
+        (root / "landing-v2-source.html").write_text("reference source", encoding="utf-8")
+        (root / "revision").mkdir()
+        (root / "revision" / "README.txt").write_text("sample data only", encoding="utf-8")
+        (root / "revision" / "index-byok-only.html").write_text("prototype page", encoding="utf-8")
 
     def test_public_file_filter_excludes_non_site_root_files(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -48,6 +53,9 @@ class SiteRuntimeTests(unittest.TestCase):
                 self.assertFalse((site / "private.py").exists())
                 self.assertFalse((site / "bundle.zip").exists())
                 self.assertFalse((site / "dashboard/internal.md").exists())
+                self.assertFalse((site / "ashenai-website.html").exists())
+                self.assertFalse((site / "landing-v2-source.html").exists())
+                self.assertFalse((site / "revision").exists())
 
                 marker = site.parent / ".ashenai-website-commit"
                 first_fingerprint = marker.read_text("ascii")
