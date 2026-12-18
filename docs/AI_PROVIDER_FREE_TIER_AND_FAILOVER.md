@@ -39,7 +39,7 @@ Provider IDs are grounded in `core/gateway.py` and `core/models.py`. The native 
 
 | Provider | Native adapter | Free-mode catalogue | Notes |
 |---|---:|---:|---|
-| OpenRouter | Yes | `openrouter/free`, explicit `:free` model IDs | Dynamic free router preferred over pinning stale model IDs. |
+| OpenRouter | Yes | `openrouter/free` plus current Nemotron 3 Ultra, Nemotron 3.5 Super VL/Lightning, Recursive Flint 1.1, Nemotron Nano Omni, Liquid LFM 3.1, and GLM free variants | Dynamic free router preferred; curated chat model IDs refreshed from OpenRouter's free collection. OpenRouter free variants are typically capped at 20 RPM and 50 requests/day unless account credit-purchase thresholds increase the limit. |
 | Groq | Yes | GPT-OSS 120B/20B and Qwen model entries | Free Developer tier with model-specific rate and daily limits. |
 | Google Gemini | Yes | Flash / Flash-Lite entries | Free eligibility and quotas depend on project/model. |
 | Cloudflare Workers AI | Yes | Llama 3.2 1B, Llama 3.2 3B, Llama 3.1 8B Fast | Cloudflare provides 10,000 Neurons/day at no charge. Workers Free fails requests after the allocation; Workers Paid bills overage at $0.011/1,000 Neurons. AshenAI cannot detect plan type or aggregate account usage, so use a Workers Free account for strict no-charge mode. Credential format is `ACCOUNT_ID|API_TOKEN`. |
@@ -64,6 +64,7 @@ The current direct OpenAI-compatible base URLs are maintained in `core/gateway.p
 - `core/models.py` is the source of the current model list and explicit `FREE_MODELS` allow-list.
 - `core/ai_policy.py` normalizes billing mode, reads/writes per-user mode, checks model eligibility, and chooses fallback models.
 - Free eligibility is allow-list based, not inferred from a provider's name or whether the provider offers a free chat app.
+- OpenRouter's current Free collection is refreshed at https://openrouter.ai/collections/free-models. AshenAI's hand-curated model choices are snapshots; the `openrouter/free` dynamic route is the safer default when exact model IDs or provider availability change.
 - AshenAI cannot inspect whether a user's Gemini project has billing enabled. In Free mode, use a Google AI Studio project that is genuinely on the no-billing Free tier; a paid-billed project may charge for the same model. Free mode blocks paid model IDs but cannot override the provider account's own billing plan.
 - If a provider has no Free model, it is skipped in Free mode. The gateway never sends a paid-only provider/model in Free mode.
 - Cloudflare Workers AI is now eligible for Free mode on three low-to-medium cost models under its 10,000-Neuron daily allocation. The official pricing docs state that excess usage fails on Workers Free, but is billed on Workers Paid; users wanting strict zero-cost must connect a Workers Free account and monitor their shared daily allocation.
