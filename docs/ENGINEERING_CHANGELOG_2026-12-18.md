@@ -257,3 +257,13 @@
 - Added automated SEO contracts for dashboard privacy, sitemap, robots, structured data and provider billing copy.
 
 **Validation note:** All Phase 39 source changes are in the open PR branch. They require fresh exact-head CI and must not be treated as live until an approved Wispbyte release.
+
+
+## Phase 40 — Provider image URL SSRF hardening
+
+- Validated provider-returned image URLs before fetching: HTTPS only, no userinfo or nonstandard ports, strict vendor-domain boundary for Zhipu, public DNS destinations only, and rejection of private/loopback/link-local/reserved addresses.
+- Disabled automatic redirects and added bounded, manually revalidated redirect handling so a provider cannot redirect an image download to an internal address.
+- Applied the same public-HTTPS validation to AI Horde worker image URLs.
+- Added regression tests for malformed URLs, lookalike vendor domains, private IPs, DNS rebinding indicators, redirect revalidation and private redirect targets.
+
+**Validation note:** The new URL-safety tests and current exact-head CI must pass before this hardening is considered complete.
