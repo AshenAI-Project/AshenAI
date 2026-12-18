@@ -164,3 +164,8 @@ This addendum supersedes earlier point-in-time branch and PR statements above wh
 - Mistral Free mode has no API usage; Cerebras' $5 Free Trial is time-limited and requires a verified payment method; Zhipu's current pricing does not establish CogView as permanently free. The Free-model policy and public guides are aligned with these distinctions.
 - OpenRouter free-model limits are account-dependent and exposed in key metadata. The old public guide's hard-coded model examples were replaced with the dynamic openrouter/free route and official Free Models collection.
 - The unused legacy Cloudflare Aura/Zeus voice helper was removed. Deepgram Flux Cliff remains the only active Great Sage voice.
+
+
+## Media URL security follow-up — 18 December 2026
+
+The provider image download path was tightened after source review found that Zhipu and AI Horde returned image URLs that were fetched without consistent destination validation. The new helper requires HTTPS, rejects userinfo/nonstandard ports/private IPs, resolves DNS and rejects non-public addresses, enforces a proper BigModel domain boundary for Zhipu, and validates every redirect without automatic redirect following. Regression tests cover private IP literals, lookalike domains, private DNS results and redirect targets. This remains pending exact-head CI.
