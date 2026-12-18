@@ -208,12 +208,14 @@ class MediaCog(commands.Cog):
 
     @app_commands.command(name="mediareset", description="Reset personal or owner-managed image and voice API credentials")
     @app_commands.choices(service=[
+        app_commands.Choice(name="Image · fal.ai FLUX Schnell", value="media_image_fal"),
         app_commands.Choice(name="Image · Cloudflare Workers AI", value="media_image_cloudflare"),
         app_commands.Choice(name="Image · Zhipu CogView-3-Flash", value="media_image_zhipu"),
         app_commands.Choice(name="Image · AI Horde", value="media_image_aihorde"),
         app_commands.Choice(name="Voice · Deepgram Flux Cliff (Great Sage)", value="media_voice_deepgram"),
         app_commands.Choice(name="Legacy voice key · Cloudflare (remove only)", value="media_voice_cloudflare"),
         app_commands.Choice(name="Legacy voice key · Google (remove only)", value="media_voice_google"),
+        app_commands.Choice(name="OWNER · Revoke shared fal.ai image key", value="global_media_image_fal"),
         app_commands.Choice(name="OWNER · Revoke shared Cloudflare image key", value="global_media_image_cloudflare"),
         app_commands.Choice(name="OWNER · Revoke shared Zhipu image key", value="global_media_image_zhipu"),
         app_commands.Choice(name="OWNER · Revoke shared AI Horde image key", value="global_media_image_aihorde"),
