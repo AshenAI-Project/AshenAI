@@ -160,7 +160,7 @@ This addendum supersedes earlier point-in-time branch and PR statements above wh
 ## Provider and media source verification — 18 December 2026
 
 - Cloudflare's official model page confirms the FLUX.1 Schnell ID and base64 image response shape. Workers AI has a 10,000-Neuron daily no-charge allocation; Workers Free fails after it, while Workers Paid bills overage. AshenAI cannot inspect the account plan or shared account usage.
-- Deepgram's current Flux TTS voice catalog confirms flux-cliff-en is Cliff, American, male. Flux TTS uses /v2/speak; speed 0.85 is within the documented 0.5–1.5 range and expressivity 0 is the tuned default.
+- Deepgram's current Flux TTS voice catalog confirms flux-cliff-en is Cliff, American, male. Flux TTS uses /v2/speak; speed 0.65 is within the documented 0.5–1.5 range and expressivity 0 is the tuned default. The implementation now normalizes whitespace and adds sentence pauses before synthesis; final pacing still requires listening acceptance on real Discord audio.
 - Mistral Free mode has no API usage; Cerebras' $5 Free Trial is time-limited and requires a verified payment method; Zhipu's current pricing does not establish CogView as permanently free. The Free-model policy and public guides are aligned with these distinctions.
 - OpenRouter free-model limits are account-dependent and exposed in key metadata. The old public guide's hard-coded model examples were replaced with the dynamic openrouter/free route and official Free Models collection.
 - The unused legacy Cloudflare Aura/Zeus voice helper was removed. Deepgram Flux Cliff remains the only active Great Sage voice.
