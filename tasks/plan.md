@@ -26,7 +26,7 @@ This is the single active checklist. Historical phase plans, old test totals and
 
 - PR #64 exact-head checks: 724 Python tests, TypeScript typecheck/tests, Docker build and CodeQL passed.
 - PR #67 exact-head and subsequent `main` push: Tests, Docker image build and CodeQL passed. PR #68 was documentation-only and merged at `0435696cd9a3a8b9b38fc764ef5f078c0411d2f5`.
-- The post-merge `main` push: Python/TypeScript test workflow passed and Docker image build passed. CodeQL was still running at the last check; confirm its final result before treating the latest main push as fully green.
+- The latest completed `main` push evidence is recorded in PR #69's consistency checkpoint; do not reuse older run totals as evidence for the current feature branch.
 - A Vercel preview status has failed due to external preview infrastructure/rate limits. Vercel is not a production target and this is not evidence of Wispbyte deployment failure.
 - Wispbyte read-only deployment history showed `07370ba` queued. Do not describe it as live until the deployed SHA and success status match.
 
@@ -36,6 +36,12 @@ This is the single active checklist. Historical phase plans, old test totals and
 - The media-reset branch is superseded by current implementation and regression tests.
 - Provider-intelligence snapshots remain informational and must not grant Free eligibility or routing.
 - Branch deletion requires a separate cleanup action after unique commits and deployed dependencies are reviewed.
+
+## Current implementation PR
+
+- PR #73 consolidates the #71 adapter foundation with the new service-aware provider catalog, Discord/dashboard discovery, provider pagination, native fal.ai FLUX Schnell image adapter, Great Sage speech normalization, exact-input media test tickets, billable-test rate limits, dashboard API timeout handling and Docker login-action v4.
+- PR #73 is not merged or deployed. Its exact-head CI and live owner-controlled media/OAuth acceptance are required before release.
+- PRs #69, #70, #71 and #72 contain work incorporated into PR #73; keep their status unchanged until the consolidated PR has passed validation and the replacement relationship is confirmed.
 
 ## Active acceptance gates
 
@@ -63,7 +69,7 @@ This is the single active checklist. Historical phase plans, old test totals and
 - [x] Remove unused website ZIP exports while retaining `website/ashenai-assets.zip`, which is required by Docker, CI and Discord emoji extraction.
 - [x] Keep the bundled website source in the Docker context because `SINGLE_HOST_MODE=1` requires it; exclude design drafts/docs and assert the required pages during image build.
 - [x] Add tests that prevent README/reference/prototype pages from entering the public site staging allowlist.
-- [x] Correct current README Great Sage pacing to `0.75`.
+- [x] Align Great Sage voice configuration, docs and speech normalization at `0.65`.
 - [x] Replace duplicated/stale task snapshots with this active checklist.
 - [ ] Prune merged and superseded Git branches after verifying their PR merge state; retain `main` and any genuinely unmerged work until reviewed.
 - [ ] Review old root-level historical audit reports and keep their historical/superseded labels intact.
