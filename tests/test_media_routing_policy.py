@@ -100,13 +100,23 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
             patch.object(cog, "_selected_model", new=AsyncMock(return_value="cogview-3-flash")),
             patch.object(cog, "_personal_secret", new=AsyncMock(return_value=None)),
             patch.object(cog, "_global_secret", new=AsyncMock(return_value="shared-key")),
-            patch.object(cog, "_reserve_global_use", new=AsyncMock(return_value=True)),
+            patch.object(cog, "_reserve_global_use", new=AsyncMock(return_value="2026-12-17")),
             patch.object(cog, "_refund_global_use", new=AsyncMock()) as refund,
             patch.object(cog, "_run_with_credentials", new=AsyncMock(side_effect=MediaError("provider unavailable", 503))),
         ):
             await MediaCog.imagine_cmd.callback(cog, interaction, "a dragon")
-        refund.assert_awaited_once_with(42, "image")
+        refund.assert_awaited_once_with(42, "image", "2026-12-17")
         interaction.followup.send.assert_awaited_once()
+
+    async def test_shared_quota_refund_targets_original_utc_day(self):
+        cog = self.make_cog()
+        with patch("bot.media_cog.db.execute", new=AsyncMock(return_value=1)) as execute:
+            await cog._refund_global_use(42, "image", "2026-12-17")
+        self.assertEqual(
+            execute.await_args.args[1],
+            (42, "image", "2026-12-17"),
+        )
+        self.assertIn("usage_date=?", execute.await_args.args[0])
 
     async def test_shared_voice_uses_daily_reservation_when_personal_key_is_absent(self):
         cog = self.make_cog()
