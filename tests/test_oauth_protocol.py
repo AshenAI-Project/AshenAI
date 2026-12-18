@@ -151,8 +151,10 @@ class OpenRouterOAuthEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Connected to AshenAI", response.text)
         encrypt.assert_called_once_with("sk-or-test-credential", 42, "openrouter")
         statements = [call.args for call in execute.await_args_list]
-        self.assertEqual(len(statements), 4)
+        self.assertEqual(len(statements), 5)
         credential_insert = next(call for call in statements if "INSERT INTO user_keys" in call[0])
+        oauth_marker = next(call for call in statements if "INSERT INTO meta" in call[0])
+        self.assertEqual(oauth_marker[1], ("openrouter_oauth:42", "1000"))
         self.assertEqual(credential_insert[1][0], 42)
         self.assertEqual(credential_insert[1][1], b"ciphertext")
         self.assertNotIn("sk-or-test-credential", str(credential_insert[1]))
