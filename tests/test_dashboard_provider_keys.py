@@ -70,6 +70,22 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
         with patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value=None)):
             self.assertTrue(await provider_api.get_backup_keys_enabled(123))
 
+    async def test_saving_backup_key_preference_persists_only_boolean(self):
+        with patch("bot.provider_api.db.execute", new=AsyncMock()) as execute:
+            result = await provider_api.set_backup_keys_enabled(789, False)
+        self.assertFalse(result)
+        self.assertEqual(execute.await_args.args[1], (
+            "ai_backup_keys_enabled:789", "false",
+        ))
+
+    async def test_enabling_backup_key_preference_persists_true(self):
+        with patch("bot.provider_api.db.execute", new=AsyncMock()) as execute:
+            result = await provider_api.set_backup_keys_enabled(789, True)
+        self.assertTrue(result)
+        self.assertEqual(execute.await_args.args[1], (
+            "ai_backup_keys_enabled:789", "true",
+        ))
+
     async def test_backup_key_preference_is_scoped_to_user(self):
         with patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value={"value": "false"})) as fetch:
             self.assertFalse(await provider_api.get_backup_keys_enabled(456))
