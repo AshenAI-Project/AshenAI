@@ -174,6 +174,23 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         self.assertIn('section.hidden = !section.querySelector("article:not([hidden])")', html)
         self.assertIn('id="commandEmpty"', html)
 
+
+    def test_template_studio_preset_controls_expose_selection_to_assistive_technology(self):
+        html = (ROOT / "website" / "dashboard" / "template-studio.html").read_text(encoding="utf-8")
+        self.assertIn('role="group" aria-label="Starter template layouts"', html)
+        self.assertIn('aria-pressed="true" data-preset="community"', html)
+        self.assertIn('aria-live="polite"', html)
+        self.assertIn('x.setAttribute("aria-pressed",String(selected))', html)
+        self.assertIn('class="studio-actions"', html)
+        self.assertIn('env(safe-area-inset-bottom)', html)
+
+    def test_template_marketplace_filters_have_accessible_names(self):
+        html = (ROOT / "website" / "dashboard" / "templates.html").read_text(encoding="utf-8")
+        self.assertIn('aria-label="Search templates by name, description or category"', html)
+        self.assertIn('aria-label="Filter templates by category"', html)
+        self.assertIn('aria-label="Filter templates by visibility and favorites"', html)
+
+
     def test_command_and_provider_guide_pages_have_no_literal_newline_escapes(self):
         pages = [
             ROOT / "website" / "commands.html",
