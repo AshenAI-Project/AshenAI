@@ -940,6 +940,8 @@ async def simple_reply(bot, user_id, scope, user_text, system) -> str:
             "model": setup["model"],
             "keys": await load_keys(user_id, setup["provider"], setup["key"]) if setup["provider"] in gateway.PROVIDERS else [setup["key"]],
             "billing_mode": setup.get("billing_mode", "free"),
+            "request_source": setup.get("request_source", "personal_byok"),
+            "user_id": user_id,
         }] + setup.get("fallbacks", [])
         parts, usage = [], None
         async with bot.sem:
