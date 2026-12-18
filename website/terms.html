@@ -163,11 +163,13 @@
 
       <h2>What AshenAI is</h2>
       <p>
-        AshenAI is a Discord bot with personal bring-your-own-key (BYOK)
-        provider connections and an optional, limited shared starter allowance.
-        When you use your own key, your provider bills you directly. Starter
-        requests use AI services selected by the bot operator and are subject
-        to daily and shared-capacity limits.
+        AshenAI is a Discord bot with personal bring-your-own-key (BYOK) provider
+        connections and a limited operator-managed OpenRouter free-only fallback
+        for eligible Discord requests when configured and available. The fallback
+        is subject to daily request, token and concurrency caps and is not used
+        for dashboard inference. When you use your own key, your provider bills
+        you directly. The separate optional starter backend is disabled by
+        default and is not currently offered.
       </p>
 
       <h2>Your responsibilities</h2>
