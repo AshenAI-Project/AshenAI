@@ -51,7 +51,7 @@ def slugify(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
 
 
-def build_snapshot(open_status, mnfst_data, evidence, generated_at=None):
+def build_snapshot(open_status, mnfst_data, evidence, generated_at=None, previous=None):
     if not isinstance(open_status.get("providers"), list):
         raise ValueError("open-free status has no providers array")
     if not isinstance(mnfst_data.get("providers"), list):
@@ -153,9 +153,49 @@ def build_snapshot(open_status, mnfst_data, evidence, generated_at=None):
         }
 
     total_models = sum(p["model_count"] for p in providers.values())
+    current_generated_at = generated_at or datetime.now(timezone.utc).isoformat()
+    previous = previous if isinstance(previous, dict) else {}
+    old_providers = previous.get("providers", {}) if isinstance(previous.get("providers"), dict) else {}
+    new_providers = providers
+    added_providers = sorted(set(new_providers) - set(old_providers))
+    removed_providers = sorted(set(old_providers) - set(new_providers))
+    added_models = []
+    removed_models = []
+    changed_providers = []
+    for provider_id in sorted(set(old_providers) & set(new_providers)):
+        old_provider = old_providers[provider_id]
+        new_provider = new_providers[provider_id]
+        old_models = {m.get("id") for m in old_provider.get("models", []) if isinstance(m, dict)}
+        new_models = {m.get("id") for m in new_provider.get("models", []) if isinstance(m, dict)}
+        added_models.extend({"provider": provider_id, "id": model_id} for model_id in sorted(new_models - old_models) if model_id)
+        removed_models.extend({"provider": provider_id, "id": model_id} for model_id in sorted(old_models - new_models) if model_id)
+        fields = ("name", "category", "website", "base_url", "description", "adapter_id", "adapter_status")
+        if any(old_provider.get(field) != new_provider.get(field) for field in fields):
+            changed_providers.append(provider_id)
+    for provider_id in added_providers:
+        added_models.extend({"provider": provider_id, "id": model.get("id")} for model in new_providers[provider_id].get("models", []) if isinstance(model, dict) and model.get("id"))
+    for provider_id in removed_providers:
+        removed_models.extend({"provider": provider_id, "id": model.get("id")} for model in old_providers[provider_id].get("models", []) if isinstance(model, dict) and model.get("id"))
+    changes = {
+        "baseline_available": bool(previous),
+        "previous_generated_at": previous.get("generated_at"),
+        "added_providers": added_providers,
+        "removed_providers": removed_providers,
+        "added_models": added_models,
+        "removed_models": removed_models,
+        "changed_providers": changed_providers,
+        "summary": {
+            "added_providers": len(added_providers),
+            "removed_providers": len(removed_providers),
+            "added_models": len(added_models),
+            "removed_models": len(removed_models),
+            "changed_providers": len(changed_providers),
+        },
+    }
     return {
         "schema_version": 1,
-        "generated_at": generated_at or datetime.now(timezone.utc).isoformat(),
+        "generated_at": current_generated_at,
+        "changes": changes,
         "policy": {
             "purpose": "discovery_only",
             "automatic_free_enrollment": False,
@@ -180,8 +220,14 @@ def build_snapshot(open_status, mnfst_data, evidence, generated_at=None):
 def main():
     try:
         payloads = {key: fetch_json(url) for key, url in SOURCES.items()}
+        previous = {}
+        try:
+            previous = json.loads(OUTPUT.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError):
+            pass  # First run or unreadable old snapshot: publish a fresh baseline.
         snapshot = build_snapshot(
-            payloads["open_free_status"], payloads["mnfst_catalog"], payloads["mnfst_evidence"]
+            payloads["open_free_status"], payloads["mnfst_catalog"], payloads["mnfst_evidence"],
+            previous=previous,
         )
         if snapshot["summary"]["provider_count"] < 1:
             raise RuntimeError("Refusing to publish an empty provider snapshot")
