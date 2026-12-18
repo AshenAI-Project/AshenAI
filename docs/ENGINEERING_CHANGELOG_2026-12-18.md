@@ -337,3 +337,8 @@ A second search against the current docs.bigmodel.cn documentation (rather than 
 - Removed URL/session-storage-driven automatic authorization. The query parameter may preselect OpenRouter, and a prior sign-in intent now displays a prompt, but starting provider authorization requires an explicit click on the Authorize button.
 - Added a regression test asserting that URL-driven auto-start is absent and the explicit click handler remains wired.
 - The initial CodeQL check correctly failed on the finding. A new exact-head scan is required to verify the remediation; do not mark the alert fixed until that scan is complete.
+## Phase 36 — CodeQL OAuth remediation verified
+
+- Fresh CodeQL v4 analysis completed successfully after the explicit-click fix and reported no new alerts in code changed by PR #46.
+- The first run's high-severity alert is no longer reported as a new finding on the corrected head. This does not establish that the default branch has zero pre-existing alerts.
+- At the verified code-bearing head: 704 Python tests, TypeScript checks and the single-host Docker PR build passed. The Cloudflare Worker PR preview build also passed; no production Worker deployment occurred.
