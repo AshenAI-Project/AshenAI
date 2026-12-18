@@ -110,10 +110,15 @@
 - Current main's Tests and Docker workflows had both passed on c9e73c8; the new regression test triggers fresh CI on this follow-up commit.
 
 
-## Phase 25 — Global Discord route controls audit (open finding)
+## Phase 25 — Global Discord route controls enforcement
 
-- Audited the owner-only global route controls and traced the global OpenRouter key selection in bot/chat.py.
-- Found that /set_global_request_limit, /set_global_token_limit, and /toggle_free_mode currently ignore their supplied values. The first two only instruct the owner to edit environment variables and restart; the third also does not change the hardcoded free-only setting.
-- Found that OPENROUTER_GLOBAL_REQUEST_CAP and OPENROUTER_GLOBAL_TOKEN_CAP are displayed in owner status but are not currently enforced by the request-routing path. OPENROUTER_GLOBAL_CONCURRENT is also not enforced there.
-- This is a real functionality and transparency defect. It is intentionally recorded as an open finding rather than pretending that the commands work. The follow-up implementation must add request-source attribution so personal OpenRouter BYOK traffic is never charged against the operator's global route caps, enforce shared-route limits before requests, and keep the operator route permanently free-only.
-- No global routing behavior or environment settings were changed in this audit. Existing personal BYOK routing remains unchanged.
+- Implemented persistent owner-adjustable daily request and provider-reported token caps in `core/global_route.py`, stored in SQLite `meta` so changes take effect immediately and survive restarts. Both limits are validated to 1–10,000,000.
+- Added an atomic SQLite request reservation before every operator-global inference. Failed attempts consume a request reservation; the request cap cannot be raced by simultaneous requests.
+- Enforced the token cap using provider-reported input/output usage attributed specifically to `request_source='global_free'`. Because providers report final usage after generation, a single in-flight request can cross the cap; later shared requests are blocked. The owner status labels this as reported usage.
+- Added a dedicated shared-route concurrency semaphore. Personal BYOK traffic does not reserve the shared request budget or concurrency slots.
+- Added explicit request-source metadata for personal OpenRouter OAuth/BYOK, other personal BYOK, server-owner BYOK, starter, and operator-global free routes. Usage is no longer inferred from the model name, so a personal OpenRouter key using `openrouter/free` is not miscounted as operator-global usage.
+- Applied the shared-route guard to normal chat, character/simple replies, the last-resort global fallback, `/compare`, and code-helper completions through the same gateway route chain. Dashboard inference remains on user-owned credentials and is not routed through the operator-global key.
+- Replaced the no-op `/set_global_request_limit` and `/set_global_token_limit` responses with persisted updates. `/global_status` and owner-only `/status` now show current limits and usage. `/toggle_free_mode` explicitly refuses to disable the permanently free-only operator route.
+- Added `tests/test_global_route.py` for concurrent request reservations, token accounting, persisted settings, gateway enforcement, and personal OpenRouter BYOK isolation. CI validation is pending on the resulting commits.
+- Updated the public command reference to describe the real owner controls. No deployment was performed.
+
