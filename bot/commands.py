@@ -3083,6 +3083,7 @@ class AshenCog(commands.Cog):
                     "requests": None,
                     "tokens": None,
                     "reported_tokens": None,
+                    "estimated_tokens": None,
                     "reserved_tokens": None,
                     "request_limit": config.OPENROUTER_GLOBAL_REQUEST_CAP,
                     "token_limit": config.OPENROUTER_GLOBAL_TOKEN_CAP,
@@ -3091,6 +3092,7 @@ class AshenCog(commands.Cog):
             requests_used = "unavailable" if route_usage["requests"] is None else f"{route_usage['requests']:,}"
             tokens_used = "unavailable" if route_usage["tokens"] is None else f"{route_usage['tokens']:,}"
             reported_tokens = "unavailable" if route_usage["reported_tokens"] is None else f"{route_usage['reported_tokens']:,}"
+            estimated_tokens = "unavailable" if route_usage["estimated_tokens"] is None else f"{route_usage['estimated_tokens']:,}"
             reserved_tokens = "unavailable" if route_usage["reserved_tokens"] is None else f"{route_usage['reserved_tokens']:,}"
             content += (
                 "\n\n**Owner-only: Global Discord Free Route**\n"
@@ -3099,7 +3101,7 @@ class AshenCog(commands.Cog):
                 "• **Free-only mode:** `permanently enabled`\n"
                 f"• **Requests today:** `{requests_used}/{route_usage['request_limit']:,}`\n"
                 f"• **Token budget used/reserved:** `{tokens_used}/{route_usage['token_limit']:,}`\n"
-                f"• **Provider-reported tokens:** `{reported_tokens}` • **Outstanding reservations:** `{reserved_tokens}`\n"
+                f"• **Provider-reported tokens:** `{reported_tokens}` • **Estimated/charged:** `{estimated_tokens}` • **Outstanding reservations:** `{reserved_tokens}`\n"
                 f"• **Concurrency:** `{route_usage['concurrent_limit']}`\n"
                 f"• **Daily caps:** `{route_usage['request_limit']:,}` requests • "
                 f"`{route_usage['token_limit']:,}` tokens • "
