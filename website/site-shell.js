@@ -11,12 +11,24 @@
     ["Status", "/status.html", path === "/status" || path === "/status.html"],
     ["Dashboard", "/dashboard/", path === "/dashboard" || path.indexOf("/dashboard/") === 0]
   ];
+  // Preserve the homepage's in-page discovery links when its original header is replaced.
+  const homeRoutes = [
+    ["How it works", "#how", false],
+    ["Features", "#features", false],
+    ["Privacy", "#privacy", false],
+    ["FAQ", "#faq", false],
+    ["Commands", "/commands.html", false],
+    ["Guides", "/guides/", false],
+    ["Status", "/status.html", false],
+    ["Dashboard", "/dashboard/", false]
+  ];
+  const visibleRoutes = path === "" || path === "/" ? homeRoutes : routes;
   const oldHeader = document.querySelector("body > header, body > nav");
   const header = document.createElement("header");
   header.className = "site-shell-header";
   header.innerHTML = '<div class="site-shell-inner"><a class="site-shell-brand" href="/" aria-label="AshenAI home"><img src="/brand/ashenai-icon-512.svg" width="32" height="32" alt=""><span>AshenAI</span></a><button class="site-shell-toggle" type="button" aria-expanded="false" aria-controls="site-shell-nav" aria-label="Open navigation">☰</button><nav class="site-shell-nav" id="site-shell-nav" aria-label="Main navigation"></nav><a class="site-shell-cta" href="' + addBot + '">Add to Discord</a></div>';
   const nav = header.querySelector("nav");
-  routes.forEach(([label, href, active]) => {
+  visibleRoutes.forEach(([label, href, active]) => {
     const link = document.createElement("a");
     link.href = href;
     link.textContent = label;
