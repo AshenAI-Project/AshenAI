@@ -1936,7 +1936,10 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 name = discord.utils.escape_markdown(discord.utils.escape_mentions(item["name"]))[:80]
                 docs = item.get("documentationUrl")
                 suffix = f" · [API docs]({docs})" if docs else ""
-                line = f"• **{name}** — {item['connectionStatus'].replace('_', ' ')}{suffix}"
+                billing = discord.utils.escape_markdown(
+                    discord.utils.escape_mentions(str(item.get("billingClassification") or "unverified"))
+                )[:40]
+                line = f"• **{name}** — {item['connectionStatus'].replace('_', ' ')} · billing: {billing}{suffix}"
                 (supported if item["connectionStatus"] == "connectable" else candidates).append(line)
             section = (
                 f"**{title} · {catalog_service['connectableCount']} connectable / "
