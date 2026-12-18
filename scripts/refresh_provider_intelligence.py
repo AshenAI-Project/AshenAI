@@ -36,6 +36,8 @@ ADAPTERS = {
     "xai": "xai", "grok (xai)": "xai", "fireworks ai": "fireworks",
     "deepinfra": "deepinfra", "sambanova": "sambanova", "nvidia nim": "nvidia",
     "hugging face": "huggingface", "huggingface": "huggingface",
+    "chutes.ai": "chutes", "siliconflow": "siliconflow",
+    "z ai (zhipu ai)": "zai", "zhipu ai": "zai", "llm7.io": "llm7",
 }
 USER_AGENT = "AshenAI-Provider-Intelligence/1.0 (+https://github.com/resheeruu/AshenAI)"
 
