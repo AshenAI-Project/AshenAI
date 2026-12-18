@@ -1,18 +1,2724 @@
 {
   "schema_version": 1,
-  "generated_at": null,
+  "generated_at": "2026-12-18T02:33:17.342589+00:00",
   "policy": {
     "purpose": "discovery_only",
     "automatic_free_enrollment": false,
     "billing_authority": "official_provider_documentation_and_explicit_review",
-    "warning": "The first scheduled refresh will populate this snapshot. Upstream free-tier claims are not billing guarantees."
+    "warning": "Upstream free-tier claims and health checks are informational, not billing guarantees."
   },
-  "sources": {},
+  "sources": {
+    "open_free_status": {
+      "url": "https://raw.githubusercontent.com/open-free-llm-api/awesome-freellm-apis/main/status.json",
+      "updated_at": "2026-12-17"
+    },
+    "mnfst_catalog": {
+      "url": "https://raw.githubusercontent.com/mnfst/awesome-free-llm-apis/main/data.json",
+      "updated_at": "2026-11-15"
+    },
+    "mnfst_evidence": {
+      "url": "https://raw.githubusercontent.com/mnfst/awesome-free-llm-apis/main/sources.json",
+      "records": 185
+    }
+  },
   "summary": {
-    "provider_count": 0,
-    "model_count": 0,
-    "native_adapter_count": 0
+    "provider_count": 27,
+    "model_count": 81,
+    "native_adapter_count": 8,
+    "unverified_provider_count": 27
   },
-  "providers": {},
-  "refresh_status": "awaiting_first_refresh"
+  "providers": {
+    "agnes-ai": {
+      "id": "agnes-ai",
+      "name": "Agnes AI",
+      "category": "discovery_only",
+      "country": null,
+      "website": null,
+      "base_url": "https://apihub.agnes-ai.com/v1",
+      "description": "Advanced multimodal models by Sapiens AI for agentic, visual, and creative applications.",
+      "models": [],
+      "model_count": 0,
+      "adapter_id": null,
+      "adapter_status": "not_implemented",
+      "billing_classification": "unverified",
+      "free_tier_claim": "claimed_by_upstream_not_verified",
+      "evidence": [],
+      "sources": [
+        "open_free_status"
+      ],
+      "health_observation": {
+        "status": "Operational",
+        "free_models_count": 6,
+        "max_context": 256000,
+        "verified_protocols_claimed": [
+          "OpenAI Chat Completions",
+          "OpenAI Responses"
+        ],
+        "observed_at": "2026-12-17"
+      }
+    },
+    "aion-labs": {
+      "id": "aion-labs",
+      "name": "Aion Labs",
+      "category": "provider_api",
+      "country": "IL",
+      "website": "https://www.aionlabs.ai/app/api-keys/",
+      "base_url": "https://api.aionlabs.ai/v1",
+      "description": "Permanent free tier. API access requires verifying a payment card, which is never charged. 15 RPM, 20K tokens/day. Specialized for roleplay and storytelling.",
+      "models": [
+        {
+          "id": "aion-labs/aion-2.0",
+          "name": "aion-labs/aion-2.0",
+          "context": "128K",
+          "max_output": "32K",
+          "modality": "Text (reasoning)",
+          "rate_limit": "15 RPM, 20K TPD",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "aion-labs/aion-rp-llama-3.1-8b",
+          "name": "aion-labs/aion-rp-llama-3.1-8b",
+          "context": "32K",
+          "max_output": "32K",
+          "modality": "Text",
+          "rate_limit": "15 RPM, 20K TPD",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "aion-labs/aion-3.0",
+          "name": "aion-labs/aion-3.0",
+          "context": "128K",
+          "max_output": "32K",
+          "modality": "Text (reasoning)",
+          "rate_limit": "15 RPM, 20K TPD",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "aion-labs/aion-3.0-mini",
+          "name": "aion-labs/aion-3.0-mini",
+          "context": "128K",
+          "max_output": "32K",
+          "modality": "Text (reasoning)",
+          "rate_limit": "15 RPM, 20K TPD",
+          "billing_classification": "unverified",
+          "routable": false
+        }
+      ],
+      "model_count": 4,
+      "adapter_id": null,
+      "adapter_status": "not_implemented",
+      "billing_classification": "unverified",
+      "free_tier_claim": "claimed_by_upstream_not_verified",
+      "evidence": [
+        {
+          "model": null,
+          "fact": "freeTier",
+          "value": "Permanent free tier. API access requires verifying a payment card, which is never charged. 15 RPM, 20K tokens/day. Specialized for roleplay and storytelling.",
+          "url": "https://www.aionlabs.ai/docs/rate-limits/"
+        },
+        {
+          "model": "aion-labs/aion-2.0",
+          "fact": "rateLimit",
+          "value": "15 RPM, 20K TPD",
+          "url": "https://www.aionlabs.ai/docs/rate-limits/"
+        },
+        {
+          "model": "aion-labs/aion-2.0",
+          "fact": "context",
+          "value": "128K",
+          "url": "https://www.aionlabs.ai/docs/models/"
+        },
+        {
+          "model": "aion-labs/aion-2.0",
+          "fact": "maxOutput",
+          "value": "32K",
+          "url": "https://www.aionlabs.ai/docs/models/"
+        },
+        {
+          "model": "aion-labs/aion-rp-llama-3.1-8b",
+          "fact": "rateLimit",
+          "value": "15 RPM, 20K TPD",
+          "url": "https://www.aionlabs.ai/docs/rate-limits/"
+        },
+        {
+          "model": "aion-labs/aion-rp-llama-3.1-8b",
+          "fact": "context",
+          "value": "32K",
+          "url": "https://www.aionlabs.ai/docs/models/"
+        },
+        {
+          "model": "aion-labs/aion-rp-llama-3.1-8b",
+          "fact": "maxOutput",
+          "value": "32K",
+          "url": "https://www.aionlabs.ai/docs/models/"
+        },
+        {
+          "model": "aion-labs/aion-3.0",
+          "fact": "rateLimit",
+          "value": "15 RPM, 20K TPD",
+          "url": "https://www.aionlabs.ai/docs/rate-limits/"
+        },
+        {
+          "model": "aion-labs/aion-3.0",
+          "fact": "context",
+          "value": "128K",
+          "url": "https://www.aionlabs.ai/docs/models/"
+        },
+        {
+          "model": "aion-labs/aion-3.0",
+          "fact": "maxOutput",
+          "value": "32K",
+          "url": "https://www.aionlabs.ai/docs/models/"
+        },
+        {
+          "model": "aion-labs/aion-3.0-mini",
+          "fact": "rateLimit",
+          "value": "15 RPM, 20K TPD",
+          "url": "https://www.aionlabs.ai/docs/rate-limits/"
+        },
+        {
+          "model": "aion-labs/aion-3.0-mini",
+          "fact": "context",
+          "value": "128K",
+          "url": "https://www.aionlabs.ai/docs/models/"
+        },
+        {
+          "model": "aion-labs/aion-3.0-mini",
+          "fact": "maxOutput",
+          "value": "32K",
+          "url": "https://www.aionlabs.ai/docs/models/"
+        }
+      ],
+      "sources": [
+        "mnfst_catalog",
+        "open_free_status"
+      ],
+      "health_observation": {
+        "status": "Operational",
+        "free_models_count": 4,
+        "max_context": 128000,
+        "verified_protocols_claimed": [
+          "Aion REST API (not OpenAI-compatible)"
+        ],
+        "observed_at": "2026-12-17"
+      }
+    },
+    "axforge": {
+      "id": "axforge",
+      "name": "AxForge",
+      "category": "inference_provider",
+      "country": "IE",
+      "website": "https://console.axforge.ai/",
+      "base_url": "https://api.axforge.ai/v1",
+      "description": "Permanent free tier: 3M tokens every 30 days, shared across models, after a card check (nothing charged). Open models hosted in the EU (Stockholm, Sweden). OpenAI SDK-compatible.",
+      "models": [
+        {
+          "id": "qwen3.8-27b",
+          "name": "qwen3.8-27b",
+          "context": "262K",
+          "max_output": "64K",
+          "modality": "Text + Vision",
+          "rate_limit": "3M tokens/30 days (shared)",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "qwen3.8-flash-next",
+          "name": "qwen3.8-flash-next",
+          "context": "500K",
+          "max_output": "64K",
+          "modality": "Text + Vision",
+          "rate_limit": "3M tokens/30 days (shared)",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "glm-5.3-flash",
+          "name": "glm-5.3-flash",
+          "context": "500K",
+          "max_output": "64K",
+          "modality": "Text + Vision",
+          "rate_limit": "3M tokens/30 days (shared)",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "mimo-v2.6-flash",
+          "name": "mimo-v2.6-flash",
+          "context": "262K",
+          "max_output": "64K",
+          "modality": "Text + Vision",
+          "rate_limit": "3M tokens/30 days (shared)",
+          "billing_classification": "unverified",
+          "routable": false
+        }
+      ],
+      "model_count": 4,
+      "adapter_id": null,
+      "adapter_status": "not_implemented",
+      "billing_classification": "unverified",
+      "free_tier_claim": "claimed_by_upstream_not_verified",
+      "evidence": [],
+      "sources": [
+        "mnfst_catalog"
+      ]
+    },
+    "chutes-ai": {
+      "id": "chutes-ai",
+      "name": "Chutes.ai",
+      "category": "discovery_only",
+      "country": null,
+      "website": null,
+      "base_url": "https://llm.chutes.ai/v1",
+      "description": "Community-powered AI — DeepSeek-R1 and Llama 3.1 70B, no card.",
+      "models": [],
+      "model_count": 0,
+      "adapter_id": null,
+      "adapter_status": "not_implemented",
+      "billing_classification": "unverified",
+      "free_tier_claim": "claimed_by_upstream_not_verified",
+      "evidence": [],
+      "sources": [
+        "open_free_status"
+      ],
+      "health_observation": {
+        "status": "Operational",
+        "free_models_count": 2,
+        "max_context": 131072,
+        "verified_protocols_claimed": [
+          "OpenAI SDK-compatible (Chat Completions)"
+        ],
+        "observed_at": "2026-12-17"
+      }
+    },
+    "cline": {
+      "id": "cline",
+      "name": "Cline",
+      "category": "discovery_only",
+      "country": null,
+      "website": null,
+      "base_url": "",
+      "description": "Rotating free model promotions for Cline CLI and IDE users.",
+      "models": [],
+      "model_count": 0,
+      "adapter_id": null,
+      "adapter_status": "not_implemented",
+      "billing_classification": "unverified",
+      "free_tier_claim": "claimed_by_upstream_not_verified",
+      "evidence": [],
+      "sources": [
+        "open_free_status"
+      ],
+      "health_observation": {
+        "status": "Operational",
+        "free_models_count": 2,
+        "max_context": 0,
+        "verified_protocols_claimed": [
+          "Cline has a separate OpenAI-compatible API; the promotional FREE models listed here are CLI/IDE only"
+        ],
+        "observed_at": "2026-12-17"
+      }
+    },
+    "cloudflare-workers-ai": {
+      "id": "cloudflare-workers-ai",
+      "name": "Cloudflare Workers AI",
+      "category": "inference_provider",
+      "country": "US",
+      "website": "https://dash.cloudflare.com/profile/api-tokens",
+      "base_url": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run",
+      "description": "10,000 Neurons/day free, no credit card required. 60+ models available on the free tier.",
+      "models": [
+        {
+          "id": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+          "name": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+          "context": "24K",
+          "max_output": "Shared w/ context",
+          "modality": "Text",
+          "rate_limit": "10K neurons/day (shared)",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "@cf/meta/llama-4-scout-17b-16e-instruct",
+          "name": "@cf/meta/llama-4-scout-17b-16e-instruct",
+          "context": "131K",
+          "max_output": "Shared w/ context",
+          "modality": "Multimodal",
+          "rate_limit": "10K neurons/day (shared)",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "@cf/openai/gpt-oss-120b",
+          "name": "@cf/openai/gpt-oss-120b",
+          "context": "128K",
+          "max_output": "Shared w/ context",
+          "modality": "Text",
+          "rate_limit": "10K neurons/day (shared)",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "@cf/google/gemma-4-26b-a4b-it",
+          "name": "@cf/google/gemma-4-26b-a4b-it",
+          "context": "256K",
+          "max_output": "Shared w/ context",
+          "modality": "Text + Vision",
+          "rate_limit": "10K neurons/day (shared)",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "@cf/zai-org/glm-4.7-flash",
+          "name": "@cf/zai-org/glm-4.7-flash",
+          "context": "131K",
+          "max_output": "Shared w/ context",
+          "modality": "Text",
+          "rate_limit": "10K neurons/day (shared)",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "@cf/mistralai/mistral-small-3.1-24b-instruct",
+          "name": "@cf/mistralai/mistral-small-3.1-24b-instruct",
+          "context": "128K",
+          "max_output": "Shared w/ context",
+          "modality": "Text + Vision",
+          "rate_limit": "10K neurons/day (shared)",
+          "billing_classification": "unverified",
+          "routable": false
+        }
+      ],
+      "model_count": 6,
+      "adapter_id": "cloudflare",
+      "adapter_status": "native",
+      "billing_classification": "unverified",
+      "free_tier_claim": "claimed_by_upstream_not_verified",
+      "evidence": [
+        {
+          "model": null,
+          "fact": "freeTier",
+          "value": "10,000 Neurons/day free, no credit card required. 60+ models available on the free tier.",
+          "url": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
+        },
+        {
+          "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+          "fact": "context",
+          "value": "24K",
+          "url": "https://developers.cloudflare.com/workers-ai/models/llama-3.3-70b-instruct-fp8-fast/index.md"
+        },
+        {
+          "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+          "fact": "rateLimit",
+          "value": "10K neurons/day (shared)",
+          "url": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
+        },
+        {
+          "model": "@cf/meta/llama-4-scout-17b-16e-instruct",
+          "fact": "context",
+          "value": "131K",
+          "url": "https://developers.cloudflare.com/workers-ai/models/llama-4-scout-17b-16e-instruct/index.md"
+        },
+        {
+          "model": "@cf/meta/llama-4-scout-17b-16e-instruct",
+          "fact": "rateLimit",
+          "value": "10K neurons/day (shared)",
+          "url": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
+        },
+        {
+          "model": "@cf/openai/gpt-oss-120b",
+          "fact": "context",
+          "value": "128K",
+          "url": "https://developers.cloudflare.com/workers-ai/models/gpt-oss-120b/index.md"
+        },
+        {
+          "model": "@cf/openai/gpt-oss-120b",
+          "fact": "rateLimit",
+          "value": "10K neurons/day (shared)",
+          "url": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
+        },
+        {
+          "model": "@cf/google/gemma-4-26b-a4b-it",
+          "fact": "context",
+          "value": "256K",
+          "url": "https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/index.md"
+        },
+        {
+          "model": "@cf/google/gemma-4-26b-a4b-it",
+          "fact": "rateLimit",
+          "value": "10K neurons/day (shared)",
+          "url": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
+        },
+        {
+          "model": "@cf/zai-org/glm-4.7-flash",
+          "fact": "context",
+          "value": "131K",
+          "url": "https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/index.md"
+        },
+        {
+          "model": "@cf/zai-org/glm-4.7-flash",
+          "fact": "rateLimit",
+          "value": "10K neurons/day (shared)",
+          "url": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
+        },
+        {
+          "model": "@cf/mistralai/mistral-small-3.1-24b-instruct",
+          "fact": "context",
+          "value": "128K",
+          "url": "https://developers.cloudflare.com/workers-ai/models/mistral-small-3.1-24b-instruct/index.md"
+        },
+        {
+          "model": "@cf/mistralai/mistral-small-3.1-24b-instruct",
+          "fact": "rateLimit",
+          "value": "10K neurons/day (shared)",
+          "url": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
+        },
+        {
+          "model": "@cf/meta/llama-4-scout-17b-16e-instruct",
+          "fact": "modality",
+          "value": "Multimodal",
+          "url": "https://developers.cloudflare.com/workers-ai/models/llama-4-scout-17b-16e-instruct/index.md"
+        },
+        {
+          "model": "@cf/mistralai/mistral-small-3.1-24b-instruct",
+          "fact": "modality",
+          "value": "Text + Vision",
+          "url": "https://developers.cloudflare.com/workers-ai/models/mistral-small-3.1-24b-instruct/index.md"
+        }
+      ],
+      "sources": [
+        "mnfst_catalog",
+        "open_free_status"
+      ],
+      "health_observation": {
+        "status": "Operational",
+        "free_models_count": 25,
+        "max_context": 256000,
+        "verified_protocols_claimed": [
+          "Cloudflare Workers AI native run",
+          "OpenAI Chat Completions"
+        ],
+        "observed_at": "2026-12-17"
+      }
+    },
+    "cohere": {
+      "id": "cohere",
+      "name": "Cohere",
+      "category": "provider_api",
+      "country": "CA",
+      "website": "https://dashboard.cohere.com/api-keys",
+      "base_url": "https://api.cohere.com/v2",
+      "description": "Free \"Trial\" API key, no credit card. 1,000 API calls/month. Non-commercial use only.",
+      "models": [
+        {
+          "id": "command-a-plus-05-2026",
+          "name": "Command A+ (218B)",
+          "context": "128K",
+          "max_output": "64K",
+          "modality": "Text + Image",
+          "rate_limit": "20 RPM",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "command-a-03-2025",
+          "name": "Command A (111B)",
+          "context": "256K",
+          "max_output": "8K",
+          "modality": "Text",
+          "rate_limit": "20 RPM",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "command-r-plus-08-2024",
+          "name": "Command R+",
+          "context": "128K",
+          "max_output": "4K",
+          "modality": "Text",
+          "rate_limit": "20 RPM",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "command-r-08-2024",
+          "name": "Command R",
+          "context": "128K",
+          "max_output": "4K",
+          "modality": "Text",
+          "rate_limit": "20 RPM",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "command-r7b-12-2024",
+          "name": "Command R7B",
+          "context": "128K",
+          "max_output": "4K",
+          "modality": "Text",
+          "rate_limit": "20 RPM",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "command-a-reasoning-08-2025",
+          "name": "Command A Reasoning",
+          "context": "256K",
+          "max_output": "32K",
+          "modality": "Text (reasoning)",
+          "rate_limit": "20 RPM",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "command-a-translate-08-2025",
+          "name": "Command A Translate",
+          "context": "8K",
+          "max_output": "8K",
+          "modality": "Text",
+          "rate_limit": "20 RPM",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "command-a-vision-07-2025",
+          "name": "Command A Vision",
+          "context": "128K",
+          "max_output": "8K",
+          "modality": "Text + Image",
+          "rate_limit": "20 RPM",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "command-r7b-arabic-02-2025",
+          "name": "Command R7B Arabic",
+          "context": "128K",
+          "max_output": "~4K",
+          "modality": "Text",
+          "rate_limit": "20 RPM",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "c4ai-aya-expanse-32b",
+          "name": "Aya Expanse 32B",
+          "context": "128K",
+          "max_output": "4K",
+          "modality": "Text",
+          "rate_limit": "20 RPM",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "c4ai-aya-vision-32b",
+          "name": "Aya Vision 32B",
+          "context": "16K",
+          "max_output": "4K",
+          "modality": "Text + Image",
+          "rate_limit": "20 RPM",
+          "billing_classification": "unverified",
+          "routable": false
+        }
+      ],
+      "model_count": 11,
+      "adapter_id": "cohere",
+      "adapter_status": "native",
+      "billing_classification": "unverified",
+      "free_tier_claim": "claimed_by_upstream_not_verified",
+      "evidence": [
+        {
+          "model": null,
+          "fact": "freeTier",
+          "value": "Free \"Trial\" API key, no credit card. 1,000 API calls/month. Non-commercial use only.",
+          "url": "https://docs.cohere.com/docs/rate-limits.md"
+        },
+        {
+          "model": "command-a-plus-05-2026",
+          "fact": "rateLimit",
+          "value": "20 RPM",
+          "url": "https://docs.cohere.com/docs/rate-limits.md"
+        },
+        {
+          "model": "command-a-plus-05-2026",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://docs.cohere.com/docs/rate-limits.md"
+        },
+        {
+          "model": "command-a-03-2025",
+          "fact": "rateLimit",
+          "value": "20 RPM",
+          "url": "https://docs.cohere.com/docs/rate-limits.md"
+        },
+        {
+          "model": "command-a-03-2025",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://docs.cohere.com/docs/rate-limits.md"
+        },
+        {
+          "model": "command-r-plus-08-2024",
+          "fact": "rateLimit",
+          "value": "20 RPM",
+          "url": "https://docs.cohere.com/docs/rate-limits.md"
+        },
+        {
+          "model": "command-r-plus-08-2024",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://docs.cohere.com/docs/rate-limits.md"
+        },
+        {
+          "model": "command-r-08-2024",
+          "fact": "rateLimit",
+          "value": "20 RPM",
+          "url": "https://docs.cohere.com/docs/rate-limits.md"
+        },
+        {
+          "model": "command-r-08-2024",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://docs.cohere.com/docs/rate-limits.md"
+        },
+        {
+          "model": "command-r7b-12-2024",
+          "fact": "rateLimit",
+          "value": "20 RPM",
+          "url": "https://docs.cohere.com/docs/rate-limits.md"
+        },
+        {
+          "model": "command-r7b-12-2024",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://docs.cohere.com/docs/rate-limits.md"
+        },
+        {
+          "model": "command-a-reasoning-08-2025",
+          "fact": "rateLimit",
+          "value": "20 RPM",
+          "url": "https://docs.cohere.com/docs/rate-limits.md"
+        },
+        {
+          "model": "command-a-reasoning-08-2025",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://docs.cohere.com/docs/rate-limits.md"
+        },
+        {
+          "model": "command-a-translate-08-2025",
+          "fact": "rateLimit",
+          "value": "20 RPM",
+          "url": "https://docs.cohere.com/docs/rate-limits.md"
+        },
+        {
+          "model": "command-a-translate-08-2025",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://docs.cohere.com/docs/rate-limits.md"
+        },
+        {
+          "model": "command-a-vision-07-2025",
+          "fact": "rateLimit",
+          "value": "20 RPM",
+          "url": "https://docs.cohere.com/docs/rate-limits.md"
+        },
+        {
+          "model": "command-a-vision-07-2025",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://docs.cohere.com/docs/rate-limits.md"
+        },
+        {
+          "model": "command-a-plus-05-2026",
+          "fact": "context",
+          "value": "128K",
+          "url": "https://docs.cohere.com/docs/models.md"
+        },
+        {
+          "model": "command-a-plus-05-2026",
+          "fact": "maxOutput",
+          "value": "64K",
+          "url": "https://docs.cohere.com/docs/models.md"
+        },
+        {
+          "model": "command-a-plus-05-2026",
+          "fact": "modality",
+          "value": "Text + Image",
+          "url": "https://docs.cohere.com/docs/models.md"
+        },
+        {
+          "model": "command-a-03-2025",
+          "fact": "context",
+          "value": "256K",
+          "url": "https://docs.cohere.com/docs/models.md"
+        },
+        {
+          "model": "command-a-03-2025",
+          "fact": "maxOutput",
+          "value": "8K",
+          "url": "https://docs.cohere.com/docs/models.md"
+        },
+        {
+          "model": "command-a-03-2025",
+          "fact": "modality",
+          "value": "Text",
+          "url": "https://docs.cohere.com/docs/models.md"
+        },
+        {
+          "model": "command-r7b-12-2024",
+          "fact": "context",
+          "value": "128K",
+          "url": "https://docs.cohere.com/docs/models.md"
+        },
+        {
+          "model": "command-r7b-12-2024",
+          "fact": "maxOutput",
+          "value": "4K",
+          "url": "https://docs.cohere.com/docs/models.md"
+        },
+        {
+          "model": "command-r7b-12-2024",
+          "fact": "modality",
+          "value": "Text",
+          "url": "https://docs.cohere.com/docs/models.md"
+        },
+        {
+          "model": "command-a-reasoning-08-2025",
+          "fact": "context",
+          "value": "256K",
+          "url": "https://docs.cohere.com/docs/models.md"
+        },
+        {
+          "model": "command-a-reasoning-08-2025",
+          "fact": "maxOutput",
+          "value": "32K",
+          "url": "https://docs.cohere.com/docs/models.md"
+        },
+        {
+          "model": "command-a-translate-08-2025",
+          "fact": "context",
+          "value": "8K",
+          "url": "https://docs.cohere.com/docs/models.md"
+        },
+        {
+          "model": "command-a-translate-08-2025",
+          "fact": "maxOutput",
+          "value": "8K",
+          "url": "https://docs.cohere.com/docs/models.md"
+        },
+        {
+          "model": "command-a-translate-08-2025",
+          "fact": "modality",
+          "value": "Text",
+          "url": "https://docs.cohere.com/docs/models.md"
+        },
+        {
+          "model": "command-a-vision-07-2025",
+          "fact": "context",
+          "value": "128K",
+          "url": "https://docs.cohere.com/docs/models.md"
+        },
+        {
+          "model": "command-a-vision-07-2025",
+          "fact": "maxOutput",
+          "value": "8K",
+          "url": "https://docs.cohere.com/docs/models.md"
+        },
+        {
+          "model": "command-a-vision-07-2025",
+          "fact": "modality",
+          "value": "Text + Image",
+          "url": "https://docs.cohere.com/docs/models.md"
+        },
+        {
+          "model": "c4ai-aya-expanse-32b",
+          "fact": "context",
+          "value": "128K",
+          "url": "https://docs.cohere.com/docs/models.md"
+        },
+        {
+          "model": "c4ai-aya-expanse-32b",
+          "fact": "maxOutput",
+          "value": "4K",
+          "url": "https://docs.cohere.com/docs/models.md"
+        },
+        {
+          "model": "c4ai-aya-expanse-32b",
+          "fact": "modality",
+          "value": "Text",
+          "url": "https://docs.cohere.com/docs/models.md"
+        },
+        {
+          "model": "c4ai-aya-vision-32b",
+          "fact": "context",
+          "value": "16K",
+          "url": "https://docs.cohere.com/docs/models.md"
+        },
+        {
+          "model": "c4ai-aya-vision-32b",
+          "fact": "maxOutput",
+          "value": "4K",
+          "url": "https://docs.cohere.com/docs/models.md"
+        },
+        {
+          "model": "c4ai-aya-vision-32b",
+          "fact": "modality",
+          "value": "Text + Image",
+          "url": "https://docs.cohere.com/docs/models.md"
+        }
+      ],
+      "sources": [
+        "mnfst_catalog",
+        "open_free_status"
+      ],
+      "health_observation": {
+        "status": "Operational",
+        "free_models_count": 10,
+        "max_context": 256000,
+        "verified_protocols_claimed": [
+          "OpenAI SDK-compatible (Chat Completions v2)"
+        ],
+        "observed_at": "2026-12-17"
+      }
+    },
+    "glhf-chat": {
+      "id": "glhf-chat",
+      "name": "Glhf.chat",
+      "category": "discovery_only",
+      "country": null,
+      "website": null,
+      "base_url": "https://glhf.chat/api/openai/v1",
+      "description": "Unlimited free inference — Llama 3.1 70B and Mixtral 8x7B.",
+      "models": [],
+      "model_count": 0,
+      "adapter_id": null,
+      "adapter_status": "not_implemented",
+      "billing_classification": "unverified",
+      "free_tier_claim": "claimed_by_upstream_not_verified",
+      "evidence": [],
+      "sources": [
+        "open_free_status"
+      ],
+      "health_observation": {
+        "status": "Operational",
+        "free_models_count": 2,
+        "max_context": 131072,
+        "verified_protocols_claimed": [
+          "OpenAI SDK-compatible (Chat Completions)"
+        ],
+        "observed_at": "2026-12-17"
+      }
+    },
+    "gonka-broker": {
+      "id": "gonka-broker",
+      "name": "Gonka Broker",
+      "category": "inference_provider",
+      "country": "US",
+      "website": "https://app.gonkabroker.com/signup",
+      "base_url": "https://proxy.gonkabroker.com/v1",
+      "description": "Permanent free tier, no credit card required; phone verification required. ~1M tokens/month (shared, varies by model), resets monthly. Model lineup rotates with network governance — live list at /v1/models.",
+      "models": [
+        {
+          "id": "MiniMaxAI/MiniMax-M2.7",
+          "name": "MiniMaxAI/MiniMax-M2.7",
+          "context": "200K",
+          "max_output": "16K",
+          "modality": "Text (reasoning)",
+          "rate_limit": "~1M tokens/month (shared, varies by model)",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "deepseek-ai/DeepSeek-V4-Flash-0731",
+          "name": "deepseek-ai/DeepSeek-V4-Flash-0731",
+          "context": "400K",
+          "max_output": "16K",
+          "modality": "Text (reasoning)",
+          "rate_limit": "~1M tokens/month (shared, varies by model)",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "zai-org/GLM-5.3-Flash",
+          "name": "zai-org/GLM-5.3-Flash",
+          "context": "400K",
+          "max_output": "16K",
+          "modality": "Text (reasoning)",
+          "rate_limit": "~1M tokens/month (shared, varies by model)",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "BAAI/bge-m3",
+          "name": "BAAI/bge-m3",
+          "context": "8K",
+          "max_output": "—",
+          "modality": "Embeddings",
+          "rate_limit": "~1M tokens/month (shared, varies by model)",
+          "billing_classification": "unverified",
+          "routable": false
+        }
+      ],
+      "model_count": 4,
+      "adapter_id": null,
+      "adapter_status": "not_implemented",
+      "billing_classification": "unverified",
+      "free_tier_claim": "claimed_by_upstream_not_verified",
+      "evidence": [
+        {
+          "model": null,
+          "fact": "freeTier",
+          "value": "Permanent free tier, no credit card required; phone verification required. ~1M tokens/month (shared, varies by model), resets monthly. Model lineup rotates with network governance — live list at /v1/models.",
+          "url": "https://gonkabroker.com/free-llm-api/"
+        },
+        {
+          "model": "MiniMaxAI/MiniMax-M2.7",
+          "fact": "rateLimit",
+          "value": "~1M tokens/month (shared, varies by model)",
+          "url": "https://gonkabroker.com/free-llm-api/"
+        },
+        {
+          "model": "deepseek-ai/DeepSeek-V4-Flash-0731",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://gonkabroker.com/free-llm-api/"
+        },
+        {
+          "model": "deepseek-ai/DeepSeek-V4-Flash-0731",
+          "fact": "rateLimit",
+          "value": "~1M tokens/month (shared, varies by model)",
+          "url": "https://gonkabroker.com/free-llm-api/"
+        },
+        {
+          "model": "zai-org/GLM-5.3-Flash",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://gonkabroker.com/free-llm-api/"
+        },
+        {
+          "model": "zai-org/GLM-5.3-Flash",
+          "fact": "rateLimit",
+          "value": "~1M tokens/month (shared, varies by model)",
+          "url": "https://gonkabroker.com/free-llm-api/"
+        },
+        {
+          "model": "BAAI/bge-m3",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://gonkabroker.com/free-llm-api/"
+        },
+        {
+          "model": "BAAI/bge-m3",
+          "fact": "rateLimit",
+          "value": "~1M tokens/month (shared, varies by model)",
+          "url": "https://gonkabroker.com/free-llm-api/"
+        },
+        {
+          "model": "MiniMaxAI/MiniMax-M2.7",
+          "fact": "maxOutput",
+          "value": "16K",
+          "url": "https://gonkabroker.com/models/minimax-m2-on-gonka/"
+        },
+        {
+          "model": "deepseek-ai/DeepSeek-V4-Flash-0731",
+          "fact": "context",
+          "value": "400K",
+          "url": "https://gonkabroker.com/models/deepseek-v4-flash-on-gonka/"
+        },
+        {
+          "model": "deepseek-ai/DeepSeek-V4-Flash-0731",
+          "fact": "maxOutput",
+          "value": "16K",
+          "url": "https://gonkabroker.com/models/deepseek-v4-flash-on-gonka/"
+        },
+        {
+          "model": "zai-org/GLM-5.3-Flash",
+          "fact": "context",
+          "value": "400K",
+          "url": "https://gonkabroker.com/models/glm-5-3-flash-on-gonka/"
+        },
+        {
+          "model": "zai-org/GLM-5.3-Flash",
+          "fact": "maxOutput",
+          "value": "16K",
+          "url": "https://gonkabroker.com/models/glm-5-3-flash-on-gonka/"
+        },
+        {
+          "model": "BAAI/bge-m3",
+          "fact": "context",
+          "value": "8K",
+          "url": "https://gonkabroker.com/models/bge-m3-on-gonka/"
+        },
+        {
+          "model": "BAAI/bge-m3",
+          "fact": "modality",
+          "value": "Embeddings",
+          "url": "https://gonkabroker.com/models/bge-m3-on-gonka/"
+        },
+        {
+          "model": "MiniMaxAI/MiniMax-M2.7",
+          "fact": "context",
+          "value": "200K",
+          "url": "https://gonkabroker.com/models/minimax-m2-on-gonka/"
+        }
+      ],
+      "sources": [
+        "mnfst_catalog",
+        "open_free_status"
+      ],
+      "health_observation": {
+        "status": "Operational",
+        "free_models_count": 4,
+        "max_context": 400000,
+        "verified_protocols_claimed": [
+          "OpenAI Compatible"
+        ],
+        "observed_at": "2026-12-17"
+      }
+    },
+    "google-gemini": {
+      "id": "google-gemini",
+      "name": "Google Gemini",
+      "category": "provider_api",
+      "country": "US",
+      "website": "https://aistudio.google.com/app/apikey",
+      "base_url": "https://generativelanguage.googleapis.com/v1beta",
+      "description": "Free tier, no credit card. Free-tier prompts may be used by Google to improve products.",
+      "models": [
+        {
+          "id": "gemini-3.8-flash",
+          "name": "Gemini 3.8 Flash",
+          "context": "1M",
+          "max_output": "65K",
+          "modality": "Text + Image + Audio + Video",
+          "rate_limit": "—",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "gemini-3.6-flash",
+          "name": "Gemini 3.6 Flash",
+          "context": "1M",
+          "max_output": "65K",
+          "modality": "Text + Image + Audio + Video",
+          "rate_limit": "—",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "gemini-3.5-flash-lite",
+          "name": "Gemini 3.5 Flash-Lite",
+          "context": "1M",
+          "max_output": "65K",
+          "modality": "Text + Image + Audio + Video",
+          "rate_limit": "—",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "gemini-3.1-flash-lite",
+          "name": "Gemini 3.1 Flash-Lite",
+          "context": "1M",
+          "max_output": "65K",
+          "modality": "Text + Image + Audio + Video",
+          "rate_limit": "—",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "gemini-2.5-flash-lite",
+          "name": "Gemini 2.5 Flash-Lite",
+          "context": "1M",
+          "max_output": "65K",
+          "modality": "Text + Image + Audio + Video",
+          "rate_limit": "—",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "gemma-4-31b-it",
+          "name": "Gemma 4 31B",
+          "context": "256K",
+          "max_output": "32K",
+          "modality": "Text + Image",
+          "rate_limit": "—",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "gemma-4-26b-a4b-it",
+          "name": "Gemma 4 26B A4B",
+          "context": "256K",
+          "max_output": "32K",
+          "modality": "Text + Image",
+          "rate_limit": "—",
+          "billing_classification": "unverified",
+          "routable": false
+        }
+      ],
+      "model_count": 7,
+      "adapter_id": "gemini",
+      "adapter_status": "native",
+      "billing_classification": "unverified",
+      "free_tier_claim": "claimed_by_upstream_not_verified",
+      "evidence": [
+        {
+          "model": null,
+          "fact": "freeTier",
+          "value": "Free tier, no credit card. Free-tier prompts may be used by Google to improve products.",
+          "url": "https://ai.google.dev/gemini-api/docs/billing"
+        },
+        {
+          "model": "gemini-3.8-flash",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://ai.google.dev/gemini-api/docs/pricing"
+        },
+        {
+          "model": "gemini-3.8-flash",
+          "fact": "context",
+          "value": "1M",
+          "url": "https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash"
+        },
+        {
+          "model": "gemini-3.8-flash",
+          "fact": "maxOutput",
+          "value": "65K",
+          "url": "https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash"
+        },
+        {
+          "model": "gemini-3.8-flash",
+          "fact": "modality",
+          "value": "Text + Image + Audio + Video",
+          "url": "https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash"
+        },
+        {
+          "model": "gemini-3.6-flash",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://ai.google.dev/gemini-api/docs/pricing"
+        },
+        {
+          "model": "gemini-3.6-flash",
+          "fact": "context",
+          "value": "1M",
+          "url": "https://ai.google.dev/gemini-api/docs/models/gemini-3.6-flash"
+        },
+        {
+          "model": "gemini-3.6-flash",
+          "fact": "maxOutput",
+          "value": "65K",
+          "url": "https://ai.google.dev/gemini-api/docs/models/gemini-3.6-flash"
+        },
+        {
+          "model": "gemini-3.6-flash",
+          "fact": "modality",
+          "value": "Text + Image + Audio + Video",
+          "url": "https://ai.google.dev/gemini-api/docs/models/gemini-3.6-flash"
+        },
+        {
+          "model": "gemini-3.5-flash-lite",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://ai.google.dev/gemini-api/docs/pricing"
+        },
+        {
+          "model": "gemini-3.5-flash-lite",
+          "fact": "context",
+          "value": "1M",
+          "url": "https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite"
+        },
+        {
+          "model": "gemini-3.5-flash-lite",
+          "fact": "maxOutput",
+          "value": "65K",
+          "url": "https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite"
+        },
+        {
+          "model": "gemini-3.5-flash-lite",
+          "fact": "modality",
+          "value": "Text + Image + Audio + Video",
+          "url": "https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite"
+        },
+        {
+          "model": "gemini-3.1-flash-lite",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://ai.google.dev/gemini-api/docs/pricing"
+        },
+        {
+          "model": "gemini-3.1-flash-lite",
+          "fact": "context",
+          "value": "1M",
+          "url": "https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite"
+        },
+        {
+          "model": "gemini-3.1-flash-lite",
+          "fact": "maxOutput",
+          "value": "65K",
+          "url": "https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite"
+        },
+        {
+          "model": "gemini-3.1-flash-lite",
+          "fact": "modality",
+          "value": "Text + Image + Audio + Video",
+          "url": "https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite"
+        },
+        {
+          "model": "gemini-2.5-flash-lite",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://ai.google.dev/gemini-api/docs/pricing"
+        },
+        {
+          "model": "gemini-2.5-flash-lite",
+          "fact": "context",
+          "value": "1M",
+          "url": "https://ai.google.dev/gemini-api/docs/models/gemini-2.5-flash-lite"
+        },
+        {
+          "model": "gemini-2.5-flash-lite",
+          "fact": "maxOutput",
+          "value": "65K",
+          "url": "https://ai.google.dev/gemini-api/docs/models/gemini-2.5-flash-lite"
+        },
+        {
+          "model": "gemini-2.5-flash-lite",
+          "fact": "modality",
+          "value": "Text + Image + Audio + Video",
+          "url": "https://ai.google.dev/gemini-api/docs/models/gemini-2.5-flash-lite"
+        },
+        {
+          "model": "gemma-4-31b-it",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://ai.google.dev/gemini-api/docs/pricing"
+        },
+        {
+          "model": "gemma-4-31b-it",
+          "fact": "context",
+          "value": "256K",
+          "url": "https://ai.google.dev/gemma/docs/core"
+        },
+        {
+          "model": "gemma-4-26b-a4b-it",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://ai.google.dev/gemini-api/docs/pricing"
+        },
+        {
+          "model": "gemma-4-26b-a4b-it",
+          "fact": "context",
+          "value": "256K",
+          "url": "https://ai.google.dev/gemma/docs/core"
+        },
+        {
+          "model": "gemma-4-31b-it",
+          "fact": "modality",
+          "value": "Text + Image",
+          "url": "https://ai.google.dev/gemma/docs/core/model_card_4"
+        },
+        {
+          "model": "gemma-4-26b-a4b-it",
+          "fact": "modality",
+          "value": "Text + Image",
+          "url": "https://ai.google.dev/gemma/docs/core/model_card_4"
+        }
+      ],
+      "sources": [
+        "mnfst_catalog",
+        "open_free_status"
+      ],
+      "health_observation": {
+        "status": "Operational",
+        "free_models_count": 14,
+        "max_context": 1048576,
+        "verified_protocols_claimed": [
+          "Google Gemini native generateContent",
+          "OpenAI Chat Completions"
+        ],
+        "observed_at": "2026-12-17"
+      }
+    },
+    "grok-xai": {
+      "id": "grok-xai",
+      "name": "Grok (xAI)",
+      "category": "discovery_only",
+      "country": null,
+      "website": null,
+      "base_url": "https://api.x.ai/v1",
+      "description": "Grok-2 and Grok-2 Mini from xAI — $25/month free credits.",
+      "models": [],
+      "model_count": 0,
+      "adapter_id": "xai",
+      "adapter_status": "native",
+      "billing_classification": "unverified",
+      "free_tier_claim": "claimed_by_upstream_not_verified",
+      "evidence": [],
+      "sources": [
+        "open_free_status"
+      ],
+      "health_observation": {
+        "status": "Operational",
+        "free_models_count": 2,
+        "max_context": 131072,
+        "verified_protocols_claimed": [
+          "OpenAI SDK-compatible (Chat Completions)"
+        ],
+        "observed_at": "2026-12-17"
+      }
+    },
+    "groq": {
+      "id": "groq",
+      "name": "Groq",
+      "category": "inference_provider",
+      "country": "US",
+      "website": "https://console.groq.com/keys",
+      "base_url": "https://api.groq.com/openai/v1",
+      "description": "Free tier, no credit card. Ultra-fast LPU inference.",
+      "models": [
+        {
+          "id": "openai/gpt-oss-120b",
+          "name": "openai/gpt-oss-120b",
+          "context": "131K",
+          "max_output": "65K",
+          "modality": "Text",
+          "rate_limit": "10 RPM, 100 RPD, 8,000 TPM, 200,000 TPD",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "openai/gpt-oss-20b",
+          "name": "openai/gpt-oss-20b",
+          "context": "131K",
+          "max_output": "65K",
+          "modality": "Text",
+          "rate_limit": "10 RPM, 100 RPD, 8,000 TPM, 200,000 TPD",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "qwen/qwen3.8-27b",
+          "name": "qwen/qwen3.8-27b",
+          "context": "131K",
+          "max_output": "16K",
+          "modality": "Text + Image",
+          "rate_limit": "10 RPM, 100 RPD, 8,000 TPM, 200,000 TPD",
+          "billing_classification": "unverified",
+          "routable": false
+        }
+      ],
+      "model_count": 3,
+      "adapter_id": "groq",
+      "adapter_status": "native",
+      "billing_classification": "unverified",
+      "free_tier_claim": "claimed_by_upstream_not_verified",
+      "evidence": [
+        {
+          "model": null,
+          "fact": "freeTier",
+          "value": "Free tier, no credit card. Ultra-fast LPU inference.",
+          "url": "https://console.groq.com/docs/billing-faqs.md"
+        },
+        {
+          "model": "openai/gpt-oss-120b",
+          "fact": "rateLimit",
+          "value": "10 RPM, 100 RPD, 8,000 TPM, 200,000 TPD",
+          "url": "https://console.groq.com/docs/rate-limits"
+        },
+        {
+          "model": "openai/gpt-oss-120b",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://console.groq.com/docs/rate-limits"
+        },
+        {
+          "model": "openai/gpt-oss-120b",
+          "fact": "context",
+          "value": "131K",
+          "url": "https://console.groq.com/docs/model/openai/gpt-oss-120b.md"
+        },
+        {
+          "model": "openai/gpt-oss-120b",
+          "fact": "maxOutput",
+          "value": "65K",
+          "url": "https://console.groq.com/docs/model/openai/gpt-oss-120b.md"
+        },
+        {
+          "model": "openai/gpt-oss-20b",
+          "fact": "rateLimit",
+          "value": "10 RPM, 100 RPD, 8,000 TPM, 200,000 TPD",
+          "url": "https://console.groq.com/docs/rate-limits"
+        },
+        {
+          "model": "openai/gpt-oss-20b",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://console.groq.com/docs/rate-limits"
+        },
+        {
+          "model": "openai/gpt-oss-20b",
+          "fact": "context",
+          "value": "131K",
+          "url": "https://console.groq.com/docs/model/openai/gpt-oss-20b.md"
+        },
+        {
+          "model": "openai/gpt-oss-20b",
+          "fact": "maxOutput",
+          "value": "65K",
+          "url": "https://console.groq.com/docs/model/openai/gpt-oss-20b.md"
+        },
+        {
+          "model": "qwen/qwen3.8-27b",
+          "fact": "rateLimit",
+          "value": "10 RPM, 100 RPD, 8,000 TPM, 200,000 TPD",
+          "url": "https://console.groq.com/docs/rate-limits"
+        },
+        {
+          "model": "qwen/qwen3.8-27b",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://console.groq.com/docs/rate-limits"
+        },
+        {
+          "model": "qwen/qwen3.8-27b",
+          "fact": "context",
+          "value": "131K",
+          "url": "https://console.groq.com/docs/model/qwen/qwen3.8-27b.md"
+        },
+        {
+          "model": "qwen/qwen3.8-27b",
+          "fact": "maxOutput",
+          "value": "16K",
+          "url": "https://console.groq.com/docs/model/qwen/qwen3.8-27b.md"
+        },
+        {
+          "model": "qwen/qwen3.8-27b",
+          "fact": "modality",
+          "value": "Text + Image",
+          "url": "https://console.groq.com/docs/model/qwen/qwen3.8-27b.md"
+        }
+      ],
+      "sources": [
+        "mnfst_catalog",
+        "open_free_status"
+      ],
+      "health_observation": {
+        "status": "Operational",
+        "free_models_count": 9,
+        "max_context": 131072,
+        "verified_protocols_claimed": [
+          "OpenAI Chat Completions",
+          "OpenAI Responses"
+        ],
+        "observed_at": "2026-12-17"
+      }
+    },
+    "inpherio": {
+      "id": "inpherio",
+      "name": "Inpherio",
+      "category": "inference_provider",
+      "country": "GB",
+      "website": "https://inpherio.co.uk/register",
+      "base_url": "https://inpherio.co.uk/v1",
+      "description": "Permanent free tier, no credit card: any account with a verified email can call the models marked Free*, up to 100 free calls a day across them. A UK marketplace where independent hosts serve open models on their own GPUs and Macs. OpenAI SDK-compatible.",
+      "models": [
+        {
+          "id": "qwen3.5:2b",
+          "name": "qwen3.5:2b",
+          "context": "262K",
+          "max_output": "1K",
+          "modality": "Text + Vision",
+          "rate_limit": "30 requests/hour, 100 RPD (shared)",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "qwen3.5:0.8b",
+          "name": "qwen3.5:0.8b",
+          "context": "262K",
+          "max_output": "1K",
+          "modality": "Text + Vision",
+          "rate_limit": "30 requests/hour, 100 RPD (shared)",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "granite3.3:2b",
+          "name": "granite3.3:2b",
+          "context": "131K",
+          "max_output": "300",
+          "modality": "Text",
+          "rate_limit": "15 requests/hour, 100 RPD (shared)",
+          "billing_classification": "unverified",
+          "routable": false
+        }
+      ],
+      "model_count": 3,
+      "adapter_id": null,
+      "adapter_status": "not_implemented",
+      "billing_classification": "unverified",
+      "free_tier_claim": "claimed_by_upstream_not_verified",
+      "evidence": [],
+      "sources": [
+        "mnfst_catalog"
+      ]
+    },
+    "kilo-code": {
+      "id": "kilo-code",
+      "name": "Kilo Code",
+      "category": "inference_provider",
+      "country": "US",
+      "website": "https://app.kilo.ai/profile",
+      "base_url": "https://api.kilo.ai/api/gateway",
+      "description": "Free models with no credit card and no API key required. `kilo-auto/free` auto-router dynamically routes to models in the free pool.",
+      "models": [
+        {
+          "id": "nvidia/nemotron-3-ultra-550b-a55b:free",
+          "name": "nvidia/nemotron-3-ultra-550b-a55b:free",
+          "context": "1M",
+          "max_output": "65K",
+          "modality": "Text",
+          "rate_limit": "200 req/hr",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+          "name": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+          "context": "256K",
+          "max_output": "65K",
+          "modality": "Multimodal",
+          "rate_limit": "200 req/hr",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "openrouter/free",
+          "name": "openrouter/free",
+          "context": "Varies",
+          "max_output": "Varies",
+          "modality": "Text",
+          "rate_limit": "200 req/hr",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "nvidia/nemotron-3.5-lightning:free",
+          "name": "nvidia/nemotron-3.5-lightning:free",
+          "context": "1M",
+          "max_output": "65K",
+          "modality": "Text",
+          "rate_limit": "200 req/hr",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "kilo-auto/free",
+          "name": "kilo-auto/free",
+          "context": "256K",
+          "max_output": "32K",
+          "modality": "Text",
+          "rate_limit": "200 req/hr",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "nvidia/nemotron-3.5-super-vl:free",
+          "name": "nvidia/nemotron-3.5-super-vl:free",
+          "context": "1M",
+          "max_output": "131K",
+          "modality": "Multimodal",
+          "rate_limit": "200 req/hr",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "stealth/glyph-cluster",
+          "name": "stealth/glyph-cluster",
+          "context": "256K",
+          "max_output": "256K",
+          "modality": "Text (code)",
+          "rate_limit": "200 req/hr",
+          "billing_classification": "unverified",
+          "routable": false
+        }
+      ],
+      "model_count": 7,
+      "adapter_id": null,
+      "adapter_status": "not_implemented",
+      "billing_classification": "unverified",
+      "free_tier_claim": "claimed_by_upstream_not_verified",
+      "evidence": [
+        {
+          "model": null,
+          "fact": "freeTier",
+          "value": "Free models with no credit card and no API key required. `kilo-auto/free` auto-router dynamically routes to models in the free pool.",
+          "url": "https://kilo.ai/docs/gateway/authentication"
+        },
+        {
+          "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+          "fact": "rateLimit",
+          "value": "200 req/hr",
+          "url": "https://kilo.ai/docs/gateway/authentication"
+        },
+        {
+          "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://ai-gateway.kilo.ai/api/v1/models"
+        },
+        {
+          "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+          "fact": "rateLimit",
+          "value": "200 req/hr",
+          "url": "https://kilo.ai/docs/gateway/authentication"
+        },
+        {
+          "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://ai-gateway.kilo.ai/api/v1/models"
+        },
+        {
+          "model": "openrouter/free",
+          "fact": "rateLimit",
+          "value": "200 req/hr",
+          "url": "https://kilo.ai/docs/gateway/authentication"
+        },
+        {
+          "model": "openrouter/free",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://ai-gateway.kilo.ai/api/v1/models"
+        },
+        {
+          "model": "nvidia/nemotron-3.5-lightning:free",
+          "fact": "rateLimit",
+          "value": "200 req/hr",
+          "url": "https://kilo.ai/docs/gateway/authentication"
+        },
+        {
+          "model": "nvidia/nemotron-3.5-lightning:free",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://ai-gateway.kilo.ai/api/v1/models"
+        },
+        {
+          "model": "kilo-auto/free",
+          "fact": "rateLimit",
+          "value": "200 req/hr",
+          "url": "https://kilo.ai/docs/gateway/authentication"
+        },
+        {
+          "model": "kilo-auto/free",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://ai-gateway.kilo.ai/api/v1/models"
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "fact": "rateLimit",
+          "value": "200 req/hr",
+          "url": "https://kilo.ai/docs/gateway/authentication"
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://ai-gateway.kilo.ai/api/v1/models"
+        },
+        {
+          "model": "stealth/glyph-cluster",
+          "fact": "rateLimit",
+          "value": "200 req/hr",
+          "url": "https://kilo.ai/docs/gateway/authentication"
+        }
+      ],
+      "sources": [
+        "mnfst_catalog",
+        "open_free_status"
+      ],
+      "health_observation": {
+        "status": "Operational",
+        "free_models_count": 18,
+        "max_context": 1000000,
+        "verified_protocols_claimed": [
+          "OpenAI SDK-compatible (Chat Completions)"
+        ],
+        "observed_at": "2026-12-17"
+      }
+    },
+    "llm7-io": {
+      "id": "llm7-io",
+      "name": "LLM7.io",
+      "category": "inference_provider",
+      "country": "GB",
+      "website": "https://token.llm7.io",
+      "base_url": "https://api.llm7.io/v1",
+      "description": "API gateway whose `turbo` models answer with no key and no account. LLM7 no longer documents this free access or its limits, so it can end without notice.",
+      "models": [
+        {
+          "id": "gpt-oss:20b",
+          "name": "gpt-oss:20b",
+          "context": "128K",
+          "max_output": "—",
+          "modality": "Text",
+          "rate_limit": "Not published",
+          "billing_classification": "unverified",
+          "routable": false
+        }
+      ],
+      "model_count": 1,
+      "adapter_id": null,
+      "adapter_status": "not_implemented",
+      "billing_classification": "unverified",
+      "free_tier_claim": "claimed_by_upstream_not_verified",
+      "evidence": [
+        {
+          "model": "gpt-oss:20b",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://api.llm7.io/v1/models"
+        }
+      ],
+      "sources": [
+        "mnfst_catalog",
+        "open_free_status"
+      ],
+      "health_observation": {
+        "status": "Operational",
+        "free_models_count": 11,
+        "max_context": 1048576,
+        "verified_protocols_claimed": [
+          "OpenAI Chat Completions"
+        ],
+        "observed_at": "2026-12-17"
+      }
+    },
+    "mistral-ai": {
+      "id": "mistral-ai",
+      "name": "Mistral AI",
+      "category": "discovery_only",
+      "country": null,
+      "website": null,
+      "base_url": "https://api.mistral.ai/v1",
+      "description": "Monthly API credits — $10 observed on a Free account; metered pricing applies.",
+      "models": [],
+      "model_count": 0,
+      "adapter_id": "mistral",
+      "adapter_status": "native",
+      "billing_classification": "unverified",
+      "free_tier_claim": "claimed_by_upstream_not_verified",
+      "evidence": [],
+      "sources": [
+        "open_free_status"
+      ],
+      "health_observation": {
+        "status": "Operational",
+        "free_models_count": 10,
+        "max_context": 256000,
+        "verified_protocols_claimed": [
+          "OpenAI Chat Completions"
+        ],
+        "observed_at": "2026-12-17"
+      }
+    },
+    "modelscope": {
+      "id": "modelscope",
+      "name": "ModelScope",
+      "category": "inference_provider",
+      "country": "CN",
+      "website": "https://modelscope.cn/my/myaccesstoken",
+      "base_url": "https://api-inference.modelscope.cn/v1",
+      "description": "Free API-Inference for registered users. Requires Alibaba Cloud account binding + real-name verification.",
+      "models": [
+        {
+          "id": "Qwen/Qwen3.5-35B-A3B",
+          "name": "Qwen/Qwen3.5-35B-A3B",
+          "context": "256K",
+          "max_output": "—",
+          "modality": "Text",
+          "rate_limit": "2,000 RPD total; <=500 RPD/model (dynamic)",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "Qwen/Qwen3.5-27B",
+          "name": "Qwen/Qwen3.5-27B",
+          "context": "256K",
+          "max_output": "—",
+          "modality": "Text",
+          "rate_limit": "2,000 RPD total; <=500 RPD/model (dynamic)",
+          "billing_classification": "unverified",
+          "routable": false
+        }
+      ],
+      "model_count": 2,
+      "adapter_id": null,
+      "adapter_status": "not_implemented",
+      "billing_classification": "unverified",
+      "free_tier_claim": "claimed_by_upstream_not_verified",
+      "evidence": [
+        {
+          "model": "Qwen/Qwen3.5-35B-A3B",
+          "fact": "context",
+          "value": "256K",
+          "url": "https://www.modelscope.cn/models/Qwen/Qwen3.5-35B-A3B.md"
+        },
+        {
+          "model": "Qwen/Qwen3.5-27B",
+          "fact": "context",
+          "value": "256K",
+          "url": "https://www.modelscope.cn/models/Qwen/Qwen3.5-27B.md"
+        }
+      ],
+      "sources": [
+        "mnfst_catalog",
+        "open_free_status"
+      ],
+      "health_observation": {
+        "status": "Operational",
+        "free_models_count": 33,
+        "max_context": 1000000,
+        "verified_protocols_claimed": [
+          "OpenAI Chat Completions",
+          "OpenAI Responses"
+        ],
+        "observed_at": "2026-12-17"
+      }
+    },
+    "nvidia-nim": {
+      "id": "nvidia-nim",
+      "name": "NVIDIA NIM",
+      "category": "inference_provider",
+      "country": "US",
+      "website": "https://build.nvidia.com/explore/discover",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "description": "Free with NVIDIA Developer Program membership. 100+ models. Rate-limited per model.",
+      "models": [
+        {
+          "id": "nvidia/nemotron-3-ultra-550b-a55b",
+          "name": "nvidia/nemotron-3-ultra-550b-a55b",
+          "context": "1M",
+          "max_output": "262K",
+          "modality": "Text",
+          "rate_limit": "—",
+          "billing_classification": "unverified",
+          "routable": false
+        }
+      ],
+      "model_count": 1,
+      "adapter_id": "nvidia",
+      "adapter_status": "native",
+      "billing_classification": "unverified",
+      "free_tier_claim": "claimed_by_upstream_not_verified",
+      "evidence": [
+        {
+          "model": null,
+          "fact": "freeTier",
+          "value": "Free with NVIDIA Developer Program membership. 100+ models. Rate-limited per model.",
+          "url": "https://docs.api.nvidia.com/nim/docs/product"
+        },
+        {
+          "model": "nvidia/nemotron-3-ultra-550b-a55b",
+          "fact": "context",
+          "value": "1M",
+          "url": "https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b.md"
+        }
+      ],
+      "sources": [
+        "mnfst_catalog",
+        "open_free_status"
+      ],
+      "health_observation": {
+        "status": "Operational",
+        "free_models_count": 85,
+        "max_context": 1048576,
+        "verified_protocols_claimed": [
+          "OpenAI Chat Completions"
+        ],
+        "observed_at": "2026-12-17"
+      }
+    },
+    "ollama-cloud": {
+      "id": "ollama-cloud",
+      "name": "Ollama Cloud",
+      "category": "discovery_only",
+      "country": null,
+      "website": null,
+      "base_url": "https://ollama.com/v1",
+      "description": "Ollama Cloud — run Llama, Qwen, Gemma via Ollama API in the cloud.",
+      "models": [],
+      "model_count": 0,
+      "adapter_id": null,
+      "adapter_status": "not_implemented",
+      "billing_classification": "unverified",
+      "free_tier_claim": "claimed_by_upstream_not_verified",
+      "evidence": [],
+      "sources": [
+        "open_free_status"
+      ],
+      "health_observation": {
+        "status": "Operational",
+        "free_models_count": 2,
+        "max_context": 1000000,
+        "verified_protocols_claimed": [
+          "Ollama API + OpenAI-compatible wrapper"
+        ],
+        "observed_at": "2026-12-17"
+      }
+    },
+    "opencode-zen": {
+      "id": "opencode-zen",
+      "name": "OpenCode Zen",
+      "category": "discovery_only",
+      "country": null,
+      "website": null,
+      "base_url": "https://opencode.ai/zen/v1",
+      "description": "OpenCode Zen provides no-card API access to coding and reasoning models for terminal-first AI workflows.",
+      "models": [],
+      "model_count": 0,
+      "adapter_id": null,
+      "adapter_status": "not_implemented",
+      "billing_classification": "unverified",
+      "free_tier_claim": "claimed_by_upstream_not_verified",
+      "evidence": [],
+      "sources": [
+        "open_free_status"
+      ],
+      "health_observation": {
+        "status": "Operational",
+        "free_models_count": 20,
+        "max_context": 4194304,
+        "verified_protocols_claimed": [
+          "OpenAI Chat Completions"
+        ],
+        "observed_at": "2026-12-17"
+      }
+    },
+    "openrouter": {
+      "id": "openrouter",
+      "name": "OpenRouter",
+      "category": "inference_provider",
+      "country": "US",
+      "website": "https://openrouter.ai/keys",
+      "base_url": "https://openrouter.ai/api/v1",
+      "description": "17 free models (marked with `:free` suffix). OpenAI SDK-compatible.",
+      "models": [
+        {
+          "id": "google/gemma-4-26b-a4b-it:free",
+          "name": "google/gemma-4-26b-a4b-it:free",
+          "context": "262K",
+          "max_output": "32K",
+          "modality": "Text + Image + Video",
+          "rate_limit": "20 RPM, 50 RPD",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "google/gemma-4-31b-it:free",
+          "name": "google/gemma-4-31b-it:free",
+          "context": "262K",
+          "max_output": "32K",
+          "modality": "Text + Image + Video",
+          "rate_limit": "20 RPM, 50 RPD",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "nvidia/nemotron-3.5-lightning:free",
+          "name": "nvidia/nemotron-3.5-lightning:free",
+          "context": "1M",
+          "max_output": "65K",
+          "modality": "Text",
+          "rate_limit": "20 RPM, 50 RPD",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "nvidia/nemotron-3-ultra-550b-a55b:free",
+          "name": "nvidia/nemotron-3-ultra-550b-a55b:free",
+          "context": "1M",
+          "max_output": "65K",
+          "modality": "Text",
+          "rate_limit": "20 RPM, 50 RPD",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "nvidia/nemotron-3.5-super-vl:free",
+          "name": "nvidia/nemotron-3.5-super-vl:free",
+          "context": "1M",
+          "max_output": "131K",
+          "modality": "Text + Image + Video",
+          "rate_limit": "20 RPM, 50 RPD",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+          "name": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+          "context": "256K",
+          "max_output": "65K",
+          "modality": "Text + Image + Audio + Video",
+          "rate_limit": "20 RPM, 50 RPD",
+          "billing_classification": "unverified",
+          "routable": false
+        }
+      ],
+      "model_count": 6,
+      "adapter_id": "openrouter",
+      "adapter_status": "native",
+      "billing_classification": "unverified",
+      "free_tier_claim": "claimed_by_upstream_not_verified",
+      "evidence": [
+        {
+          "model": null,
+          "fact": "freeTier",
+          "value": "17 free models (marked with `:free` suffix). OpenAI SDK-compatible.",
+          "url": "https://openrouter.ai/docs/api-reference/limits.md"
+        },
+        {
+          "model": "google/gemma-4-26b-a4b-it:free",
+          "fact": "rateLimit",
+          "value": "20 RPM, 50 RPD",
+          "url": "https://openrouter.ai/docs/api-reference/limits.md"
+        },
+        {
+          "model": "google/gemma-4-31b-it:free",
+          "fact": "rateLimit",
+          "value": "20 RPM, 50 RPD",
+          "url": "https://openrouter.ai/docs/api-reference/limits.md"
+        },
+        {
+          "model": "nvidia/nemotron-3.5-lightning:free",
+          "fact": "rateLimit",
+          "value": "20 RPM, 50 RPD",
+          "url": "https://openrouter.ai/docs/api-reference/limits.md"
+        },
+        {
+          "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+          "fact": "rateLimit",
+          "value": "20 RPM, 50 RPD",
+          "url": "https://openrouter.ai/docs/api-reference/limits.md"
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "fact": "rateLimit",
+          "value": "20 RPM, 50 RPD",
+          "url": "https://openrouter.ai/docs/api-reference/limits.md"
+        },
+        {
+          "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+          "fact": "rateLimit",
+          "value": "20 RPM, 50 RPD",
+          "url": "https://openrouter.ai/docs/api-reference/limits.md"
+        }
+      ],
+      "sources": [
+        "mnfst_catalog",
+        "open_free_status"
+      ],
+      "health_observation": {
+        "status": "Operational",
+        "free_models_count": 25,
+        "max_context": 1048576,
+        "verified_protocols_claimed": [
+          "OpenAI Chat Completions",
+          "OpenAI Responses"
+        ],
+        "observed_at": "2026-12-17"
+      }
+    },
+    "ovhcloud-ai-endpoints": {
+      "id": "ovhcloud-ai-endpoints",
+      "name": "OVHcloud AI Endpoints",
+      "category": "inference_provider",
+      "country": "FR",
+      "website": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/",
+      "base_url": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
+      "description": "Free anonymous tier (no API key, no signup): 2 RPM per IP per model. 20+ open-weight models hosted in EU. OpenAI SDK-compatible.",
+      "models": [
+        {
+          "id": "Qwen3.5-397B-A17B",
+          "name": "Qwen3.5-397B-A17B",
+          "context": "262K",
+          "max_output": "~32K",
+          "modality": "Text + Vision",
+          "rate_limit": "2 RPM (anonymous)",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "gpt-oss-120b",
+          "name": "gpt-oss-120b",
+          "context": "131K",
+          "max_output": "~32K",
+          "modality": "Text",
+          "rate_limit": "2 RPM (anonymous)",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "gpt-oss-20b",
+          "name": "gpt-oss-20b",
+          "context": "131K",
+          "max_output": "~8K",
+          "modality": "Text",
+          "rate_limit": "2 RPM (anonymous)",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "Meta-Llama-3_3-70B-Instruct",
+          "name": "Meta-Llama-3_3-70B-Instruct",
+          "context": "131K",
+          "max_output": "~4K",
+          "modality": "Text",
+          "rate_limit": "2 RPM (anonymous)",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "Qwen3.8-27B",
+          "name": "Qwen3.8-27B",
+          "context": "262K",
+          "max_output": "—",
+          "modality": "Text + Vision",
+          "rate_limit": "2 RPM (anonymous)",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "Qwen3.6-27B",
+          "name": "Qwen3.6-27B",
+          "context": "262K",
+          "max_output": "~32K",
+          "modality": "Text + Vision",
+          "rate_limit": "2 RPM (anonymous)",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "Qwen3.5-9B",
+          "name": "Qwen3.5-9B",
+          "context": "262K",
+          "max_output": "~8K",
+          "modality": "Text + Vision",
+          "rate_limit": "2 RPM (anonymous)",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "Qwen2.5-VL-72B-Instruct",
+          "name": "Qwen2.5-VL-72B-Instruct",
+          "context": "32K",
+          "max_output": "~8K",
+          "modality": "Text + Vision",
+          "rate_limit": "2 RPM (anonymous)",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "Mistral-Small-3.2-24B-Instruct-2506",
+          "name": "Mistral-Small-3.2-24B-Instruct",
+          "context": "128K",
+          "max_output": "~4K",
+          "modality": "Text + Vision",
+          "rate_limit": "2 RPM (anonymous)",
+          "billing_classification": "unverified",
+          "routable": false
+        }
+      ],
+      "model_count": 9,
+      "adapter_id": null,
+      "adapter_status": "not_implemented",
+      "billing_classification": "unverified",
+      "free_tier_claim": "claimed_by_upstream_not_verified",
+      "evidence": [
+        {
+          "model": null,
+          "fact": "freeTier",
+          "value": "Free anonymous tier (no API key, no signup): 2 RPM per IP per model. 20+ open-weight models hosted in EU. OpenAI SDK-compatible.",
+          "url": "https://help.ovhcloud.com/csm/en-public-cloud-ai-endpoints-capabilities?id=kb_article_view"
+        },
+        {
+          "model": "Qwen3.5-397B-A17B",
+          "fact": "rateLimit",
+          "value": "2 RPM (anonymous)",
+          "url": "https://help.ovhcloud.com/csm/en-public-cloud-ai-endpoints-capabilities?id=kb_article_view"
+        },
+        {
+          "model": "gpt-oss-120b",
+          "fact": "rateLimit",
+          "value": "2 RPM (anonymous)",
+          "url": "https://help.ovhcloud.com/csm/en-public-cloud-ai-endpoints-capabilities?id=kb_article_view"
+        },
+        {
+          "model": "gpt-oss-20b",
+          "fact": "rateLimit",
+          "value": "2 RPM (anonymous)",
+          "url": "https://help.ovhcloud.com/csm/en-public-cloud-ai-endpoints-capabilities?id=kb_article_view"
+        },
+        {
+          "model": "Meta-Llama-3_3-70B-Instruct",
+          "fact": "rateLimit",
+          "value": "2 RPM (anonymous)",
+          "url": "https://help.ovhcloud.com/csm/en-public-cloud-ai-endpoints-capabilities?id=kb_article_view"
+        },
+        {
+          "model": "Qwen3.8-27B",
+          "fact": "rateLimit",
+          "value": "2 RPM (anonymous)",
+          "url": "https://help.ovhcloud.com/csm/en-public-cloud-ai-endpoints-capabilities?id=kb_article_view"
+        },
+        {
+          "model": "Qwen3.6-27B",
+          "fact": "rateLimit",
+          "value": "2 RPM (anonymous)",
+          "url": "https://help.ovhcloud.com/csm/en-public-cloud-ai-endpoints-capabilities?id=kb_article_view"
+        },
+        {
+          "model": "Qwen3.5-9B",
+          "fact": "rateLimit",
+          "value": "2 RPM (anonymous)",
+          "url": "https://help.ovhcloud.com/csm/en-public-cloud-ai-endpoints-capabilities?id=kb_article_view"
+        },
+        {
+          "model": "Qwen2.5-VL-72B-Instruct",
+          "fact": "rateLimit",
+          "value": "2 RPM (anonymous)",
+          "url": "https://help.ovhcloud.com/csm/en-public-cloud-ai-endpoints-capabilities?id=kb_article_view"
+        },
+        {
+          "model": "Mistral-Small-3.2-24B-Instruct-2506",
+          "fact": "rateLimit",
+          "value": "2 RPM (anonymous)",
+          "url": "https://help.ovhcloud.com/csm/en-public-cloud-ai-endpoints-capabilities?id=kb_article_view"
+        },
+        {
+          "model": "Qwen3.5-397B-A17B",
+          "fact": "context",
+          "value": "262K",
+          "url": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/"
+        },
+        {
+          "model": "Meta-Llama-3_3-70B-Instruct",
+          "fact": "context",
+          "value": "131K",
+          "url": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/"
+        },
+        {
+          "model": "Qwen3.5-9B",
+          "fact": "context",
+          "value": "262K",
+          "url": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/"
+        },
+        {
+          "model": "Qwen2.5-VL-72B-Instruct",
+          "fact": "context",
+          "value": "32K",
+          "url": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/"
+        },
+        {
+          "model": "Mistral-Small-3.2-24B-Instruct-2506",
+          "fact": "context",
+          "value": "128K",
+          "url": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/"
+        },
+        {
+          "model": "Qwen3.5-397B-A17B",
+          "fact": "modality",
+          "value": "Text + Vision",
+          "url": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/"
+        },
+        {
+          "model": "Qwen3.8-27B",
+          "fact": "modality",
+          "value": "Text + Vision",
+          "url": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/"
+        },
+        {
+          "model": "Qwen3.6-27B",
+          "fact": "modality",
+          "value": "Text + Vision",
+          "url": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/"
+        },
+        {
+          "model": "Qwen3.5-9B",
+          "fact": "modality",
+          "value": "Text + Vision",
+          "url": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/"
+        },
+        {
+          "model": "Qwen2.5-VL-72B-Instruct",
+          "fact": "modality",
+          "value": "Text + Vision",
+          "url": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/"
+        },
+        {
+          "model": "gpt-oss-120b",
+          "fact": "context",
+          "value": "131K",
+          "url": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/"
+        },
+        {
+          "model": "gpt-oss-20b",
+          "fact": "context",
+          "value": "131K",
+          "url": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/"
+        }
+      ],
+      "sources": [
+        "mnfst_catalog",
+        "open_free_status"
+      ],
+      "health_observation": {
+        "status": "Operational",
+        "free_models_count": 8,
+        "max_context": 262000,
+        "verified_protocols_claimed": [
+          "OpenAI SDK-compatible (Chat Completions)"
+        ],
+        "observed_at": "2026-12-17"
+      }
+    },
+    "perch-ai": {
+      "id": "perch-ai",
+      "name": "Perch AI",
+      "category": "discovery_only",
+      "country": null,
+      "website": null,
+      "base_url": "",
+      "description": "Free chat workbench with a rotating pool of frontier models — no card, no API.",
+      "models": [],
+      "model_count": 0,
+      "adapter_id": null,
+      "adapter_status": "not_implemented",
+      "billing_classification": "unverified",
+      "free_tier_claim": "claimed_by_upstream_not_verified",
+      "evidence": [],
+      "sources": [
+        "open_free_status"
+      ],
+      "health_observation": {
+        "status": "Operational",
+        "free_models_count": 3,
+        "max_context": 0,
+        "verified_protocols_claimed": [
+          "No public API — web, desktop and CLI chat workbench only; bring your own API key on any plan."
+        ],
+        "observed_at": "2026-12-17"
+      }
+    },
+    "runcrate": {
+      "id": "runcrate",
+      "name": "Runcrate",
+      "category": "inference_provider",
+      "country": "US",
+      "website": "https://www.runcrate.ai/dashboard/api-keys",
+      "base_url": "https://api.runcrate.ai/v1",
+      "description": "Free usage on five open models with a GitHub sign-in, no credit card required (the no-card free usage applies to GitHub sign-ins only; a Google sign-up needs a card on file). One allowance per GitHub account at least 30 days old, limited per week (resets every Monday).",
+      "models": [
+        {
+          "id": "deepseek-ai/DeepSeek-V4.1-Flash",
+          "name": "deepseek-ai/DeepSeek-V4.1-Flash",
+          "context": "1M",
+          "max_output": "1M",
+          "modality": "Text + Image",
+          "rate_limit": "Weekly allowance (shared)",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "zai-org/GLM-5.3-Flash",
+          "name": "zai-org/GLM-5.3-Flash",
+          "context": "1M",
+          "max_output": "1M",
+          "modality": "Text + Image",
+          "rate_limit": "Weekly allowance (shared)",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "zai-org/GLM-5.3",
+          "name": "zai-org/GLM-5.3",
+          "context": "1M",
+          "max_output": "1M",
+          "modality": "Text (reasoning)",
+          "rate_limit": "Weekly allowance (shared)",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "Qwen/Qwen3.8-Flash",
+          "name": "Qwen/Qwen3.8-Flash",
+          "context": "1M",
+          "max_output": "1M",
+          "modality": "Text (reasoning)",
+          "rate_limit": "Weekly allowance (shared)",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "openai/gpt-oss-120b",
+          "name": "openai/gpt-oss-120b",
+          "context": "131K",
+          "max_output": "~118K",
+          "modality": "Text (reasoning)",
+          "rate_limit": "Weekly allowance (shared)",
+          "billing_classification": "unverified",
+          "routable": false
+        }
+      ],
+      "model_count": 5,
+      "adapter_id": null,
+      "adapter_status": "not_implemented",
+      "billing_classification": "unverified",
+      "free_tier_claim": "claimed_by_upstream_not_verified",
+      "evidence": [],
+      "sources": [
+        "mnfst_catalog"
+      ]
+    },
+    "siliconflow": {
+      "id": "siliconflow",
+      "name": "SiliconFlow",
+      "category": "inference_provider",
+      "country": "CN",
+      "website": "https://cloud.siliconflow.cn/account/ak",
+      "base_url": "https://api.siliconflow.cn/v1",
+      "description": "Permanently free models, no credit card required. Identity verification required. 100+ models in the catalog, most of them paid.",
+      "models": [
+        {
+          "id": "tencent/Hunyuan-MT-7B",
+          "name": "tencent/Hunyuan-MT-7B",
+          "context": "—",
+          "max_output": "—",
+          "modality": "Text",
+          "rate_limit": "—",
+          "billing_classification": "unverified",
+          "routable": false
+        }
+      ],
+      "model_count": 1,
+      "adapter_id": null,
+      "adapter_status": "not_implemented",
+      "billing_classification": "unverified",
+      "free_tier_claim": "claimed_by_upstream_not_verified",
+      "evidence": [
+        {
+          "model": null,
+          "fact": "freeTier",
+          "value": "Permanently free models, no credit card required. Identity verification required. 100+ models in the catalog, most of them paid.",
+          "url": "https://siliconflow.cn/pricing"
+        },
+        {
+          "model": "tencent/Hunyuan-MT-7B",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://siliconflow.cn/pricing"
+        }
+      ],
+      "sources": [
+        "mnfst_catalog",
+        "open_free_status"
+      ],
+      "health_observation": {
+        "status": "Operational",
+        "free_models_count": 2,
+        "max_context": 0,
+        "verified_protocols_claimed": [
+          "OpenAI Chat Completions"
+        ],
+        "observed_at": "2026-12-17"
+      }
+    },
+    "vaaya": {
+      "id": "vaaya",
+      "name": "Vaaya",
+      "category": "inference_provider",
+      "country": "US",
+      "website": "https://vaaya.ai/free-llm-api/key",
+      "base_url": "https://vaaya.ai/api/llm/v1",
+      "description": "Permanent free tier, no credit card. 200,000 tokens/day and 30 RPM per account on open-weight models. Sign-up needs a GitHub account at least 90 days old.",
+      "models": [
+        {
+          "id": "openai/gpt-oss-120b:free",
+          "name": "openai/gpt-oss-120b:free",
+          "context": "131K",
+          "max_output": "8K",
+          "modality": "Text (reasoning)",
+          "rate_limit": "30 RPM, 200,000 TPD",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "deepseek/deepseek-v4-flash:free",
+          "name": "deepseek/deepseek-v4-flash:free",
+          "context": "1M",
+          "max_output": "8K",
+          "modality": "Text (reasoning)",
+          "rate_limit": "30 RPM, 200,000 TPD",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "google/gemma-4-26b-a4b-it:free",
+          "name": "google/gemma-4-26b-a4b-it:free",
+          "context": "262K",
+          "max_output": "8K",
+          "modality": "Text + Image",
+          "rate_limit": "30 RPM, 200,000 TPD",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "openai/gpt-oss-20b:free",
+          "name": "openai/gpt-oss-20b:free",
+          "context": "131K",
+          "max_output": "8K",
+          "modality": "Text (reasoning)",
+          "rate_limit": "30 RPM, 200,000 TPD",
+          "billing_classification": "unverified",
+          "routable": false
+        }
+      ],
+      "model_count": 4,
+      "adapter_id": null,
+      "adapter_status": "not_implemented",
+      "billing_classification": "unverified",
+      "free_tier_claim": "claimed_by_upstream_not_verified",
+      "evidence": [],
+      "sources": [
+        "mnfst_catalog"
+      ]
+    },
+    "z-ai-zhipu-ai": {
+      "id": "z-ai-zhipu-ai",
+      "name": "Z AI (Zhipu AI)",
+      "category": "provider_api",
+      "country": "CN",
+      "website": "https://open.bigmodel.cn/usercenter/apikeys",
+      "base_url": "https://open.bigmodel.cn/api/paas/v4",
+      "description": "Permanent free models, no credit card required.",
+      "models": [
+        {
+          "id": "glm-4.7-flash",
+          "name": "GLM-4.7-Flash",
+          "context": "200K",
+          "max_output": "128K",
+          "modality": "Text (reasoning)",
+          "rate_limit": "1 concurrent request",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "glm-4.5-flash",
+          "name": "GLM-4.5-Flash (retirement announced)",
+          "context": "128K",
+          "max_output": "96K",
+          "modality": "Text (reasoning)",
+          "rate_limit": "1 concurrent request",
+          "billing_classification": "unverified",
+          "routable": false
+        },
+        {
+          "id": "glm-4.6v-flash",
+          "name": "GLM-4.6V-Flash",
+          "context": "128K",
+          "max_output": "32K",
+          "modality": "Multimodal",
+          "rate_limit": "1 concurrent request",
+          "billing_classification": "unverified",
+          "routable": false
+        }
+      ],
+      "model_count": 3,
+      "adapter_id": null,
+      "adapter_status": "not_implemented",
+      "billing_classification": "unverified",
+      "free_tier_claim": "claimed_by_upstream_not_verified",
+      "evidence": [
+        {
+          "model": null,
+          "fact": "freeTier",
+          "value": "Permanent free models, no credit card required.",
+          "url": "https://docs.z.ai/guides/overview/pricing.md"
+        },
+        {
+          "model": "glm-4.7-flash",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://docs.z.ai/guides/llm/glm-4.7.md"
+        },
+        {
+          "model": "glm-4.5-flash",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://docs.z.ai/guides/overview/pricing.md"
+        },
+        {
+          "model": "glm-4.6v-flash",
+          "fact": "listed",
+          "value": "yes",
+          "url": "https://docs.z.ai/guides/overview/pricing.md"
+        },
+        {
+          "model": "glm-4.7-flash",
+          "fact": "context",
+          "value": "200K",
+          "url": "https://docs.bigmodel.cn/cn/guide/models/free/glm-4.7-flash.md"
+        },
+        {
+          "model": "glm-4.7-flash",
+          "fact": "maxOutput",
+          "value": "128K",
+          "url": "https://docs.bigmodel.cn/cn/guide/models/free/glm-4.7-flash.md"
+        },
+        {
+          "model": "glm-4.5-flash",
+          "fact": "context",
+          "value": "128K",
+          "url": "https://docs.bigmodel.cn/cn/guide/models/free/glm-4.5-flash.md"
+        },
+        {
+          "model": "glm-4.5-flash",
+          "fact": "maxOutput",
+          "value": "96K",
+          "url": "https://docs.bigmodel.cn/cn/guide/models/free/glm-4.5-flash.md"
+        },
+        {
+          "model": "glm-4.6v-flash",
+          "fact": "context",
+          "value": "128K",
+          "url": "https://docs.z.ai/guides/vlm/glm-4.6v.md"
+        },
+        {
+          "model": "glm-4.6v-flash",
+          "fact": "modality",
+          "value": "Multimodal",
+          "url": "https://docs.z.ai/guides/vlm/glm-4.6v.md"
+        }
+      ],
+      "sources": [
+        "mnfst_catalog",
+        "open_free_status"
+      ],
+      "health_observation": {
+        "status": "Operational",
+        "free_models_count": 4,
+        "max_context": 200000,
+        "verified_protocols_claimed": [
+          "OpenAI Chat Completions"
+        ],
+        "observed_at": "2026-12-17"
+      }
+    }
+  }
 }
