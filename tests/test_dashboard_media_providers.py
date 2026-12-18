@@ -15,6 +15,11 @@ def test_media_fingerprint(secret, purpose="media-setup-credential-v1"):
         return provider_api.vault.keyed_fingerprint(secret, purpose)
 
 
+def test_media_mac(token):
+    with patch("core.vault.config.master_key", return_value=b"t" * 32):
+        return provider_api.vault.keyed_mac(token, "media-setup-ticket-v1")
+
+
 class DashboardMediaProviderContractTests(unittest.TestCase):
     def test_image_catalog_matches_native_media_adapters(self):
         self.assertEqual(
@@ -220,7 +225,7 @@ class MediaTestTicketTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(ticket, str(stored))
         self.assertEqual(
             stored["token_hash"],
-            test_media_fingerprint(ticket, "media-setup-ticket-v1"),
+            test_media_mac(ticket),
         )
         self.assertEqual(
             stored["credential_fingerprint"],
@@ -231,7 +236,7 @@ class MediaTestTicketTests(unittest.IsolatedAsyncioTestCase):
         ticket = "one-time-ticket-value-which-is-long-enough"
         secret = "account|high-entropy-key"
         record = {
-            "token_hash": test_media_fingerprint(ticket, "media-setup-ticket-v1"),
+            "token_hash": test_media_mac(ticket),
             "provider": "cloudflare",
             "model": "model-x",
             "credential_fingerprint": provider_api._media_test_credential_fingerprint(secret),
@@ -253,7 +258,7 @@ class MediaTestTicketTests(unittest.IsolatedAsyncioTestCase):
         ticket = "one-time-ticket-value-which-is-long-enough"
         secret = "account|high-entropy-key"
         record = {
-            "token_hash": test_media_fingerprint(ticket, "media-setup-ticket-v1"),
+            "token_hash": test_media_mac(ticket),
             "provider": "cloudflare",
             "model": "model-x",
             "credential_fingerprint": provider_api._media_test_credential_fingerprint(secret),
@@ -271,7 +276,7 @@ class MediaTestTicketTests(unittest.IsolatedAsyncioTestCase):
         ticket = "one-time-ticket-value-which-is-long-enough"
         secret = "account|high-entropy-key"
         record = {
-            "token_hash": test_media_fingerprint(ticket, "media-setup-ticket-v1"),
+            "token_hash": test_media_mac(ticket),
             "provider": "cloudflare",
             "model": "model-x",
             "credential_fingerprint": provider_api._media_test_credential_fingerprint(secret),
@@ -293,7 +298,7 @@ class MediaTestTicketTests(unittest.IsolatedAsyncioTestCase):
     async def test_expired_or_malformed_ticket_fails_closed(self):
         ticket = "one-time-ticket-value-which-is-long-enough"
         record = {
-            "token_hash": test_media_fingerprint(ticket, "media-setup-ticket-v1"),
+            "token_hash": test_media_mac(ticket),
             "provider": "cloudflare",
             "model": "model-x",
             "credential_fingerprint": test_media_fingerprint("key"),
