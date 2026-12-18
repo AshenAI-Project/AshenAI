@@ -163,7 +163,6 @@ _PROVIDER_KEY_URLS = {
     "together": "https://api.together.ai/settings/api-keys",
     "cerebras": "https://cloud.cerebras.ai/platform/",
     "meta": "https://llama.developer.meta.com/",
-    "cloudflare": "https://dash.cloudflare.com/profile/api-tokens",
     "zhipu": "https://open.bigmodel.cn/usercenter/apikeys",
     "aihorde": "https://aihorde.net/register",
     "deepgram": "https://console.deepgram.com/",
@@ -2164,9 +2163,9 @@ class AshenCog(commands.Cog):
             view = discord.ui.LayoutView(timeout=300)
             view.add_item(discord.ui.Container(discord.ui.TextDisplay(content=(
                 "### 🤖 Active AI Configuration\n"
-                f"**Provider:** {provider_mark}\`{provider_label}\`\n"
-                f"**Model:** \`{_normalize_model_id(clean)}\`\n\n"
-                "*Use \`/setup\` to change providers or \`/model <name>\` to switch models.*"
+                f"**Provider:** {provider_mark}`{provider_label}`\n"
+                f"**Model:** `{_normalize_model_id(clean)}`\n\n"
+                "*Use `/setup` to change providers or `/model <name>` to switch models.*"
             ))))
             await interaction.followup.send(view=view, ephemeral=True)
         except Exception as exc:  # noqa: BLE001 - user-facing lookup failure
@@ -3011,8 +3010,8 @@ class AshenCog(commands.Cog):
             f"**Uptime:** {uptime} • **Replies in flight:** {busy}\n"
             f"**Requests today:** {int(today['n'] or 0)} ({failed} failed)\n"
             f"**Gateway:** AshenAI Nexus ready · {tracked} credentials tracked · {cooling} cooling\n"
-            f"**Your provider:** {provider_mark}\`{provider_label}\` • "
-            f"\`{_normalize_model_id(str(my_model or '—'))}\`"
+            f"**Your provider:** {provider_mark}`{provider_label}` • "
+            f"`{_normalize_model_id(str(my_model or '—'))}`"
         )
         if failed:
             top_status = top_failure["error_status"] if top_failure else None
@@ -3036,12 +3035,12 @@ class AshenCog(commands.Cog):
                 global_model = "openrouter/free"
             content += (
                 "\n\n**Owner-only: Global Discord Free Route**\n"
-                f"• **Provider:** \`{provider_branding.provider_label(global_provider)}\` "
-                f"(\`{global_model}\`)\n"
-                f"• **Free-only mode:** \`{config.OPENROUTER_FREE_ONLY}\`\n"
-                f"• **Daily caps:** \`{config.OPENROUTER_GLOBAL_REQUEST_CAP}\` requests • "
-                f"\`{config.OPENROUTER_GLOBAL_TOKEN_CAP:,}\` tokens • "
-                f"\`{config.OPENROUTER_GLOBAL_CONCURRENT}\` concurrent\n"
+                f"• **Provider:** `{provider_branding.provider_label(global_provider)}` "
+                f"(`{global_model}`)\n"
+                f"• **Free-only mode:** `{config.OPENROUTER_FREE_ONLY}`\n"
+                f"• **Daily caps:** `{config.OPENROUTER_GLOBAL_REQUEST_CAP}` requests • "
+                f"`{config.OPENROUTER_GLOBAL_TOKEN_CAP:,}` tokens • "
+                f"`{config.OPENROUTER_GLOBAL_CONCURRENT}` concurrent\n"
                 "-# This shared route is for Discord only; dashboard inference uses each user's own keys."
             )
 
