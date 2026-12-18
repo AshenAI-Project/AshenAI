@@ -329,5 +329,5 @@ A second search against the current docs.bigmodel.cn documentation (rather than 
 
 - Reworked `/deletedata` local cleanup into one SQLite `BEGIN IMMEDIATE` transaction. A missing column/table or storage failure now rolls back all local deletion statements instead of leaving a partially erased account.
 - Template child records, tombstones and installation rollback snapshots are handled with subqueries inside the same transaction, avoiding an owner-template lookup race.
-- The Discord confirmation now catches transaction failure and reports that local cleanup did not complete; it does not claim deletion succeeded if remote OAuth revocation may already have happened.
+- The Discord confirmation now catches transaction failure and reports that local cleanup did not complete. OpenRouter OAuth/PKCE values are local database records; this action removes the local copies but does not revoke provider-side keys or accounts.
 - Added a real SQLite rollback regression test and updated lifecycle tests to inspect the transaction batch.
