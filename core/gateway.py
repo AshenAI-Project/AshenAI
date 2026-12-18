@@ -579,11 +579,11 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
             model = safe_model
         request_source = str(route.get("request_source") or "personal_byok")
         if route_state is not None:
-            route_state.update({"provider": provider, "model": model})
-            if request_source == "personal_byok":
-                route_state.pop("request_source", None)
-            else:
-                route_state["request_source"] = request_source
+            route_state.update({
+                "provider": provider,
+                "model": model,
+                "request_source": request_source,
+            })
         emitted = False
         try:
             if request_source == "global_free":
