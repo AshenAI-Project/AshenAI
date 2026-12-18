@@ -221,3 +221,10 @@ Each engineering pass should: re-read current main/PRs/tree/docs/site; select th
 - Current main has a separate test-only commit 61e77e62e4266f1cffcd96cee95cbd82d198f585 which causes the main Python suite to fail because /mediareset does not yet delete managed credentials. A narrow remediation PR #47 adds that missing behavior; do not merge until exact-head CI passes.
 - Wispbyte status/deploy verification is blocked because the AI pass expired. Do not infer deployed SHA or restart state from GitHub CI or public HTTP.
 - No production release action is authorized by these source changes.
+
+## Setup billing-visibility hardening
+
+- All Discord setup model selection paths use the same per-user billing-mode filter: Components V2 /setup, legacy provider selection and OpenRouter pasted-key selection.
+- Free mode exposes only the verified Free allow-list. Providers with no Free allow-listed model show an explicit Paid-mode opt-in message and no misleading model dropdown.
+- Paid mode can browse curated and discovered models, but server-side SetupModal and gateway policy still enforce the user's selected billing mode before testing or saving credentials.
+- Regression tests cover Free/Paid model visibility and the existing provider/model search path.
