@@ -98,6 +98,7 @@ class SetupModalBillingGuardTests(unittest.IsolatedAsyncioTestCase):
             patch("core.ai_policy.model_allowed", return_value=True),
             patch("bot.commands.providers.chat.test_connection", new=AsyncMock(return_value=(1, 2))) as test_connection,
             patch("bot.commands.credentials.add_key", new=AsyncMock(return_value="credential-id")) as add_key,
+            patch("bot.commands.credentials.list_keys", new=AsyncMock(return_value=[])),
             patch("bot.commands.db.execute", new=AsyncMock(return_value=1)),
             patch("bot.commands.db.fetchone", new=AsyncMock(return_value=None)),
             patch("bot.commands.chat.record_usage", new=AsyncMock()) as record_usage,
