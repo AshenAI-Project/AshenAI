@@ -30,6 +30,12 @@
     article{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:16px 18px;min-width:0}
     article h3{font:650 1rem/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--acc);margin:0 0 7px;overflow-wrap:anywhere}
     article p{font-size:.92rem;color:var(--muted);margin:0}
+    .command-search{display:grid;gap:8px;max-width:620px;margin:0 0 28px}
+    .command-search label{font-weight:700;font-size:.95rem}
+    .command-search input{width:100%;min-height:48px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);font:inherit}
+    .command-search input::placeholder{color:var(--muted)}
+    .command-search input:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+    .search-meta{margin:0;color:var(--muted);font-size:.85rem}
     code{background:var(--soft);padding:2px 5px;border-radius:5px}
     a{color:var(--acc)}
     @media(max-width:520px){main{width:min(100% - 28px,1060px);padding-top:30px}article{padding:14px}}
@@ -40,6 +46,13 @@
   <h1>AshenAI commands</h1>
   <p class="intro">A reference to the commands currently implemented in the bot. The exact options shown by Discord can vary with your permissions, server context, and bot-owner access.</p>
   <p class="notice"><strong>Privacy:</strong> Commands marked as personal are designed to reply privately where supported. Messages sent into a public channel remain visible to members who can view that channel. Server-management commands require the appropriate Discord permissions; owner controls are restricted to the bot owner.</p>
+
+  <div class="command-search" role="search">
+    <label for="commandSearch">Find a command or feature</label>
+    <input id="commandSearch" type="search" autocomplete="off" placeholder="Try /setup, /imagine, /privacy…" aria-describedby="commandCount">
+    <p id="commandCount" class="search-meta" role="status" aria-live="polite">Loading command groups…</p>
+  </div>
+  <p id="commandEmpty" class="notice" hidden>No commands match that search. Try a shorter term or clear the search field.</p>
 
   <section><h2>Chat and model controls</h2><div class="grid">
     <article><h3>/chat</h3><p>Chat with your selected AI model using channel-scoped conversation memory.</p></article>
@@ -109,6 +122,34 @@
   </div></section>
   <p class="notice">This reference is maintained against the bot's current command source. Discord may take a short time to show newly synchronized commands. Some actions are available only in servers or to users with the required permissions.</p>
 </main>
+<script>
+(() => {
+  const field = document.getElementById("commandSearch");
+  if (!field) return;
+  const cards = Array.from(document.querySelectorAll("main section article"));
+  const sections = Array.from(document.querySelectorAll("main section"));
+  const status = document.getElementById("commandCount");
+  const empty = document.getElementById("commandEmpty");
+  const filter = () => {
+    const query = field.value.trim().toLowerCase();
+    let visible = 0;
+    cards.forEach(card => {
+      const match = !query || card.textContent.toLowerCase().includes(query);
+      card.hidden = !match;
+      if (match) visible += 1;
+    });
+    sections.forEach(section => {
+      section.hidden = !section.querySelector("article:not([hidden])");
+    });
+    status.textContent = query
+      ? visible + " matching command group" + (visible === 1 ? "" : "s")
+      : cards.length + " command groups available";
+    empty.hidden = visible > 0;
+  };
+  field.addEventListener("input", filter);
+  filter();
+})();
+</script>
 <script src="/site-shell.js" defer></script>
 </body>
 </html>
