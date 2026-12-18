@@ -109,6 +109,7 @@ CREATE INDEX IF NOT EXISTS idx_events ON events(name, created_at);
 CREATE TABLE IF NOT EXISTS global_route_reservations(
   reservation_id TEXT PRIMARY KEY,
   user_id INTEGER NOT NULL,
+  input_tokens INTEGER NOT NULL DEFAULT 0 CHECK(input_tokens >= 0),
   reserved_tokens INTEGER NOT NULL CHECK(reserved_tokens >= 0),
   actual_tokens INTEGER CHECK(actual_tokens >= 0),
   created_at INTEGER NOT NULL,
@@ -364,6 +365,7 @@ async def init() -> None:
     _conn.execute("PRAGMA foreign_keys=ON")
     _conn.executescript(SCHEMA)
     # Release 0.2+ migrations. Each runs only if the column is missing.
+    _add_column("global_route_reservations", "input_tokens", "INTEGER NOT NULL DEFAULT 0")
     _add_column("openrouter_oauth_sessions", "completed_at", "INTEGER")
     _add_column("dashboard_sessions", "username", "TEXT NOT NULL DEFAULT ''")
     _add_column("dashboard_sessions", "global_name", "TEXT NOT NULL DEFAULT ''")
