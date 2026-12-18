@@ -17,7 +17,6 @@ on:
 
 
 permissions:
-  actions: write
   contents: write
   pull-requests: write
 
@@ -84,6 +83,10 @@ jobs:
           # Pull requests created with GITHUB_TOKEN do not automatically
           # trigger pull_request workflows. Dispatch the safe validation
           # workflow explicitly against this exact automation branch.
-          # Do not dispatch docker.yml here: its workflow_dispatch path
-          # publishes the image, which is reserved for reviewed releases.
-          gh workflow run tests.yml --ref "$branch"
+          # Use repository_dispatch so the bot needs only contents:write;
+          # it must not receive actions:write merely to trigger safe tests.
+          # The tests workflow checks out this exact branch from the payload.
+          gh api "repos/${GITHUB_REPOSITORY}/dispatches" \
+            --method POST \
+            -f event_type=provider-intelligence-validation \
+            -F "client_payload[ref]=$branch"
