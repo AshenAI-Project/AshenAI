@@ -268,6 +268,7 @@ async def generate_image(session, prompt: str, account_id: str, api_token: str, 
             headers={"Authorization": f"Bearer {api_token}"},
             json={"prompt": prompt, "steps": 4},
             timeout=90,
+            allow_redirects=False,
         ) as response:
             body = await _read_bounded(response, MAX_IMAGE_BYTES)
             content_type = response.headers.get("Content-Type", "").lower()
