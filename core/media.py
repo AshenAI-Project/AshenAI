@@ -312,7 +312,8 @@ def normalize_speech_text(text: str) -> str:
         if not paragraph:
             continue
         if segments and not re.search(r"[.!?…][\"')\]]?$", segments[-1]):
-            segments[-1] = segments[-1].rstrip() + "."
+            if not re.search(r"[,;:]$", segments[-1]):
+                segments[-1] = segments[-1].rstrip() + "."
         segments.append(paragraph)
     normalized = " ".join(segments)
     normalized = re.sub(r"\s+([,.;:!?])", r"\1", normalized)
