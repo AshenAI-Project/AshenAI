@@ -243,20 +243,37 @@
  async function loadProviderCatalog(){
   if(!catalogList)return;
   try{
-   const [data,picker,preferences]=await Promise.all([request("/api/v1/provider-catalog"),request("/api/v1/dashboard/models"),request("/api/v1/dashboard/model-preferences")]);
+   // The discovery snapshot is public metadata. Personalized selectable models,
+   // favorites and recent selections remain behind the Discord OAuth session.
+   const data=await request("/api/v1/provider-catalog");
    catalogProviders=Object.values(data.providers||{});
-   pickerCatalog=picker.providers||{};
-   currentBillingMode=picker.billingMode||"free";
-   modelPreferences=preferences||{favorites:[],recent:[]};
    const summary=data.summary||{},modelSourceDate=data.sources?.mnfst_catalog?.updated_at||"not reported",healthSourceDate=data.sources?.open_free_status?.updated_at||"not reported";
    const changes=data.changes||{},delta=changes.summary||{};
    const changeText=changes.baseline_available?" · changes since previous sync: +"+(delta.added_providers||0)+" / -"+(delta.removed_providers||0)+" providers, +"+(delta.added_models||0)+" / -"+(delta.removed_models||0)+" models, "+(delta.changed_providers||0)+" provider updates":" · initial comparison baseline";
    catalogStatus.textContent=data.generated_at?"Last synced "+new Date(data.generated_at).toLocaleString()+" · "+(summary.provider_count||0)+" providers · "+(summary.model_count||0)+" models"+changeText+" · model source updated "+modelSourceDate+" · health source updated "+healthSourceDate+". Sync runs every six hours; upstream source dates are shown separately.":"The automatic catalog refresh has not completed yet.";
    renderCatalogChanges(data.changes,data.providers||{});
+   try{
+    const [picker,preferences]=await Promise.all([
+     request("/api/v1/dashboard/models"),
+     request("/api/v1/dashboard/model-preferences")
+    ]);
+    pickerCatalog=picker.providers||{};
+    currentBillingMode=picker.billingMode||"free";
+    modelPreferences=preferences||{favorites:[],recent:[]};
+   }catch(error){
+    if(error.status!==401)throw error;
+    pickerCatalog={};
+    modelPreferences={favorites:[],recent:[]};
+    catalogStatus.textContent+=" Sign in with Discord to see your personalized selectable models, favorites and recent models.";
+   }
    renderComparison();
    renderProviderCatalog();
    renderModelRecommendations();
-  }catch(e){catalogStatus.textContent="Provider/model discovery is temporarily unavailable: "+e.message;}
+  }catch(e){
+   catalogStatus.textContent=e.status===401
+    ?"Sign in with Discord to view your personalized provider catalog."
+    :"Provider/model discovery is temporarily unavailable: "+e.message;
+  }
  }
  catalogSearch?.addEventListener("input",renderProviderCatalog);
  [billingFilter,modalityFilter,contextFilter,scopeFilter].forEach(control=>control?.addEventListener("change",renderProviderCatalog));
@@ -303,7 +320,20 @@
  }
  async function request(path,options={}){const r=await fetch(api+path,{...options,credentials:"include",cache:"no-store",headers:{...(options.headers||{}),...(options.body?{"Content-Type":"application/json"}:{})}});const text=await r.text();let data={};try{data=JSON.parse(text)}catch{}if(!r.ok)throw Object.assign(new Error(data.error||data.message||text||"Request failed"),{status:r.status,data});return data;}
  function updateProviderMode(){const isOpenRouter=provider.value==="openrouter";oauthPanel.hidden=!isOpenRouter;window.AshenProviderIcons?.refresh(provider);if(isOpenRouter){oauthStatus.textContent=oauthState==="connected"?"OpenRouter is authorized for this Discord account.":oauthState==="unavailable"?"OAuth status is temporarily unavailable. You can retry or use a manual API key.":"Authorize your OpenRouter account with one click.";oauthButton.textContent=oauthState==="connected"?"Reconnect OpenRouter":"Authorize with OpenRouter";}}
- async function load(){setControlsEnabled(false);save.disabled=true;if(backupKeysEnabled)backupKeysEnabled.disabled=true;try{const me=await request("/api/v1/me");csrf=me.csrfToken||"";const backupSettings=await request("/api/v1/dashboard/backup-key-settings");if(backupKeysEnabled)backupKeysEnabled.checked=backupSettings.enabled!==false;if(backupKeysStatus)backupKeysStatus.textContent=backupSettings.enabled===false?"Automatic backup-key attempts are off. AshenAI will use only the first enabled key per provider.":"Automatic backup-key attempts are on. Enabled saved keys are tried in priority order.";const billing=await request("/api/v1/dashboard/ai-mode");aiMode.value=billing.mode||"free";currentBillingMode=aiMode.value;aiModeStatus.textContent=billing.description||"Free mode is the default.";const data=await request("/api/v1/dashboard/keys");oauthState=data.oauth?.status||"not_connected";const keys=data.keys||[];listStatus.textContent=keys.length+" saved connection"+(keys.length===1?"":"s")+". Keys are masked and never displayed.";renderSavedConnections(keys);loadProviderHealth();loadProviderAttemptHistory();loadProviderQuotaStatus();loadProviderUsage();loadUsageLimits();setControlsEnabled(true);save.disabled=false;if(backupKeysEnabled)backupKeysEnabled.disabled=false;updateProviderMode();if(shouldConnectOpenRouter&&provider.value==="openrouter"&&oauthState!=="connected"){oauthStatus.textContent="Discord connected. Redirecting to OpenRouter authorization…";startOpenRouterOAuth();}if(new URLSearchParams(location.search).get("connected")==="openrouter"){oauthStatus.textContent="OpenRouter authorization completed. Your encrypted key is connected.";history.replaceState(null,"",location.pathname);}}catch(e){csrf="";setControlsEnabled(false);save.disabled=true;if(backupKeysEnabled)backupKeysEnabled.disabled=true;if(backupKeysStatus)backupKeysStatus.textContent="Could not load backup-key preference: "+e.message;if(e.status===401){provider.value="openrouter";oauthPanel.hidden=false;oauthButton.hidden=false;oauthButton.disabled=false;oauthButton.textContent="Sign in with Discord to connect OpenRouter";oauthStatus.textContent="Sign in once with Discord. AshenAI will continue directly to OpenRouter authorization.";listStatus.textContent="Sign in with Discord to connect your OpenRouter account.";}else{listStatus.textContent=e.message;}}}
+ async function load(){setControlsEnabled(false);save.disabled=true;if(backupKeysEnabled)backupKeysEnabled.disabled=true;try{const me=await request("/api/v1/me");csrf=me.csrfToken||"";const backupSettings=await request("/api/v1/dashboard/backup-key-settings");if(backupKeysEnabled)backupKeysEnabled.checked=backupSettings.enabled!==false;if(backupKeysStatus)backupKeysStatus.textContent=backupSettings.enabled===false?"Automatic backup-key attempts are off. AshenAI will use only the first enabled key per provider.":"Automatic backup-key attempts are on. Enabled saved keys are tried in priority order.";const billing=await request("/api/v1/dashboard/ai-mode");aiMode.value=billing.mode||"free";currentBillingMode=aiMode.value;aiModeStatus.textContent=billing.description||"Free mode is the default.";const data=await request("/api/v1/dashboard/keys");oauthState=data.oauth?.status||"not_connected";const keys=data.keys||[];listStatus.textContent=keys.length+" saved connection"+(keys.length===1?"":"s")+". Keys are masked and never displayed.";renderSavedConnections(keys);loadProviderHealth();loadProviderAttemptHistory();loadProviderQuotaStatus();loadProviderUsage();loadUsageLimits();setControlsEnabled(true);save.disabled=false;if(backupKeysEnabled)backupKeysEnabled.disabled=false;updateProviderMode();if(shouldConnectOpenRouter&&provider.value==="openrouter"&&oauthState!=="connected"){oauthStatus.textContent="Discord connected. Redirecting to OpenRouter authorization…";startOpenRouterOAuth();}if(new URLSearchParams(location.search).get("connected")==="openrouter"){oauthStatus.textContent="OpenRouter authorization completed. Your encrypted key is connected.";history.replaceState(null,"",location.pathname);}}catch(e){
+  csrf="";setControlsEnabled(false);save.disabled=true;if(backupKeysEnabled)backupKeysEnabled.disabled=true;
+  if(e.status===401){
+   if(backupKeysStatus)backupKeysStatus.textContent="Sign in with Discord to view and manage your backup-key preference.";
+   if(aiModeStatus)aiModeStatus.textContent="Sign in with Discord to view your Free/Paid billing mode.";
+   provider.value="openrouter";oauthPanel.hidden=false;oauthButton.hidden=false;oauthButton.disabled=false;
+   oauthButton.textContent="Sign in with Discord to connect OpenRouter";
+   oauthStatus.textContent="Sign in with Discord to access your private provider settings.";
+   listStatus.textContent="Sign in with Discord to view and manage your saved provider connections.";
+  }else{
+   if(backupKeysStatus)backupKeysStatus.textContent="Could not load backup-key preference: "+e.message;
+   listStatus.textContent=e.message;
+  }
+ }}
 
  backupKeysEnabled?.addEventListener("change",async()=>{if(!csrf)return;const desired=backupKeysEnabled.checked;backupKeysEnabled.disabled=true;if(backupKeysStatus)backupKeysStatus.textContent="Saving preference…";try{const result=await request("/api/v1/dashboard/backup-key-settings",{method:"PUT",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({enabled:desired})});backupKeysEnabled.checked=result.enabled;if(backupKeysStatus)backupKeysStatus.textContent=result.enabled?"Automatic backup-key attempts are on. Enabled saved keys are tried in priority order.":"Automatic backup-key attempts are off. AshenAI will use only the first enabled key per provider.";}catch(e){backupKeysEnabled.checked=!desired;if(backupKeysStatus)backupKeysStatus.textContent="Could not save preference: "+e.message;}finally{backupKeysEnabled.disabled=!csrf;}});
  const discoverButton=document.getElementById("discover-models"),discoveredModels=document.getElementById("discovered-models"),discoveryStatus=document.getElementById("model-discovery-status");
