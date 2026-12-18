@@ -88,6 +88,8 @@ The homepage and dashboard define matching color roles, so future changes should
 - Dashboard pages now have a dedicated, collapsible global-site navigation menu on narrow screens. The separate workspace navigation remains horizontally scrollable so users can reach dashboard sections without squeezing the global links into the same row.
 - The dashboard menu exposes its expanded state, closes after navigation, closes on Escape, restores focus to its trigger on Escape, and closes when the user clicks outside it.
 - The public mobile menu now also closes on Escape and outside click, and returns focus to its trigger when dismissed with Escape.
+- The homepage feature tour now has an explicit pause/resume control, arrow/Home/End keyboard navigation, selected-tab focus management and hidden-state announcements for inactive panels. It continues to respect reduced-motion preferences.
+- The homepage-specific How it works, Features, Privacy and FAQ links are preserved in the shared header instead of being lost when the original homepage header is replaced.
 - Mobile dashboard navigation uses horizontal scroll snapping and explicit keyboard focus styling.
 - The new changes preserve the existing orange/dark/light palette and do not introduce a new UI framework or external runtime dependency.
 
