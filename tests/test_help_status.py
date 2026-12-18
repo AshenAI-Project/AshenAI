@@ -258,6 +258,27 @@ class SetupComponentsV2Tests(unittest.TestCase):
         second_id = second.children[0].children[1].children[0].custom_id
         self.assertNotEqual(first_id, second_id)
 
+    def test_keys_view_never_displays_secret_material(self):
+        from bot.commands import ManageKeysView
+
+        view = ManageKeysView(
+            object(),
+            123,
+            "openai",
+            [{
+                "id": "credential-id",
+                "key": "this-is-a-secret",
+                "created_at": 10,
+                "last_used": None,
+                "priority": 2,
+            }],
+        )
+        embed = view.build_embed()
+        self.assertIn("Managed credential", embed.description)
+        self.assertIn("Primary", embed.description)
+        self.assertNotIn("this-is-a-secret", embed.description)
+        self.assertEqual(len(view.children), 4)
+
     def test_setup_copy_uses_custom_assets_without_unicode_emoji(self):
         from bot.commands import UnifiedSetupView
         views = [
