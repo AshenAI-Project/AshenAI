@@ -973,18 +973,87 @@ class ProviderSearchModal(discord.ui.Modal):
         self.add_item(self.query)
 
     async def on_submit(self, interaction: discord.Interaction):
-        query = self.query.value.strip().lower()
-        matches = [
+        query = self.query.value.strip().casefold()
+        native_matches = [
             provider for provider in gateway.PROVIDERS
-            if query in provider.lower()
-            or query in provider_branding.get_provider_info(provider).get("name", "").lower()
-            or query in provider_branding.get_provider_info(provider).get("description", "").lower()
+            if query in provider.casefold()
+            or query in provider_branding.get_provider_info(provider).get("name", "").casefold()
+            or query in provider_branding.get_provider_info(provider).get("description", "").casefold()
         ]
-        if not matches:
-            await interaction.response.send_message("No matching chat providers found. Try OpenAI, Gemini, Groq, or OpenRouter.", ephemeral=True)
+        pending_matches = []
+        snapshot = provider_intelligence.snapshot()
+        discovered = snapshot.get("providers", {})
+        if isinstance(discovered, dict):
+            for key, item in discovered.items():
+                if not isinstance(item, dict):
+                    continue
+                name = str(item.get("name") or key)
+                model_ids = [
+                    str(model.get("id") or "")
+                    for model in item.get("models", [])
+                    if isinstance(model, dict)
+                ] if isinstance(item.get("models"), list) else []
+                searchable = " ".join([str(key), name, str(item.get("description") or ""), *model_ids]).casefold()
+                if query not in searchable:
+                    continue
+                adapter = item.get("adapter_id")
+                if item.get("adapter_status") == "native" and adapter in gateway.PROVIDERS:
+                    if adapter not in native_matches:
+                        native_matches.append(adapter)
+                else:
+                    pending_matches.append((name, item))
+        pending_matches.sort(key=lambda pair: pair[0].casefold())
+
+        pending_names = [
+            discord.utils.escape_markdown(
+                discord.utils.escape_mentions(str(name))
+            )[:80]
+            for name, _ in pending_matches[:8]
+        ]
+        notice = None
+        if pending_names:
+            notice = (
+                f"Discovery also found {len(pending_matches)} matching provider(s) without a supported "
+                "native adapter: " + ", ".join(pending_names)
+                + ". They are visible for research but cannot be connected yet."
+            )
+
+        if native_matches:
+            await interaction.response.send_message(
+                view=UnifiedSetupView(
+                    self.bot, self.owner_id, providers_list=native_matches,
+                    mode="category", category="ai", notice=notice,
+                ),
+                ephemeral=True,
+            )
             return
+
+        if pending_matches:
+            lines = []
+            for name, item in pending_matches[:12]:
+                safe_name = discord.utils.escape_markdown(
+                    discord.utils.escape_mentions(str(name))
+                )[:80]
+                try:
+                    model_count = max(0, int(item.get("model_count") or 0))
+                except (TypeError, ValueError):
+                    model_count = 0
+                billing = discord.utils.escape_markdown(
+                    discord.utils.escape_mentions(str(item.get("billing_classification") or "unverified"))
+                )[:40]
+                lines.append(
+                    f"• **{safe_name}** — {model_count} discovered models · billing: {billing} · adapter not integrated"
+                )
+            embed = _brand_embed(
+                "AshenAI · Discovered providers",
+                "\\n".join(lines)[:4000]
+                + "\\n\\nDiscovery does not add an adapter, verify billing, or enable routing automatically.",
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            return
+
         await interaction.response.send_message(
-            view=UnifiedSetupView(self.bot, self.owner_id, providers_list=matches, mode="category", category="ai"),
+            "No matching chat providers or discovered models found. Try a provider name or model ID.",
             ephemeral=True,
         )
 
