@@ -152,3 +152,12 @@
 - Added `tests/test_media_routing_policy.py`. CI passed on commit `0a183fdecbb795a7329ec98b2324f5b465f11517` (643 Python tests plus TypeScript tests); the Docker build-and-push workflow also passed on that commit.
 - Live provider delivery, real Discord attachment acceptance and restart persistence remain unverified and are still pending. No deployment was performed.
 
+
+## Phase 29 — Dashboard write protection and Discord OAuth refresh safety
+
+- Added direct regression tests for the CSRF gates used by dashboard provider writes, private-template writes and guild-settings writes. Missing and incorrect CSRF headers are rejected; a matching per-session token is accepted.
+- Audited template owner moderation actions: both submission review and report review route through the owner-session helper, which requires the same CSRF token before mutation. Guild mutations authorize the current Discord Manage Server permission and bot membership before checking CSRF.
+- Hardened Discord OAuth refresh against concurrent requests. A process-wide async lock serializes refresh-token rotation; each waiter re-reads the latest encrypted session row after acquiring the lock, so a second request reuses the newly refreshed access token instead of racing the old rotating refresh token.
+- The refreshed access and refresh tokens remain encrypted at rest, and a deleted/expired session is rejected before refresh.
+- Added tests for concurrent refresh single-flight and expired/deleted sessions. Tests workflow passed on commit `31dc14d64d1960c2613e59a526ae6d10709ad376` (unit tests and TypeScript tests).
+- Docker build-and-push for that exact commit was still in progress at the time of this changelog update. No deployment was performed.
