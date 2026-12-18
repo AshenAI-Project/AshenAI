@@ -45,7 +45,12 @@ The SVG files in `icons/{id}.svg` are the monochrome marks. The dashboard uses t
 | `huggingface` | `huggingface` |
 | `elevenlabs` (voice) | `elevenlabs` |
 
-Deepgram is the current voice provider, but it does not have a matching icon in the verified LobeHub static SVG package. Keep its text label until LobeHub adds one; do not substitute an unverified image.
+Deepgram is the current voice provider and is not present in the verified LobeHub Mono package. The Discord Great Sage Voice setup and speech response therefore use Deepgram's current official assets directly, separate from the dashboard's LobeHub registry:
+- Official provider icon (PNG): https://deepgram.com/apple-icon.png?apple-icon.3lzbh04bm-n0p.png
+- Official provider brand image (homepage social artwork): https://cdn.sanity.io/images/zf5tfwjf/production/7fda761638aa69f0a1a482d154745816a5278053-1200x630.jpg?w=1200&h=630
+- Source homepage: https://deepgram.com/
+
+These URLs are registered in core/provider_branding.py and core/providers/catalog.py. The unified Great Sage Voice setup card displays the icon and brand image; /speak reuses both in its response embed.
 
 ## Adding a provider or model
 
