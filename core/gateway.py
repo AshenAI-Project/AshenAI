@@ -374,39 +374,76 @@ def health_snapshot() -> dict:
         if entry["last_latency_ms"] is not None: item["last_latency_ms"] = entry["last_latency_ms"]
     return {"engine": "ashenai", "ready": True, "providers": providers, "tracked_credentials": len(_KEY_HEALTH)}
 
-def health_for_credentials(credentials: list[tuple[str, str]]) -> dict:
-    """Return only health metrics for the supplied user's own credentials."""
+def health_for_credentials(credentials: list[tuple]) -> dict:
+    """Return per-key and aggregate observations for supplied user credentials.
+
+    Input entries are (provider, api_key, credential_id); the two-item legacy
+    form remains accepted for existing callers. Secret material and fingerprints
+    are never included in the returned data.
+    """
     now = time.time()
     providers: dict[str, dict] = {}
-    for provider, api_key in credentials:
+    per_key: list[dict] = []
+    for item in credentials:
+        if not isinstance(item, (tuple, list)) or len(item) not in (2, 3):
+            continue
+        provider, api_key = item[0], item[1]
+        credential_id = str(item[2]) if len(item) == 3 else None
+        if not isinstance(provider, str) or not isinstance(api_key, str) or not api_key:
+            continue
         entry = _KEY_HEALTH.get(_key_fingerprint(provider, api_key))
-        item = providers.setdefault(provider, {
+        item_summary = {
+            "provider": provider, "credentialId": credential_id,
+            "requests": 0, "successes": 0, "failures": 0,
+            "lastLatencyMs": None, "lastStatus": None,
+            "lastSuccessAt": None, "coolingDown": False,
+            "consecutiveFailures": 0, "cooldownRemainingSeconds": 0,
+            "state": "not_tested",
+        }
+        aggregate = providers.setdefault(provider, {
             "requests": 0, "successes": 0, "failures": 0,
             "lastLatencyMs": None, "lastStatus": None,
             "lastSuccessAt": None, "coolingDown": False,
             "state": "not_tested",
         })
-        if not entry:
-            continue
-        for field in ("requests", "successes", "failures"):
-            item[field] += int(entry.get(field, 0))
-        if entry.get("last_latency_ms") is not None:
-            item["lastLatencyMs"] = entry["last_latency_ms"]
-        if entry.get("last_status") is not None:
-            item["lastStatus"] = entry["last_status"]
-        if entry.get("last_success_at") is not None:
-            item["lastSuccessAt"] = max(item["lastSuccessAt"] or 0, entry["last_success_at"])
-        item["coolingDown"] = item["coolingDown"] or entry.get("cooldown_until", 0) > now
-        if int(entry.get("requests", 0)) > 0:
-            item["state"] = "degraded" if item["failures"] else "healthy"
+        if entry:
+            for field in ("requests", "successes", "failures"):
+                item_summary[field] = int(entry.get(field, 0))
+                aggregate[field] += item_summary[field]
+            item_summary["lastLatencyMs"] = entry.get("last_latency_ms")
+            item_summary["lastStatus"] = entry.get("last_status")
+            item_summary["lastSuccessAt"] = entry.get("last_success_at")
+            item_summary["consecutiveFailures"] = int(entry.get("consecutive_failures", 0))
+            remaining = max(0, int(entry.get("cooldown_until", 0) - now))
+            item_summary["cooldownRemainingSeconds"] = remaining
+            item_summary["coolingDown"] = remaining > 0
+            if item_summary["requests"]:
+                item_summary["state"] = "degraded" if item_summary["failures"] else "healthy"
+            if item_summary["coolingDown"]:
+                item_summary["state"] = "cooling_down"
+        if item_summary["requests"]:
+            aggregate["state"] = "degraded" if aggregate["failures"] else "healthy"
+        aggregate["coolingDown"] = aggregate["coolingDown"] or item_summary["coolingDown"]
+        if item_summary["lastSuccessAt"] is not None:
+            aggregate["lastSuccessAt"] = max(aggregate["lastSuccessAt"] or 0, item_summary["lastSuccessAt"])
+        if item_summary["lastLatencyMs"] is not None:
+            aggregate["lastLatencyMs"] = item_summary["lastLatencyMs"]
+        if item_summary["lastStatus"] is not None:
+            aggregate["lastStatus"] = item_summary["lastStatus"]
+        if credential_id is not None:
+            per_key.append(item_summary)
     for item in providers.values():
-        if item["state"] == "not_tested" and item["requests"]:
-            item["state"] = "healthy"
         item["successRatePercent"] = round(item["successes"] * 100 / item["requests"], 1) if item["requests"] else None
         if item["coolingDown"]:
             item["state"] = "cooling_down"
-    return {"providers": providers, "scope": "signed_in_user_credentials", "retention": "process_memory_only"}
-
+    for item in per_key:
+        item["successRatePercent"] = round(item["successes"] * 100 / item["requests"], 1) if item["requests"] else None
+    return {
+        "providers": providers,
+        "credentials": per_key,
+        "scope": "signed_in_user_credentials",
+        "retention": "process_memory_only",
+    }
 
 def reset_health() -> None:
     """Clear in-memory health state for deterministic tests."""
