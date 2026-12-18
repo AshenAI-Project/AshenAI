@@ -1,8 +1,9 @@
 -- AshenAI OAuth Gateway — Cloudflare D1 schema migration
 --
--- Applied to the `ashenai-oauth-credentials` D1 database (binding: DB_D1,
--- declared in wrangler.toml). This is a LOCAL artifact only; no deployment
--- has been performed and none may be performed without owner approval.
+-- The schema was confirmed read-only in the legacy `ashenai-oauth-credentials`
+-- D1 database on 2026-12-18. The active same-host production OAuth flow uses
+-- local SQLite; this D1 database belongs to the retained Cloudflare Worker path.
+-- Do not apply or deploy this migration without explicit owner approval.
 
 CREATE TABLE IF NOT EXISTS users (
   user_id INTEGER PRIMARY KEY,
