@@ -267,7 +267,36 @@
  const setControlsEnabled=enabled=>controls.forEach(control=>{control.disabled=!enabled;});
  setControlsEnabled(false);
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
- function renderSavedConnections(keys){list.replaceChildren();if(!keys.length){const empty=document.createElement("p");empty.className="form-hint";empty.textContent="No provider connections saved yet.";list.append(empty);return;}for(const key of keys){const row=document.createElement("div");row.className="key-row";const identity=document.createElement("div");identity.className="provider-key-identity";const icon=window.AshenProviderIcons?.createImage(key.provider,28);if(icon)identity.append(icon);const details=document.createElement("div");const name=document.createElement("strong");name.textContent=key.provider;const meta=document.createElement("div");meta.className="form-hint";meta.textContent=(key.authMethod==="oauth"?"OpenRouter OAuth":key.status||"saved")+" · added "+(key.createdAt?new Date(key.createdAt*1000).toLocaleDateString():"date unavailable");details.append(name,meta);identity.append(details);const remove=document.createElement("button");remove.type="button";remove.className="btn btn-danger btn-sm";remove.dataset.provider=key.provider;remove.textContent="Remove";remove.addEventListener("click",()=>removeKey(key.provider));row.append(identity,remove);list.append(row);}}
+ function renderSavedConnections(keys){
+  list.replaceChildren();
+  if(!keys.length){const empty=document.createElement("p");empty.className="form-hint";empty.textContent="No provider connections saved yet.";list.append(empty);return;}
+  for(const key of keys){
+   const row=document.createElement("div");row.className="key-row";
+   const identity=document.createElement("div");identity.className="provider-key-identity";
+   const icon=window.AshenProviderIcons?.createImage(key.provider,28);if(icon)identity.append(icon);
+   const details=document.createElement("div"),name=document.createElement("strong");name.textContent=key.provider+(key.authMethod==="oauth"?" · OAuth":"");
+   const meta=document.createElement("div");meta.className="form-hint";
+   meta.textContent=(key.enabled===false?"Disabled · ":"")+(key.lastError?"Last test/request failed · ":key.status==="error"?"Needs attention · ":"Saved · ")+(key.priority>0?"Priority "+key.priority+" · ":"")+
+    "added "+(key.createdAt?new Date(key.createdAt*1000).toLocaleDateString():"date unavailable")+
+    (key.lastUsed?" · last used "+new Date(key.lastUsed*1000).toLocaleString():" · not used yet");
+   details.append(name,meta);identity.append(details);
+   const actions=document.createElement("div");actions.className="key-actions";
+   if(key.credentialId&&key.authMethod!=="oauth"){
+    const test=document.createElement("button");test.type="button";test.className="btn btn-secondary btn-sm";test.textContent="Test key";
+    test.addEventListener("click",()=>testCredential(key,test));actions.append(test);
+    const primary=document.createElement("button");primary.type="button";primary.className="btn btn-secondary btn-sm";primary.textContent="Make primary";
+    primary.addEventListener("click",()=>updateCredential(key,{makePrimary:true}));actions.append(primary);
+    const toggle=document.createElement("button");toggle.type="button";toggle.className="btn btn-secondary btn-sm";toggle.textContent=key.enabled===false?"Enable":"Disable";
+    toggle.addEventListener("click",()=>updateCredential(key,{enabled:key.enabled===false}));actions.append(toggle);
+    const remove=document.createElement("button");remove.type="button";remove.className="btn btn-danger btn-sm";remove.textContent="Remove";
+    remove.addEventListener("click",()=>removeCredential(key));actions.append(remove);
+   }else{
+    const remove=document.createElement("button");remove.type="button";remove.className="btn btn-danger btn-sm";remove.textContent="Remove connection";
+    remove.addEventListener("click",()=>removeProvider(key.provider));actions.append(remove);
+   }
+   row.append(identity,actions);list.append(row);
+  }
+ }
  async function request(path,options={}){const r=await fetch(api+path,{...options,credentials:"include",cache:"no-store",headers:{...(options.headers||{}),...(options.body?{"Content-Type":"application/json"}:{})}});const text=await r.text();let data={};try{data=JSON.parse(text)}catch{}if(!r.ok)throw Object.assign(new Error(data.error||data.message||text||"Request failed"),{status:r.status,data});return data;}
  function updateProviderMode(){const isOpenRouter=provider.value==="openrouter";oauthPanel.hidden=!isOpenRouter;window.AshenProviderIcons?.refresh(provider);if(isOpenRouter){oauthStatus.textContent=oauthState==="connected"?"OpenRouter is authorized for this Discord account.":oauthState==="unavailable"?"OAuth status is temporarily unavailable. You can retry or use a manual API key.":"Authorize your OpenRouter account with one click.";oauthButton.textContent=oauthState==="connected"?"Reconnect OpenRouter":"Authorize with OpenRouter";}}
  async function load(){setControlsEnabled(false);save.disabled=true;try{const me=await request("/api/v1/me");csrf=me.csrfToken||"";const billing=await request("/api/v1/dashboard/ai-mode");aiMode.value=billing.mode||"free";currentBillingMode=aiMode.value;aiModeStatus.textContent=billing.description||"Free mode is the default.";const data=await request("/api/v1/dashboard/keys");oauthState=data.oauth?.status||"not_connected";const keys=data.keys||[];listStatus.textContent=keys.length+" saved connection"+(keys.length===1?"":"s")+". Keys are masked and never displayed.";renderSavedConnections(keys);loadProviderHealth();setControlsEnabled(true);save.disabled=false;updateProviderMode();if(shouldConnectOpenRouter&&provider.value==="openrouter"&&oauthState!=="connected"){oauthStatus.textContent="Discord connected. Redirecting to OpenRouter authorization…";startOpenRouterOAuth();}if(new URLSearchParams(location.search).get("connected")==="openrouter"){oauthStatus.textContent="OpenRouter authorization completed. Your encrypted key is connected.";history.replaceState(null,"",location.pathname);}}catch(e){csrf="";setControlsEnabled(false);save.disabled=true;if(e.status===401){provider.value="openrouter";oauthPanel.hidden=false;oauthButton.hidden=false;oauthButton.disabled=false;oauthButton.textContent="Sign in with Discord to connect OpenRouter";oauthStatus.textContent="Sign in once with Discord. AshenAI will continue directly to OpenRouter authorization.";listStatus.textContent="Sign in with Discord to connect your OpenRouter account.";}else{listStatus.textContent=e.message;}}}
@@ -350,7 +379,10 @@
   finally{fallbackButton.disabled=false;}
  }
  fallbackButton?.addEventListener("click",loadFallbackRecommendations);
- async function removeKey(name){if(!confirm("Remove the saved "+name+" connection?"))return;try{await request("/api/v1/dashboard/keys/"+encodeURIComponent(name),{method:"DELETE",headers:{"X-CSRF-Token":csrf}});listStatus.textContent="Connection removed.";await load();}catch(e){listStatus.textContent=e.message;}}
+ async function updateCredential(key,changes){try{await request("/api/v1/dashboard/keys/"+encodeURIComponent(key.provider)+"/"+encodeURIComponent(key.credentialId),{method:"PUT",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(changes)});listStatus.textContent="Credential settings updated.";await load();}catch(e){listStatus.textContent=e.message;}}
+ async function testCredential(key,button){if(!confirm("Test this exact saved key with one small inference request? This may consume provider quota or incur charges. It will not switch keys or billing mode."))return;button.disabled=true;listStatus.textContent="Testing the selected key only…";try{const result=await request("/api/v1/dashboard/keys/"+encodeURIComponent(key.provider)+"/"+encodeURIComponent(key.credentialId)+"/test",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({})});const d=result.diagnostic||{};listStatus.textContent="Key test passed · "+(d.latencyMs??"—")+" ms. Billing/free eligibility is not verified.";await load();}catch(e){listStatus.textContent=e.data?.diagnostic?.nextAction||e.message;await load();}finally{button.disabled=false;}}
+ async function removeCredential(key){if(!confirm("Permanently remove this "+key.provider+" API key? Other keys for this provider will remain."))return;try{await request("/api/v1/dashboard/keys/"+encodeURIComponent(key.provider)+"/"+encodeURIComponent(key.credentialId),{method:"DELETE",headers:{"X-CSRF-Token":csrf}});listStatus.textContent="Selected credential removed.";await load();}catch(e){listStatus.textContent=e.message;}}
+ async function removeProvider(name){if(!confirm("Remove the entire "+name+" connection, including all saved keys?"))return;try{await request("/api/v1/dashboard/keys/"+encodeURIComponent(name),{method:"DELETE",headers:{"X-CSRF-Token":csrf}});listStatus.textContent="Provider connection removed.";await load();}catch(e){listStatus.textContent=e.message;}}
  load();
  loadProviderCatalog();
 })();
