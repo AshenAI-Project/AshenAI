@@ -85,8 +85,8 @@ class PrivacyLifecycleTests(unittest.IsolatedAsyncioTestCase):
             [(user_id,), (other_user,)],
         )
         conn.executemany(
-            "INSERT INTO template_reports(template_id, reporter_id, reason, reviewed_by) "
-            "VALUES('owned-template', ?, 'report', ?)",
+            "INSERT INTO template_reports(template_id, reporter_id, reason, reviewed_by, created_at) "
+            "VALUES('owned-template', ?, 'report', ?, 1)",
             [(user_id, None), (other_user, user_id)],
         )
         conn.execute(
