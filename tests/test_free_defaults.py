@@ -219,6 +219,26 @@ class ProviderAndSetupFreeDefaultTests(unittest.TestCase):
         self.assertEqual(inserted[1:3], ("openrouter", "openrouter/free"))
 
 
+def _response_text(send):
+    """Read plain text or recursively collect TextDisplay content from a V2 view."""
+    call = send.await_args
+    if call is None:
+        return ""
+    if call.args and isinstance(call.args[0], str):
+        return call.args[0]
+    parts = []
+
+    def visit(item):
+        value = getattr(item, "content", None)
+        if isinstance(value, str):
+            parts.append(value)
+        for child in getattr(item, "children", ()):
+            visit(child)
+
+    visit(call.kwargs.get("view"))
+    return "\n".join(parts)
+
+
 class ModelsCommandTests(unittest.TestCase):
     def _interaction(self):
         defer = AsyncMock()
@@ -245,7 +265,7 @@ class ModelsCommandTests(unittest.TestCase):
             asyncio.run(AshenCog.model_cmd.callback(cog, interaction, None))
 
         defer.assert_awaited_once()
-        message = send.await_args.args[0]
+        message = _response_text(send)
         self.assertIn("openrouter", message)
         self.assertIn("openrouter/free", message)
 
@@ -261,7 +281,7 @@ class ModelsCommandTests(unittest.TestCase):
             asyncio.run(AshenCog.model_cmd.callback(cog, interaction, None))
 
         defer.assert_awaited_once()
-        self.assertIn("Couldn't load", send.await_args.args[0])
+        self.assertIn("Couldn't load", _response_text(send))
 
     def test_model_without_argument_is_the_only_model_command(self):
         from bot.commands import AshenCog
@@ -288,7 +308,7 @@ class ModelsCommandTests(unittest.TestCase):
             )
 
         defer.assert_awaited_once()
-        self.assertIn("openai/gpt-oss-20b", send.await_args.args[0])
+        self.assertIn("openai/gpt-oss-20b", _response_text(send))
         self.assertIn("openai/gpt-oss-20b", execute.await_args.args[1])
 
     def test_model_normalizes_paid_openrouter_choice_to_free(self):
@@ -306,7 +326,7 @@ class ModelsCommandTests(unittest.TestCase):
         ):
             asyncio.run(AshenCog.model_cmd.callback(cog, interaction, "openai/gpt-4o"))
 
-        message = send.await_args.args[0]
+        message = _response_text(send)
         self.assertIn("not marked as free", message)
         execute.assert_not_awaited()
 
