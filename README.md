@@ -8,11 +8,11 @@ A free Discord AI bot with personal BYOK and an optional capped global OpenRoute
 
 **Chat**
 
-- **`/setup`** — private key window: pick a provider, paste your key and model. The key is tested before it is saved, then stored encrypted (AES-256-GCM).
+- **`/setup`** — private key window: pick a provider, paste your key and model. The key is tested before it is saved, then stored encrypted (AES-256-GCM). Add up to five keys per provider without overwriting backups; use `/keys` to promote a primary key or remove a retired credential.
 - **`/chat`, `/ask`, @mention, reply, DMs** — streaming replies that grow live, remembered per channel, split cleanly across messages (code blocks stay intact).
 - **Buttons** — Regenerate, Shorter, Continue, Delete under every answer.
 - **`/compare`** — ask two models the same question side by side.
-- **`/model` `/provider` `/personality` `/style` `/language` `/reset`** — switch model, switch provider, four personality presets plus your own custom prompt, reply length and reply language.
+- **`/model` `/provider` `/keys` `/personality` `/style` `/language` `/reset`** — switch model/provider, privately manage and rotate saved keys, four personality presets plus your own custom prompt, reply length and reply language.
 
 **People and servers**
 
