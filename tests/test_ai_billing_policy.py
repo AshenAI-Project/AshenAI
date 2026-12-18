@@ -78,6 +78,35 @@ class GatewayBillingGuardTests(unittest.IsolatedAsyncioTestCase):
 
 
 class SetupModalBillingGuardTests(unittest.IsolatedAsyncioTestCase):
+    async def test_duplicate_key_is_rejected_before_connection_test(self):
+        from types import SimpleNamespace
+        from bot.commands import SetupModal
+
+        modal = SimpleNamespace(
+            bot=SimpleNamespace(http_session=object()),
+            provider="openai",
+            api_key=SimpleNamespace(value="already-saved-key"),
+            model=SimpleNamespace(value="gpt-4o-mini"),
+        )
+        interaction = SimpleNamespace(
+            user=SimpleNamespace(id=42),
+            response=SimpleNamespace(defer=AsyncMock()),
+            followup=SimpleNamespace(send=AsyncMock()),
+        )
+        with (
+            patch("core.ai_policy.get_mode", new=AsyncMock(return_value="free")),
+            patch("core.ai_policy.model_allowed", return_value=True),
+            patch("bot.commands.credentials.list_keys", new=AsyncMock(return_value=[
+                {"id": "existing", "key": "already-saved-key"},
+            ])),
+            patch("bot.commands.providers.chat.test_connection", new_callable=AsyncMock) as test_connection,
+            patch("bot.commands.credentials.add_key", new_callable=AsyncMock) as add_key,
+        ):
+            await SetupModal.on_submit(modal, interaction)
+        test_connection.assert_not_awaited()
+        add_key.assert_not_awaited()
+        self.assertIn("already saved", interaction.followup.send.await_args.args[0])
+
     async def test_successful_setup_adds_managed_key_without_overwriting_legacy(self):
         from types import SimpleNamespace
         from bot.commands import SetupModal
