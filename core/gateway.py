@@ -206,6 +206,7 @@ async def _stream_chat_impl(
     api_key: str,
     messages: list,
     billing_mode: str = "free",
+    max_tokens: int | None = None,
 ):
     """Async generator of ("delta", text) and ("usage", (in, out)) events."""
     # The caller's explicit billing mode controls whether paid models are eligible.
@@ -251,6 +252,8 @@ async def _stream_chat_impl(
             url, body_model, headers = _openai_target(provider, candidate, api_key)
             for include_usage in (True, False):
                 payload = {"model": body_model, "messages": messages, "stream": True}
+                if max_tokens is not None:
+                    payload["max_tokens"] = max(1, int(max_tokens))
                 if include_usage:
                     payload["stream_options"] = {"include_usage": True}
                 async with session.post(
@@ -494,7 +497,7 @@ def reset_health() -> None:
     """Clear in-memory health state for deterministic tests."""
     _KEY_HEALTH.clear()
 
-async def stream_chat(session, provider: str, model: str, api_key: str | list[str], messages: list, billing_mode: str = "free"):
+async def stream_chat(session, provider: str, model: str, api_key: str | list[str], messages: list, billing_mode: str = "free", max_tokens: int | None = None):
     """Try this user's eligible credentials in priority order.
 
     A different key is attempted only before the first output token is yielded;
@@ -522,7 +525,7 @@ async def stream_chat(session, provider: str, model: str, api_key: str | list[st
         started = time.monotonic()
         emitted = False
         try:
-            async for event in _stream_chat_impl(session, provider, model, key, messages, billing_mode):
+            async for event in _stream_chat_impl(session, provider, model, key, messages, billing_mode, max_tokens):
                 if event[0] == "delta" and event[1]:
                     emitted = True
                 yield event
@@ -593,15 +596,27 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
                 if user_id is None:
                     raise GatewayError("The shared free route could not identify this Discord request.", 500)
                 async with _GLOBAL_ROUTE_SEMAPHORE:
-                    allowed, reason = await global_route.reserve_request(int(user_id))
+                    allowed, reason, reservation_id, max_output_tokens = await global_route.reserve_request(
+                        int(user_id), messages
+                    )
                     if not allowed:
                         raise GatewayError(reason or "The shared free route is at its daily limit.", 429)
-                    async for event in stream_chat(
-                        session, provider, model, keys, messages, billing_mode="free"
-                    ):
-                        if event[0] == "delta" and event[1]:
-                            emitted = True
-                        yield event
+                    reported_usage = None
+                    try:
+                        async for event in stream_chat(
+                            session, provider, model, keys, messages,
+                            billing_mode="free", max_tokens=max_output_tokens,
+                        ):
+                            if event[0] == "delta" and event[1]:
+                                emitted = True
+                            elif event[0] == "usage":
+                                reported_usage = event[1]
+                            yield event
+                    finally:
+                        try:
+                            await global_route.complete_request(reservation_id, reported_usage)
+                        except Exception:  # noqa: BLE001 - do not mask the provider result
+                            log.exception("failed to settle shared route token reservation")
             else:
                 async for event in stream_chat(session, provider, model, keys, messages, billing_mode=billing_mode):
                     if event[0] == "delta" and event[1]:
