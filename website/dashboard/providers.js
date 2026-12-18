@@ -4,7 +4,7 @@
  const provider=document.getElementById("provider"),oauthPanel=document.getElementById("openrouter-oauth"),oauthButton=document.getElementById("openrouter-auth"),oauthStatus=document.getElementById("oauth-status"),aiMode=document.getElementById("ai-mode"),aiModeStatus=document.getElementById("ai-mode-status");
  const backupKeysEnabled=document.getElementById("backup-keys-enabled"),backupKeysStatus=document.getElementById("backup-keys-status");
  let csrf="",oauthState="not_connected",savedKeys=[],credentialHealth=new Map();
- const catalogSearch=document.getElementById("provider-catalog-search"),catalogList=document.getElementById("provider-catalog-list"),catalogStatus=document.getElementById("provider-catalog-status");
+ const catalogSearch=document.getElementById("provider-catalog-search"),catalogList=document.getElementById("provider-catalog-list"),catalogStatus=document.getElementById("provider-catalog-status"),catalogResults=document.getElementById("provider-catalog-results"),resetCatalogFilters=document.getElementById("reset-provider-catalog-filters");
  let catalogProviders=[],pickerCatalog={},currentBillingMode="free",modelPreferences={favorites:[],recent:[]},compareModels=[];
  const recommendationTask=document.getElementById("recommendation-task"),recommendationContext=document.getElementById("recommendation-context"),recommendationResults=document.getElementById("model-recommendation-results");
  const billingFilter=document.getElementById("catalog-billing-filter"),modalityFilter=document.getElementById("catalog-modality-filter"),contextFilter=document.getElementById("catalog-context-filter"),scopeFilter=document.getElementById("catalog-scope-filter"),selectionStatus=document.getElementById("catalog-selection-status"),comparisonItems=document.getElementById("model-comparison-items");
@@ -179,7 +179,7 @@
   const q=(catalogSearch?.value||"").trim().toLowerCase();
   const billing=billingFilter?.value||"all",modality=modalityFilter?.value||"all",minimum=Number(contextFilter?.value||0),scope=scopeFilter?.value||"all";
   catalogList.replaceChildren();
-  let shown=0;
+  let shown=0,visibleProviders=0,totalMatches=0;
   for(const item of catalogProviders){
    const providerId=item.adapter_id||item.id;
    const providerSupported=Array.isArray(pickerCatalog[providerId]);
@@ -202,6 +202,7 @@
    });
    if(q&&!visibleModels.length&&!([item.name,item.description].join(" ").toLowerCase().includes(q)))continue;
    if((billing!=="all"||modality!=="all"||minimum||scope!=="all")&&!visibleModels.length)continue;
+   visibleProviders++;totalMatches+=visibleModels.length;
    const row=document.createElement("article");row.className="provider-catalog-row";
    const head=document.createElement("div");head.className="provider-catalog-head";
    const identity=document.createElement("div");identity.className="provider-key-identity";
@@ -237,8 +238,9 @@
    if(links.childNodes.length)row.append(links);
    catalogList.append(row);
   }
-  if(!catalogList.childNodes.length){const empty=document.createElement("p");empty.className="form-hint";empty.textContent="No matching models. Try relaxing the filters.";catalogList.append(empty);}
-  if(selectionStatus&&!selectionStatus.textContent)selectionStatus.textContent=shown+" model entries match the current filters.";
+  if(!catalogList.childNodes.length){const empty=document.createElement("p");empty.className="form-hint";empty.textContent="No matching providers or models. Clear a filter or try a broader search.";catalogList.append(empty);}
+  if(catalogResults)catalogResults.textContent=visibleProviders+" provider"+(visibleProviders===1?"":"s")+" · "+totalMatches.toLocaleString()+" matching model"+(totalMatches===1?"":"s")+(totalMatches>shown?" · showing up to 30 per provider":"");
+  if(selectionStatus&&!selectionStatus.textContent)selectionStatus.textContent=totalMatches+" model entries match the current filters.";
  }
  async function loadProviderCatalog(){
   if(!catalogList)return;
@@ -275,6 +277,7 @@
     :"Provider/model discovery is temporarily unavailable: "+e.message;
   }
  }
+ resetCatalogFilters?.addEventListener("click",()=>{if(catalogSearch)catalogSearch.value="";[billingFilter,modalityFilter,contextFilter,scopeFilter].forEach(control=>{if(control)control.value=control===contextFilter?"0":"all";});renderProviderCatalog();if(catalogResults)catalogResults.textContent="Filters cleared · showing the full provider catalog.";catalogSearch?.focus();});
  catalogSearch?.addEventListener("input",renderProviderCatalog);
  [billingFilter,modalityFilter,contextFilter,scopeFilter].forEach(control=>control?.addEventListener("change",renderProviderCatalog));
  [recommendationTask,recommendationContext].forEach(control=>control?.addEventListener("change",renderModelRecommendations));

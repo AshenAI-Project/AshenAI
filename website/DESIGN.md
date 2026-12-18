@@ -113,3 +113,9 @@ The homepage and dashboard define matching color roles, so future changes should
 - [ ] Consolidate repeated public CSS after per-page regression coverage exists.
 - [ ] Add image dimensions/alt text and lazy loading checks for non-critical imagery.
 - [ ] Keep dashboard routes noindex and ensure robots.txt lets crawlers read those noindex directives.
+
+## Provider discovery usability — 18 December 2026
+
+- Provider/model search has an explicit accessible name and a live result summary that distinguishes matching models from the capped number of cards rendered per provider.
+- A single Clear search and filters action resets all catalog filters and returns keyboard focus to the search field.
+- Empty search states explain how to recover, and the clear action remains usable on narrow mobile screens.
