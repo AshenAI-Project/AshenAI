@@ -105,7 +105,11 @@ class SetupModalBillingGuardTests(unittest.IsolatedAsyncioTestCase):
             await SetupModal.on_submit(modal, interaction)
         test_connection.assert_not_awaited()
         add_key.assert_not_awaited()
-        self.assertIn("already saved", interaction.followup.send.await_args.args[0])
+        sent = interaction.followup.send.await_args
+        self.assertTrue(sent.kwargs["ephemeral"])
+        setup_view = sent.kwargs["view"]
+        self.assertEqual(setup_view.mode, "model")
+        self.assertIn("already saved", setup_view.notice)
 
     async def test_successful_setup_adds_managed_key_without_overwriting_legacy(self):
         from types import SimpleNamespace
@@ -138,8 +142,14 @@ class SetupModalBillingGuardTests(unittest.IsolatedAsyncioTestCase):
         test_connection.assert_awaited_once()
         add_key.assert_awaited_once_with(42, "openai", "new-secret-key")
         record_usage.assert_awaited_once()
-        self.assertTrue(interaction.followup.send.await_args.kwargs["ephemeral"])
-        self.assertIn("saved encrypted", interaction.followup.send.await_args.kwargs["embed"].description)
+        sent = interaction.followup.send.await_args
+        self.assertTrue(sent.kwargs["ephemeral"])
+        setup_view = sent.kwargs["view"]
+        self.assertEqual(setup_view.mode, "done")
+        self.assertEqual(setup_view.category, "ai")
+        self.assertEqual(setup_view.provider, "openai")
+        self.assertEqual(setup_view.selected_model, "gpt-4o-mini")
+        self.assertTrue(setup_view.credential_saved)
 
     async def test_free_mode_rejects_paid_model_before_testing_or_saving(self):
         from types import SimpleNamespace
@@ -169,8 +179,11 @@ class SetupModalBillingGuardTests(unittest.IsolatedAsyncioTestCase):
         encrypt.assert_not_called()
         save.assert_not_awaited()
         interaction.followup.send.assert_awaited_once()
-        self.assertTrue(interaction.followup.send.await_args.kwargs["ephemeral"])
-        self.assertIn("/aimode paid", interaction.followup.send.await_args.args[0])
+        sent = interaction.followup.send.await_args
+        self.assertTrue(sent.kwargs["ephemeral"])
+        setup_view = sent.kwargs["view"]
+        self.assertEqual(setup_view.mode, "model")
+        self.assertIn("/aimode paid", setup_view.notice)
 
 
 if __name__ == "__main__":
