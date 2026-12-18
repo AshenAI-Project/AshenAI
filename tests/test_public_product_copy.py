@@ -1,0 +1,70 @@
+"""Regression checks for public product copy matching current runtime policy."""
+
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class PublicProductCopyTests(unittest.TestCase):
+    def read(self, relative: str) -> str:
+        return (ROOT / relative).read_text(encoding="utf-8").lower()
+
+    def test_homepage_does_not_advertise_a_live_starter_allowance(self):
+        home = self.read("website/index.html")
+        self.assertNotIn("small daily starter allowance", home)
+        self.assertNotIn("a small number of messages each day", home)
+        self.assertIn("free mode is the default", home)
+        self.assertIn("paid mode", home)
+        self.assertIn("starter backend is currently disabled", home)
+
+    def test_privacy_and_terms_distinguish_global_fallback_from_starter(self):
+        privacy = self.read("website/privacy.html")
+        terms = self.read("website/terms.html")
+        self.assertIn("discord-only", privacy)
+        self.assertIn("dashboard inference never uses it", privacy)
+        self.assertIn("disabled by default", privacy)
+        self.assertIn("eligible discord requests", terms)
+        self.assertIn("disabled by default", terms)
+
+    def test_public_command_reference_documents_aimode_and_disabled_starter(self):
+        commands = self.read("website/commands.html")
+        self.assertIn("/aimode", commands)
+        self.assertIn("disabled by default", commands)
+        self.assertIn("free mode", commands)
+        self.assertIn("paid mode", commands)
+
+    def test_provider_guides_explain_current_billing_policy(self):
+        guides = self.read("website/guides/index.html")
+        self.assertIn("free mode is the default", guides)
+        self.assertIn("paid mode", guides)
+        self.assertIn("starter backend is disabled by default", guides)
+
+
+class DashboardProviderIconRegistryTests(unittest.TestCase):
+    def test_new_provider_marks_are_verified_and_unknown_marks_fall_back(self):
+        source = (ROOT / "website/dashboard/provider-icons.js").read_text(encoding="utf-8")
+        self.assertIn('chutes:"chutes"', source)
+        self.assertIn('zai:"zai"', source)
+        self.assertNotIn('siliconflow:"', source)
+        self.assertNotIn('llm7:"', source)
+        self.assertIn('return slug ? BASE_URL + slug + ".svg" : null;', source)
+        self.assertIn('No LobeHub Mono icon yet', source)
+
+
+    def test_dashboard_does_not_claim_bifrost_virtual_keys_are_available(self):
+        providers = (ROOT / "website/dashboard/providers.html").read_text(encoding="utf-8")
+        self.assertIn("Bifrost virtual-key integration is not available in this build", providers)
+        self.assertNotIn("If Bifrost is enabled", providers)
+
+    def test_deepgram_uses_its_official_assets_not_a_guessed_mono_slug(self):
+        source = (ROOT / "website/dashboard/provider-icons.js").read_text(encoding="utf-8")
+        self.assertNotIn('deepgram:"', source)
+        docs = (ROOT / "docs/provider-model-logo-assets.md").read_text(encoding="utf-8")
+        self.assertIn("Deepgram is the current voice provider", docs)
+        self.assertIn("https://deepgram.com/apple-icon.png", docs)
+
+
+if __name__ == "__main__":
+    unittest.main()

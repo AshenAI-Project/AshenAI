@@ -1845,35 +1845,50 @@ class OpenRouterPicker(discord.ui.View):
 
 
 class StarterView(discord.ui.View):
-    """Consent / fallback buttons for the disabled-by-default starter route."""
+    """Show the optional starter state and route users to safe setup choices."""
 
     def __init__(self, bot):
         super().__init__(timeout=180)
         self.bot = bot
+        self.starter_available = starter.enabled()
+        for item in self.children:
+            if getattr(item, "custom_id", None) == "starter:consent":
+                item.disabled = not self.starter_available
+                if not self.starter_available:
+                    item.label = "Starter currently off"
 
     @discord.ui.button(
         label="Continue with starter",
         style=discord.ButtonStyle.primary,
         emoji=icons.emoji("check_circle", "✅"),
+        custom_id="starter:consent",
     )
     async def consent(self, interaction: discord.Interaction, _button):
+        # Re-check at click time: configuration can change while this view is open.
+        if not starter.enabled():
+            await interaction.response.send_message(
+                "The optional starter service is currently off. No starter access was enabled. "
+                "Connect your own provider with `/setup`, or use the limited Discord-only "
+                "OpenRouter free route when it is available.",
+                ephemeral=True,
+            )
+            return
         await starter.set_consent(interaction.user.id)
         await interaction.response.send_message(
-            "Starter enabled for you. You can now use `/chat` with the daily allowance.",
+            "Starter consent saved. You can now use `/chat` with the configured daily allowance.",
             ephemeral=True,
         )
 
     @discord.ui.button(
-        label="Use my own key",
+        label="Connect my own provider",
         style=discord.ButtonStyle.secondary,
         emoji=icons.emoji("key", "🔑"),
+        custom_id="starter:byok",
     )
     async def own_key(self, interaction: discord.Interaction, _button):
         await interaction.response.send_message(
-            "Choose a model for "
-            f"**{provider_branding.provider_label('openrouter')}**. "
-            "You can edit it in the next window if needed.",
-            view=SetupModelSelectView(self.bot, "openrouter", interaction.user.id),
+            "Choose your provider and model. Your key is tested before it is encrypted and saved.",
+            view=UnifiedSetupView(self.bot, interaction.user.id),
             ephemeral=True,
         )
 
@@ -3464,15 +3479,16 @@ class AshenCog(commands.Cog):
     # ----- starter allowance (disabled by default) -----
 
     @app_commands.command(
-        name="starter", description="Check your daily starter allowance"
+        name="starter", description="Check whether the optional shared starter service is available"
     )
     async def starter_cmd(self, interaction: discord.Interaction):
         s = await starter.status(interaction.user.id)
-        embed = discord.Embed(title="Starter allowance", color=EMBER)
+        embed = discord.Embed(title="Optional starter service", color=EMBER)
         if not s["enabled"]:
             embed.description = (
-                "The starter is currently **off**. Use `/setup` with your own API key, "
-                "or the shared global free option, to keep chatting."
+                "The optional starter service is currently **off**. Connect any provider with `/setup`; "
+                "the operator-managed OpenRouter free-only Discord fallback may be available "
+                "when configured and within its limits."
             )
             await interaction.response.send_message(embed=embed, ephemeral=True)
             return
@@ -3491,21 +3507,26 @@ class AshenCog(commands.Cog):
             )
 
     @app_commands.command(
-        name="mode", description="See whether you use starter or your own key"
+        name="mode", description="View starter availability and provider setup options"
     )
     async def mode_cmd(self, interaction: discord.Interaction):
-        s = await starter.status(interaction.user.id)
-        mode = (
-            "starter allowance"
-            if (s["enabled"] and s["consent"])
-            else "your own key / global free"
-        )
+        status = await starter.status(interaction.user.id)
+        if not status["enabled"]:
+            starter_state = "off — the backend is not configured and enabled"
+        elif status["consent"]:
+            starter_state = "available — consent is saved"
+        else:
+            starter_state = "available — consent is not yet saved"
         embed = discord.Embed(
-            title="AshenAI mode",
+            title="AshenAI chat setup",
             color=EMBER,
             description=(
-                f"Your current route: **{mode}**.\n"
-                "Use the buttons below to accept the starter terms or add your own key."
+                f"Optional starter backend: **{starter_state}**.\n"
+                "Your configured personal provider takes priority. If no personal route is configured, "
+                "eligible Discord requests may use the operator-managed OpenRouter free-only fallback "
+                "when available and within its caps. The starter backend is separate and only used "
+                "when enabled and accepted.\n\n"
+                "Use /setup to connect any provider. Use /aimode separately to control Free/Paid model eligibility."
             ),
         )
         await interaction.response.send_message(
@@ -3629,8 +3650,8 @@ class HelpLayoutView(discord.ui.LayoutView):
             "`/chat` remembered channel chat\n`/ask` one-shot question\n`/compare` compare two models\n`/arena` anonymous model face-off\nMention AshenAI or message it directly in DMs."),
         "media": ("Media & Creativity", "image", "Image generation, Great Sage voice, and developer tools.",
             "`/imagine` generate an image\n`/speak` Great Sage voice\n`/toolbox` rewrites, explanations, ideas, and more\n`/explain-error`, `/review`, `/regex`, `/sql` developer tools."),
-        "settings": ("Settings & Profiles", "gear", "Providers, models, personalities, and budgets.",
-            "`/setup` connect a provider and API key\n`/provider` switch provider  |  `/model` choose model\n`/personality`, `/build-personality`, `/list-personalities`\n`/style` reply length  |  `/language` reply language\n`/budget` monthly token budget  |  `/retention` history retention\n`/profile create`, `/profile list`, `/profile use` saved presets\n`/starter` and `/mode` allowance information."),
+        "settings": ("Settings & Profiles", "gear", "Providers, Free/Paid billing modes, models, personalities, and budgets.",
+            "`/setup` connect a provider and API key  |  `/keys` manage up to five keys per provider\n`/provider` switch provider  |  `/model` choose model\n`/aimode free` or `/aimode paid` control Free/Paid model eligibility\n`/personality`, `/build-personality`, `/list-personalities`\n`/style` reply length  |  `/language` reply language\n`/budget` monthly token budget  |  `/retention` history retention\n`/profile create`, `/profile list`, `/profile use` saved presets\n`/starter` and `/mode` show optional starter availability and setup options."),
         "games": ("Games & Challenges", "star", "Quizzes, trivia, arena battles, and prefix games.",
             "`/quiz` and `/trivia` timed quizzes\n`/arena` model battle  |  `/leaderboard` server scores\nPrefix games: `ash mine`, `ash battle`, `ash lottery`, `ash hunt`, `ash slots`."),
         "actions": ("Ash Actions", "heart", "78 animated reactions, including hug, dance, and wave.",
@@ -3659,7 +3680,7 @@ class HelpLayoutView(discord.ui.LayoutView):
                 "Quick start: `/setup` • `/chat` • `/settings`", "",
                 f"{icons.custom('chat', '')} **AI & Conversation**, Chat, ask questions, compare models, and run model battles.",
                 f"{icons.custom('image', '')} **Media & Creativity**, Generate images, Great Sage voice, and developer tools.",
-                f"{icons.custom('gear', '')} **Settings & Profiles**, Connect API keys, switch models, personalities, and budgets.",
+                f"{icons.custom('gear', '')} **Settings & Profiles**, Connect API keys, choose Free/Paid mode, models, personalities, and budgets.",
                 f"{icons.custom('star', '')} **Games & Challenges**, Quizzes, trivia, arena battles, and prefix minigames.",
                 f"{icons.custom('heart', '')} **Ash Actions**, 78 animated reaction GIFs (`ash hug`, `ash dance`, `ash wave`).",
                 f"{icons.custom('shield', '')} **Server & Moderation**, Guided server setup, channel locks, auto-threads, and keyguard.",

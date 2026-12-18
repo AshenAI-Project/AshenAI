@@ -123,3 +123,61 @@ class StarterGateTests(unittest.TestCase):
         self.assertEqual(s["global_hits"], 1)
         self.assertEqual(s["converted"], 4)
         self.assertFalse(s["enabled"])
+
+class StarterViewTests(unittest.TestCase):
+    def test_disabled_backend_disables_starter_consent(self):
+        from bot.commands import StarterView
+
+        with patch("bot.commands.starter.enabled", return_value=False):
+            view = StarterView(object())
+
+        consent = next(item for item in view.children if item.custom_id == "starter:consent")
+        self.assertTrue(consent.disabled)
+        self.assertEqual(consent.label, "Starter currently off")
+
+    def test_consent_callback_rechecks_backend_before_saving(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+        from bot.commands import StarterView
+
+        send = AsyncMock()
+        interaction = SimpleNamespace(
+            user=SimpleNamespace(id=123),
+            response=SimpleNamespace(send_message=send),
+        )
+        with patch("bot.commands.starter.enabled", return_value=True):
+            view = StarterView(object())
+        consent = next(item for item in view.children if item.custom_id == "starter:consent")
+        self.assertFalse(consent.disabled)
+
+        # Simulate the backend being disabled after the user opened the view.
+        with (
+            patch("bot.commands.starter.enabled", return_value=False),
+            patch("bot.commands.starter.set_consent", new_callable=AsyncMock) as save_consent,
+        ):
+            asyncio.run(consent.callback(interaction))
+
+        save_consent.assert_not_awaited()
+        self.assertTrue(send.await_args.kwargs["ephemeral"])
+        self.assertIn("currently off", send.await_args.args[0])
+
+    def test_own_key_button_opens_general_provider_setup(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+        from bot.commands import StarterView, UnifiedSetupView
+
+        send = AsyncMock()
+        interaction = SimpleNamespace(
+            user=SimpleNamespace(id=123),
+            response=SimpleNamespace(send_message=send),
+        )
+        view = StarterView(object())
+        own_key = next(item for item in view.children if item.custom_id == "starter:byok")
+
+        asyncio.run(own_key.callback(interaction))
+
+        sent_view = send.await_args.kwargs["view"]
+        self.assertIsInstance(sent_view, UnifiedSetupView)
+        self.assertEqual(sent_view.owner_id, 123)
+        self.assertTrue(send.await_args.kwargs["ephemeral"])
+

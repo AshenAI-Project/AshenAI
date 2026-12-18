@@ -163,11 +163,13 @@
 
       <h2>What AshenAI is</h2>
       <p>
-        AshenAI is a Discord bot with personal bring-your-own-key (BYOK)
-        provider connections and an optional, limited shared starter allowance.
-        When you use your own key, your provider bills you directly. Starter
-        requests use AI services selected by the bot operator and are subject
-        to daily and shared-capacity limits.
+        AshenAI is a Discord bot with personal bring-your-own-key (BYOK) provider
+        connections and a limited operator-managed OpenRouter free-only fallback
+        for eligible Discord requests when configured and available. The fallback
+        is subject to daily request, token and concurrency caps and is not used
+        for dashboard inference. When you use your own key, your provider bills
+        you directly. The separate optional starter backend is disabled by
+        default and is not currently offered.
       </p>
 
       <h2>Your responsibilities</h2>
@@ -226,21 +228,14 @@
         without notice.
       </p>
 
-      <h2>Starter</h2>
+      <h2>Shared Discord route and optional starter backend</h2>
       <p>
-        AshenAI may offer a small number of free "starter" messages each day.
-        Starter messages are sent to AI services that the bot operator chooses
-        and pays for or is permitted to use, not to the provider attached to
-        your personal key. The external service's own terms and privacy policy
-        apply to those requests. The starter is limited per person and in total each day,
-        and may be paused or ended at any time. It is provided as is,
-        with no promise of availability. Do not send sensitive information
-        through the shared starter service.
-      </p>
-      <p>
-        Do not try to get around the starter limits, for example with extra
-        accounts or automation. We may remove access. See the
-        <a href="privacy.html">privacy notice</a> for what the starter stores.
+        A limited operator-managed OpenRouter free-only fallback may be
+        available for eligible Discord requests when configured and within
+        its daily request, token and concurrency caps. It is not used for
+        dashboard inference. The separate optional starter backend is
+        disabled by default and is not currently offered. No daily starter
+        allowance or shared capacity is promised.
       </p>
 
       <h2>Third-party providers</h2>

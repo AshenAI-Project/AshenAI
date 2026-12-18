@@ -188,14 +188,7 @@
 
       <h2>Where it goes</h2>
       <p>
-        When you use your own key, your message and relevant conversation
-        history are sent to the provider and model you selected. That provider's
-        terms and privacy policy apply after the request leaves AshenAI. If you
-        use the optional shared starter allowance, your request is sent through
-        an AI service selected by the bot operator instead; that service may
-        have different retention or training policies. Do not send sensitive
-        information through starter messages. Typing an API key into Discord's
-        setup modal also means Discord briefly carries that text.
+        When you use your own key, your message and relevant conversation history are sent to the provider and model you selected; that provider's terms and privacy policy apply after the request leaves AshenAI. Eligible Discord requests may instead use the operator-managed OpenRouter free-only fallback when it is configured and within its daily limits. In that case, the request is processed by OpenRouter under the operator's account and OpenRouter's terms and privacy policy. This shared route is Discord-only; dashboard inference never uses it. The separate optional starter backend is disabled by default and is not currently offered. Typing an API key into Discord's setup modal also means Discord briefly carries that text.
       </p>
 
       <h2>Who can see it</h2>
@@ -246,34 +239,19 @@
         usage.
       </p>
 
-      <h2>Starter allowance</h2>
+      <h2>Shared Discord route and optional starter backend</h2>
       <p>
-        <strong>Starter allowance.</strong> AshenAI may offer a small number of
-        free "starter" messages each day. Starter messages are not sent using
-        your own key. They are sent to AI services that the bot owner chooses
-        and pays for or is permitted to use. We do not control those services'
-        policies. Some may store your messages or use them to improve their
-        products. Do not share private information, passwords or API keys in
-        starter messages. For more control, add your own key with
-        <code>/setup</code>; then your messages go to the provider you choose,
-        under your account.
+        The operator-managed OpenRouter route is restricted to free-only
+        routing and is subject to daily request, token and concurrency limits.
+        It may be unavailable after those limits are reached. It is separate
+        from your personal provider credentials and is never used for dashboard
+        Playground or Template Studio inference.
       </p>
       <p>
-        <strong>Starter limits.</strong> The starter is limited per person and
-        in total each day, and may be paused or ended at any time. It is
-        provided as is, with no promise of availability.
-      </p>
-      <p>
-        <strong>What we store for the starter.</strong> Your starter consent
-        and usage/failure counts, plus the service metadata returned by the
-        provider where available. The bot's usage counters do not require
-        message text. Starter message content may still be processed or retained
-        by the external AI service under its own policy. <code>/deletedata</code>
-        removes the local user-owned records.
-      </p>
-      <p>
-        <strong>Fair use.</strong> Do not try to get around the limits, for
-        example with extra accounts or automation. We may remove access.
+        The separate shared starter backend is disabled by default and is not
+        currently offered. If it is enabled in the future, this notice and the
+        product documentation must be updated before users can opt in, including
+        the backend provider, processing terms, limits and data handling.
       </p>
 
       <h2>Server admins and shared features</h2>

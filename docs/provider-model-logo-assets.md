@@ -43,7 +43,11 @@ The SVG files in `icons/{id}.svg` are the monochrome marks. The dashboard uses t
 | `sambanova` | `sambanova` |
 | `nvidia` | `nvidia` |
 | `huggingface` | `huggingface` |
-| `elevenlabs` (voice) | `elevenlabs` |
+| `chutes` | `chutes` |
+| `zai` | `zai` |
+| `elevenlabs` (catalog mark only; not the active Great Sage backend) | `elevenlabs` |
+
+`siliconflow` and `llm7` are intentionally not mapped: neither has an exact matching icon filename in the pinned package. They keep the text-label fallback rather than borrowing another provider mark.
 
 Deepgram is the current voice provider and is not present in the verified LobeHub Mono package. The Discord Great Sage Voice setup and speech response therefore use Deepgram's current official assets directly, separate from the dashboard's LobeHub registry:
 - Official provider icon (PNG): https://deepgram.com/apple-icon.png?apple-icon.3lzbh04bm-n0p.png

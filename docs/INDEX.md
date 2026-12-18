@@ -20,6 +20,7 @@
 
 ## Operations and hosting
 
+- [Wispbyte MCP setup for OpenCode and other operator clients](WISPBYTE_MCP_SETUP.md)
 - [Single-host deployment](../SINGLE_HOST_DEPLOYMENT.md)
 - [Deployment instructions](../DEPLOYMENT_INSTRUCTIONS.md)
 - [Operational and security portal](ashenai-portal/README.md)
@@ -31,5 +32,6 @@
 
 ## Audits
 
+- [End-to-end product and release review — 18 December 2026](END_TO_END_REVIEW_2026-12-18.md)
 - [Live website audit — 18 December 2026](LIVE_WEBSITE_AUDIT_2026-12-18.md)
 - [Earlier engineering changelog — 16 December 2026](ENGINEERING_CHANGELOG_2026-12-16.md)

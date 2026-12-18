@@ -100,6 +100,11 @@ class HelpStatusTests(unittest.TestCase):
             self.assertIn(label, container.children[0].content)
             self.assertEqual(container.children[1].children[0].placeholder, 'Choose a category...')
             self.assertEqual(container.children[0].content.split('\n', 1)[1], body)
+        settings = HelpLayoutView(42, "settings").children[0].children[0].content
+        self.assertIn("/aimode free", settings)
+        self.assertIn("/aimode paid", settings)
+        self.assertIn("/keys", settings)
+        self.assertIn("optional starter availability", settings)
 
 class AboutFeaturePageTests(unittest.TestCase):
     def test_about_uses_components_v2_container_and_link_action_row(self):

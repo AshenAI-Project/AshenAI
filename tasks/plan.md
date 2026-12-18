@@ -29,12 +29,16 @@ This file tracks current work. Historical phase reports and old test counts are 
 - [x] Chat and dashboard requests use direct provider URLs. Discord uses the caller's selected personal credential except for explicitly designated operator-global free routes; dashboard inference is personal-key-only.
 - [x] Per-credential health tracking uses one-way fingerprints; raw API keys and fingerprints are never exposed in health responses or logs.
 - [x] Circuit cooldowns isolate invalid, exhausted, rate-limited and temporarily unavailable credentials.
-- [x] Bounded model fallback, provider-safe errors and in-process gateway health are wired into API readiness and bot status.\n- [x] Operator-global Discord free routing is permanently free-only, isolated from personal BYOK, and protected by persistent daily request/token caps plus a dedicated concurrency gate.
-- [x] Add regression coverage for the shared-route concurrency ceiling and server-scoped global-free request attribution.\n- [x] Owner controls persist request/token cap changes; status exposes current shared-route usage and limits.
+- [x] Bounded model fallback, provider-safe errors and in-process gateway health are wired into API readiness and bot status.
+- [x] Operator-global Discord free routing is permanently free-only, isolated from personal BYOK, and protected by persistent daily request/token caps plus a dedicated concurrency gate.
+- [x] Add regression coverage for the shared-route concurrency ceiling and server-scoped global-free request attribution.
+- [x] Owner controls persist request/token cap changes; status exposes current shared-route usage and limits.
 - [x] Same-host Wispbyte deployment docs no longer require a separate gateway process or virtual keys.
-- [x] Add offline regression coverage for personal/shared image and voice routing, fail-closed personal-key errors, shared quota/refund behavior (including UTC-midnight-safe refunds), media key reset, and key rotation.\n- [ ] Complete live image/voice provider delivery smoke tests and restart-persistence verification.
+- [x] Add offline regression coverage for personal/shared image and voice routing, fail-closed personal-key errors, shared quota/refund behavior (including UTC-midnight-safe refunds), media key reset, and key rotation.
+- [ ] Complete live image/voice provider delivery smoke tests and restart-persistence verification.
 - [x] Add encrypted multi-key-per-provider setup and user-facing `/keys` controls for adding backups, promoting a primary key and removing retired credentials.
-- [x] Verify provider failover and recovery with controlled mock failures and regression tests.\n- [ ] Verify provider failover and recovery with live provider smoke tests.
+- [x] Verify provider failover and recovery with controlled mock failures and regression tests.
+- [ ] Verify provider failover and recovery with live provider smoke tests.
 - [ ] Deploy to Wispbyte and verify health/readiness, Discord chat, dashboard, image generation, Great Sage TTS and restart persistence.
 
 The gateway is an AshenAI subsystem, not a separately branded product. It must preserve per-user key isolation, keep the existing global fallback policy explicit, and never retry a non-idempotent request in a way that could duplicate a paid operation.
@@ -61,6 +65,30 @@ These are operational checks, not claims that the integrations have already been
 - [ ] Verify bot restart persistence for reminders, user keys, profiles and notes on the actual hosting volume.
 - [ ] Verify website pages, mobile layout, legal links and production domain independently of bot CI.
 - [ ] Confirm Docker image tag and production host restart procedure before a bot release.
+
+## End-to-end product polish — 18 December 2026
+
+- [x] Recheck current `main`, the PR #43 branch, the public site, dashboard routes, repository docs and deployed legacy Worker inventory.
+- [x] Fix the Discord starter consent UI so a disabled/unconfigured starter backend cannot record consent or claim to be enabled.
+- [x] Disable the starter consent control while the backend is unavailable and re-check availability when clicked.
+- [x] Change the starter fallback button to open the general provider setup flow rather than silently assuming OpenRouter.
+- [x] Correct public homepage, provider guide, commands, privacy and terms copy to distinguish the disabled optional starter backend from the limited Discord-only OpenRouter free fallback.
+- [x] Document `/aimode` Free/Paid behavior and the no-paid-fallback rule in the public command reference.
+- [x] Add verified Chutes and Z.ai Mono marks to the dashboard provider registry; keep SiliconFlow and LLM7 on the explicit text fallback because the pinned package has no matching marks.
+- [x] Correct dashboard provider copy so it no longer implies Bifrost virtual-key integration is already available; full user-owned Bifrost support remains a separate unimplemented security-reviewed feature.
+- [x] Run the complete GitHub Actions test suite and Docker build for this branch; latest head `9cca9eca862868f2b9e5b0bd681e90c71816c19f` passed Tests (`50237004926`) and Docker (`50237004870`). Python unit tests, Discord asset validation, website checks, TypeScript typecheck/test harness and dashboard JS syntax all passed. The Vercel status remains a separate account daily deployment quota failure, not an application test/build failure.
+- [ ] Reconcile PR #43's historical base metadata/diff discrepancy before any merge.
+- [ ] Design and implement the requested user-owned Bifrost connection as a separate optional dashboard gateway, with SSRF/DNS-rebinding defenses, encrypted per-user virtual keys, Free/Paid policy enforcement and isolated tests. Do not reuse the hundreds-of-commits-behind shared-gateway branch wholesale.
+- [ ] Complete authenticated Discord OAuth, provider key, Template Studio, Marketplace, My Servers, Playground and server-install browser acceptance with owner-controlled test data.
+- [ ] Verify live image generation and Great Sage voice delivery with configured provider credentials.
+- [x] Recheck the production website listener: the root and status page now serve AshenAI again instead of the Wispbyte holding page.
+- [ ] Confirm Wispbyte Console/Startup state, deployed commit SHA and restart persistence through the client panel; no Wispbyte MCP connection is currently available in this ChatGPT session.
+- [ ] Deploy corrected public website copy after release approval; live homepage and Terms still advertise the disabled starter allowance.
+- [ ] Verify Wispbyte deployment SHA, restart persistence and storage behavior after explicit release approval.
+- [ ] Review legacy Cloudflare Workers and observability configuration before any cleanup or production deployment.
+- [ ] Reconcile public product copy after source changes are merged and deployed; do not claim live website updates from branch-only changes.
+
+See `docs/END_TO_END_REVIEW_2026-12-18.md` for evidence and limitations.
 
 ## Decisions and constraints
 
