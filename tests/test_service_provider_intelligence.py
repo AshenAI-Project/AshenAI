@@ -32,12 +32,13 @@ class ServiceProviderIntelligenceTests(unittest.TestCase):
     def test_image_catalog_only_connects_native_image_adapters(self):
         result = service_catalog({})
         image = {item["id"]: item for item in result["image"]["providers"]}
-        self.assertTrue({"cloudflare", "zhipu", "aihorde"}.issubset(image))
+        self.assertTrue({"cloudflare", "zhipu", "aihorde", "fal"}.issubset(image))
         self.assertEqual(image["cloudflare"]["connectionStatus"], "connectable")
-        self.assertEqual(image["fal"]["connectionStatus"], "discovery_only")
-        self.assertEqual(image["fal"]["adapterStatus"], "adapter_needed")
-        self.assertEqual(image["fal"]["models"], [])
+        self.assertEqual(image["fal"]["connectionStatus"], "connectable")
+        self.assertEqual(image["fal"]["adapterStatus"], "native")
+        self.assertEqual(image["fal"]["models"][0]["id"], "fal-ai/flux/schnell")
         self.assertEqual(image["fal"]["billingClassification"], "unverified")
+        self.assertEqual(image["runware"]["connectionStatus"], "discovery_only")
 
     def test_voice_catalog_preserves_fixed_great_sage_voice(self):
         result = service_catalog({})
