@@ -54,7 +54,7 @@ These are operational checks, not claims that the integrations have already been
 
 - [x] Inventory legacy Cloudflare Worker secret bindings. Names are present, but secret values cannot be read and pairing with Wispbyte secrets was not verified; the current same-host OAuth path does not depend on these Worker secrets.
 - [x] Read-only Cloudflare D1 inspection confirmed the legacy OAuth database has `users`, `user_keys`, and `oauth_tickets` with the expected columns and expiry index. The active same-host OAuth path uses local SQLite; no D1 mutation was performed.
-- [x] Replace placeholder OAuth protocol assertions with executable tests for the current Python OAuth endpoints, PKCE state binding, replay rejection, bearer authentication and encrypted credential persistence.
+- [x] Replace placeholder OAuth protocol assertions with executable tests for the current Python OAuth endpoints, PKCE state binding, replay rejection, bearer authentication, encrypted credential persistence, scoped key retrieval/deletion and allowed HTTP methods.
 - [ ] Complete a test-account OpenRouter OAuth cycle: start, callback, key retrieval, chat use and remote deletion.
 - [ ] Verify Discord application emoji upload and permissions with the live bot.
 - [ ] Test `/imagine` and `/speak` against configured provider credentials and confirm Discord attachment delivery.
