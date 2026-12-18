@@ -238,3 +238,19 @@ This checkpoint supersedes older PR and deployment snapshots above.
 - Read-only Wispbyte deployment history showed the newest merged main commit queued for the next hourly deployment window; earlier commits were skipped because the newest commit superseded them. Do not claim the changes are live until read-only deployment history confirms the deployed SHA and success.
 - Authenticated OAuth/dashboard/Discord journeys, live image generation, audible Great Sage playback, backup/restore and restart persistence remain release acceptance gates.
 - Production remains Wispbyte-only. Do not change the production database path/data or MASTER_KEY, and do not read or share console output.
+
+## Current checkpoint — 19 December 2026
+
+- [x] PR #58 Usage Insights and dashboard analytics polish merged.
+- [x] PR #59 My Servers safe rendering and sanitized access states merged.
+- [x] PR #60 Question of the Day channel selector fix merged.
+- [x] PR #61 static image accessibility contracts merged; exact-head Python, TypeScript, Docker and CodeQL checks passed.
+- [x] PR #62 Great Sage voice pacing/loudness fix merged; exact-head 722 Python tests, TypeScript tests/typecheck, Docker build and CodeQL passed.
+- [ ] Confirm the newest main SHA is successfully deployed on Wispbyte using read-only deployment history; it is currently queued.
+- [ ] Perform an owner-controlled /speak listening test and verify the actual Discord attachment is audible, clear and paced correctly.
+- [ ] Perform owner-controlled /imagine generation and inspect the returned Discord image attachment.
+- [ ] Complete authenticated OAuth, dashboard provider-key, Template Studio, Marketplace, My Servers and server-settings acceptance.
+- [ ] Verify restart persistence and backup/restore using an isolated data copy only.
+- [ ] Re-run full security review after restoring independent security-scan access.
+
+Production constraints: Wispbyte only; no Vercel/Cloudflare Pages/Workers/Render deployment. Never alter production DB location/data or MASTER_KEY, and do not inspect or expose console output.
