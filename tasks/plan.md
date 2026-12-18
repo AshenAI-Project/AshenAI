@@ -209,3 +209,10 @@ Production remains release-gated. Never push to main, merge, deploy or restart w
 - [ ] Complete authenticated dashboard/OAuth, Discord media attachment and restart-persistence acceptance.
 - [ ] Restore Daybreak Security access for a separate full security scan.
 - [ ] Merge PR #46 only after owner release approval; it remains unmerged.
+## Privacy deletion atomicity follow-up — 18 December 2026
+
+- [x] Add `db.execute_transaction` using `BEGIN IMMEDIATE`, one commit on success, and rollback on any failure.
+- [x] Move the complete local `/deletedata` cleanup into one transaction; use template subqueries so template cleanup and tombstoning share the same transaction snapshot.
+- [x] Catch local transaction failures in the Discord confirmation and report incomplete deletion honestly.
+- [x] Add SQLite rollback regression coverage.
+- [ ] Verify the newest exact-head Python, TypeScript, Docker and CodeQL results before release.
