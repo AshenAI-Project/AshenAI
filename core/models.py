@@ -44,6 +44,14 @@ MODELS: dict[str, list[str]] = {
         "qwen/qwen-2.5-72b-instruct",
         "deepseek/deepseek-chat",
     ],
+        # Current free chat models verified against OpenRouter's free collection.
+        "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "nvidia/nemotron-3.5-super-vl:free",
+        "nvidia/nemotron-3.5-lightning:free",
+        "recursive/flint-v1.1:free",
+        "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+        "liquid/lfm-3-1.7b:free",
+        "z-ai/glm-5.3:free",
     "mistral": [
         "mistral-large-latest",
         "mistral-small-latest",
