@@ -38,6 +38,7 @@ MEDIA_CANDIDATES = {
 }
 
 DOCS = {
+    "fal": "https://fal.ai/models/fal-ai/flux/schnell/api",
     "cloudflare": "https://developers.cloudflare.com/workers-ai/",
     "zhipu": "https://open.bigmodel.cn/dev/api",
     "aihorde": "https://aihorde.net/api/",
