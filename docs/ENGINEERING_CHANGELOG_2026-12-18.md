@@ -130,3 +130,14 @@
 - No branch deletion, PR merge, Wispbyte deployment or manual website deployment was performed.
 - CI and Docker image build-and-push both passed on commit `f6ddcb44c056e0d50a63397226436d59d903d969`; the next documentation commit triggers its own validation run.
 
+
+## Phase 27 — Discord multi-key setup and rotation
+
+- Changed Discord `/setup` to add a new encrypted credential through `core.credentials.add_key` instead of overwriting the provider's legacy key row. Existing credentials remain available as fallbacks.
+- Added preflight duplicate-key and five-keys-per-provider checks before the provider connection test, avoiding unnecessary test requests for duplicates or full credential sets.
+- New managed credentials receive a priority above the existing primary, so a successfully connected replacement becomes the first key attempted while previous keys remain backups.
+- Added the private `/keys` command with owner-scoped ephemeral controls to list credential metadata (never secret material), select a saved key, promote a managed key to primary, remove a retired key, and open setup to add another key.
+- Added primary-key selection in `core.credentials`; removal clears the selected provider only when no saved credentials remain and cleans up the legacy OpenRouter OAuth marker when applicable.
+- Added regression coverage for primary ordering, managed-key setup, owner-only controls, and the guarantee that saved key material never appears in the UI. CI validation is pending for this phase.
+- Updated README, public command documentation, project map and task plan. No deployment was performed.
+
