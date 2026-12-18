@@ -16,7 +16,7 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
     def make_interaction(self, user_id=42):
         return SimpleNamespace(
             user=SimpleNamespace(id=user_id, mention="<@42>"),
-            response=SimpleNamespace(defer=AsyncMock()),
+            response=SimpleNamespace(defer=AsyncMock(), send_message=AsyncMock()),
             followup=SimpleNamespace(send=AsyncMock()),
         )
 
