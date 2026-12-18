@@ -1,6 +1,22 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-18T02:33:17.342589+00:00",
+  "generated_at": "2026-12-18T02:38:21.072519+00:00",
+  "changes": {
+    "baseline_available": true,
+    "previous_generated_at": "2026-12-18T02:33:17.342589+00:00",
+    "added_providers": [],
+    "removed_providers": [],
+    "added_models": [],
+    "removed_models": [],
+    "changed_providers": [],
+    "summary": {
+      "added_providers": 0,
+      "removed_providers": 0,
+      "added_models": 0,
+      "removed_models": 0,
+      "changed_providers": 0
+    }
+  },
   "policy": {
     "purpose": "discovery_only",
     "automatic_free_enrollment": false,
