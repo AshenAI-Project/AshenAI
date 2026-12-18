@@ -53,7 +53,7 @@ When a command is migrated from plain text or embeds to Components V2:
 4. Assert that V2 callbacks do not send legacy content or embed fields.
 5. Run the complete Python suite, Worker typecheck/tests, dashboard JavaScript syntax checks and static website validation.
 
-Relevant coverage includes tests/test_free_defaults.py, tests/test_status_extras.py, tests/test_unified_games_status.py, tests/test_privacy_components_v2.py, and tests/test_wiring.py.
+Relevant coverage includes tests/test_free_defaults.py, tests/test_status_extras.py, tests/test_unified_games_status.py, tests/test_privacy_components_v2.py, tests/test_voice_branding.py, and tests/test_wiring.py.
 
 ## Global-route privacy boundary
 
