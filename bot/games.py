@@ -235,14 +235,14 @@ class GamesCog(commands.Cog):
                 f"{i}. <@{r['user_id']}> • **{r['points']}** point(s)"
                 for i, r in enumerate(points, 1)
             )
-            if points else "No trivia points yet. Play \`/trivia\` to get on the board."
+            if points else "No trivia points yet. Play `/trivia` to get on the board."
         )
         arena_lines = (
             "\n".join(
-                f"{i}. \`{r['provider']}/{r['model']}\` • **{r['wins']}** win(s)"
+                f"{i}. `{r['provider']}/{r['model']}` • **{r['wins']}** win(s)"
                 for i, r in enumerate(wins, 1)
             )
-            if wins else "No arena wins yet. Start a match with \`/arena\`."
+            if wins else "No arena wins yet. Start a match with `/arena`."
         )
         content = (
             "### 🏆 Server Leaderboard\n\n"
