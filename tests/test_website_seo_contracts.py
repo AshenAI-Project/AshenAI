@@ -119,6 +119,38 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         self.assertIn("prefers-reduced-motion: reduce", html)
         self.assertIn("setAttribute('aria-hidden',i!==cur)", html)
 
+    def test_public_pages_have_complete_social_and_canonical_metadata(self):
+        pages = [
+            ROOT / "website" / "commands.html",
+            ROOT / "website" / "guides" / "index.html",
+            ROOT / "website" / "status.html",
+            ROOT / "website" / "privacy.html",
+            ROOT / "website" / "terms.html",
+            *sorted((ROOT / "website" / "guides").glob("*.html")),
+        ]
+        for page in pages:
+            with self.subTest(page=page.name):
+                html = page.read_text(encoding="utf-8")
+                for token in (
+                    'rel="canonical"',
+                    'property="og:url"',
+                    'property="og:title"',
+                    'property="og:description"',
+                    'property="og:image"',
+                    'name="twitter:title"',
+                    'name="twitter:description"',
+                    'name="twitter:image"',
+                ):
+                    self.assertIn(token, html)
+                self.assertRegex(
+                    html,
+                    r'<meta\\s+name=["\\']description["\\']\\s+content=["\\'][^"\\']*["\\']\\s*/?>',
+                )
+                self.assertIn(
+                    "https://ashenai.freesrv.com/brand/ashenai-social-preview-1200x630.png",
+                    html,
+                )
+
 
 
 if __name__ == "__main__":
