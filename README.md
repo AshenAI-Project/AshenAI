@@ -144,6 +144,7 @@ Offline Python regression suite; no Discord connection or external API keys requ
 - The database stores only ciphertext for keys. Keys are decrypted in memory for one request, then dropped.
 - Daily caps (50 requests / 100,000 tokens per user per day, configurable) protect users from surprise provider bills.
 - Personal BYOK requests use only the requesting user's credential. The optional global OpenRouter route uses the operator's key and shared caps; it is not silently substituted after a personal key fails.
+- The operator-owned Discord route is permanently free-only. Defaults are 100 requests and 50,000 token-budget units per UTC day, with 10 concurrent requests. Owners can change request/token caps live with `/set_global_request_limit` and `/set_global_token_limit`; output is capped to 2,048 tokens or the remaining budget. Personal BYOK and dashboard requests are excluded.
 
 ## Backend API (Wispbyte / VPS)
 
