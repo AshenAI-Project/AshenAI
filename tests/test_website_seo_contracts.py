@@ -265,6 +265,33 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         self.assertIn('qotdSelect.append(qotdOption)', script)
         self.assertIn('document.getElementById("qotdChannel").value=settings.qotdChannelId||""', script)
 
+    def test_static_website_images_have_accessible_text_dimensions_and_lazy_loading(self):
+        pages = sorted((ROOT / "website").rglob("*.html"))
+        image_count = 0
+        for page in pages:
+            html = page.read_text(encoding="utf-8")
+            for tag in re.findall(r"<img\\b[^>]*>", html, flags=re.IGNORECASE):
+                image_count += 1
+                attrs = {
+                    name.lower(): value
+                    for name, value in re.findall(
+                        r"""([a-zA-Z_:][-a-zA-Z0-9_:.]*)\\s*=\\s*["']([^"']*)["']""",
+                        tag,
+                    )
+                }
+                with self.subTest(page=page.relative_to(ROOT), image=tag[:120]):
+                    self.assertIn("alt", attrs, "Every image must declare alt text; use empty alt for decorative marks.")
+                    self.assertTrue(attrs.get("width"), "Images must reserve intrinsic width to reduce layout shift.")
+                    self.assertTrue(attrs.get("height"), "Images must reserve intrinsic height to reduce layout shift.")
+                    decorative = not attrs["alt"].strip()
+                    if not decorative:
+                        self.assertEqual(
+                            attrs.get("loading"),
+                            "lazy",
+                            "Non-decorative content images should be lazy-loaded unless a deliberate above-the-fold exception is documented.",
+                        )
+        self.assertGreater(image_count, 0)
+
 
 if __name__ == "__main__":
     unittest.main()
