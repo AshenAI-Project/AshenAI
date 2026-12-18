@@ -169,3 +169,12 @@
 - The tests verify the OpenRouter API key is encrypted with the correct user/provider scope and is not present in the persistence payload as plaintext.
 - CI passed on commit `2c40a57e1facdbbebb895707f646a8508a520ce6` (unit tests and TypeScript tests). Docker build-and-push for that exact commit was still in progress at the time of this update.
 - No Worker secrets were configured or changed, and no production deployment was performed. The live OAuth cycle remains a release gate.
+
+## Phase 31 — Bundled website staging and live public verification
+
+- Added regression tests for the local website staging runtime: public-file allowlisting, fingerprint refresh, preservation of the last-known-good site when source files are missing, and exclusion of private root files.
+- Tightened the staging allowlist so nested public directories serve only known web asset extensions (HTML, CSS, JS, SVG, XML, text and common image/font formats). Markdown, Python source and archives inside public directories are no longer copied into the served site.
+- Rechecked the live production origin with uncached requests. `/healthz`, `/readyz`, `/api/v1`, `/status.html`, `/dashboard/insights.html`, `/dashboard/providers.html`, `/robots.txt` and `/sitemap.xml` all returned HTTP 200. Health reported bot and gateway ready; the status page displayed all monitored services operational.
+- Confirmed the old `ashenai-website` Pages repository is not the production source of truth: current backend deployment documentation explicitly identifies `AshenAI/website/` as the bundled source and the legacy Pages project as reference-only. No stale Pages repository sync or Pages deployment was performed.
+- Tests passed on commit `11b0cf92ca24aa98fee96cade91048563f3fecdf` (637 Python tests plus TypeScript tests). Docker build-and-push also passed on that exact commit.
+- Public checks do not validate signed-in Discord OAuth, provider key mutations, guild changes, image/TTS generation or restart persistence. No Wispbyte restart or production deployment was performed.
