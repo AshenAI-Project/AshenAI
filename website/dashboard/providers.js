@@ -4,8 +4,8 @@
  const provider=document.getElementById("provider"),oauthPanel=document.getElementById("openrouter-oauth"),oauthButton=document.getElementById("openrouter-auth"),oauthStatus=document.getElementById("oauth-status"),aiMode=document.getElementById("ai-mode"),aiModeStatus=document.getElementById("ai-mode-status");
  let csrf="",oauthState="not_connected";
  const catalogSearch=document.getElementById("provider-catalog-search"),catalogList=document.getElementById("provider-catalog-list"),catalogStatus=document.getElementById("provider-catalog-status");
- let catalogProviders=[],pickerCatalog={},currentBillingMode="free";
- const billingFilter=document.getElementById("catalog-billing-filter"),modalityFilter=document.getElementById("catalog-modality-filter"),contextFilter=document.getElementById("catalog-context-filter"),selectionStatus=document.getElementById("catalog-selection-status");
+ let catalogProviders=[],pickerCatalog={},currentBillingMode="free",modelPreferences={favorites:[],recent:[]},compareModels=[];
+ const billingFilter=document.getElementById("catalog-billing-filter"),modalityFilter=document.getElementById("catalog-modality-filter"),contextFilter=document.getElementById("catalog-context-filter"),scopeFilter=document.getElementById("catalog-scope-filter"),selectionStatus=document.getElementById("catalog-selection-status"),comparisonItems=document.getElementById("model-comparison-items");
  const catalogChanges=document.createElement("div");
  catalogChanges.id="provider-catalog-change-details";
  catalogChanges.className="form-hint";
@@ -34,6 +34,45 @@
   }
   if(!changed)catalogChanges.textContent="No provider or model changes detected in the latest refresh.";
  }
+ function modelKey(item){return item.provider+"::"+item.model;}
+ function hasPreference(kind,providerId,modelId){return (modelPreferences[kind]||[]).some(item=>item.provider===providerId&&item.model===modelId);}
+ async function persistModelPreferences(){
+  if(!csrf)throw new Error("Sign in with Discord to save model preferences.");
+  modelPreferences=await request("/api/v1/dashboard/model-preferences",{method:"PUT",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(modelPreferences)});
+ }
+ async function toggleFavorite(providerId,modelId,button){
+  const item={provider:providerId,model:modelId},key=modelKey(item);
+  const next=(modelPreferences.favorites||[]).filter(entry=>modelKey(entry)!==key);
+  if(next.length===(modelPreferences.favorites||[]).length)next.unshift(item);
+  modelPreferences.favorites=next.slice(0,20);
+  try{await persistModelPreferences();renderProviderCatalog();selectionStatus.textContent=hasPreference("favorites",providerId,modelId)?"Added to favorites.":"Removed from favorites.";}
+  catch(error){selectionStatus.textContent="Could not save favorite: "+error.message;}
+ }
+ function recordRecent(providerId,modelId){
+  const item={provider:providerId,model:modelId};
+  modelPreferences.recent=[item,...(modelPreferences.recent||[]).filter(entry=>modelKey(entry)!==modelKey(item))].slice(0,10);
+  persistModelPreferences().catch(error=>{selectionStatus.textContent="Model selected, but recent history could not be saved: "+error.message;});
+ }
+ function renderComparison(){
+  if(!comparisonItems)return;
+  comparisonItems.replaceChildren();
+  if(!compareModels.length){const note=document.createElement("p");note.className="form-hint";note.textContent="Choose up to three models below. Comparison is informational; it does not change billing or routing.";comparisonItems.append(note);return;}
+  for(const item of compareModels){
+   const card=document.createElement("div");card.className="model-comparison-item";
+   const title=document.createElement("strong");title.textContent=item.model;card.append(title);
+   const meta=document.createElement("p");meta.className="form-hint";meta.textContent=item.provider+" · "+(item.freeEligible?"Free allow-listed":"Not Free allow-listed")+" · Context "+(item.context||"unknown")+" · Output "+(item.max_output||"unknown")+" · "+(item.modality||"modality unknown");card.append(meta);
+   const remove=document.createElement("button");remove.type="button";remove.className="btn btn-secondary btn-sm";remove.textContent="Remove";remove.addEventListener("click",()=>{compareModels=compareModels.filter(value=>modelKey(value)!==modelKey(item));renderComparison();renderProviderCatalog();});card.append(remove);
+   comparisonItems.append(card);
+  }
+ }
+ function toggleCompare(providerId,model,providerName){
+  const item={provider:providerId,model:model.id,providerName,freeEligible:!!pickerCatalog[providerId]?.find(entry=>entry.id===model.id)?.freeEligible,context:model.context||"",max_output:model.max_output||"",modality:model.modality||""};
+  const key=modelKey(item);
+  if(compareModels.some(value=>modelKey(value)===key))compareModels=compareModels.filter(value=>modelKey(value)!==key);
+  else if(compareModels.length>=3){selectionStatus.textContent="Compare up to three models at a time. Remove one to add another.";return;}
+  else compareModels.push(item);
+  renderComparison();renderProviderCatalog();
+ }
  function contextNumber(value){
   const match=String(value||"").trim().toUpperCase().match(/^([0-9]+(?:[.][0-9]+)?)([KMB])?$/);
   if(!match)return 0;
@@ -50,6 +89,7 @@
    document.getElementById("model").value=model.id;
    discoveredModels.hidden=true;
    updateProviderMode();
+   recordRecent(providerId,model.id);
    selectionStatus.textContent=(entry.freeEligible?"Free allow-listed model selected: ":"Model selected in Paid mode: ")+model.id+" · "+providerId+". Save and test the connection above.";
    catalogList.querySelectorAll(".provider-catalog-model-card").forEach(card=>card.classList.remove("is-selected"));
    button.closest(".provider-catalog-model-card")?.classList.add("is-selected");
@@ -77,7 +117,7 @@
  function renderProviderCatalog(){
   if(!catalogList)return;
   const q=(catalogSearch?.value||"").trim().toLowerCase();
-  const billing=billingFilter?.value||"all",modality=modalityFilter?.value||"all",minimum=Number(contextFilter?.value||0);
+  const billing=billingFilter?.value||"all",modality=modalityFilter?.value||"all",minimum=Number(contextFilter?.value||0),scope=scopeFilter?.value||"all";
   catalogList.replaceChildren();
   let shown=0;
   for(const item of catalogProviders){
@@ -90,6 +130,8 @@
     const free=!!pickerCatalog[providerId]?.find(entry=>entry.id===id)?.freeEligible;
     const searchText=[item.name,item.description,id,model.context,model.max_output,model.modality,model.rate_limit,model.billing_classification].join(" ").toLowerCase();
     if(q&&!searchText.includes(q))return false;
+    if(scope==="favorites"&&!hasPreference("favorites",providerId,id))return false;
+    if(scope==="recent"&&!hasPreference("recent",providerId,id))return false;
     if(billing==="free"&&!free)return false;
     if(billing==="not-free"&&free)return false;
     const modalityText=String(model.modality||"").toLowerCase();
@@ -99,7 +141,7 @@
     return true;
    });
    if(q&&!visibleModels.length&&!([item.name,item.description].join(" ").toLowerCase().includes(q)))continue;
-   if((billing!=="all"||modality!=="all"||minimum)&&!visibleModels.length)continue;
+   if((billing!=="all"||modality!=="all"||minimum||scope!=="all")&&!visibleModels.length)continue;
    const row=document.createElement("article");row.className="provider-catalog-row";
    const head=document.createElement("div");head.className="provider-catalog-head";
    const identity=document.createElement("div");identity.className="provider-key-identity";
@@ -120,7 +162,10 @@
     if(details.length){const detail=document.createElement("p");detail.className="form-hint";detail.textContent=details.join(" · ");card.append(detail);}
     const eligible=!!pickerCatalog[providerId]?.find(entry=>entry.id===model.id)?.freeEligible;
     const trust=document.createElement("p");trust.className="form-hint";trust.textContent=(eligible?"AshenAI Free allow-list":"Not on AshenAI Free allow-list")+" · Catalog billing: "+String(model.billing_classification||billingClass||"unverified").replaceAll("_"," ")+" · "+(model.routable===false?"Discovery record only":"Availability and billing still depend on provider account");card.append(trust);
-    const choose=document.createElement("button");choose.type="button";choose.className="btn btn-secondary btn-sm";choose.textContent=providerSupported?"Use this model":"Not selectable";choose.disabled=!providerSupported;choose.addEventListener("click",()=>selectCatalogModel(providerId,model,choose));card.append(choose);
+    const actions=document.createElement("div");actions.className="model-card-actions";
+    const favorite=document.createElement("button");favorite.type="button";favorite.className="btn btn-secondary btn-sm";favorite.textContent=hasPreference("favorites",providerId,model.id)?"★ Favorited":"☆ Favorite";favorite.setAttribute("aria-pressed",String(hasPreference("favorites",providerId,model.id)));favorite.addEventListener("click",()=>toggleFavorite(providerId,model.id,favorite));actions.append(favorite);
+    const compare=document.createElement("button");compare.type="button";compare.className="btn btn-secondary btn-sm";compare.textContent=compareModels.some(entry=>modelKey(entry)===modelKey({provider:providerId,model:model.id}))?"Remove compare":"Compare";compare.setAttribute("aria-pressed",String(compareModels.some(entry=>modelKey(entry)===modelKey({provider:providerId,model:model.id}))));compare.addEventListener("click",()=>toggleCompare(providerId,model,item.name));actions.append(compare);
+    const choose=document.createElement("button");choose.type="button";choose.className="btn btn-secondary btn-sm";choose.textContent=providerSupported?"Use this model":"Not selectable";choose.disabled=!providerSupported;choose.addEventListener("click",()=>selectCatalogModel(providerId,model,choose));actions.append(choose);card.append(actions);
     modelList.append(card);
    }
    if(visibleModels.length)row.append(modelList);
@@ -138,20 +183,22 @@
  async function loadProviderCatalog(){
   if(!catalogList)return;
   try{
-   const [data,picker]=await Promise.all([request("/api/v1/provider-catalog"),request("/api/v1/dashboard/models")]);
+   const [data,picker,preferences]=await Promise.all([request("/api/v1/provider-catalog"),request("/api/v1/dashboard/models"),request("/api/v1/dashboard/model-preferences")]);
    catalogProviders=Object.values(data.providers||{});
    pickerCatalog=picker.providers||{};
    currentBillingMode=picker.billingMode||"free";
+   modelPreferences=preferences||{favorites:[],recent:[]};
    const summary=data.summary||{},modelSourceDate=data.sources?.mnfst_catalog?.updated_at||"not reported",healthSourceDate=data.sources?.open_free_status?.updated_at||"not reported";
    const changes=data.changes||{},delta=changes.summary||{};
    const changeText=changes.baseline_available?" · changes since previous sync: +"+(delta.added_providers||0)+" / -"+(delta.removed_providers||0)+" providers, +"+(delta.added_models||0)+" / -"+(delta.removed_models||0)+" models, "+(delta.changed_providers||0)+" provider updates":" · initial comparison baseline";
    catalogStatus.textContent=data.generated_at?"Last synced "+new Date(data.generated_at).toLocaleString()+" · "+(summary.provider_count||0)+" providers · "+(summary.model_count||0)+" models"+changeText+" · model source updated "+modelSourceDate+" · health source updated "+healthSourceDate+". Sync runs every six hours; upstream source dates are shown separately.":"The automatic catalog refresh has not completed yet.";
    renderCatalogChanges(data.changes,data.providers||{});
+   renderComparison();
    renderProviderCatalog();
   }catch(e){catalogStatus.textContent="Provider/model discovery is temporarily unavailable: "+e.message;}
  }
  catalogSearch?.addEventListener("input",renderProviderCatalog);
- [billingFilter,modalityFilter,contextFilter].forEach(control=>control?.addEventListener("change",renderProviderCatalog));
+ [billingFilter,modalityFilter,contextFilter,scopeFilter].forEach(control=>control?.addEventListener("change",renderProviderCatalog));
  const connectIntentKey="ashenai:connect-openrouter";
  const shouldConnectOpenRouter=new URLSearchParams(location.search).get("connect")==="openrouter"||sessionStorage.getItem(connectIntentKey)==="1";
  if(shouldConnectOpenRouter)provider.value="openrouter";
