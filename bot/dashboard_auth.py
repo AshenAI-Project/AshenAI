@@ -306,7 +306,8 @@ async def dashboard_keys(request: web.Request) -> web.Response:
         raise web.HTTPUnauthorized(text="Login required.")
     user_id = int(session["discord_user_id"])
     rows = await db.fetchall(
-        """SELECT provider, 'legacy' AS credential_id, created_at, last_used, last_error
+        """SELECT provider, 'legacy' AS credential_id, created_at, last_used, last_error,
+                  0 AS priority, 1 AS enabled
            FROM user_keys WHERE user_id=?
              AND NOT EXISTS (
                  SELECT 1 FROM provider_credentials p
@@ -314,9 +315,9 @@ async def dashboard_keys(request: web.Request) -> web.Response:
                    AND p.ciphertext=user_keys.ciphertext
              )
            UNION ALL
-           SELECT provider, credential_id, created_at, last_used, last_error
-           FROM provider_credentials WHERE user_id=? AND enabled=1
-           ORDER BY provider, created_at DESC""",
+           SELECT provider, credential_id, created_at, last_used, last_error, priority, enabled
+           FROM provider_credentials WHERE user_id=?
+           ORDER BY provider, priority DESC, created_at DESC""",
         (user_id, user_id),
     )
     keys = [
@@ -326,6 +327,9 @@ async def dashboard_keys(request: web.Request) -> web.Response:
             "createdAt": int(row["created_at"] or 0),
             "lastUsed": int(row["last_used"] or 0) if row["last_used"] else None,
             "status": "error" if row["last_error"] else "saved",
+            "lastError": bool(row["last_error"]),
+            "priority": int(row["priority"] or 0),
+            "enabled": bool(row["enabled"]),
             "authMethod": "api_key",
         }
         for row in rows
