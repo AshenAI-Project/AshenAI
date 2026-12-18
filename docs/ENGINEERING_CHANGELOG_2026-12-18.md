@@ -305,3 +305,8 @@ A second search against the current docs.bigmodel.cn documentation (rather than 
 
 - Updated the public privacy notice to explain that deleted templates are removed from public marketplace listings, guild rollback snapshots are scrubbed, and other users' community records may remain anonymized to avoid orphaned references.
 - Added a copy regression test for the new deletion disclosure.
+## Phase 29 — signed-out provider discovery root cause
+
+- Live Firecrawl inspection of the deployed `website/dashboard/providers.js` confirmed the Providers page requested the public discovery catalog and two OAuth-protected personalization endpoints in one `Promise.all`.
+- When signed out, the expected 401 from personalization rejected the entire batch and incorrectly displayed a provider-discovery outage, even though the public catalog API returned HTTP 200.
+- PR #46 splits public catalog loading from personalized models/favorites and treats the 401 as a sign-in notice. This is a verified source fix, not yet live.
