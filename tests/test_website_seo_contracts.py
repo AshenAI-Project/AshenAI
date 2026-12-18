@@ -166,8 +166,9 @@ class WebsiteSeoContractsTests(unittest.TestCase):
 
     def test_command_reference_search_filters_cards_and_sections(self):
         html = (ROOT / "website" / "commands.html").read_text(encoding="utf-8")
-        self.assertIn('role="search"', html)
+        self.assertIn('class="command-search" role="search" hidden', html)
         self.assertIn('id="commandSearch"', html)
+        self.assertIn('field.closest(".command-search").hidden = false', html)
         self.assertIn('aria-live="polite"', html)
         self.assertIn("card.hidden = !match", html)
         self.assertIn('section.hidden = !section.querySelector("article:not([hidden])")', html)
