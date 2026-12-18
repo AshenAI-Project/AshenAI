@@ -39,17 +39,24 @@ class MediaCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    async def _reserve_global_use(self, user_id: int, service: str) -> bool:
+    async def _reserve_global_use(self, user_id: int, service: str) -> str | None:
         day = datetime.now(timezone.utc).date().isoformat()
         changed = await db.execute(
             "INSERT INTO global_media_usage(user_id, service, usage_date, uses) VALUES(?, ?, ?, 1) "
             "ON CONFLICT(user_id, service, usage_date) DO UPDATE SET uses=uses+1 "
             "WHERE global_media_usage.uses < 10", (user_id, service, day))
-        return changed == 1
+        return day if changed == 1 else None
 
-    async def _refund_global_use(self, user_id: int, service: str) -> None:
-        day = datetime.now(timezone.utc).date().isoformat()
-        await db.execute("UPDATE global_media_usage SET uses=MAX(0, uses-1) WHERE user_id=? AND service=? AND usage_date=?", (user_id, service, day))
+    async def _refund_global_use(
+        self, user_id: int, service: str, usage_date: str
+    ) -> None:
+        # Refund the exact UTC day originally reserved. A generation that
+        # crosses midnight must not decrement the user's new-day allowance.
+        await db.execute(
+            "UPDATE global_media_usage SET uses=MAX(0, uses-1) "
+            "WHERE user_id=? AND service=? AND usage_date=?",
+            (user_id, service, usage_date),
+        )
 
     @staticmethod
     def _limit_message(service: str) -> str:
@@ -210,7 +217,7 @@ class MediaCog(commands.Cog):
         except (media.MediaError, gateway.GatewayError) as exc:
             await interaction.followup.send(str(exc), ephemeral=True)
             return
-        reserved = False
+        reserved_day = None
         model = await self._selected_model(uid, "image", provider)
         if provider not in providers.catalog.IMAGE_PROVIDERS:
             await interaction.followup.send("That image provider is not enabled. Run /setup again.", ephemeral=True)
@@ -226,8 +233,8 @@ class MediaCog(commands.Cog):
         # Personal keys use the user's own provider quota. Shared owner/env
         # credentials and the anonymous Horde queue are capped per user/day.
         if not personal:
-            reserved = await self._reserve_global_use(uid, "image")
-            if not reserved:
+            reserved_day = await self._reserve_global_use(uid, "image")
+            if not reserved_day:
                 await interaction.followup.send(self._limit_message("image"), ephemeral=True)
                 return
 
@@ -244,8 +251,8 @@ class MediaCog(commands.Cog):
                 async with self.bot.sem:
                     data = await self._run_with_credentials(provider, key_pool, generate)
             except Exception:
-                if reserved:
-                    await self._refund_global_use(uid, "image")
+                if reserved_day:
+                    await self._refund_global_use(uid, "image", reserved_day)
                 raise
             ext = media.image_extension(data)
             await interaction.followup.send(content=f"**Image generated · {provider.title()}** · {interaction.user.mention}\n{prompt[:900]}", file=discord.File(io.BytesIO(data), filename=f"ashenai-image.{ext}"))
@@ -268,7 +275,7 @@ class MediaCog(commands.Cog):
         except media.MediaError as exc:
             await interaction.followup.send(str(exc), ephemeral=True)
             return
-        reserved = False
+        reserved_day = None
         model = await self._selected_model(uid, "voice", provider)
         if provider not in providers.catalog.VOICE_PROVIDERS:
             await interaction.followup.send("That voice provider is not enabled. Run /setup again.", ephemeral=True)
@@ -284,8 +291,8 @@ class MediaCog(commands.Cog):
         fallback_credential = shared or environment_key
         key_pool = personal or [fallback_credential]
         if not personal:
-            reserved = await self._reserve_global_use(uid, "voice")
-            if not reserved:
+            reserved_day = await self._reserve_global_use(uid, "voice")
+            if not reserved_day:
                 await interaction.followup.send(self._limit_message("voice"), ephemeral=True)
                 return
         generate = lambda credential: providers.voice.synthesize(
@@ -297,8 +304,8 @@ class MediaCog(commands.Cog):
                 async with self.bot.sem:
                     data = await self._run_with_credentials(provider, key_pool, generate)
             except Exception:
-                if reserved:
-                    await self._refund_global_use(uid, "voice")
+                if reserved_day:
+                    await self._refund_global_use(uid, "voice", reserved_day)
                 raise
             await interaction.followup.send(embed=_voice_response_embed(provider, model), file=discord.File(io.BytesIO(data), filename=filename))
         except media.MediaError as exc:
