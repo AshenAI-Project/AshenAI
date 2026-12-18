@@ -309,6 +309,62 @@ async def get_provider_attempt_history(request: web.Request) -> web.Response:
     })
 
 
+async def get_provider_quota_status(request: web.Request) -> web.Response:
+    """Show only the latest observed quota/auth signal per user's saved credential."""
+    session = await current_session(request)
+    if not session:
+        raise web.HTTPUnauthorized(text="Login required.")
+    user_id = int(session["discord_user_id"])
+    row = await db.fetchone("SELECT value FROM meta WHERE key=?", (_provider_attempt_history_key(user_id),))
+    try:
+        history = __import__("json").loads(row["value"]) if row and row["value"] else []
+    except (KeyError, TypeError, ValueError):
+        history = []
+    if not isinstance(history, list):
+        history = []
+    latest = {}
+    for event in history[:20]:
+        if not isinstance(event, dict):
+            continue
+        for attempt in event.get("attempts", []):
+            if not isinstance(attempt, dict):
+                continue
+            provider = str(attempt.get("provider") or "")[:48]
+            credential_id = str(attempt.get("credentialId") or "")[:80]
+            if not provider or not credential_id:
+                continue
+            identity = (provider, credential_id)
+            if identity in latest:
+                continue
+            status = attempt.get("status")
+            if status == 429:
+                state, message = "rate_limited", "Provider returned HTTP 429. Check its quota window or rate limits."
+            elif status == 402:
+                state, message = "credits_or_billing_required", "Provider returned HTTP 402. Check account credits and billing."
+            elif status in (401, 403):
+                state, message = "credential_rejected", "Provider rejected this credential. Verify the key."
+            else:
+                state, message = "clear" if attempt.get("outcome") == "success" else "no_quota_signal", "No current quota signal was observed."
+            quota = attempt.get("quota") if isinstance(attempt.get("quota"), dict) else {}
+            latest[identity] = {
+                "provider": provider, "credentialId": credential_id,
+                "model": str(attempt.get("model") or "")[:160],
+                "state": state, "message": message, "httpStatus": status if isinstance(status, int) else None,
+                "timestamp": event.get("timestamp"),
+                "quota": quota,
+                "retryAfterSeconds": attempt.get("retryAfterSeconds"),
+                "remainingIsProviderReported": bool(quota.get("requestsRemaining") is not None or quota.get("tokensRemaining") is not None),
+            }
+    items = sorted(latest.values(), key=lambda item: (item["state"] == "clear", item["provider"], item["credentialId"]))
+    return web.json_response({
+        "credentials": items[:40],
+        "retention": "latest_observed_signal_per_credential_from_last_20_requests",
+        "scope": "signed_in_user_only",
+        "quotaSource": "provider_response_headers_only",
+        "billingVerified": False,
+    })
+
+
 
 def _usage_limits_key(user_id: int) -> str:
     return f"dashboard_ai_usage_limits:{int(user_id)}"
