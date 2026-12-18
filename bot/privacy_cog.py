@@ -122,7 +122,7 @@ class PrivacyView(ui.LayoutView):
             "SELECT text, created_at FROM notes WHERE user_id=?", (self.uid,)
         )
         usage_rows = await db.fetchall(
-            "SELECT provider, model, created_at, status FROM usage WHERE user_id=? AND status='success'",
+            "SELECT provider, model, created_at, status FROM usage WHERE user_id=?",
             (self.uid,),
         )
 
@@ -189,13 +189,13 @@ class PrivacyView(ui.LayoutView):
             (self.uid,),
         )
         key_rows = await db.fetchall(
-            "SELECT provider, key_version, created_at, last_used, last_error "
+            "SELECT provider, key_version, created_at, last_used "
             "FROM user_keys WHERE user_id=?",
             (self.uid,),
         )
         managed_key_rows = await db.fetchall(
-            "SELECT provider, key_version, created_at, last_used, last_error, "
-            "priority, enabled FROM provider_credentials WHERE user_id=?",
+            "SELECT provider, key_version, created_at, last_used, priority, enabled "
+            "FROM provider_credentials WHERE user_id=?",
             (self.uid,),
         )
         favorite_rows = await db.fetchall(
@@ -304,7 +304,15 @@ class PrivacyView(ui.LayoutView):
         )
         preference_rows = await db.fetchall(
             "SELECT key, value FROM meta WHERE (key LIKE ? OR key LIKE ?) "
-            "AND lower(key) NOT LIKE '%oauth%'",
+            "AND lower(key) NOT LIKE '%oauth%' "
+            "AND lower(key) NOT LIKE '%token%' "
+            "AND lower(key) NOT LIKE '%secret%' "
+            "AND lower(key) NOT LIKE '%credential%' "
+            "AND lower(key) NOT LIKE '%csrf%' "
+            "AND lower(key) NOT LIKE '%session%' "
+            "AND lower(key) NOT LIKE '%password%' "
+            "AND lower(key) NOT LIKE '%auth%' "
+            "AND lower(key) NOT LIKE '%api%key%'",
             (f"%:{self.uid}", f"%:{self.uid}:%"),
         )
         export_data.update(
