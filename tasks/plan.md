@@ -52,6 +52,7 @@ These are operational checks, not claims that the integrations have already been
 
 - [ ] Verify Cloudflare Worker secrets are present and correctly paired with the bot's `MASTER_KEY` and `GATEWAY_AUTH_SECRET`.
 - [ ] Verify the remote D1 migration has been applied using the authenticated `/admin/d1-check` endpoint.
+- [x] Replace placeholder OAuth protocol assertions with executable tests for the current Python OAuth endpoints, PKCE state binding, replay rejection, bearer authentication and encrypted credential persistence.
 - [ ] Complete a test-account OpenRouter OAuth cycle: start, callback, key retrieval, chat use and remote deletion.
 - [ ] Verify Discord application emoji upload and permissions with the live bot.
 - [ ] Test `/imagine` and `/speak` against configured provider credentials and confirm Discord attachment delivery.
