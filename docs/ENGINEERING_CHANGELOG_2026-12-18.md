@@ -108,3 +108,12 @@
 - Restored ordered provider-priority persistence in the PR branch after finding the redesign had dropped the current main behavior that makes a newly connected provider primary while retaining existing fallbacks.
 - The PR remains draft and unmerged. It needs a real rebase/port onto current main, followed by full current-main test coverage, before it can be considered for merge.
 - Current main's Tests and Docker workflows had both passed on c9e73c8; the new regression test triggers fresh CI on this follow-up commit.
+
+
+## Phase 25 — Global Discord route controls audit (open finding)
+
+- Audited the owner-only global route controls and traced the global OpenRouter key selection in bot/chat.py.
+- Found that /set_global_request_limit, /set_global_token_limit, and /toggle_free_mode currently ignore their supplied values. The first two only instruct the owner to edit environment variables and restart; the third also does not change the hardcoded free-only setting.
+- Found that OPENROUTER_GLOBAL_REQUEST_CAP and OPENROUTER_GLOBAL_TOKEN_CAP are displayed in owner status but are not currently enforced by the request-routing path. OPENROUTER_GLOBAL_CONCURRENT is also not enforced there.
+- This is a real functionality and transparency defect. It is intentionally recorded as an open finding rather than pretending that the commands work. The follow-up implementation must add request-source attribution so personal OpenRouter BYOK traffic is never charged against the operator's global route caps, enforce shared-route limits before requests, and keep the operator route permanently free-only.
+- No global routing behavior or environment settings were changed in this audit. Existing personal BYOK routing remains unchanged.
