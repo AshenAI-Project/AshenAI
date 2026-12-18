@@ -13,7 +13,7 @@
     together:"together", cerebras:"cerebras", cohere:"cohere", cloudflare:"workersai",
     xai:"xai", fireworks:"fireworks", deepinfra:"deepinfra", sambanova:"sambanova",
     nvidia:"nvidia", huggingface:"huggingface", elevenlabs:"elevenlabs",
-    workersai:"workersai", meta:"meta", qwen:"qwen"
+    workersai:"workersai", meta:"meta", qwen:"qwen", chutes:"chutes", zai:"zai"
   });
   const MODEL_ICONS = Object.freeze({
     openai:"openai", gpt:"openai", claude:"claude", anthropic:"anthropic",
