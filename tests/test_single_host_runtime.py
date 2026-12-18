@@ -15,8 +15,9 @@ class SingleHostRuntimeTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         dockerignore = (root / ".dockerignore").read_text(encoding="utf-8")
         dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
-        self.assertNotIn("\\nwebsite/\\n", dockerignore)
-        self.assertNotIn("\\nwebsite/*\\n", dockerignore)
+        dockerignore_lines = set(dockerignore.splitlines())
+        self.assertNotIn("website/", dockerignore_lines)
+        self.assertNotIn("website/*", dockerignore_lines)
         self.assertIn("website/revision/", dockerignore)
         self.assertIn("!website/ashenai-assets.zip", dockerignore)
         self.assertIn("RUN test -f website/index.html", dockerfile)
