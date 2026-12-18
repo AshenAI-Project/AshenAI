@@ -53,6 +53,15 @@ def success_diagnostic(provider: str, model: str, elapsed_ms: int, usage: dict |
         "inferenceStatus": "passed", "latencyMs": max(0, int(elapsed_ms)),
         "protocol": protocol, "streaming": True,
         "capabilities": capability_report(provider),
+        "modelVerification": {
+            "request": "passed",
+            "textGeneration": "verified_supported",
+            "streaming": "verified_supported",
+            "toolCalling": "not_tested",
+            "vision": "not_tested",
+            "jsonSchema": "not_tested",
+            "contextWindow": "not_reported",
+        },
         "usageReported": bool(usage), "billingVerified": False,
         "note": "This confirms one successful request for this model only. It does not verify account billing, free-tier eligibility, model catalog completeness, or future availability.",
     }

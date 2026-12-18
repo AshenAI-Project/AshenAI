@@ -92,10 +92,10 @@ def capability_report(provider_id: str) -> dict:
     spec = get_adapter(provider_id)
     if spec is None:
         return {"provider": provider_id, "adapterAvailable": False, "protocol": "unsupported",
-                "transport": {}, "modelCapabilities": {"toolCalling": "unknown", "vision": "unknown",
-                "jsonSchema": "unknown", "contextWindow": "unknown"}}
+                "transport": {}, "modelCapabilities": {"toolCalling": "not_tested", "vision": "not_tested",
+                "jsonSchema": "not_tested", "contextWindow": "not_tested"}}
     return {"provider": spec.provider_id, "adapterAvailable": True, "protocol": spec.protocol,
             "transport": {name: "supported" for name in sorted(spec.transport_features)},
             "modelListEndpoint": "available" if spec.model_list_path else "not_implemented",
-            "modelCapabilities": {"toolCalling": "unknown", "vision": "unknown",
-            "jsonSchema": "unknown", "contextWindow": "unknown"}}
+            "modelCapabilities": {"toolCalling": "not_tested", "vision": "not_tested",
+            "jsonSchema": "not_tested", "contextWindow": "not_tested"}}

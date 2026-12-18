@@ -38,20 +38,23 @@ class UniversalAdapterRegistryTests(unittest.TestCase):
     def test_unknown_provider_cannot_inject_endpoint(self):
         self.assertIsNone(get_adapter("https://attacker.example"))
         with self.assertRaises(ValueError):
-            build_chat_target("unknown", "model", "secret")
+            build_chat_target("not_tested", "model", "secret")
 
     def test_model_capabilities_remain_unknown_until_verified(self):
         report = capability_report("groq")
         self.assertEqual(report["transport"]["streaming_chat"], "supported")
-        self.assertEqual(report["modelCapabilities"]["vision"], "unknown")
-        self.assertEqual(report["modelCapabilities"]["toolCalling"], "unknown")
+        self.assertEqual(report["modelCapabilities"]["vision"], "not_tested")
+        self.assertEqual(report["modelCapabilities"]["toolCalling"], "not_tested")
         self.assertFalse(capability_report("not-integrated")["adapterAvailable"])
 
     def test_dashboard_diagnostic_uses_registry_without_claiming_billing(self):
         result = success_diagnostic("groq", "model-x", 123, None)
         self.assertEqual(result["protocol"], "openai_compatible_chat_completions")
         self.assertTrue(result["capabilities"]["adapterAvailable"])
-        self.assertEqual(result["capabilities"]["modelCapabilities"]["vision"], "unknown")
+        self.assertEqual(result["capabilities"]["modelCapabilities"]["vision"], "not_tested")
+        self.assertEqual(result["modelVerification"]["textGeneration"], "verified_supported")
+        self.assertEqual(result["modelVerification"]["streaming"], "verified_supported")
+        self.assertEqual(result["modelVerification"]["vision"], "not_tested")
         self.assertFalse(result["billingVerified"])
 
 if __name__ == "__main__":

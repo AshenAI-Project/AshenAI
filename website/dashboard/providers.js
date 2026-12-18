@@ -62,7 +62,7 @@
   for(const item of compareModels){
    const card=document.createElement("div");card.className="model-comparison-item";
    const title=document.createElement("strong");title.textContent=item.model;card.append(title);
-   const meta=document.createElement("p");meta.className="form-hint";meta.textContent=item.provider+" · "+(item.freeEligible?"Free allow-listed":"Not Free allow-listed")+" · Context "+(item.context||"unknown")+" · Output "+(item.max_output||"unknown")+" · "+(item.modality||"modality unknown");card.append(meta);
+   const meta=document.createElement("p");meta.className="form-hint";meta.textContent=item.provider+" · "+(item.freeEligible?"Free allow-listed":"Not Free allow-listed")+" · Context "+(item.context||"not reported")+" · Output "+(item.max_output||"not reported")+" · "+(item.modality||"modality not reported");card.append(meta);
    const remove=document.createElement("button");remove.type="button";remove.className="btn btn-secondary btn-sm";remove.textContent="Remove";remove.addEventListener("click",()=>{compareModels=compareModels.filter(value=>modelKey(value)!==modelKey(item));renderComparison();renderProviderCatalog();});card.append(remove);
    comparisonItems.append(card);
   }
@@ -145,7 +145,7 @@
      reason="Model ID contains a reasoning-related marker; no reasoning benchmark is available.";
     }else if(task==="long-context"){
      match=!!context;
-     reason="Reported context: "+(model.context||"unknown")+".";
+     reason="Reported context: "+(model.context||"not reported")+".";
     }else{
      match=true;
      reason="General-purpose catalog entry; no quality or latency score is available.";
@@ -422,7 +422,7 @@
    const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Choose a discovered model";discoveredModels.append(placeholder);
    for(const item of items){
     const option=document.createElement("option");option.value=item.id;
-    option.textContent=item.id+" · "+(item.source==="live"?"Live":"Curated")+" · "+(item.freeEligible?"Free allow-listed":"Paid/unknown");
+    option.textContent=item.id+" · "+(item.source==="live"?"Live":"Curated")+" · "+(item.freeEligible?"Free allow-listed":"Not Free allow-listed");
     discoveredModels.append(option);
    }
    discoveredModels.hidden=!items.length;
@@ -479,7 +479,7 @@
     const card=document.createElement("div");card.className="provider-health-row";
     const heading=document.createElement("div");heading.className="provider-health-heading";
     const title=document.createElement("strong");title.textContent=item.provider+" · credential "+item.credentialId;
-    const state=document.createElement("span");state.className="provider-health-state";state.textContent=(item.state||"unknown").replaceAll("_"," ");
+    const state=document.createElement("span");state.className="provider-health-state";state.textContent=(item.state||"not reported").replaceAll("_"," ");
     heading.append(title,state);card.append(heading);
     const message=document.createElement("p");message.className="form-hint";message.textContent=item.message||"No quota details.";card.append(message);
     const details=[];
@@ -512,12 +512,12 @@
     const title=document.createElement("strong");title.textContent=(event.outcome==="success"?"Successful request":"Failed request")+" · "+(event.usedProvider||event.requestedProvider||"Provider unavailable");
     const when=document.createElement("span");when.className="form-hint";when.textContent=event.timestamp?new Date(event.timestamp*1000).toLocaleString():"Time unavailable";
     heading.append(title,when);card.append(heading);
-    const model=document.createElement("p");model.className="form-hint";model.textContent=(event.usedModel||event.requestedModel||"Model unavailable")+" · requested "+(event.requestedProvider||"unknown provider")+" / "+(event.requestedModel||"unknown model");
+    const model=document.createElement("p");model.className="form-hint";model.textContent=(event.usedModel||event.requestedModel||"model not recorded")+" · requested "+(event.requestedProvider||"provider not recorded")+" / "+(event.requestedModel||"model not recorded");
     card.append(model);
     const attempts=Array.isArray(event.attempts)?event.attempts:[];
     for(const attempt of attempts){
      const line=document.createElement("p");line.className="form-hint";
-     line.textContent=(attempt.outcome==="success"?"✓":"✕")+" "+attempt.provider+" · "+attempt.model+" · credential "+(attempt.credentialId||"unknown")+" · "+(attempt.status?"HTTP "+attempt.status:"no HTTP error")+" · "+(attempt.latencyMs??"—")+" ms";
+     line.textContent=(attempt.outcome==="success"?"✓":"✕")+" "+attempt.provider+" · "+attempt.model+" · credential "+(attempt.credentialId||"not reported")+" · "+(attempt.status?"HTTP "+attempt.status:"no HTTP error")+" · "+(attempt.latencyMs??"—")+" ms";
      card.append(line);
     }
     attemptList.append(card);

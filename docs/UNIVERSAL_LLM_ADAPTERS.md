@@ -26,9 +26,11 @@ model selection and free-mode allow-list remain compatible.
 The registry only claims transport features AshenAI actually implements:
 text chat and streaming chat. Tool calling, vision, JSON-schema output,
 context limits, structured output, and other model-specific features remain
-unknown until model-level evidence or a real capability probe establishes
-them. Protocol compatibility is not proof that every model supports every
-feature.
+not tested until model-level evidence or a real capability probe establishes
+them. A successful dashboard or Discord setup request verifies text generation
+and streaming for that exact model only; it does not verify tool calling,
+vision, JSON-schema output, or the context limit. Protocol compatibility is
+not proof that every model supports every feature.
 
 Model listing is attempted only for registered adapters with a known model
 list path. Unsupported endpoints fall back to curated metadata. Cloudflare's
