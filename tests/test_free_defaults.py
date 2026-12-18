@@ -76,6 +76,8 @@ class FreeModelCatalogTests(unittest.TestCase):
     def test_is_free_model(self):
         self.assertTrue(models.is_free_model("openrouter", "openrouter/free"))
         self.assertTrue(models.is_free_model("openrouter", "vendor/model:free"))
+        self.assertIn("nvidia/nemotron-3.5-lightning:free", models.catalog("openrouter"))
+        self.assertTrue(models.is_free_model("openrouter", "nvidia/nemotron-3-ultra-550b-a55b:free"))
         self.assertTrue(models.is_free_model("gemini", "gemini-3.5-flash-lite"))
         self.assertTrue(models.is_free_model("cloudflare", "@cf/meta/llama-3.2-1b-instruct"))
         self.assertTrue(models.is_free_model("cloudflare", "@cf/meta/llama-3.2-3b-instruct"))
