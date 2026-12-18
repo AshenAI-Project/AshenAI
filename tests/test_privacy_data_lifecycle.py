@@ -46,6 +46,15 @@ class PrivacyLifecycleTests(unittest.IsolatedAsyncioTestCase):
         conn = sqlite3.connect(":memory:", check_same_thread=False)
         conn.row_factory = sqlite3.Row
         conn.executescript(db.SCHEMA)
+        # Apply the production migration columns used by the privacy cleanup.
+        conn.execute("ALTER TABLE guild_settings ADD COLUMN ai_owner_id INTEGER")
+        conn.execute("ALTER TABLE guild_settings ADD COLUMN ai_provider TEXT")
+        conn.execute("ALTER TABLE guild_settings ADD COLUMN ai_model TEXT")
+        conn.execute("ALTER TABLE guild_settings ADD COLUMN allow_personal_fallback INTEGER NOT NULL DEFAULT 0")
+        conn.execute(
+            "INSERT INTO guild_settings(guild_id, ai_owner_id, ai_provider, ai_model, allow_personal_fallback) "
+            "VALUES(1, ?, 'openai', 'model-x', 1)", (user_id,)
+        )
         conn.execute(
             "INSERT INTO users(user_id, provider, model, personality, created_at) "
             "VALUES(?, 'openai', 'model-x', 'friendly', 1)", (user_id,)
@@ -143,6 +152,14 @@ class PrivacyLifecycleTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(conn.execute("SELECT 1 FROM dashboard_sessions WHERE discord_user_id=?", (str(user_id),)).fetchone())
             self.assertIsNone(conn.execute("SELECT 1 FROM openrouter_oauth_sessions WHERE user_id=?", (user_id,)).fetchone())
             self.assertIsNone(conn.execute("SELECT 1 FROM global_route_reservations WHERE user_id=?", (user_id,)).fetchone())
+            guild_route = conn.execute(
+                "SELECT ai_owner_id, ai_provider, ai_model, allow_personal_fallback "
+                "FROM guild_settings WHERE guild_id=1"
+            ).fetchone()
+            self.assertIsNone(guild_route["ai_owner_id"])
+            self.assertIsNone(guild_route["ai_provider"])
+            self.assertIsNone(guild_route["ai_model"])
+            self.assertEqual(guild_route["allow_personal_fallback"], 0)
             self.assertIsNone(conn.execute("SELECT 1 FROM global_media_usage WHERE user_id=?", (user_id,)).fetchone())
             self.assertIsNotNone(conn.execute("SELECT 1 FROM global_media_usage WHERE user_id=0").fetchone())
             self.assertIsNone(conn.execute("SELECT 1 FROM provider_credentials WHERE user_id=?", (user_id,)).fetchone())
