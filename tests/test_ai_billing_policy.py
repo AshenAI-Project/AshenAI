@@ -1,6 +1,6 @@
 """Regression tests for explicit Free/Paid billing policy."""
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from core import ai_policy, gateway
 
@@ -90,13 +90,13 @@ class SetupModalBillingGuardTests(unittest.IsolatedAsyncioTestCase):
         )
         interaction = SimpleNamespace(
             user=SimpleNamespace(id=42),
-            response=SimpleNamespace(defer=__import__("unittest").mock.AsyncMock()),
+            response=SimpleNamespace(defer=AsyncMock()),
             followup=SimpleNamespace(send=__import__("unittest").mock.AsyncMock()),
         )
         with (
             patch("core.ai_policy.get_mode", return_value="free"),
             patch("core.ai_policy.model_allowed", return_value=False),
-            patch("bot.commands.providers.chat.test_connection", new_callable=__import__("unittest").mock.AsyncMock) as test_connection,
+            patch("bot.commands.providers.chat.test_connection", new_callable=AsyncMock) as test_connection,
             patch("bot.commands.vault.encrypt") as encrypt,
             patch("bot.commands.db.execute", new_callable=__import__("unittest").mock.AsyncMock) as save,
         ):
