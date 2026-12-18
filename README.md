@@ -36,6 +36,12 @@ A free Discord AI bot with personal BYOK and an optional capped global OpenRoute
 
 - **`/usage` `/insights` `/ownerstats` `/topmodels` `/budget` `/retention`** — daily limits, per-model stats, streaks and tips (counts only, never message text), plus a monthly token budget and a data-retention window.
 
+**Web dashboard**
+
+- **My AI Providers** — connect personal provider credentials, choose Free/Paid policy mode, manage backup keys, inspect model catalogs, quota signals, credential health and manual alternatives. Provider changes always require the user's action.
+- **Usage Insights** — private dashboard Playground and Template Studio request analytics, daily breakdowns and provider-reported token totals. It excludes Discord inference and does not estimate provider charges.
+- **Template Marketplace / Studio and My Servers** — server setup and template workflows are authenticated to the signed-in Discord account. Dashboard AI inference uses the user's own saved credentials; the operator's global OpenRouter route is Discord-only.
+
 **Privacy controls** — `/privacy` (see and export what is stored, delete it), `/revoke`, `/deletedata`, `/export`, `/keyguard` (removes messages that look like pasted API keys).
 
 **Right-click actions** — Summarize / Translate any message (only you see the answer).
