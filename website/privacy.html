@@ -213,10 +213,10 @@
           <li><code>/export</code> and <code>/privacy</code> — export or review your stored information</li>
           <li>
             <code>/deletedata</code> — permanently deletes local user-owned
-            records, saved credentials and dashboard sessions after confirmation. Remote OAuth
-            credential removal is attempted; if it cannot be confirmed, AshenAI
-            reports that separately. Your own template/character content and ownership
-            are removed or anonymized. Removed templates are taken out of public
+            records, locally stored credentials and dashboard sessions after confirmation.
+            This removes credentials stored by AshenAI; it does not revoke provider-side
+            keys or accounts, which you must manage with the provider. Your own
+            template/character content and ownership are removed or anonymized. Removed templates are taken out of public
             marketplace listings, and saved guild rollback snapshots are scrubbed
             of the original template content. Community reviews, favorites, reports
             and installation history created by other users may be retained with
