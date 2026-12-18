@@ -374,7 +374,7 @@ async def generate_fal_image(
             or not isinstance(cancel_url, str)
         ):
             raise MediaError("fal.ai did not return valid queue tracking details.")
-        expected_path = f"/fal-ai/flux/requests/{request_id}"
+        expected_path = f"/fal-ai/flux/schnell/requests/{request_id}"
         status_parsed = await _validate_public_https_url(status_url, ("queue.fal.run",))
         result_parsed = await _validate_public_https_url(response_url, ("queue.fal.run",))
         cancel_parsed = await _validate_public_https_url(cancel_url, ("queue.fal.run",))
