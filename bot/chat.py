@@ -962,6 +962,7 @@ async def simple_reply(bot, user_id, scope, user_text, system) -> str:
             None,
             "failed",
             error_status=e.status,
+            request_source=route_state.get("request_source", setup.get("request_source", "personal_byok")),
         )
         raise
     text = text.strip() or icons.custom("dots", "…")
