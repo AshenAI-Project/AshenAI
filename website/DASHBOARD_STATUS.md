@@ -43,6 +43,8 @@ The production origin was checked directly:
 
 These are public, unauthenticated checks. They do not prove a signed-in Discord OAuth journey or every authenticated dashboard mutation.
 
+A follow-up uncached check on 18 December 2026 also returned HTTP 200 for `/dashboard/insights.html`, `/dashboard/providers.html`, `/robots.txt`, and `/sitemap.xml`. `/healthz` and `/readyz` again reported the bot and in-process gateway ready. Authenticated workflows, live provider generation and restart persistence remain separate release gates.
+
 ## Dashboard behavior and boundaries
 
 Implemented in source:
