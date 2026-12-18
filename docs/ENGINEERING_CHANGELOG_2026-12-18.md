@@ -211,3 +211,9 @@
 - Added regression coverage for passing the original reservation date through the image failure path and for the exact SQL refund scope.
 - Tests workflow passed on commit `279b3c9d8959e57c1f629d1d97bc30165fc0afcb`: 651 Python tests plus TypeScript tests. The Docker workflow for that exact commit was superseded by later commits before completion.
 - No live provider calls or deployments were performed.
+
+## Phase 21 — Media gateway error delivery
+
+- Fixed `/imagine` and `/speak` to catch safe `GatewayError` failures from the media gateway and return the provider-safe user message ephemerally instead of leaving a deferred Discord interaction without a response.
+- Preserved shared media quota refunds when a gateway-level failure occurs.
+- Added regression tests for image and Great Sage voice gateway failures, safe user-visible responses, and quota refunds.
