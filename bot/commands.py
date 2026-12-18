@@ -293,6 +293,175 @@ class SetupModal(discord.ui.Modal):
             await interaction.response.send_message(embed=embed, ephemeral=True)
 
 
+class CredentialSelect(discord.ui.Select):
+    def __init__(self, parent):
+        self.parent_view = parent
+        options = []
+        for index, item in enumerate(parent.keys[:25]):
+            role = "Primary" if index == 0 else "Backup"
+            kind = "Legacy / OAuth" if item["id"] == "legacy" else "Managed"
+            created = time.strftime("%Y-%m-%d", time.gmtime(item["created_at"])) if item.get("created_at") else "Unknown date"
+            options.append(discord.SelectOption(
+                label="{} · {}".format(role, kind)[:100],
+                value=item["id"],
+                description="Added {}".format(created)[:100],
+                default=item["id"] == parent.selected_id,
+            ))
+        super().__init__(
+            placeholder="Select a saved credential",
+            min_values=1,
+            max_values=1,
+            options=options,
+        )
+
+    async def callback(self, interaction: discord.Interaction):
+        self.parent_view.selected_id = self.values[0]
+        await interaction.response.edit_message(
+            embed=self.parent_view.build_embed(), view=self.parent_view
+        )
+
+
+class ManageKeysView(discord.ui.View):
+    """Private per-provider key rotation controls; never displays key material."""
+
+    def __init__(self, bot, owner_id: int, provider: str, keys: list[dict], model: str | None = None):
+        super().__init__(timeout=300)
+        self.bot = bot
+        self.owner_id = owner_id
+        self.provider = provider
+        self.keys = keys
+        self.model = model
+        self.selected_id = keys[0]["id"] if keys else None
+        if keys:
+            self.add_item(CredentialSelect(self))
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message(
+                "These credential controls belong to another user.", ephemeral=True
+            )
+            return False
+        return True
+
+    def build_embed(self) -> discord.Embed:
+        lines = []
+        for index, item in enumerate(self.keys):
+            role = "Primary" if index == 0 else "Backup"
+            kind = "Legacy / OAuth" if item["id"] == "legacy" else "Managed credential"
+            created = time.strftime("%Y-%m-%d", time.gmtime(item["created_at"])) if item.get("created_at") else "Unknown"
+            last_used = (
+                time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(int(item["last_used"])))
+                if item.get("last_used") else "Not recorded"
+            )
+            selected = " (selected)" if item["id"] == self.selected_id else ""
+            lines.append("**{}. {}** · {}{}\n- Added: {} · Last used: {}".format(
+                index + 1, role, kind, selected, created, last_used
+            ))
+        description = "\n\n".join(lines) or "No saved keys for this provider."
+        description += "\n\n-# API keys are never displayed. Secrets stay encrypted at rest."
+        return discord.Embed(
+            title="{} · Saved keys".format(provider_branding.provider_label(self.provider)),
+            description=description[:4000],
+            color=EMBER,
+        )
+
+    async def _reload(self, interaction: discord.Interaction):
+        keys = await credentials.list_keys(self.owner_id, self.provider)
+        if not keys:
+            await interaction.response.edit_message(
+                content="No saved credentials remain for this provider.",
+                embed=None,
+                view=None,
+            )
+            return
+        refreshed = ManageKeysView(
+            self.bot, self.owner_id, self.provider, keys, self.model
+        )
+        await interaction.response.edit_message(
+            embed=refreshed.build_embed(), view=refreshed
+        )
+
+    @discord.ui.button(label="Make primary", style=discord.ButtonStyle.success)
+    async def make_primary(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not self.selected_id or self.selected_id == "legacy":
+            await interaction.response.send_message(
+                "Legacy credentials remain as compatibility fallbacks. Add a managed key to choose a new primary.",
+                ephemeral=True,
+            )
+            return
+        changed = await credentials.set_primary(
+            self.owner_id, self.provider, self.selected_id
+        )
+        if not changed:
+            await interaction.response.send_message(
+                "That credential is no longer available. Refresh /keys and try again.",
+                ephemeral=True,
+            )
+            return
+        await self._reload(interaction)
+
+    @discord.ui.button(label="Remove selected", style=discord.ButtonStyle.danger)
+    async def remove_selected(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not self.selected_id:
+            await interaction.response.send_message("Select a credential first.", ephemeral=True)
+            return
+        credential_id = self.selected_id
+        removed = await credentials.remove_key(
+            self.owner_id, self.provider, credential_id
+        )
+        if not removed:
+            await interaction.response.send_message(
+                "That credential could not be removed. Refresh /keys and try again.",
+                ephemeral=True,
+            )
+            return
+        if credential_id == "legacy" and self.provider == "openrouter":
+            await db.execute(
+                "DELETE FROM openrouter_oauth_sessions WHERE user_id=?",
+                (self.owner_id,),
+            )
+            await db.execute(
+                "DELETE FROM meta WHERE key IN (?,?)",
+                (f"openrouter_oauth:{self.owner_id}", f"openrouter_oauth_auto:{self.owner_id}"),
+            )
+        remaining = await credentials.list_keys(self.owner_id, self.provider)
+        if not remaining:
+            await db.execute(
+                "UPDATE users SET provider=NULL,model=NULL WHERE user_id=? AND provider=?",
+                (self.owner_id, self.provider),
+            )
+            order_key = "ai_provider_order:{}".format(self.owner_id)
+            row = await db.fetchone("SELECT value FROM meta WHERE key=?", (order_key,))
+            try:
+                order = json.loads(row["value"]) if row and row["value"] else []
+            except (TypeError, ValueError):
+                order = []
+            order = [value for value in order if value != self.provider] if isinstance(order, list) else []
+            await db.execute(
+                "INSERT INTO meta(key,value) VALUES(?,?) "
+                "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (order_key, json.dumps(order)),
+            )
+            await interaction.response.edit_message(
+                content="The selected key was removed. No credentials remain for this provider.",
+                embed=None,
+                view=None,
+            )
+            return
+        refreshed = ManageKeysView(
+            self.bot, self.owner_id, self.provider, remaining, self.model
+        )
+        await interaction.response.edit_message(
+            embed=refreshed.build_embed(), view=refreshed
+        )
+
+    @discord.ui.button(label="Add backup key", style=discord.ButtonStyle.primary)
+    async def add_backup(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.send_modal(
+            SetupModal(self.bot, self.provider, self.model)
+        )
+
+
 class SetupModelSelectView(discord.ui.View):
     """Model dropdown plus private text search for the full provider catalogue."""
 
