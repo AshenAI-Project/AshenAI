@@ -1,6 +1,7 @@
 """Authenticated personal provider credential management for the dashboard."""
 from __future__ import annotations
 
+import logging
 import secrets
 import time
 
@@ -10,6 +11,8 @@ from aiohttp import web
 from bot.dashboard_auth import current_session
 from core import ai_policy, credentials, dashboard_runtime, db, gateway
 from core.templates import TemplateValidationError, encode_template
+
+log = logging.getLogger("ashen.provider_api")
 
 
 async def _write_session(request):
@@ -168,15 +171,19 @@ async def _complete_with_personal_keys(
     last_error = None
 
     async def persist(outcome: str, used_provider: str | None = None, used_model: str | None = None):
-        await _record_provider_attempt_history(user_id, {
-            "timestamp": int(time.time()),
-            "requestedProvider": provider,
-            "requestedModel": model,
-            "usedProvider": used_provider,
-            "usedModel": used_model,
-            "outcome": outcome,
-            "attempts": attempts,
-        })
+        try:
+            await _record_provider_attempt_history(user_id, {
+                "timestamp": int(time.time()),
+                "requestedProvider": provider,
+                "requestedModel": model,
+                "usedProvider": used_provider,
+                "usedModel": used_model,
+                "outcome": outcome,
+                "attempts": attempts,
+            })
+        except Exception:
+            # Observability must never turn an otherwise valid inference into a failure.
+            log.exception("could not persist dashboard provider attempt history user_id=%s", user_id)
 
     for route_provider in candidates:
         route_model = model if route_provider == provider else ai_policy.fallback_model(billing_mode, route_provider)
