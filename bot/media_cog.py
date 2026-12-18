@@ -176,7 +176,7 @@ class MediaCog(commands.Cog):
         spec = registry.get(provider)
         return spec.models[0][0] if spec and spec.models else ""
 
-    @app_commands.command(name="mediareset", description="Remove a personal free image or voice API key")
+    @app_commands.command(name="mediareset", description="Reset personal or owner-managed image and voice API credentials")
     @app_commands.choices(service=[
         app_commands.Choice(name="Image · Cloudflare Workers AI", value="media_image_cloudflare"),
         app_commands.Choice(name="Image · Zhipu CogView-3-Flash", value="media_image_zhipu"),
@@ -184,11 +184,48 @@ class MediaCog(commands.Cog):
         app_commands.Choice(name="Voice · Deepgram Flux Cliff (Great Sage)", value="media_voice_deepgram"),
         app_commands.Choice(name="Legacy voice key · Cloudflare (remove only)", value="media_voice_cloudflare"),
         app_commands.Choice(name="Legacy voice key · Google (remove only)", value="media_voice_google"),
+        app_commands.Choice(name="OWNER · Revoke shared Cloudflare image key", value="global_media_image_cloudflare"),
+        app_commands.Choice(name="OWNER · Revoke shared Zhipu image key", value="global_media_image_zhipu"),
+        app_commands.Choice(name="OWNER · Revoke shared AI Horde image key", value="global_media_image_aihorde"),
+        app_commands.Choice(name="OWNER · Revoke shared Deepgram voice key", value="global_media_voice_deepgram"),
     ])
     async def mediareset_cmd(self, interaction: discord.Interaction, service: app_commands.Choice[str]):
         uid = interaction.user.id
+        if service.value.startswith("global_media_"):
+            if not config.OWNER_ID or uid != int(config.OWNER_ID):
+                await interaction.response.send_message(
+                    "Only the configured AshenAI owner can revoke shared media credentials.",
+                    ephemeral=True,
+                )
+                return
+            parts = service.value.split("_", 3)
+            service_name = parts[2]
+            owner_id = int(config.OWNER_ID)
+            removed = await db.execute(
+                "DELETE FROM user_keys WHERE user_id=? AND provider=?",
+                (owner_id, service.value),
+            )
+            removed += await db.execute(
+                "DELETE FROM provider_credentials WHERE user_id=? AND provider=?",
+                (owner_id, service.value),
+            )
+            await db.execute(
+                "DELETE FROM meta WHERE key IN (?, ?)",
+                (f"media_global_provider:{service_name}", f"media_global_model:{service_name}"),
+            )
+            await interaction.response.send_message(
+                f"Shared {service_name} default revoked. The shared credential and global selection were removed."
+                if removed else
+                f"Shared {service_name} selection was cleared; no stored shared key was found.",
+                ephemeral=True,
+            )
+            return
         removed = await db.execute(
             "DELETE FROM user_keys WHERE user_id=? AND provider=?",
+            (uid, service.value),
+        )
+        removed += await db.execute(
+            "DELETE FROM provider_credentials WHERE user_id=? AND provider=?",
             (uid, service.value),
         )
         service_name = "voice" if service.value.startswith("media_voice_") else "image"
@@ -198,7 +235,7 @@ class MediaCog(commands.Cog):
         )
         label = service.name.split(" · ", 1)[-1]
         await interaction.response.send_message(
-            f"Your personal **{label}** key and selection were reset. Shared defaults will be used when available."
+            f"Your personal **{label}** key was reset and its selection cleared. Shared defaults will be used when available."
             if removed else
             f"You had no personal **{label}** key saved. Your personal selection was reset.",
             ephemeral=True,
