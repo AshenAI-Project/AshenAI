@@ -1231,8 +1231,8 @@ async def get_media_provider_settings(request: web.Request) -> web.Response:
             "SELECT value FROM meta WHERE key=?",
             (_media_meta_key("model", service, user_id),),
         )
-        provider = str(provider_row["value"]) if provider_row and provider_row.get("value") else None
-        model = str(model_row["value"]) if model_row and model_row.get("value") else None
+        provider = str(provider_row["value"]) if provider_row and provider_row["value"] else None
+        model = str(model_row["value"]) if model_row and model_row["value"] else None
         key_row = None
         spec = registry.get(provider) if provider else None
         if spec:
@@ -1245,7 +1245,7 @@ async def get_media_provider_settings(request: web.Request) -> web.Response:
             (_media_meta_key("test", service, user_id),),
         )
         test = {}
-        if test_row and test_row.get("value"):
+        if test_row and test_row["value"]:
             try:
                 parsed = __import__("json").loads(test_row["value"])
                 if isinstance(parsed, dict):
@@ -1367,7 +1367,7 @@ async def delete_media_provider_setup(request: web.Request) -> web.Response:
         "SELECT value FROM meta WHERE key=?",
         (_media_meta_key("provider", service, user_id),),
     )
-    provider = str(row["value"]) if row and row.get("value") else None
+    provider = str(row["value"]) if row and row["value"] else None
     if provider in _media_registry(service):
         await db.execute(
             "DELETE FROM user_keys WHERE user_id=? AND provider=?",
