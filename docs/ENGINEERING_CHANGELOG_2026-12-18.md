@@ -297,3 +297,7 @@ A second search against the current docs.bigmodel.cn documentation (rather than 
 - Guild installation rollback snapshots are now replaced with the neutral tombstone payload as well. Previously, merely anonymizing the installer and tombstoning the template record left the original template JSON recoverable from `template_installations.snapshot_json`.
 - The lifecycle regression test now asserts that the original private template content is absent from both the template row and installation snapshot.
 - This is source-level remediation only; it has not been run against production data. No production DB mutation or migration was performed.
+## Phase 27 — reliable privacy deletion interaction
+
+- The `/deletedata` confirmation now defers its Discord component response before running OAuth revocation and multi-table cleanup, then edits the original ephemeral confirmation. This prevents the interaction token from expiring during a longer deletion operation.
+- No deletion behavior, production data, or database schema was changed by this UX fix.
