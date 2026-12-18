@@ -1453,6 +1453,17 @@ class UnifiedSetupView(discord.ui.LayoutView):
         actions = [back, search]
         if key_link is not None:
             actions.append(key_link)
+        if self.category == "ai" and self.provider == "openrouter":
+            actions.append(self._button(
+                "Connect OAuth", discord.ButtonStyle.success,
+                "openrouter-oauth-connect", self.on_openrouter_oauth,
+                emoji=icons.emoji("link"),
+            ))
+            actions.append(self._button(
+                "Disconnect OAuth", discord.ButtonStyle.danger,
+                "openrouter-oauth-disconnect", self.on_openrouter_disconnect,
+                emoji=icons.emoji("lock"),
+            ))
         self.add_item(discord.ui.ActionRow(*actions))
 
     async def _owner(self, interaction):
@@ -1522,28 +1533,21 @@ class UnifiedSetupView(discord.ui.LayoutView):
         if not await self._owner(interaction):
             return
         provider = interaction.data["values"][0]
-        if self.category == "ai" and provider == "openrouter":
-            await interaction.response.defer(ephemeral=True, thinking=True)
-            row = await db.fetchone(
-                "SELECT 1 FROM meta WHERE key=?",
-                (f"openrouter_oauth:{interaction.user.id}",),
-            )
-            try:
-                oauth_key = await chat.load_oauth_key(interaction.user.id)
-                if not oauth_key:
-                    row = None
-            except chat.UserError:
-                row = None
-            await interaction.followup.send(
-                view=OpenRouterPicker(self.bot, connected=bool(row)),
-                ephemeral=True,
-            )
-            return
         await interaction.response.edit_message(view=UnifiedSetupView(
             self.bot, self.owner_id, mode="model", category=self.category,
             provider=provider, global_default=self.global_default,
         ))
 
+
+    async def on_openrouter_oauth(self, interaction):
+        if not await self._owner(interaction):
+            return
+        await OpenRouterPicker(self.bot, connected=False).on_oauth(interaction)
+
+    async def on_openrouter_disconnect(self, interaction):
+        if not await self._owner(interaction):
+            return
+        await OpenRouterPicker(self.bot, connected=True).on_disconnect(interaction)
 
     async def on_model_select(self, interaction):
         if not await self._owner(interaction):

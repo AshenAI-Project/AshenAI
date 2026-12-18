@@ -373,3 +373,18 @@ class SingleCardSetupRegressionTests(unittest.TestCase):
         self.assertIn("gpt-4o-mini", confirmation)
         self.assertIn("saved encrypted at rest", confirmation)
 
+    def test_openrouter_oauth_controls_stay_inside_single_card(self):
+        from bot.commands import UnifiedSetupView
+
+        view = UnifiedSetupView(
+            object(), 123, mode="model", category="ai", provider="openrouter"
+        )
+        labels = [item.label for item in view.children[1].children]
+        self.assertEqual(
+            labels,
+            [
+                "← Back", "Search models", "Get OpenRouter API Key",
+                "Connect OAuth", "Disconnect OAuth",
+            ],
+        )
+
