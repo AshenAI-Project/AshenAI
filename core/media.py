@@ -310,11 +310,12 @@ async def synthesize_speech(session, text: str, api_key: str, model: str = "flux
         raise MediaError("Text-to-speech is not configured by the bot operator.")
     fixed_model = "flux-cliff-en"
     # Flux batch supports speed from 0.5 to 1.5 in 0.05 increments. 0.75 is
-    # deliberately measured for clearer Great Sage diction. Keep expressivity
+    # deliberately slower for clearer Great Sage diction. Keep expressivity
     # at Deepgram's production-tuned default (0), and normalize loudness.
     url = (
         "https://api.deepgram.com/v2/speak?"
-        f"model={fixed_model}&encoding=mp3&speed={GREAT_SAGE_SPEED:.2f}&expressivity=0&normalize_volume=true"
+        f"model={fixed_model}&encoding=mp3&speed={GREAT_SAGE_SPEED:.2f}&expressivity=0"
+        "&normalize_volume=true"
     )
     try:
         async with session.post(
