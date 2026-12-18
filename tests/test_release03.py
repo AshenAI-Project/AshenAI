@@ -414,7 +414,7 @@ class QuizFlowTests(unittest.TestCase):
         interaction, send_message, message = self._interaction()
         raw = '{"question":"q2?","options":["a","b","c","d"],"correct":2}'
         with (
-            patch("bot.quiz_cog.gateway.complete", AsyncMock(return_value=(raw, None))),
+            patch("bot.quiz_cog.gateway.complete_route", AsyncMock(return_value=(raw, None))),
             patch("bot.quiz_cog.chat.record_usage", AsyncMock()),
         ):
             asyncio.run(view._answer(interaction, 1))
