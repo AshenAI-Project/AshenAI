@@ -41,6 +41,15 @@ class PublicProductCopyTests(unittest.TestCase):
         self.assertIn("paid mode", guides)
         self.assertIn("starter backend is disabled by default", guides)
 
+    def test_mistral_guide_does_not_advertise_free_api_usage(self):
+        guide = self.read("website/guides/mistral.html")
+        self.assertIn("does not include api inference", guide)
+        self.assertIn("does not include mistral in its free-model allow-list", guide)
+        self.assertIn("/aimode paid", guide)
+        self.assertIn("no api usage", guide)
+        self.assertIn("prepaid credits", guide)
+        self.assertNotIn("free-tier requests per minute and per day", guide)
+
 
 class DashboardProviderIconRegistryTests(unittest.TestCase):
     def test_new_provider_marks_are_verified_and_unknown_marks_fall_back(self):
