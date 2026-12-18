@@ -1416,7 +1416,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
             lambda interaction: self.on_provider_page(interaction, -1),
         )
         following = self._button(
-            f"Next · {self.provider_page + 1}/{page_count}",
+            f"Next · {self.provider_page + 2}/{page_count}",
             discord.ButtonStyle.secondary, "providers-next",
             lambda interaction: self.on_provider_page(interaction, 1),
         )
