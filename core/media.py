@@ -322,36 +322,6 @@ async def generate_zhipu_image(session, prompt: str, api_key: str, model: str = 
         raise MediaError("Zhipu image generation is temporarily unavailable.") from exc
 
 
-async def synthesize_cloudflare_aura(session, text: str, account_id: str, api_token: str, model: str = "@cf/deepgram/aura-1") -> bytes:
-    """Use Cloudflare's free-allocation Aura-1 model with a fixed male Zeus speaker."""
-    if not account_id or not api_token:
-        raise MediaError("Cloudflare Workers AI credentials are missing.")
-    url = (
-        "https://api.cloudflare.com/client/v4/accounts/"
-        f"{account_id}/ai/run/{model}"
-    )
-    try:
-        async with session.post(
-            url,
-            headers={"Authorization": f"Bearer {api_token}", "Content-Type": "application/json"},
-            json={"text": text, "speaker": "zeus", "encoding": "mp3", "bit_rate": 128000},
-            timeout=90,
-        ) as response:
-            body = await _read_bounded(response, MAX_AUDIO_BYTES)
-            content_type = response.headers.get("Content-Type", "").lower()
-            if response.status >= 400:
-                log.warning("Cloudflare Aura TTS HTTP failure status=%s", response.status)
-                raise MediaError(f"Cloudflare free voice generation failed (HTTP {response.status}).")
-            if "json" in content_type or "text/" in content_type:
-                raise MediaError("Cloudflare returned an error instead of speech audio.")
-            return validate_audio(body)
-    except MediaError:
-        raise
-    except Exception as exc:
-        log.warning("Cloudflare Aura TTS request failed error_type=%s", type(exc).__name__)
-        raise MediaError("Cloudflare free voice generation is temporarily unavailable.") from exc
-
-
 async def generate_ai_horde_image(session, prompt: str, api_key: str = "0000000000", model: str = "stable-diffusion") -> bytes:
     """Generate through AI Horde's free volunteer-run image service."""
     import asyncio
