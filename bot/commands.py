@@ -3074,14 +3074,26 @@ class AshenCog(commands.Cog):
             )
             if global_model.lower().startswith("openrouter/openrouter/") or global_model.lower() == "openrouter/openrouter":
                 global_model = "openrouter/free"
-            route_usage = await global_route.usage_snapshot()
+            try:
+                route_usage = await global_route.usage_snapshot()
+            except Exception:  # noqa: BLE001 - status must remain available during DB recovery
+                log.warning("global route usage snapshot unavailable", exc_info=True)
+                route_usage = {
+                    "requests": None,
+                    "tokens": None,
+                    "request_limit": config.OPENROUTER_GLOBAL_REQUEST_CAP,
+                    "token_limit": config.OPENROUTER_GLOBAL_TOKEN_CAP,
+                    "concurrent_limit": max(1, config.OPENROUTER_GLOBAL_CONCURRENT),
+                }
+            requests_used = "unavailable" if route_usage["requests"] is None else f"{route_usage['requests']:,}"
+            tokens_used = "unavailable" if route_usage["tokens"] is None else f"{route_usage['tokens']:,}"
             content += (
                 "\n\n**Owner-only: Global Discord Free Route**\n"
                 f"• **Provider:** `{provider_branding.provider_label(global_provider)}` "
                 f"(`{global_model}`)\n"
                 "• **Free-only mode:** `permanently enabled`\n"
-                f"• **Requests today:** `{route_usage['requests']:,}/{route_usage['request_limit']:,}`\n"
-                f"• **Reported tokens today:** `{route_usage['tokens']:,}/{route_usage['token_limit']:,}`\n"
+                f"• **Requests today:** `{requests_used}/{route_usage['request_limit']:,}`\n"
+                f"• **Reported tokens today:** `{tokens_used}/{route_usage['token_limit']:,}`\n"
                 f"• **Concurrency:** `{route_usage['concurrent_limit']}`\n"
                 "-# Failed shared-route attempts consume a request. Token usage is based on provider-reported usage. "
                 "This shared route is Discord-only; dashboard inference uses each user's own keys."
