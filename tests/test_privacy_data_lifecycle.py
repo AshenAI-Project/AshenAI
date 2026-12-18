@@ -75,6 +75,69 @@ class PrivacyLifecycleTests(unittest.IsolatedAsyncioTestCase):
             "INSERT INTO users(user_id, provider, model, personality, created_at) "
             "VALUES(?, 'openai', 'model-x', 'friendly', 1)", (user_id,)
         )
+        message_id = conn.execute(
+            "INSERT INTO messages(user_id, scope, role, content, created_at) "
+            "VALUES(?, 'dm', 'user', 'private message', 1)", (user_id,)
+        ).lastrowid
+        conn.execute(
+            "INSERT INTO answer_meta(message_id, user_id, provider, model, created_at) "
+            "VALUES(?, ?, 'openai', 'model-x', 1)", (message_id, user_id)
+        )
+        conn.execute(
+            "INSERT INTO usage(user_id, provider, model, input_tokens, output_tokens, status, latency_ms, created_at) "
+            "VALUES(?, 'openai', 'model-x', 10, 5, 'failed', 100, 1)", (user_id,)
+        )
+        conn.execute("INSERT INTO events(user_id, name, created_at) VALUES(?, 'chat', 1)", (user_id,))
+        conn.execute(
+            "INSERT INTO characters(owner_id, name, prompt, avatar_url) VALUES(?, 'Private', 'private prompt', NULL)",
+            (user_id,),
+        )
+        conn.execute("INSERT INTO notes(user_id, text, created_at) VALUES(?, 'private note', 1)", (user_id,))
+        conn.execute(
+            "INSERT INTO favorite_models(user_id, provider, model) VALUES(?, 'openai', 'model-x')",
+            (user_id,),
+        )
+        conn.execute(
+            "INSERT INTO ratings(user_id, provider, model, rating, created_at) VALUES(?, 'openai', 'model-x', 5, 1)",
+            (user_id,),
+        )
+        conn.execute("INSERT INTO feedback(user_id, text, created_at) VALUES(?, 'private feedback', 1)", (user_id,))
+        conn.execute(
+            "INSERT INTO scores(guild_id, user_id, game, points) VALUES(1, ?, 'mine', 50)",
+            (user_id,),
+        )
+        conn.execute(
+            "INSERT INTO user_personalities(user_id, name, personality, custom_prompt, created_at) "
+            "VALUES(?, 'Custom', 'friendly', 'private personality', 1)", (user_id,)
+        )
+        conn.execute(
+            "INSERT INTO profiles(user_id, name, provider, model, personality, custom_prompt, created_at) "
+            "VALUES(?, 'Default', 'openai', 'model-x', 'friendly', 'private profile', 1)", (user_id,)
+        )
+        conn.execute(
+            "INSERT INTO reminders(user_id, front, back, next_due, interval_days) "
+            "VALUES(?, 'front', 'back', 100, 7)", (user_id,)
+        )
+        conn.execute(
+            "INSERT INTO games(channel_id, type, state_json, started_by, expires_at, created_at) "
+            "VALUES(1, 'mine', '{}', ?, 100, 1)", (user_id,)
+        )
+        own_round = conn.execute(
+            "INSERT INTO arena_rounds(guild_id, channel_id, question, a_provider, a_model, a_text, "
+            "b_provider, b_model, b_text, started_by, votes_needed, revealed, created_at) "
+            "VALUES(1, 1, 'question', 'openai', 'a', 'answer a', 'openai', 'b', 'answer b', ?, 3, 0, 1)",
+            (user_id,),
+        ).lastrowid
+        other_round = conn.execute(
+            "INSERT INTO arena_rounds(guild_id, channel_id, question, a_provider, a_model, a_text, "
+            "b_provider, b_model, b_text, started_by, votes_needed, revealed, created_at) "
+            "VALUES(1, 2, 'other question', 'openai', 'a', 'answer a', 'openai', 'b', 'answer b', ?, 3, 0, 1)",
+            (other_user,),
+        ).lastrowid
+        conn.executemany(
+            "INSERT INTO arena_votes(round_id, user_id, choice) VALUES(?, ?, ?)",
+            [(own_round, other_user, "A"), (other_round, user_id, "B"), (other_round, other_user, "A")],
+        )
         template_json = (
             '{"schemaVersion":1,"metadata":{"name":"Original","description":"private",'
             '"category":"custom","tags":[]},"server":{"roles":[],"channels":[]},'
@@ -86,6 +149,16 @@ class PrivacyLifecycleTests(unittest.IsolatedAsyncioTestCase):
             "visibility, version, template_json, created_at, updated_at) "
             "VALUES('owned-template', ?, 'Original', 'private', 'custom', 'published', 3, ?, 1, 2)",
             (user_id, template_json),
+        )
+        conn.execute(
+            "INSERT INTO templates(template_id, owner_id, name, description, category, "
+            "visibility, version, template_json, created_at, updated_at) "
+            "VALUES('other-template', ?, 'Other', 'other content', 'custom', 'published', 1, ?, 1, 2)",
+            (other_user, template_json),
+        )
+        conn.execute(
+            "INSERT INTO template_submissions(template_id, submitted_by, status, submitted_at, reviewed_by) "
+            "VALUES('other-template', ?, 'approved', 1, ?)", (other_user, user_id)
         )
         conn.execute(
             "INSERT INTO template_versions(template_id, version, template_json, changelog, created_at) "
@@ -130,6 +203,10 @@ class PrivacyLifecycleTests(unittest.IsolatedAsyncioTestCase):
             "VALUES('character-code', ?, 'report', 1)", (other_user,)
         )
         conn.execute(
+            "INSERT INTO character_reports(code, reporter_id, reason, created_at) "
+            "VALUES('character-code', ?, 'own report', 1)", (user_id,)
+        )
+        conn.execute(
             "INSERT INTO dashboard_sessions(token_hash, discord_user_id, csrf_token, username, created_at, expires_at) "
             "VALUES('session-hash', ?, 'csrf', 'owner', 1, 99)", (str(user_id),)
         )
@@ -164,6 +241,31 @@ class PrivacyLifecycleTests(unittest.IsolatedAsyncioTestCase):
             with patch("bot.privacy_cog.db._conn", conn):
                 await delete_user_data(user_id, bot=None)
 
+            # Every table with a user-owned row is covered by the deletion.
+            for table, column in (
+                ("messages", "user_id"), ("usage", "user_id"), ("events", "user_id"),
+                ("characters", "owner_id"), ("notes", "user_id"), ("answer_meta", "user_id"),
+                ("favorite_models", "user_id"), ("ratings", "user_id"), ("feedback", "user_id"),
+                ("scores", "user_id"), ("user_personalities", "user_id"), ("profiles", "user_id"),
+                ("reminders", "user_id"), ("games", "started_by"),
+            ):
+                with self.subTest(table=table):
+                    self.assertEqual(
+                        conn.execute(f"SELECT COUNT(*) FROM {table} WHERE {column}=?", (user_id,)).fetchone()[0],
+                        0,
+                    )
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM arena_rounds WHERE started_by=?", (user_id,)).fetchone()[0], 0)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM arena_rounds WHERE id=?", (other_round,)).fetchone()[0], 1)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM arena_votes WHERE user_id=?", (user_id,)).fetchone()[0], 0)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM arena_votes WHERE round_id=?", (own_round,)).fetchone()[0], 0)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM arena_votes WHERE round_id=? AND user_id=?", (other_round, other_user)).fetchone()[0], 1)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM character_reports WHERE reporter_id=?", (user_id,)).fetchone()[0], 0)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM template_submissions WHERE submitted_by=?", (user_id,)).fetchone()[0], 0)
+            other_submission = conn.execute(
+                "SELECT submitted_by, reviewed_by FROM template_submissions WHERE template_id='other-template'"
+            ).fetchone()
+            self.assertEqual(other_submission["submitted_by"], other_user)
+            self.assertIsNone(other_submission["reviewed_by"])
             self.assertIsNone(conn.execute("SELECT 1 FROM users WHERE user_id=?", (user_id,)).fetchone())
             self.assertIsNone(conn.execute("SELECT 1 FROM dashboard_sessions WHERE discord_user_id=?", (str(user_id),)).fetchone())
             self.assertIsNone(conn.execute("SELECT 1 FROM openrouter_oauth_sessions WHERE user_id=?", (user_id,)).fetchone())
