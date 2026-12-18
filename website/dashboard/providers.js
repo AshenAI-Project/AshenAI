@@ -3,6 +3,48 @@
  const api=window.location.origin,form=document.getElementById("provider-form"),status=document.getElementById("form-status"),list=document.getElementById("keys"),listStatus=document.getElementById("keys-status"),save=document.getElementById("save");
  const provider=document.getElementById("provider"),oauthPanel=document.getElementById("openrouter-oauth"),oauthButton=document.getElementById("openrouter-auth"),oauthStatus=document.getElementById("oauth-status"),aiMode=document.getElementById("ai-mode"),aiModeStatus=document.getElementById("ai-mode-status");
  let csrf="",oauthState="not_connected";
+ const catalogSearch=document.getElementById("provider-catalog-search"),catalogList=document.getElementById("provider-catalog-list"),catalogStatus=document.getElementById("provider-catalog-status");
+ let catalogProviders=[];
+ function renderProviderCatalog(){
+  if(!catalogList)return;
+  const q=(catalogSearch?.value||"").trim().toLowerCase();
+  const filtered=catalogProviders.filter(p=>[p.name,p.description,...(p.models||[]).map(m=>m.id)].join(" ").toLowerCase().includes(q));
+  catalogList.replaceChildren();
+  if(!filtered.length){const empty=document.createElement("p");empty.className="form-hint";empty.textContent="No matching providers or models.";catalogList.append(empty);return;}
+  for(const item of filtered){
+   const row=document.createElement("article");row.className="provider-catalog-row";
+   const head=document.createElement("div");head.className="provider-catalog-head";
+   const identity=document.createElement("div");identity.className="provider-key-identity";
+   const icon=window.AshenProviderIcons?.createImage(item.adapter_id||item.id,28);if(icon)identity.append(icon);
+   const title=document.createElement("strong");title.textContent=item.name;identity.append(title);
+   const state=document.createElement("span");state.className="provider-catalog-state";state.textContent=item.adapter_status==="native"?"Native adapter":"Not integrated";
+   head.append(identity,state);row.append(head);
+   const meta=document.createElement("p");meta.className="form-hint";meta.textContent=(item.category||"Provider")+" · "+(item.model_count||0)+" discovered models · Billing: unverified";row.append(meta);
+   if(item.description){const desc=document.createElement("p");desc.className="form-hint";desc.textContent=item.description;row.append(desc);}
+   const models=(item.models||[]).slice(0,8);
+   if(models.length){const modelList=document.createElement("div");modelList.className="provider-catalog-models";for(const model of models){const chip=document.createElement("span");chip.className="provider-catalog-model";chip.textContent=model.id;modelList.append(chip);}row.append(modelList);}
+   if(item.model_count>models.length){const more=document.createElement("p");more.className="form-hint";more.textContent="+"+(item.model_count-models.length)+" more models in the discovery feed";row.append(more);}
+   const links=document.createElement("div");links.className="form-hint";
+   if(item.website){const a=document.createElement("a");a.href=item.website;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Provider website";links.append(a);}
+   if(item.base_url&&item.website){links.append(document.createTextNode(" · "));}
+   if(item.base_url){const base=document.createElement("span");base.textContent="API: "+item.base_url;links.append(base);}
+   if(links.childNodes.length)row.append(links);
+   catalogList.append(row);
+  }
+ }
+ async function loadProviderCatalog(){
+  if(!catalogList)return;
+  try{
+   const data=await request("/api/v1/provider-catalog");
+   catalogProviders=Object.values(data.providers||{});
+   const summary=data.summary||{};
+   catalogStatus.textContent=data.generated_at
+    ? "Last refreshed "+new Date(data.generated_at).toLocaleString()+" · "+(summary.provider_count||0)+" providers · "+(summary.model_count||0)+" models. Updated automatically every day."
+    : "The automatic catalog refresh has not completed yet. It will populate after the first scheduled run.";
+   renderProviderCatalog();
+  }catch(e){catalogStatus.textContent="Provider discovery feed is temporarily unavailable: "+e.message;}
+ }
+ catalogSearch?.addEventListener("input",renderProviderCatalog);
  const connectIntentKey="ashenai:connect-openrouter";
  const shouldConnectOpenRouter=new URLSearchParams(location.search).get("connect")==="openrouter"||sessionStorage.getItem(connectIntentKey)==="1";
  if(shouldConnectOpenRouter)provider.value="openrouter";
@@ -18,7 +60,7 @@
  aiMode.addEventListener("change",async()=>{aiMode.disabled=true;aiModeStatus.textContent="Saving billing mode…";try{const result=await request("/api/v1/dashboard/ai-mode",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({mode:aiMode.value})});aiModeStatus.textContent=result.description||"Billing mode saved.";}catch(e){aiModeStatus.textContent=e.message;try{const current=await request("/api/v1/dashboard/ai-mode");aiMode.value=current.mode||"free";}catch{aiMode.value="free";}}finally{aiMode.disabled=!csrf;}});
  async function startOpenRouterOAuth(){if(!csrf){sessionStorage.setItem(connectIntentKey,"1");window.location.assign(api+"/auth/discord");return;}oauthButton.disabled=true;oauthStatus.textContent="Preparing secure OpenRouter authorization…";try{const result=await request("/api/v1/dashboard/openrouter/oauth/start",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({})});if(!result.authUrl||!result.authUrl.startsWith("https://"))throw new Error("The authorization service returned an invalid link.");sessionStorage.removeItem(connectIntentKey);window.location.assign(result.authUrl);}catch(e){sessionStorage.removeItem(connectIntentKey);oauthStatus.textContent=e.message;oauthButton.disabled=false;}}
  oauthButton.addEventListener("click",startOpenRouterOAuth);
- form.addEventListener("submit",async e=>{e.preventDefault();if(!csrf){status.textContent="Sign in with Discord before saving a provider key.";return;}save.disabled=true;status.textContent="Testing your provider key…";try{const payload={provider:provider.value,model:document.getElementById("model").value.trim(),apiKey:document.getElementById("apiKey").value};await request("/api/v1/dashboard/keys",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(payload)});document.getElementById("apiKey").value="";status.textContent="Connection tested and encrypted key saved.";await load();}catch(err){status.textContent=err.message;}finally{save.disabled=!csrf;}});
+ form.addEventListener("submit",async e=>{e.preventDefault();if(!csrf){status.textContent="Sign in with Discord before saving a provider key.";return;}save.disabled=true;status.textContent="Testing your provider key…";try{const payload={provider:provider.value,model:document.getElementById("model").value.trim(),apiKey:document.getElementById("apiKey").value};await request("/api/v1/dashboard/keys",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(payload)});document.getElementById("apiKey").value="";status.textContent="Connection tested and encrypted key saved.";await load();\n loadProviderCatalog();}catch(err){status.textContent=err.message;}finally{save.disabled=!csrf;}});
  async function removeKey(name){if(!confirm("Remove the saved "+name+" connection?"))return;try{await request("/api/v1/dashboard/keys/"+encodeURIComponent(name),{method:"DELETE",headers:{"X-CSRF-Token":csrf}});listStatus.textContent="Connection removed.";await load();}catch(e){listStatus.textContent=e.message;}}
  load();
 })();
