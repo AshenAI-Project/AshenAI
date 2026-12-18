@@ -41,7 +41,7 @@ This is the single active checklist. Historical phase plans, old test totals and
 
 - PR #73 consolidates the #71 adapter foundation with the new service-aware provider catalog, Discord/dashboard discovery, provider pagination, native fal.ai FLUX Schnell image adapter, Great Sage speech normalization, exact-input media test tickets, billable-test rate limits, dashboard API timeout handling and Docker login-action v4.
 - PR #73 is not merged or deployed. Its exact-head CI and live owner-controlled media/OAuth acceptance are required before release.
-- PR #73 exact head `b317ff79f21618b4282c66c0b549562deb51d7b4`: 768 Python tests, TypeScript tests, Docker build and Cloudflare Workers preview build passed; CodeQL remains queued.
+- PR #73 implementation commit `41d6ac33c05f46da283bd4662f212c721f73a9ca`: 775 Python tests, TypeScript tests, Docker build and CodeQL passed. The isolated Cloudflare OAuth Worker preview deployed and `/health` returned HTTP 200. Vercel website preview was skipped because the account reached its daily deployment quota.
 - PRs #69, #70, #71 and #72 contain work incorporated into PR #73; keep their status unchanged until the consolidated PR has passed validation and the replacement relationship is confirmed.
 
 ## Active acceptance gates
