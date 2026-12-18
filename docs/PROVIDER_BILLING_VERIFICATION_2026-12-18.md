@@ -16,7 +16,7 @@
 | Provider | Current official documentation | AshenAI treatment |
 |---|---|---|
 | Cloudflare Workers AI image | FLUX.1 Schnell model ID is @cf/black-forest-labs/flux-1-schnell. Response image is base64 in the image field. Workers AI includes 10,000 Neurons/day at no charge. Workers Free requests fail after the allocation; Workers Paid bills usage above it at $0.011/1,000 Neurons. FLUX pricing is tile- and step-based. | Supported image adapter. Use Workers Free for strict no-charge behavior. The bot cannot inspect the account plan or total account-wide neuron usage, so its 100-image daily shared cap is an abuse ceiling, not a billing guarantee. |
-| Zhipu BigModel image | Current pricing page lists certain free text/vision models, but does not establish CogView image generation as a permanently free API model. Provider terms permit limited-time promotional offers. | Supported image adapter, but do not call CogView-3-Flash permanently free. Account quota and billing vary; keep it outside any Free guarantee. |
+| Zhipu BigModel image | Current official model overview lists CogView-3-Flash as a free image model, and the pricing page lists its per-image price as Free. The image-generation endpoint accepts model cogview-3-flash and returns data[0].url; generated image URLs are temporary (30 days). Account eligibility, quotas and model availability remain provider-controlled. | Supported image adapter using the documented free CogView-3-Flash model. Keep account eligibility/quota caveats visible and recheck the official catalog before changing the model or claiming unlimited usage. |
 | AI Horde | Volunteer-powered community GPU queue; worker availability and wait times vary. | Anonymous/free community image fallback. No uptime or generation-time guarantee; queue is bounded and can fail safely. |
 | Deepgram Flux TTS | Flux TTS uses POST /v2/speak for batch audio and WebSocket for streaming. flux-cliff-en is listed as Cliff, American, male. Speed is supported from 0.5 to 1.5 in 0.05 increments; expressivity is a beta register control where 0 is the tuned default. Pricing lists $0.045 per 1,000 characters. Deepgram advertises $200 in free starting credits without a credit card; credits are promotional and do not make ongoing usage permanently free. | Sole Great Sage voice remains flux-cliff-en. The implementation pins speed to 0.85 and expressivity to 0. Use test audio and listening acceptance to tune clarity; never add a voice picker. |
 | Google Gemini API | New accounts begin on the Free Tier for certain models, subject to project eligibility, region, verification and model-specific rate limits. Linking billing moves the project to a paid tier. | Curated Free models remain allow-listed. AshenAI cannot detect a user's Google project billing tier; public docs must warn that a billing-enabled project may incur charges. |
@@ -29,8 +29,9 @@
 
 - [Cloudflare FLUX.1 Schnell model](https://developers.cloudflare.com/workers-ai/models/flux-1-schnell/)
 - [Cloudflare Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)
-- [Zhipu BigModel pricing](https://open.bigmodel.cn/pricing)
-- [Zhipu service agreement](https://open.bigmodel.cn/dev/howuse/serviceagreement)
+- [Zhipu model overview](https://docs.bigmodel.cn/cn/guide/start/model-overview)
+- [Zhipu current pricing](https://docs.bigmodel.cn/cn/guide/start/pricing)
+- [Zhipu image-generation API](https://docs.bigmodel.cn/api-reference/模型-api/图像生成)
 - [Deepgram Flux TTS voices](https://developers.deepgram.com/docs/flux-tts/voices)
 - [Deepgram Flux TTS batch API](https://developers.deepgram.com/docs/flux-tts/batch)
 - [Deepgram speed and voice controls](https://developers.deepgram.com/docs/tts-voice-controls)
@@ -48,6 +49,6 @@
 1. Keep Cerebras and Mistral out of AshenAI's Free-model allow-list.
 2. Keep Gemini/Groq/OpenRouter free model policy explicit and warn that account-level billing and quotas are not observable by AshenAI.
 3. Keep Cloudflare image generation available but never promise that every Workers account is no-charge. Workers Free and Workers Paid behave differently after the daily allocation.
-4. Do not label Zhipu CogView image generation as explicitly free. Trial/promotional terms may change.
+4. Zhipu currently documents CogView-3-Flash as a free image model. Recheck the current official catalog and account quotas before making a permanent no-cost guarantee.
 5. Keep Deepgram Flux Cliff as the single Great Sage voice. Free starting credits are a provider promotion, not a permanent free TTS tier.
 6. Treat provider discovery as metadata only. A new discovered model requires current billing evidence, adapter validation and explicit allow-list review before routing.
