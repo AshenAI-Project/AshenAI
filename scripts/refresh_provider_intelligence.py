@@ -15,7 +15,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from core.provider_verification import apply_verification
+
 OUTPUT = ROOT / "data" / "provider-intelligence.json"
+VERIFICATION_REGISTRY = ROOT / "data" / "provider-verification.json"
 SOURCES = {
     "open_free_status": "https://raw.githubusercontent.com/open-free-llm-api/awesome-freellm-apis/main/status.json",
     "mnfst_catalog": "https://raw.githubusercontent.com/mnfst/awesome-free-llm-apis/main/data.json",
@@ -229,6 +233,13 @@ def main():
             payloads["open_free_status"], payloads["mnfst_catalog"], payloads["mnfst_evidence"],
             previous=previous,
         )
+        try:
+            registry = json.loads(VERIFICATION_REGISTRY.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            raise RuntimeError("Provider verification registry is missing or invalid") from exc
+        if not isinstance(registry, dict) or registry.get("schema_version") != 1:
+            raise RuntimeError("Unsupported provider verification registry schema")
+        snapshot = apply_verification(snapshot, registry, set(ADAPTERS.values()))
         if snapshot["summary"]["provider_count"] < 1:
             raise RuntimeError("Refusing to publish an empty provider snapshot")
         OUTPUT.parent.mkdir(parents=True, exist_ok=True)
