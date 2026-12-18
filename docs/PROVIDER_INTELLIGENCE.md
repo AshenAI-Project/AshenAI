@@ -142,3 +142,10 @@ No inference request is made to generate these suggestions. They are computed fr
 The **Connection health** panel reads observations already recorded by AshenAI's native gateway while the signed-in user's saved credentials are used. Metrics are filtered by one-way credential fingerprints matched against that user's own saved keys; the API does not return credentials or fingerprints and does not expose global Discord-key health. The panel reports request, success and failure counts, observed success percentage, last request latency/status and circuit cooldown state.
 
 Health observations are held in process memory only and reset when the bot restarts. They are not a durable uptime monitor, provider-wide status page, latency benchmark or prediction of future availability. A provider with no observed requests is labeled **not tested**. Refreshing the panel is read-only and makes no provider request. It cannot verify account billing, Free eligibility or paid-overage settings, and it never changes routing, provider priority or billing mode.
+
+
+## Approval-only provider fallback insights
+
+The dashboard can generate alternatives after a provider failure. Recommendations are limited to providers for which the signed-in user has at least one saved credential and a model permitted by the user's current billing mode. Free mode uses only AshenAI's explicit Free fallback model for each candidate provider; if no Free model is allow-listed, that provider is omitted. Paid mode may show catalog models, but only when Paid mode was already explicitly enabled.
+
+Candidates are ordered using the user's own in-process gateway observations: previously successful connections first, then untested, then degraded, then cooling down. An untested connection is explicitly labeled unknown, not healthy. These are historical observations, not live probes or availability guarantees. The user must press **Review this provider** and then separately save/test the connection. The feature does not automatically retry, switch providers, modify provider order, change billing mode, or use a global Discord credential.
