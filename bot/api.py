@@ -132,7 +132,8 @@ def create_app(bot: object) -> web.Application:
     app.add_routes([
         web.get("/healthz", healthz),
         web.get("/readyz", readyz),
-        web.get("/api/v1", api_info),\n        web.get("/api/v1/provider-catalog", provider_catalog),
+        web.get("/api/v1", api_info),
+        web.get("/api/v1/provider-catalog", provider_catalog),
         web.get("/auth/discord", dashboard_auth.oauth_start),
         web.get("/auth/discord/callback", dashboard_auth.oauth_callback),
         web.get("/oauth/start", openrouter_oauth.start),
