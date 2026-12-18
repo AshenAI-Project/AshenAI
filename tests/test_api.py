@@ -90,7 +90,7 @@ class BackendApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status, 200)
         payload = await response.json()
         self.assertEqual(payload["services"]["chat"]["providerCount"], 1)
-        self.assertEqual(payload["services"]["image"]["connectableCount"], 3)
+        self.assertEqual(payload["services"]["image"]["connectableCount"], 4)
         self.assertEqual(payload["services"]["voice"]["connectableCount"], 1)
         self.assertTrue(payload["services"]["policy"]["greatSageVoiceLocked"])
         self.assertFalse(payload["services"]["policy"]["automaticFreeEnrollment"])
