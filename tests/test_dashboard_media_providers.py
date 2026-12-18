@@ -231,7 +231,7 @@ class MediaTestTicketTests(unittest.IsolatedAsyncioTestCase):
         ticket = "one-time-ticket-value-which-is-long-enough"
         secret = "account|high-entropy-key"
         record = {
-            "token_hash": hashlib.sha256(ticket.encode("utf-8")).hexdigest(),
+            "token_hash": test_media_fingerprint(ticket, "media-setup-ticket-v1"),
             "provider": "cloudflare",
             "model": "model-x",
             "credential_fingerprint": provider_api._media_test_credential_fingerprint(secret),
@@ -253,7 +253,7 @@ class MediaTestTicketTests(unittest.IsolatedAsyncioTestCase):
         ticket = "one-time-ticket-value-which-is-long-enough"
         secret = "account|high-entropy-key"
         record = {
-            "token_hash": hashlib.sha256(ticket.encode("utf-8")).hexdigest(),
+            "token_hash": test_media_fingerprint(ticket, "media-setup-ticket-v1"),
             "provider": "cloudflare",
             "model": "model-x",
             "credential_fingerprint": provider_api._media_test_credential_fingerprint(secret),
@@ -271,7 +271,7 @@ class MediaTestTicketTests(unittest.IsolatedAsyncioTestCase):
         ticket = "one-time-ticket-value-which-is-long-enough"
         secret = "account|high-entropy-key"
         record = {
-            "token_hash": hashlib.sha256(ticket.encode("utf-8")).hexdigest(),
+            "token_hash": test_media_fingerprint(ticket, "media-setup-ticket-v1"),
             "provider": "cloudflare",
             "model": "model-x",
             "credential_fingerprint": provider_api._media_test_credential_fingerprint(secret),
@@ -293,7 +293,7 @@ class MediaTestTicketTests(unittest.IsolatedAsyncioTestCase):
     async def test_expired_or_malformed_ticket_fails_closed(self):
         ticket = "one-time-ticket-value-which-is-long-enough"
         record = {
-            "token_hash": hashlib.sha256(ticket.encode("utf-8")).hexdigest(),
+            "token_hash": test_media_fingerprint(ticket, "media-setup-ticket-v1"),
             "provider": "cloudflare",
             "model": "model-x",
             "credential_fingerprint": test_media_fingerprint("key"),
