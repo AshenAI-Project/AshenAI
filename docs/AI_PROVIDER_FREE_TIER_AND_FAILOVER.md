@@ -110,7 +110,7 @@ GitHub Actions is the authoritative verification path. Do not mark deployment co
 
 ## Known limitations / follow-up work
 
-- Model lists are still hand-maintained. Dynamic model discovery and provider-returned pricing/availability metadata are not yet centralized.
+- Provider and model discovery is now refreshed daily into `data/provider-intelligence.json` from the open-free status feed and mnfst catalog/evidence feed. Discovered model IDs are merged into the catalog for existing native adapters and shown in Dashboard → My AI Providers. Imported entries remain discovery-only: they are not automatically Free, routable, or connectable. Official billing verification and deliberate adapter implementation remain manual approval gates.
 - Free quotas are provider-managed and often project/model specific. AshenAI can stop before intentionally selecting a paid model, but cannot guarantee a provider will not change its own billing rules or retroactively charge for an allowance that the provider labels free.
 - Paid mode currently has no universal per-user USD budget or spend ceiling. Add provider pricing metadata and enforce a configurable per-user budget before presenting this as cost-controlled Paid mode.
 - Dashboard and Discord share policy and provider priority, but they do not yet expose one unified visual provider registry with live quota and cost estimates.
