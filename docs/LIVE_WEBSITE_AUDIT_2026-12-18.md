@@ -75,3 +75,15 @@ Additional observations:
 - The status page's live checks cover the bot, in-process gateway, website and dashboard readiness. They do not probe image generation or Great Sage TTS. Source copy now makes that monitoring boundary explicit.
 - The privacy notice and command reference are being aligned with dashboard session records, marketplace deletion/anonymization, shared media credential reset and owner-only shared-key revocation.
 - Authenticated browser flows, keyboard/accessibility checks, mobile performance and real provider media delivery remain unverified. Public HTTP 200 is not a substitute for those tests.
+
+
+## SEO and provider-copy follow-up — 18 December 2026
+
+A source-level SEO review found that some dashboard pages lacked noindex directives while robots.txt disallowed the dashboard path. That combination could prevent crawlers from seeing the noindex metadata. Source changes now add noindex/nofollow to all dashboard HTML pages and allow crawlers to read those directives; API, auth, health and readiness endpoints remain disallowed. The public sitemap contains only public pages.
+
+Additional source changes:
+- Updated the homepage description to explain BYOK and Free/Paid mode without implying all provider usage is free.
+- Added WebSite structured data and retained canonical/OG metadata.
+- Reworded provider guide metadata so API-key setup is not described as a guaranteed free tier.
+- Corrected Cerebras, Gemini, Groq, Mistral and OpenRouter billing disclosures using current official documentation.
+- Added a website design-system reference based on CSS tokens and Firecrawl branding extraction. A signed screenshot URL was returned but could not be inspected pixel-by-pixel in the visual runtime; desktop/mobile visual regression capture remains a follow-up task.
