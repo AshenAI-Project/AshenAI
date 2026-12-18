@@ -38,6 +38,13 @@ class ProviderRecommendationTests(unittest.TestCase):
         self.assertEqual(result[0]["observedState"], "not_tested")
         self.assertIn("availability is unknown", result[0]["reason"])
 
+    def test_excludes_provider_still_in_gateway_cooldown(self):
+        health = {"providers": {"groq": {"state": "cooling_down"}}}
+        with patch("core.ai_policy.fallback_model", return_value="groq-free"), \
+             patch("core.ai_policy.model_allowed", return_value=True):
+            result = recommend_alternatives("free", "openai", ["groq"], health)
+        self.assertEqual(result, [])
+
     def test_skips_providers_without_an_eligible_model(self):
         with patch("core.ai_policy.fallback_model", return_value=None):
             self.assertEqual(recommend_alternatives("free", None, ["openai"], {}), [])
