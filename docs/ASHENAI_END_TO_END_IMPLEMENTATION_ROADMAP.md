@@ -217,9 +217,11 @@ Each engineering pass should: re-read current main/PRs/tree/docs/site; select th
 - Provider search now also searches discovered model IDs and provider metadata. Results with an existing native adapter open the current setup path; discovered providers without an adapter are explicitly marked as not integrated and cannot be connected or routed.
 - Discovery data remains informational. It never enrolls a model into FREE_MODELS, verifies account billing, or silently changes provider/model/billing mode.
 - Mistral is Paid-mode only: official Mistral documentation says Free mode has no API usage. The provider guide now describes the API allowance / prepaid-credit requirement and HTTP 402 billing failures.
-- Latest feature-branch commit currently under validation: 78cfa53ca41736ed46d8d21262d9a61abb816bfc. The exact-head Tests workflow is queued and Docker workflow is in progress at the time this note was written.
-- Current main has a separate test-only commit 61e77e62e4266f1cffcd96cee95cbd82d198f585 which causes the main Python suite to fail because /mediareset does not yet delete managed credentials. A narrow remediation PR #47 adds that missing behavior; do not merge until exact-head CI passes.
-- Wispbyte status/deploy verification is blocked because the AI pass expired. Do not infer deployed SHA or restart state from GitHub CI or public HTTP.
+- Current PR: [#46](https://github.com/resheeruu/AshenAI/pull/46), branch `fix/full-audit-auto-provider-discovery`, base `main` at `61e77e62e4266f1cffcd96cee95cbd82d198f585`.
+- Latest fully validated source head before the newest privacy-interaction commit: `e6c654cb403406cfc77381d0bea75587755dbdf0`; 701 Python tests, TypeScript Worker checks, website validation and Docker image build passed. Newer commits are being revalidated; use the PR's current check runs rather than this historical snapshot.
+- The main-only `/mediareset` regression test is included by retargeting PR #46 to current main. Duplicate PR #47 is closed as superseded.
+- Wispbyte status/deploy verification is blocked because the AI pass expired. The live public provider-catalog API was independently checked and returned HTTP 200 with 27 providers / 81 model records; the response explicitly labels discovery as informational only, not billing authority or automatic Free enrollment.
+- A deeper privacy review found template rollback snapshots could retain original deleted-owner content. PR #46 now scrubs installation snapshots, makes removed template tombstones private, and defers the long-running Discord deletion confirmation response.
 - No production release action is authorized by these source changes.
 
 ## Setup billing-visibility hardening
@@ -228,3 +230,9 @@ Each engineering pass should: re-read current main/PRs/tree/docs/site; select th
 - Free mode exposes only the verified Free allow-list. Providers with no Free allow-listed model show an explicit Paid-mode opt-in message and no misleading model dropdown.
 - Paid mode can browse curated and discovered models, but server-side SetupModal and gateway policy still enforce the user's selected billing mode before testing or saving credentials.
 - Regression tests cover Free/Paid model visibility and the existing provider/model search path.
+## Latest privacy and live-site audit additions
+
+- Deleted marketplace templates are private tombstones, not public marketplace cards. Their guild installation rollback snapshots are overwritten with the neutral tombstone JSON so original private prompts/configuration are not retained there.
+- `/deletedata` defers the component interaction before long-running cleanup and updates the original ephemeral confirmation when complete.
+- Live Providers page scraping still surfaced a `Login required` message, while the public `/api/v1/provider-catalog` endpoint returned 200. The page's public metadata and personalized OAuth data are separated in source; browser-level verification is still required to close the UI discrepancy.
+- Current Wispbyte MCP access is read-only unavailable until the free-server AI pass is renewed. Do not infer the live deployed SHA or restart state.
