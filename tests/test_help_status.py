@@ -201,14 +201,18 @@ class SetupComponentsV2Tests(unittest.TestCase):
             self.assertTrue(all(b.custom_id for b in controls.children))
 
         voice = UnifiedSetupView(object(), 123, mode="category", category="voice")
-        self.assertEqual(len(voice.children), 2)
-        voice_container, back_row = voice.children
-        connect = voice_container.children[1].children[0]
+        self.assertEqual(len(voice.children), 4)
+        voice_section, brand_gallery, connect_row, back_row = voice.children
+        self.assertIsInstance(voice_section, discord.ui.Section)
+        self.assertIsInstance(voice_section.accessory, discord.ui.Thumbnail)
+        self.assertIsInstance(brand_gallery, discord.ui.MediaGallery)
+        self.assertEqual(len(brand_gallery.items), 1)
+        connect = connect_row.children[0]
         self.assertIsInstance(connect, discord.ui.Button)
         self.assertEqual(connect.label, "Connect Great Sage Voice API")
         self.assertEqual([b.label for b in back_row.children], ["← Back"])
-        self.assertIn("Deepgram Flux Cliff", voice_container.children[0].content)
-        self.assertIn("there is no voice picker", voice_container.children[0].content)
+        self.assertIn("Deepgram Flux Cliff", voice_section.children[0].content)
+        self.assertIn("there is no voice picker", voice_section.children[0].content)
 
     def test_selected_provider_picker_shows_only_its_api_key_link(self):
         import discord
