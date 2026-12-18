@@ -258,3 +258,8 @@ Each engineering pass should: re-read current main/PRs/tree/docs/site; select th
 - CodeQL found a high-severity user-controlled security-check bypass in the Providers dashboard: the URL parameter `connect=openrouter` could automatically begin OpenRouter authorization.
 - The dashboard now treats URL/session-storage intent only as a provider preselection and explanatory prompt. Provider authorization starts only after the user explicitly clicks the OAuth button.
 - A regression test protects the explicit-click requirement. The remediation remains pending a fresh CodeQL run and alert review.
+## Phase 36 — security scan acceptance checkpoint
+
+- The explicit-click OAuth remediation passed a fresh CodeQL v4 scan: no new alerts were reported in code changed by PR #46.
+- 704 Python tests, TypeScript checks, the Docker PR build and the Cloudflare Worker PR preview build passed at the verified code-bearing head.
+- Continue to review any pre-existing default-branch alerts; the PR check result is not a zero-alert guarantee for the entire repository.
