@@ -28,6 +28,7 @@
   const renderServer = server => {
     const card = document.createElement("article");
     card.className = "server-card";
+    card.setAttribute("role", "listitem");
 
     const icon = document.createElement("div");
     icon.className = "server-icon";
