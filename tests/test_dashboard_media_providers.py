@@ -128,13 +128,13 @@ class MediaSetupEndpointTests(unittest.IsolatedAsyncioTestCase):
             match_info={"service": "image"},
             json=AsyncMock(return_value={
                 "provider": "cloudflare", "model": "model-x",
-                "accountId": "account-id", "apiKey": "high-entropy-key",
+                "accountId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "apiKey": "high-entropy-key",
                 "testTicket": "one-use-ticket",
             }),
         )
         with patch("bot.provider_api._write_session", new=AsyncMock(return_value={"discord_user_id": 123})), patch(
             "bot.provider_api._validate_media_setup",
-            return_value=("cloudflare", "model-x", "account-id|high-entropy-key"),
+            return_value=("cloudflare", "model-x", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|high-entropy-key"),
         ), patch(
             "bot.provider_api._consume_media_test_ticket", new=AsyncMock(return_value=True)
         ) as consume, patch(
