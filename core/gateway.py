@@ -38,6 +38,9 @@ OPENAI_COMPAT = {
     "llm7": "https://api.llm7.io/v1",
 }
 PROVIDERS = list(OPENAI_COMPAT) + ["anthropic", "cloudflare"]
+# This semaphore is deliberately separate from the bot-wide semaphore: personal
+# BYOK requests must never consume shared-route concurrency slots.
+_GLOBAL_ROUTE_SEMAPHORE = asyncio.Semaphore(max(1, config.OPENROUTER_GLOBAL_CONCURRENT))
 ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
 
 
@@ -574,14 +577,36 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
                 continue
             log.info("free mode changed provider=%s model=%s to free model=%s", provider, model, safe_model)
             model = safe_model
+        request_source = str(route.get("request_source") or "personal_byok")
         if route_state is not None:
-            route_state.update({"provider": provider, "model": model})
+            route_state.update({
+                "provider": provider,
+                "model": model,
+                "request_source": request_source,
+            })
         emitted = False
         try:
-            async for event in stream_chat(session, provider, model, keys, messages, billing_mode=billing_mode):
-                if event[0] == "delta" and event[1]:
-                    emitted = True
-                yield event
+            if request_source == "global_free":
+                from core import global_route
+
+                user_id = route.get("user_id")
+                if user_id is None:
+                    raise GatewayError("The shared free route could not identify this Discord request.", 500)
+                async with _GLOBAL_ROUTE_SEMAPHORE:
+                    allowed, reason = await global_route.reserve_request(int(user_id))
+                    if not allowed:
+                        raise GatewayError(reason or "The shared free route is at its daily limit.", 429)
+                    async for event in stream_chat(
+                        session, provider, model, keys, messages, billing_mode="free"
+                    ):
+                        if event[0] == "delta" and event[1]:
+                            emitted = True
+                        yield event
+            else:
+                async for event in stream_chat(session, provider, model, keys, messages, billing_mode=billing_mode):
+                    if event[0] == "delta" and event[1]:
+                        emitted = True
+                    yield event
             return
         except GatewayError as exc:
             last_error = exc
