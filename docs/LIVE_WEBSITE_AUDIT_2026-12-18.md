@@ -62,3 +62,16 @@ After the live scrape, the repository gained `website/sitemap.xml` for public pa
 ## Follow-up verification — 2026-12-18
 
 The placeholder finding above reflects the earlier point-in-time scrape. A later read-only verification returned HTTP 200 for the homepage, status page, dashboard Insights page, and dashboard Providers page. The Insights page now renders the analytics interface and the Providers page renders its provider-management view. This verifies public page delivery only; authenticated dashboard journeys and the exact Wispbyte deployed commit still require separate acceptance checks.
+
+
+## Full public-site recheck — 18 December 2026
+
+A later Firecrawl sample returned HTTP 200 for the homepage, command reference, privacy notice, terms, status page, dashboard overview, Usage Insights, Template Marketplace and Template Studio.
+
+Additional observations:
+
+- The signed-out dashboard overview, Insights, Marketplace and Studio clearly request Discord sign-in.
+- The Providers page's signed-out discovery view displayed a backend "Login required" response as a temporary discovery outage. Source changes now load public discovery metadata separately and show a clear sign-in requirement for personalized selectable models, favorites and recent models. This source fix is not live until an approved Wispbyte release.
+- The status page's live checks cover the bot, in-process gateway, website and dashboard readiness. They do not probe image generation or Great Sage TTS. Source copy now makes that monitoring boundary explicit.
+- The privacy notice and command reference are being aligned with dashboard session records, marketplace deletion/anonymization, shared media credential reset and owner-only shared-key revocation.
+- Authenticated browser flows, keyboard/accessibility checks, mobile performance and real provider media delivery remain unverified. Public HTTP 200 is not a substitute for those tests.
