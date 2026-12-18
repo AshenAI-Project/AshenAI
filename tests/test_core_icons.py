@@ -286,7 +286,8 @@ class StarterWebsiteTests(unittest.TestCase):
         self.assertIn("dashboard inference", privacy)
         self.assertIn("shared discord route and optional starter backend", terms)
         self.assertIn("disabled by default", terms)
-        self.assertIn("no daily starter allowance", terms)
+        self.assertIn("no daily starter", terms)
+        self.assertIn("allowance or shared capacity is promised", terms)
 
     def test_pages_set_the_share_image_meta(self):
         for name in (
