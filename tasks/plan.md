@@ -12,6 +12,7 @@ This file tracks current work. Historical phase reports and old test counts are 
 - [x] Optional starter route and routing modules; remains disabled by default pending owner/provider-terms approval.
 - [x] Chat splitter, persistent response buttons, model autocomplete, regenerate/stop controls, export and feedback/status features.
 - [x] Website landing-page and brand assets integrated; legal placeholders remain intentionally unfilled pending owner review.
+- [x] Bundled website staging now has regression coverage for allowlisted assets, fingerprint refresh, last-known-good recovery and private-file exclusion.
 - [x] Image generation via optional Cloudflare Workers AI FLUX.1 Schnell configuration.
 - [x] Text-to-speech via optional Deepgram Aura-2 Zeus; one fixed masculine Great Sage-style voice.
 - [x] Discord asset extraction, upload reconciliation and Unicode fallbacks.
