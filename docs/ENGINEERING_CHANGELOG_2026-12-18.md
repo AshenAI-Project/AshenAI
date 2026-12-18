@@ -243,3 +243,17 @@
 - Added public-copy regression tests for these disclosures.
 
 **Validation note:** The 671-test and Docker/Worker green checkpoint was on an earlier PR #46 head. These subsequent changes require fresh exact-head CI; do not use the earlier checkpoint as release evidence for the newest source.
+
+
+## Phase 39 — Provider billing truth, media naming and SEO privacy
+
+- Rechecked current official Cloudflare Workers AI, Deepgram Flux TTS, Google Gemini, Groq, Cerebras, Mistral, OpenRouter and Zhipu documentation with Firecrawl.
+- Added a source-linked provider billing verification document. Corrected Cerebras trial-credit, Mistral no-API-Free-tier, Zhipu CogView billing, Cloudflare neuron allocation, Deepgram Flux Cliff voice/pricing and OpenRouter account-specific free request-limit disclosures.
+- Removed unsupported "Zhipu explicitly free" wording from the media implementation and errors.
+- Renamed internal media model/credential symbols so paid/trial media providers are not represented as universally Free.
+- Removed the unused legacy Cloudflare Aura/Zeus voice helper; the only active voice engine remains Deepgram Flux Cliff.
+- Added noindex/nofollow to all dashboard HTML pages and changed robots.txt so crawlers can read those noindex directives while private API/auth/health endpoints remain disallowed.
+- Improved homepage metadata and WebSite JSON-LD; removed blanket "Free API key" guide metadata; refreshed provider-specific guide billing disclosures.
+- Added automated SEO contracts for dashboard privacy, sitemap, robots, structured data and provider billing copy.
+
+**Validation note:** All Phase 39 source changes are in the open PR branch. They require fresh exact-head CI and must not be treated as live until an approved Wispbyte release.
