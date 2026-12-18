@@ -35,6 +35,22 @@ class DashboardRuntimeIsolationTests(unittest.TestCase):
     def test_dashboard_runtime_never_reads_global_provider_key(self):
         self.assertNotIn("OPENROUTER_API_KEY", dashboard_runtime.__doc__ or "")
 
+    def test_health_for_credentials_is_scoped_and_does_not_expose_keys(self):
+        dashboard_runtime.gateway.reset_health()
+        from core import gateway
+        gateway._record_health("openai", "user-secret-one", True, None, 120)
+        gateway._record_health("openai", "user-secret-two", False, 503, 300)
+        result = gateway.health_for_credentials([
+            ("openai", "user-secret-one"),
+            ("anthropic", "unobserved-secret"),
+        ])
+        self.assertEqual(result["providers"]["openai"]["requests"], 1)
+        self.assertEqual(result["providers"]["openai"]["successRatePercent"], 100.0)
+        self.assertEqual(result["providers"]["anthropic"]["state"], "not_tested")
+        self.assertNotIn("user-secret", str(result))
+        self.assertNotIn("fingerprint", str(result))
+        gateway.reset_health()
+
     def test_success_diagnostic_reports_observed_capabilities_without_billing_claims(self):
         result = dashboard_runtime.success_diagnostic("openai", "gpt-4o-mini", 123, (10, 4))
         self.assertEqual(result["connectionStatus"], "accepted")
