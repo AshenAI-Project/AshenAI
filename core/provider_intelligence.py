@@ -65,7 +65,7 @@ def snapshot() -> dict:
     try:
         stat = SNAPSHOT_PATH.stat()
     except OSError:
-        return _fallback("not_yet_generated")
+        return _fallback("unavailable")
     return _read_snapshot(stat.st_mtime_ns, stat.st_size)
 
 
