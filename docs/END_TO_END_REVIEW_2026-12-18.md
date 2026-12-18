@@ -117,3 +117,16 @@ A later fresh fetch confirms the public root and `/status.html` are serving Ashe
 The website content is still stale relative to this upgrade branch: the live homepage continues to advertise a daily starter allowance, and the live Terms page still describes an optional shared starter allowance. The branch's corrected homepage/privacy/terms/guide copy has not been deployed. The public dashboard insights page loads its sign-in preview, but authenticated dashboard journeys remain untested.
 
 This follow-up supersedes the earlier statement that the public listener is currently offline. Do not close the release gate until the operator confirms Wispbyte console/startup state and the actual deployment commit. A successful HTTP response is not evidence of restart persistence, resource health or deployment parity.
+
+
+## Follow-up audit — provider branding and Bifrost UI accuracy
+
+A second source-level pass checked the dashboard provider picker against the exact pinned @lobehub/icons-static-svg@1.107.0 package metadata rather than guessing logo filenames.
+
+- Added the verified chutes.svg and zai.svg marks to the shared dashboard registry.
+- Kept siliconflow and llm7 on the explicit text-label fallback because the pinned package contains no exact matching provider mark. In particular, the similarly named SiliconCloud asset is not silently reused for SiliconFlow.
+- Kept Deepgram out of the Mono registry; the active Great Sage voice integration uses its separately documented official Deepgram icon and brand image.
+- Added regression checks for these mappings and intentional fallbacks.
+- Corrected the dashboard provider setup notice: AshenAI's current dashboard uses its native in-process provider adapters and personal credentials. User-owned Bifrost virtual-key integration is not available in this build. The product request remains a separate planned feature with SSRF/DNS-rebinding and per-user secret-isolation requirements.
+
+These are source and documentation changes on the working branch only. They do not update the live Wispbyte website or production bot.
