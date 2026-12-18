@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from bot.media_cog import MediaCog
+from core import gateway
 from core.media import MediaError
 
 
@@ -39,6 +40,24 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
         reserve.assert_not_awaited()
         self.assertEqual(run.await_args.args[1], ["personal-key"])
         interaction.followup.send.assert_awaited_once()
+
+    async def test_image_prompt_echo_disables_all_discord_mentions(self):
+        cog = self.make_cog()
+        interaction = self.make_interaction()
+        png = b"\\x89PNG\\r\\n\\x1a\\n" + b"test-image"
+        with (
+            patch.object(cog, "_selected_provider", new=AsyncMock(return_value="zhipu")),
+            patch.object(cog, "_selected_model", new=AsyncMock(return_value="cogview-3-flash")),
+            patch.object(cog, "_personal_secret", new=AsyncMock(return_value=["personal-key"])),
+            patch.object(cog, "_run_with_credentials", new=AsyncMock(return_value=png)),
+        ):
+            await MediaCog.imagine_cmd.callback(cog, interaction, "@everyone please inspect this image")
+
+        allowed = interaction.followup.send.await_args.kwargs["allowed_mentions"]
+        self.assertFalse(allowed.everyone)
+        self.assertFalse(allowed.users)
+        self.assertFalse(allowed.roles)
+        self.assertFalse(allowed.replied_user)
 
     async def test_shared_image_uses_per_user_daily_reservation(self):
         cog = self.make_cog()
@@ -108,6 +127,47 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
             await MediaCog.imagine_cmd.callback(cog, interaction, "a dragon")
         refund.assert_awaited_once_with(42, "image", "2026-12-17")
         interaction.followup.send.assert_awaited_once()
+
+    async def test_image_gateway_error_is_reported_and_shared_use_is_refunded(self):
+        cog = self.make_cog()
+        interaction = self.make_interaction()
+        failure = gateway.GatewayError("Image provider is temporarily unavailable.", 503)
+        with (
+            patch.object(cog, "_selected_provider", new=AsyncMock(return_value="cloudflare")),
+            patch.object(cog, "_selected_model", new=AsyncMock(return_value="@cf/black-forest-labs/flux-1-schnell")),
+            patch.object(cog, "_personal_secret", new=AsyncMock(return_value=None)),
+            patch.object(cog, "_global_secret", new=AsyncMock(return_value="account|token")),
+            patch.object(cog, "_reserve_global_use", new=AsyncMock(return_value="2026-12-18")),
+            patch.object(cog, "_refund_global_use", new=AsyncMock()) as refund,
+            patch.object(cog, "_run_with_credentials", new=AsyncMock(side_effect=failure)),
+        ):
+            await MediaCog.imagine_cmd.callback(cog, interaction, "a dragon")
+
+        refund.assert_awaited_once_with(42, "image", "2026-12-18")
+        interaction.followup.send.assert_awaited_once_with(
+            "Image provider is temporarily unavailable.", ephemeral=True
+        )
+
+    async def test_voice_gateway_error_is_reported_and_shared_use_is_refunded(self):
+        cog = self.make_cog()
+        interaction = self.make_interaction()
+        failure = gateway.GatewayError("Speech provider is temporarily unavailable.", 503)
+        with (
+            patch.object(cog, "_selected_provider", new=AsyncMock(return_value="deepgram")),
+            patch.object(cog, "_selected_model", new=AsyncMock(return_value="flux-cliff-en")),
+            patch.object(cog, "_personal_secret", new=AsyncMock(return_value=None)),
+            patch.object(cog, "_global_secret", new=AsyncMock(return_value="shared-voice-key")),
+            patch.object(cog, "_reserve_global_use", new=AsyncMock(return_value="2026-12-18")),
+            patch.object(cog, "_refund_global_use", new=AsyncMock()) as refund,
+            patch.object(cog, "_run_with_credentials", new=AsyncMock(side_effect=failure)),
+            patch("bot.media_cog.config.DEEPGRAM_API_KEY", None),
+        ):
+            await MediaCog.speak_cmd.callback(cog, interaction, "Hello Great Sage")
+
+        refund.assert_awaited_once_with(42, "voice", "2026-12-18")
+        interaction.followup.send.assert_awaited_once_with(
+            "Speech provider is temporarily unavailable.", ephemeral=True
+        )
 
     async def test_shared_quota_reservation_returns_its_utc_date(self):
         cog = self.make_cog()

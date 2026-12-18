@@ -255,9 +255,15 @@ class MediaCog(commands.Cog):
                     await self._refund_global_use(uid, "image", reserved_day)
                 raise
             ext = media.image_extension(data)
-            await interaction.followup.send(content=f"**Image generated · {provider.title()}** · {interaction.user.mention}\n{prompt[:900]}", file=discord.File(io.BytesIO(data), filename=f"ashenai-image.{ext}"))
+            await interaction.followup.send(
+                content=f"**Image generated · ${provider.title()}** · {interaction.user.mention}\\n{prompt[:900]}",
+                file=discord.File(io.BytesIO(data), filename=f"ashenai-image.{ext}"),
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
         except media.MediaError as exc:
             await interaction.followup.send(str(exc), ephemeral=True)
+        except gateway.GatewayError as exc:
+            await interaction.followup.send(exc.user_message, ephemeral=True)
         except discord.HTTPException:
             log.exception("image delivery failed user=%s provider=%s", uid, provider)
             await interaction.followup.send("The image was generated, but Discord could not accept the attachment.", ephemeral=True)
@@ -310,6 +316,8 @@ class MediaCog(commands.Cog):
             await interaction.followup.send(embed=_voice_response_embed(provider, model), file=discord.File(io.BytesIO(data), filename=filename))
         except media.MediaError as exc:
             await interaction.followup.send(str(exc), ephemeral=True)
+        except gateway.GatewayError as exc:
+            await interaction.followup.send(exc.user_message, ephemeral=True)
         except discord.HTTPException:
             log.exception("speech delivery failed user=%s provider=%s", uid, provider)
             await interaction.followup.send("The speech was generated, but Discord could not accept the attachment.", ephemeral=True)
