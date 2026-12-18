@@ -1,0 +1,50 @@
+"""Tests for the provider-neutral LLM adapter registry."""
+import unittest
+from core.llm_adapters import ADAPTERS, NATIVE_ADAPTER_IDS, build_chat_target, capability_report, get_adapter, protocol_for
+
+class UniversalAdapterRegistryTests(unittest.TestCase):
+    def test_all_existing_native_chat_providers_are_registered(self):
+        expected = {"openai", "groq", "deepseek", "openrouter", "mistral", "together",
+                    "cerebras", "gemini", "cohere", "xai", "fireworks", "deepinfra",
+                    "sambanova", "nvidia", "huggingface", "chutes", "siliconflow",
+                    "zai", "llm7", "anthropic", "cloudflare"}
+        self.assertEqual(NATIVE_ADAPTER_IDS, expected)
+        self.assertEqual(len(ADAPTERS), 21)
+
+    def test_openai_compatible_target(self):
+        url, model, headers = build_chat_target("groq", "model-x", "secret-key")
+        self.assertEqual(url, "https://api.groq.com/openai/v1/chat/completions")
+        self.assertEqual(model, "model-x")
+        self.assertEqual(headers["Authorization"], "Bearer secret-key")
+
+    def test_anthropic_native_protocol(self):
+        url, model, headers = build_chat_target("anthropic", "claude-model", "secret-key")
+        self.assertEqual(url, "https://api.anthropic.com/v1/messages")
+        self.assertEqual(model, "claude-model")
+        self.assertEqual(headers["x-api-key"], "secret-key")
+        self.assertEqual(protocol_for("anthropic"), "anthropic_messages")
+
+    def test_cloudflare_account_scoped_target_and_validation(self):
+        url, model, headers = build_chat_target("cloudflare", "@cf/model", "account123|token123")
+        self.assertEqual(url, "https://api.cloudflare.com/client/v4/accounts/account123/ai/v1/chat/completions")
+        self.assertEqual(model, "@cf/model")
+        self.assertEqual(headers["Authorization"], "Bearer token123")
+        with self.assertRaises(ValueError):
+            build_chat_target("cloudflare", "@cf/model", "missing-separator")
+        with self.assertRaises(ValueError):
+            build_chat_target("cloudflare", "@cf/model", "bad/account|token")
+
+    def test_unknown_provider_cannot_inject_endpoint(self):
+        self.assertIsNone(get_adapter("https://attacker.example"))
+        with self.assertRaises(ValueError):
+            build_chat_target("unknown", "model", "secret")
+
+    def test_model_capabilities_remain_unknown_until_verified(self):
+        report = capability_report("groq")
+        self.assertEqual(report["transport"]["streaming_chat"], "supported")
+        self.assertEqual(report["modelCapabilities"]["vision"], "unknown")
+        self.assertEqual(report["modelCapabilities"]["toolCalling"], "unknown")
+        self.assertFalse(capability_report("not-integrated")["adapterAvailable"])
+
+if __name__ == "__main__":
+    unittest.main()
