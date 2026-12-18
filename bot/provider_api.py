@@ -503,6 +503,8 @@ async def _complete_with_personal_keys(
                     "credentialId": entry["id"], "status": status_code,
                     "latencyMs": int((time.monotonic() - started) * 1000),
                     "outcome": "failed",
+                    "quota": getattr(exc, "quota", {}),
+                    "retryAfterSeconds": (getattr(exc, "quota", {}) or {}).get("retryAfterSeconds"),
                 })
                 last_error = exc
                 if entry["id"] == "legacy":
