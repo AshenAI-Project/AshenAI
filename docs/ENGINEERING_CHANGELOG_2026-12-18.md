@@ -20,6 +20,7 @@
 
 - Corrected health classification so lifetime failure counters no longer leave a recovered credential permanently degraded.
 - Successful requests reset consecutive failures and cooldown while retaining historical failure counts.
+- Providers with all credentials in active cooldown are excluded from fallback suggestions; they remain visible in diagnostics.
 - Provider-level health now remains usable when at least one saved credential is healthy, while individual cooling credentials remain visible.
 - Added regression tests for recovery and mixed healthy/cooling credentials.
 - Implementation commit: `460c029e2ccf3deea1e6727c2c7deae432d38bf1`.
