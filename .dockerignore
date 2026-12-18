@@ -32,8 +32,14 @@ htmlcov/
 node_modules/
 .npm/
 
-# Static website and repository-only project material are deployed separately.
-website/
+# The website is part of the single-host runtime. Keep its actual public source,
+# but exclude design references, documentation, prototypes and non-runtime archives.
+website/*.md
+website/**/*.md
+website/README.txt
+website/revision/
+website/ashenai-website.html
+website/landing-v2-source.html
 docs/
 tasks/
 ASHENAI_*.md
@@ -54,7 +60,5 @@ tsconfig.json
 vitest.config.ts
 migrations/
 
-# Keep only the original emoji source archive available to the Docker build.
-!website/
-website/*
+# Keep the original emoji source archive available to the Docker build.
 !website/ashenai-assets.zip
