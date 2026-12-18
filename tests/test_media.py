@@ -15,6 +15,7 @@ from core.media import (
     decode_image_response,
     generate_image,
     synthesize_speech,
+    normalize_speech_text,
     validate_audio,
 )
 
@@ -275,6 +276,15 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(MediaError, "temporarily unavailable"):
             await generate_image(timeout, "prompt", "account", "token")
 
+    def test_great_sage_speech_normalization_adds_clear_pauses(self):
+        self.assertEqual(
+            normalize_speech_text(" Hello   there\nI am AshenAI "),
+            "Hello there. I am AshenAI.",
+        )
+        self.assertEqual(normalize_speech_text("Hello!"), "Hello!")
+        with self.assertRaisesRegex(MediaError, "Enter text"):
+            normalize_speech_text("   ")
+
     async def test_speech_provider_returns_mp3_and_uses_fixed_voice(self):
         mp3 = fake_mp3()
         session = FakeSession(FakeResponse(mp3, content_type="audio/mpeg"))
@@ -283,7 +293,7 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("/v2/speak?", session.calls[0][0])
         self.assertIn("model=flux-cliff-en", session.calls[0][0])
         self.assertIn("encoding=mp3", session.calls[0][0])
-        self.assertIn("speed=0.75", session.calls[0][0])
+        self.assertIn("speed=0.65", session.calls[0][0])
         self.assertIn("expressivity=0", session.calls[0][0])
         self.assertIn("normalize_volume=true", session.calls[0][0])
         self.assertNotIn("aura-", session.calls[0][0])
