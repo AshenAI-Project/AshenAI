@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "generated_at": null,
+  "policy": {
+    "purpose": "discovery_only",
+    "automatic_free_enrollment": false,
+    "billing_authority": "official_provider_documentation_and_explicit_review",
+    "warning": "The first scheduled refresh will populate this snapshot. Upstream free-tier claims are not billing guarantees."
+  },
+  "sources": {},
+  "summary": {
+    "provider_count": 0,
+    "model_count": 0,
+    "native_adapter_count": 0
+  },
+  "providers": {},
+  "refresh_status": "awaiting_first_refresh"
+}
