@@ -206,7 +206,24 @@ def free_candidates(
 
 
 def catalog(provider: str) -> list[str]:
-    return list(MODELS.get(provider or "", []))
+    """Return curated models plus refreshed discovery IDs for native adapters.
+
+    Discovery data improves model selection but never changes FREE_MODELS.
+    """
+    out = list(MODELS.get(provider or "", []))
+    try:
+        from . import provider_intelligence
+        discovered = provider_intelligence.snapshot().get("providers", {})
+        for item in discovered.values():
+            if item.get("adapter_id") != provider:
+                continue
+            for model in item.get("models", []):
+                model_id = model.get("id") if isinstance(model, dict) else None
+                if isinstance(model_id, str) and model_id.strip() and model_id not in out:
+                    out.append(model_id.strip())
+    except (ImportError, AttributeError, TypeError):
+        pass
+    return out
 
 
 def search(
