@@ -374,7 +374,7 @@
  function updateProviderMode(){const isOpenRouter=provider.value==="openrouter";oauthPanel.hidden=!isOpenRouter;window.AshenProviderIcons?.refresh(provider);if(isOpenRouter){oauthStatus.textContent=oauthState==="connected"?"OpenRouter is authorized for this Discord account.":oauthState==="unavailable"?"OAuth status is temporarily unavailable. You can retry or use a manual API key.":"Authorize your OpenRouter account with one click.";oauthButton.textContent=oauthState==="connected"?"Reconnect OpenRouter":"Authorize with OpenRouter";}}
 
  const mediaService=document.getElementById("media-service"),mediaProvider=document.getElementById("media-provider"),mediaModel=document.getElementById("media-model"),mediaKey=document.getElementById("media-api-key"),mediaAccount=document.getElementById("media-account-id"),mediaAccountGroup=document.getElementById("media-account-group"),mediaBrand=document.getElementById("media-provider-brand"),mediaLogo=document.getElementById("media-provider-logo"),mediaStatus=document.getElementById("media-provider-status"),mediaTest=document.getElementById("media-test"),mediaSave=document.getElementById("media-save"),mediaRemove=document.getElementById("media-remove");
- let mediaCatalog={image:[],voice:[]},mediaConnections={};
+ let mediaCatalog={image:[],voice:[]},mediaConnections={},mediaTestTicket="";
  function selectedMediaProvider(){return mediaCatalog[mediaService.value]?.find(item=>item.id===mediaProvider.value)||null;}
  function renderMediaProviderOptions(preferred){
   const service=mediaService.value,items=mediaCatalog[service]||[];
@@ -411,7 +411,7 @@
  async function testMediaProvider(){
   if(!mediaProvider.value||!mediaModel.value){mediaStatus.textContent="Choose a provider and model first.";return;}
   mediaTest.disabled=true;mediaStatus.textContent="Sending one real test generation request. This may consume quota…";
-  try{const result=await request("/api/v1/dashboard/media-providers/"+encodeURIComponent(mediaService.value)+"/test",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(mediaPayload())});mediaStatus.textContent="Test passed for "+result.provider+" / "+result.model+". Billing and ongoing availability are not verified.";}
+  try{const result=await request("/api/v1/dashboard/media-providers/"+encodeURIComponent(mediaService.value)+"/test",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(mediaPayload())});mediaTestTicket=result.testTicket||"";mediaStatus.textContent="Test passed for "+result.provider+" / "+result.model+". You can save this exact setup for three minutes without another generation request. Billing remains unverified.";}
   catch(e){mediaStatus.textContent="Test failed; nothing was saved. "+e.message;}
   finally{mediaTest.disabled=false;}
  }
@@ -419,7 +419,7 @@
   if(!mediaProvider.value||!mediaModel.value){mediaStatus.textContent="Choose a provider and model first.";return;}
   if(!confirm("Test and save this "+mediaService.value+" provider? This performs one real generation request and may consume quota or incur charges."))return;
   mediaSave.disabled=true;mediaStatus.textContent="Testing, then encrypting and saving…";
-  try{const result=await request("/api/v1/dashboard/media-providers/"+encodeURIComponent(mediaService.value),{method:"PUT",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(mediaPayload())});mediaKey.value="";mediaAccount.value="";mediaStatus.textContent="Saved and synchronized with Discord /setup for this account. Exact-model test passed; billing remains unverified.";await loadMediaProviders();}
+  try{const payload=mediaPayload();payload.testTicket=mediaTestTicket;const result=await request("/api/v1/dashboard/media-providers/"+encodeURIComponent(mediaService.value),{method:"PUT",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(payload)});mediaTestTicket="";mediaKey.value="";mediaAccount.value="";mediaStatus.textContent="Saved and synchronized with Discord /setup for this account. Exact-model test passed; billing remains unverified.";await loadMediaProviders();}
   catch(e){mediaStatus.textContent="Could not save media provider. "+e.message;}
   finally{mediaSave.disabled=false;}
  }
@@ -430,8 +430,11 @@
   catch(e){mediaStatus.textContent="Could not remove connection: "+e.message;}
   finally{mediaRemove.disabled=false;}
  }
- mediaService?.addEventListener("change",()=>renderMediaProviderOptions());
- mediaProvider?.addEventListener("change",()=>renderMediaModelOptions());
+ mediaService?.addEventListener("change",()=>{mediaTestTicket="";renderMediaProviderOptions();});
+ mediaProvider?.addEventListener("change",()=>{mediaTestTicket="";renderMediaModelOptions();});
+ mediaModel?.addEventListener("change",()=>{mediaTestTicket="";});
+ mediaKey?.addEventListener("input",()=>{mediaTestTicket="";});
+ mediaAccount?.addEventListener("input",()=>{mediaTestTicket="";});
  mediaTest?.addEventListener("click",testMediaProvider);
  mediaSave?.addEventListener("click",saveMediaProvider);
  mediaRemove?.addEventListener("click",removeMediaProvider);
