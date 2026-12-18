@@ -26,6 +26,13 @@
   if (oldHeader) oldHeader.replaceWith(header);
   else document.body.insertBefore(header, document.body.firstChild);
   const toggle = header.querySelector("button");
+  const closeMenu = restoreFocus => {
+    nav.classList.remove("is-open");
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.setAttribute("aria-label", "Open navigation");
+    toggle.textContent = "☰";
+    if (restoreFocus) toggle.focus();
+  };
   toggle.addEventListener("click", () => {
     const open = toggle.getAttribute("aria-expanded") !== "true";
     toggle.setAttribute("aria-expanded", String(open));
@@ -34,12 +41,16 @@
     nav.classList.toggle("is-open", open);
   });
   nav.addEventListener("click", event => {
-    if (event.target.closest("a")) {
-      nav.classList.remove("is-open");
-      toggle.setAttribute("aria-expanded", "false");
-      toggle.setAttribute("aria-label", "Open navigation");
-      toggle.textContent = "☰";
+    if (event.target.closest("a")) closeMenu(false);
+  });
+  header.addEventListener("keydown", event => {
+    if (event.key === "Escape" && nav.classList.contains("is-open")) {
+      event.preventDefault();
+      closeMenu(true);
     }
+  });
+  document.addEventListener("click", event => {
+    if (!header.contains(event.target) && nav.classList.contains("is-open")) closeMenu(false);
   });
   const oldFooter = document.querySelector("body > footer");
   const footer = document.createElement("footer");
