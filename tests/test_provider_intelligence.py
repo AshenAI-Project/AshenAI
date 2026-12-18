@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from core import provider_intelligence
+from core import provider_intelligence, models
 from scripts import refresh_provider_intelligence as refresh
 
 
@@ -67,6 +67,23 @@ class ProviderIntelligenceTests(unittest.TestCase):
             result = provider_intelligence.snapshot()
         self.assertEqual(result["refresh_status"], "not_yet_generated")
         self.assertFalse(result["policy"]["automatic_free_enrollment"])
+
+    def test_discovered_models_extend_native_catalog_but_never_free_allowlist(self):
+        payload = {
+            "schema_version": 1,
+            "providers": {
+                "groq": {"adapter_id": "groq", "models": [
+                    {"id": "new-discovered-model"},
+                    {"id": "openai/gpt-oss-120b"},
+                ]}
+            },
+        }
+        with patch.object(provider_intelligence, "snapshot", return_value=payload):
+            catalog = models.catalog("groq")
+        self.assertIn("new-discovered-model", catalog)
+        self.assertIn("openai/gpt-oss-120b", catalog)
+        self.assertFalse(models.is_free_model("groq", "new-discovered-model"))
+        self.assertTrue(models.is_free_model("groq", "openai/gpt-oss-120b"))
 
 
 if __name__ == "__main__":
