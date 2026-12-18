@@ -48,7 +48,7 @@ _specs["anthropic"] = AdapterSpec(
 )
 _specs["cloudflare"] = AdapterSpec(
     "cloudflare", "Cloudflare Workers AI", "cloudflare_openai_compatible_chat",
-    None, "/ai/v1/chat/completions", None, "account_id_and_bearer_token", _TEXT_STREAM
+    None, "/chat/completions", None, "account_id_and_bearer_token", _TEXT_STREAM
 )
 ADAPTERS: Mapping[str, AdapterSpec] = MappingProxyType(_specs)
 NATIVE_ADAPTER_IDS = frozenset(ADAPTERS)
@@ -77,7 +77,7 @@ def build_chat_target(provider_id: str, model: str, api_key: str) -> tuple[str, 
             raise ValueError("Cloudflare setup requires ACCOUNT_ID|API_TOKEN.")
         if not all(char.isalnum() or char in "-_" for char in account_id):
             raise ValueError("Cloudflare account ID format is invalid.")
-        url = "https://api.cloudflare.com/client/v4/accounts/" + account_id + "/ai/v1/chat/completions"
+        url = "https://api.cloudflare.com/client/v4/accounts/" + account_id + "/ai/v1" + spec.chat_path
         headers["Authorization"] = "Bearer " + token
         return url, model, headers
     if spec.protocol == "anthropic_messages":
