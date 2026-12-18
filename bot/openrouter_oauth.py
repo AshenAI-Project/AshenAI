@@ -185,6 +185,11 @@ async def callback(request: web.Request) -> web.Response:
     except Exception:
         log.exception("OpenRouter OAuth credential persistence failed user_id=%s", user_id)
         return _page("error", "AshenAI could not securely save the credential. Please try again.")
+    await db.execute(
+        "INSERT INTO meta(key,value) VALUES(?,?) "
+        "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        (f"openrouter_oauth:{user_id}", str(now)),
+    )
     await db.execute("UPDATE openrouter_oauth_sessions SET completed_at=? WHERE state_hash=?", (now, state_hash))
     return _page("success")
 
