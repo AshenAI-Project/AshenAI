@@ -16,6 +16,8 @@ The updater writes `data/provider-intelligence.json`. It validates the upstream 
 
 - Newly listed providers and model IDs become visible in the discovery snapshot.
 - Provider metadata, reported model counts, protocol claims and source evidence are refreshed.
+- Each refresh compares the new snapshot with the last committed snapshot and records added/removed providers, added/removed model IDs, and provider metadata changes in the snapshot's `changes` object.
+- The dashboard displays the change counts alongside the sync timestamp, while retaining separate upstream publication dates so stale upstream data is visible.
 - Model discovery IDs are merged into `core.models.catalog()` for providers that already have a native AshenAI adapter. This makes the refreshed IDs available to model pickers and autocomplete.
 - The dashboard's **My AI Providers → Provider & model discovery** panel displays the latest snapshot, supports search and distinguishes existing native adapters from providers that are not integrated.
 
