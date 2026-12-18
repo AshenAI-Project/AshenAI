@@ -38,7 +38,8 @@
    const data=await request("/api/v1/provider-catalog");
    catalogProviders=Object.values(data.providers||{});
    const summary=data.summary||{};
-   const modelSourceDate=data.sources?.mnfst_catalog?.updated_at||"not reported";\n   const healthSourceDate=data.sources?.open_free_status?.updated_at||"not reported";\n   catalogStatus.textContent=data.generated_at
+   const modelSourceDate=data.sources?.mnfst_catalog?.updated_at||"not reported";
+   const healthSourceDate=data.sources?.open_free_status?.updated_at||"not reported";\n   catalogStatus.textContent=data.generated_at
     ? "Last synced "+new Date(data.generated_at).toLocaleString()+" · "+(summary.provider_count||0)+" providers · "+(summary.model_count||0)+" models · model source updated "+modelSourceDate+" · health source updated "+healthSourceDate+". Sync runs daily; upstream source dates are shown separately."
     : "The automatic catalog refresh has not completed yet. It will populate after the first scheduled run.";
    renderProviderCatalog();
