@@ -83,7 +83,7 @@ These are operational checks, not claims that the integrations have already been
 - [ ] Verify live image generation and Great Sage voice delivery with configured provider credentials.
 - [x] Recheck the production website listener: the root and status page now serve AshenAI again instead of the Wispbyte holding page.
 - [ ] Confirm Wispbyte Console/Startup state, deployed commit SHA and restart persistence through the client panel; no Wispbyte MCP connection is currently available in this ChatGPT session.
-- [ ] Deploy corrected public website copy after release approval; live homepage and Terms still advertise the disabled starter allowance.
+- [x] Corrected the public product-policy copy in the merged source. Live confirmation remains pending the queued Wispbyte deployment and a read-only post-deploy check.
 - [ ] Verify Wispbyte deployment SHA, restart persistence and storage behavior after explicit release approval.
 - [ ] Review legacy Cloudflare Workers and observability configuration before any cleanup or production deployment.
 - [ ] Reconcile public product copy after source changes are merged and deployed; do not claim live website updates from branch-only changes.
@@ -155,7 +155,7 @@ See `docs/END_TO_END_REVIEW_2026-12-18.md` for evidence and limitations.
 
 The maintained phase-by-phase plan is now [docs/ASHENAI_END_TO_END_IMPLEMENTATION_ROADMAP.md](../docs/ASHENAI_END_TO_END_IMPLEMENTATION_ROADMAP.md). It supersedes older phase ordering where historical checklist entries conflict with current code.
 
-- PR #46 remains open and unmerged. It groups privacy export/deletion, shared media limits and revocation, Paid-mode model search, automatic provider discovery, startup import mapping, documentation and regression tests.
+- PR #46 was subsequently merged; its privacy export/deletion, shared media limits and revocation, Paid-mode model search, automatic provider discovery, startup import mapping, documentation and regression tests are now in main. PR #47 was closed as superseded.
 - The earlier exact PR revision passed 671 Python tests plus the TypeScript Worker checks, dashboard JavaScript syntax checks and Docker build. Additional privacy SQLite integration tests, media-reset coverage, provider discovery escaping, dashboard signed-out UX and website/legal copy were added afterward; those newer commits require fresh exact-head CI before they can be called validated.
 - The current discovery snapshot is refreshed on a six-hour schedule. The Discord setup action displays the cached snapshot; it does not synchronously scrape upstream providers. Discovery never auto-enables a provider or marks a model Free.
 - The public website was rechecked: homepage, commands, privacy, terms, status, dashboard overview, Insights, Marketplace and Template Studio returned HTTP 200. Authenticated dashboard and Discord acceptance remain outstanding. The Providers page signed-out discovery error state is being corrected in source.
@@ -164,7 +164,7 @@ The maintained phase-by-phase plan is now [docs/ASHENAI_END_TO_END_IMPLEMENTATIO
 
 ### Immediate release gates
 
-- [ ] Fresh Python/website/TypeScript/Docker CI passes on the exact latest PR #46 head.
+- [x] PR #46 passed exact-head Python/website/TypeScript/Docker checks before its approved merge.
 - [ ] Review the SQLite-backed privacy lifecycle test and anonymized marketplace tombstones.
 - [ ] Verify mediareset removes both legacy and managed credential rows.
 - [ ] Complete authenticated Discord OAuth, BYOK, /imagine and Great Sage audio acceptance.
@@ -175,14 +175,14 @@ The maintained phase-by-phase plan is now [docs/ASHENAI_END_TO_END_IMPLEMENTATIO
 - [x] Search automatic provider discovery in /setup by provider name, description and model ID; only native adapters are selectable, and unintegrated providers remain informational.
 - [x] Correct Mistral API billing guidance: Mistral Free mode includes no API usage; require explicit Paid mode and API allowance/prepaid credits.
 - [x] Add regression tests for discovery search, metadata escaping, privacy lifecycle, media quotas and credential revocation.
-- [ ] Reconcile PR #46 with current main and split the broad 57-file patch into reviewable phases where possible.
-- [ ] Confirm exact-head Python, Worker, website and Docker checks for PR #46 after the latest docs/search changes.
-- [ ] Merge the narrow PR #47 only after its exact-head checks pass and the owner explicitly approves the production-triggering release.
+- [x] PR #46 was reconciled with main and merged; later dashboard polish is split into focused PRs #58–#61.
+- [x] PR #46 exact-head Python, Worker, website and Docker checks passed before merge.
+- [x] PR #47 was closed as superseded; its relevant remediation was included in PR #46.
 - [ ] Renew Wispbyte MCP AI pass and verify the deployed commit/status through read-only deployment metadata; do not read console output.
 - [ ] Complete authenticated Discord setup/provider/media tests and dashboard OAuth/provider/marketplace/server-management journeys.
 - [ ] Perform isolated backup/restore and restart-persistence acceptance without modifying production DB location or MASTER_KEY.
 
-Production remains release-gated. Never push to main, merge, deploy or restart without explicit approval.
+Standing merge instruction (19 December 2026): squash-merge release-ready PRs after exact-head checks and review. A merge to main triggers Wispbyte's automatic pull/restart. Do not separately invoke manual deploy/restart actions without explicit approval.
 
 
 - [x] Apply billing-aware model visibility consistently across Components V2 setup, legacy provider selection and OpenRouter key entry.
@@ -208,7 +208,7 @@ Production remains release-gated. Never push to main, merge, deploy or restart w
 - [ ] Await current exact-head Python/TypeScript and Docker PR checks.
 - [ ] Complete authenticated dashboard/OAuth, Discord media attachment and restart-persistence acceptance.
 - [ ] Restore Daybreak Security access for a separate full security scan.
-- [ ] Merge PR #46 only after owner release approval; it remains unmerged.
+- [x] PR #46 was merged after exact-head validation and owner release approval; this earlier release-gated note is historical.
 ## Privacy deletion atomicity follow-up — 18 December 2026
 
 - [x] Add `db.execute_transaction` using `BEGIN IMMEDIATE`, one commit on success, and rollback on any failure.
@@ -225,3 +225,16 @@ Production remains release-gated. Never push to main, merge, deploy or restart w
 - [x] Re-run CodeQL on the latest head; the check reports no new alerts in code changed by this pull request.
 - [ ] Review any pre-existing CodeQL alerts on the default branch before release.
 - [ ] Restore Daybreak Security access for independent defense-in-depth review.
+
+## Current engineering status — 19 December 2026
+
+This checkpoint supersedes older PR and deployment snapshots above.
+
+- PR #58 merged: Usage Insights summary and analytics hardening, accessible quota indicators and responsive provider table.
+- PR #60 merged: Question of the Day text-channel selector now populates from the permission-checked server channel list and restores the saved selection.
+- PR #59 merged: My Servers now uses safe DOM rendering, Discord CDN-only HTTPS icons, validated member counts, encoded guild links and sanitized access/error states.
+- PR #61 is open: static image accessibility contracts and roadmap/design documentation. The audited 29 website HTML files contain 17 static image tags; all have alt attributes and intrinsic dimensions, and non-decorative content images are lazy-loaded.
+- PR #61 image-contract test head passed 723 Python tests, TypeScript checks/Worker tests and Docker build. A later docs-only commit requires fresh exact-head CI; CodeQL must also complete before merge. Vercel preview failures are external build-rate-limit errors and do not represent production status.
+- Read-only Wispbyte deployment history showed the newest merged main commit queued for the next hourly deployment window; earlier commits were skipped because the newest commit superseded them. Do not claim the changes are live until read-only deployment history confirms the deployed SHA and success.
+- Authenticated OAuth/dashboard/Discord journeys, live image generation, audible Great Sage playback, backup/restore and restart persistence remain release acceptance gates.
+- Production remains Wispbyte-only. Do not change the production database path/data or MASTER_KEY, and do not read or share console output.

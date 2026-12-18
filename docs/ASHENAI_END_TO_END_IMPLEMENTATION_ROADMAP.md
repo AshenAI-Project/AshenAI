@@ -268,3 +268,37 @@ Each engineering pass should: re-read current main/PRs/tree/docs/site; select th
 - Automated provider refreshes now use the repository_dispatch event to start validation on the generated PR branch. Both Python and TypeScript test jobs check out the exact branch supplied in the event payload.
 - This avoids granting the provider refresh workflow actions:write; its existing contents:write permission is sufficient to create the dispatch event.
 - The automated refresh path never dispatches the Docker image-publishing workflow.
+
+
+## Current engineering checkpoint — 19 December 2026
+
+This checkpoint supersedes older PR/live-host snapshots earlier in this document. Keep historical notes for audit context; use this section for the current website engineering pass.
+
+### Standing merge instruction
+
+The user has instructed: “always merge when released.” Treat this as standing permission to squash-merge PRs after exact-head tests, security analysis, build validation and code review pass. Merging to `main` triggers Wispbyte's configured automatic pull/restart and is therefore a production release. Do not separately invoke manual Wispbyte deploy/restart actions without explicit approval. Verify deployment read-only; do not read or share console output.
+
+### Recently merged
+
+- PR #58 — daily Usage Insights summary, invalid-metric normalization, accessible quota progress indicators and responsive provider-status table. Merged.
+- PR #60 — populate the Question of the Day channel selector from the permission-checked text-channel list and restore the saved selection. Merged.
+- PR #59 — safe DOM rendering for My Servers, Discord CDN-only HTTPS icons, defensive member counts, encoded guild links, sanitized access/error states and regression coverage. Merged.
+- Exact-head validation for PRs #58–#60 passed Python tests (721 on the later code-bearing heads), TypeScript typecheck/Worker tests, Docker build and CodeQL.
+
+### Current open PR
+
+- PR #61 — repository-wide static image accessibility regression contract. It requires explicit alt text, intrinsic width/height, and lazy loading for non-decorative content images.
+- A read-only audit of all 29 website HTML files found 17 static image tags; all currently meet the contract.
+- The image-contract code/test head passed 723 Python tests, TypeScript typecheck/Worker tests and the Docker build; CodeQL was still running at that point. This later documentation-only commit requires a fresh exact-head CI run before merge. The Vercel preview check is an external build-rate-limit failure, not an application test or production deployment.
+
+### Wispbyte release state
+
+A read-only Wispbyte deployment-history check after the merges showed the newest main commit queued for the next hourly deployment window. Earlier commits were skipped because a newer commit superseded them. The merged source must not be described as live until a later read-only check confirms the deployed SHA and successful deployment status. No manual deploy or restart was invoked; no console output was read.
+
+### Remaining acceptance gates
+
+- Authenticated Discord OAuth, session expiry, CSRF rejection, account isolation and dashboard mutation journeys require an owner-controlled authenticated browser session; current public Firecrawl checks were signed out.
+- Live image generation and actual Great Sage audio playback remain unverified. Keep Deepgram Flux Cliff (`flux-cliff-en`) as the one masculine voice; video generation and voice selection remain out of scope.
+- Verify the newest Wispbyte deployed SHA and status through read-only deploy history while the AI pass is active.
+- Backup/restore and restart-persistence checks must use an isolated copy. Do not modify production database path/data or `MASTER_KEY`.
+- Wispbyte remains the only production host. Do not deploy to Vercel, Cloudflare Pages/Workers, Render or another host.

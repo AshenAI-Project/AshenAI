@@ -111,7 +111,7 @@ The homepage and dashboard define matching color roles, so future changes should
 - [x] Audit keyboard dismissal and focus restoration in the public and dashboard mobile navigation.
 - [ ] Audit keyboard order and focus restoration in dashboard modals and complex editors.
 - [ ] Consolidate repeated public CSS after per-page regression coverage exists.
-- [ ] Add image dimensions/alt text and lazy loading checks for non-critical imagery.
+- [x] Add image dimensions/alt text and lazy loading checks for non-critical imagery.
 - [ ] Keep dashboard routes noindex and ensure robots.txt lets crawlers read those noindex directives.
 
 ## Provider discovery usability — 18 December 2026
@@ -132,3 +132,10 @@ The homepage and dashboard define matching color roles, so future changes should
 
 - Daily request and token quota indicators expose progressbar semantics, a bounded percentage and a human-readable used-versus-limit value to assistive technology.
 - The saved-provider status table is a labelled, keyboard-focusable horizontal scroll region on narrow screens, with explicitly scoped column headers.
+
+
+## Static image accessibility contracts — 19 December 2026
+
+- Every static HTML image must declare an `alt` attribute (empty only for decorative images) and intrinsic width/height to reduce layout shift.
+- Non-decorative content images must opt into lazy loading; decorative brand marks remain eager so the shared navigation does not flash while scrolling.
+- A repository-wide HTML regression test enforces these requirements across public pages and dashboard routes.
