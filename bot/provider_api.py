@@ -1243,8 +1243,9 @@ async def _consume_media_test_ticket(
         return False
     key = _media_test_ticket_key(service, user_id)
     row = await db.fetchone("SELECT value FROM meta WHERE key=?", (key,))
+    raw_record = row["value"] if row and row["value"] else None
     try:
-        record = json.loads(row["value"]) if row and row["value"] else {}
+        record = json.loads(raw_record) if raw_record else {}
     except (KeyError, TypeError, ValueError):
         record = {}
     if not isinstance(record, dict):
@@ -1268,8 +1269,13 @@ async def _consume_media_test_ticket(
     )
     if not valid:
         return False
-    await db.execute("DELETE FROM meta WHERE key=?", (key,))
-    return True
+    # Compare-and-delete prevents two concurrent save requests from consuming
+    # the same successful test ticket.
+    deleted = await db.execute(
+        "DELETE FROM meta WHERE key=? AND value=?",
+        (key, raw_record),
+    )
+    return deleted == 1
 
 
 async def get_media_provider_settings(request: web.Request) -> web.Response:
