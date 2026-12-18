@@ -67,19 +67,28 @@ class CodeModal(ui.Modal, title="Code Helper"):
         system, _ = await chat.build_system(
             self.bot, uid, scope_for(interaction.channel_id), setup
         )
+        route_state = {"provider": setup["provider"], "model": setup["model"]}
+        route = {
+            "provider": setup["provider"],
+            "model": setup["model"],
+            "keys": [setup["key"]],
+            "billing_mode": setup.get("billing_mode", "free"),
+            "request_source": setup.get("request_source", "personal_byok"),
+            "user_id": uid,
+        }
         async with self.bot.sem:
-            raw, usage = await gateway.complete(
+            raw, usage = await gateway.complete_route(
                 self.bot.http_session,
-                setup["provider"],
-                setup["model"],
-                setup["key"],
+                route,
                 [
                     {"role": "system", "content": system},
                     {"role": "user", "content": f"{user_text}"},
                 ],
+                route_state,
             )
         await chat.record_usage(
-            uid, setup["provider"], setup["model"], usage, "success"
+            uid, route_state["provider"], route_state["model"], usage, "success",
+            request_source=route_state.get("request_source", setup.get("request_source", "personal_byok")),
         )
         # Send the result back
         result = raw[:1900] if raw else "(no response)"
