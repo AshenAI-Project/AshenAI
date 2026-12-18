@@ -15,6 +15,7 @@ class SiteRuntimeTests(unittest.TestCase):
         (root / "sitemap.xml").write_text("<urlset />", encoding="utf-8")
         (root / "dashboard").mkdir()
         (root / "dashboard" / "index.html").write_text("dashboard-v1", encoding="utf-8")
+        (root / "dashboard" / "internal.md").write_text("not a public asset", encoding="utf-8")
         (root / "brand").mkdir()
         (root / "brand" / "icon.svg").write_text("<svg />", encoding="utf-8")
         (root / "private.py").write_text("SECRET = True", encoding="utf-8")
@@ -46,6 +47,7 @@ class SiteRuntimeTests(unittest.TestCase):
                 self.assertTrue((site / "robots.txt").is_file())
                 self.assertFalse((site / "private.py").exists())
                 self.assertFalse((site / "bundle.zip").exists())
+                self.assertFalse((site / "dashboard/internal.md").exists())
 
                 marker = site.parent / ".ashenai-website-commit"
                 first_fingerprint = marker.read_text("ascii")
