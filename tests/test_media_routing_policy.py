@@ -1,6 +1,7 @@
 """End-to-end media credential priority and shared-quota policy tests."""
 import asyncio
 import unittest
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -107,6 +108,18 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
             await MediaCog.imagine_cmd.callback(cog, interaction, "a dragon")
         refund.assert_awaited_once_with(42, "image", "2026-12-17")
         interaction.followup.send.assert_awaited_once()
+
+    async def test_shared_quota_reservation_returns_its_utc_date(self):
+        cog = self.make_cog()
+        fixed = datetime(2026, 12, 17, 23, 59, tzinfo=timezone.utc)
+        with (
+            patch("bot.media_cog.datetime") as clock,
+            patch("bot.media_cog.db.execute", new=AsyncMock(return_value=1)) as execute,
+        ):
+            clock.now.return_value = fixed
+            reserved_day = await cog._reserve_global_use(42, "image")
+        self.assertEqual(reserved_day, "2026-12-17")
+        self.assertEqual(execute.await_args.args[1], (42, "image", "2026-12-17"))
 
     async def test_shared_quota_refund_targets_original_utc_day(self):
         cog = self.make_cog()
