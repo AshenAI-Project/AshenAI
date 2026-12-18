@@ -223,21 +223,8 @@ class SetupModal(discord.ui.Modal):
         await interaction.response.defer()
         uid, provider = interaction.user.id, self.provider
         key, model = self.api_key.value.strip(), self.model.value.strip()
-        from core import ai_policy
-        billing_mode = await ai_policy.get_mode(uid)
-        if not ai_policy.model_allowed(billing_mode, provider, model):
-            await interaction.followup.send(
-                "That model is not marked as free. Your account is in **Free mode**, "
-                "so it cannot be tested or used because it may incur charges. "
-                "Choose a listed free model or explicitly run /aimode paid first.",
-                ephemeral=True,
-            )
-            return
         try:
-            usage = await providers.chat.test_connection(
-                self.bot.http_session, provider, model, key,
-                billing_mode=billing_mode,
-            )
+            usage = await providers.chat.test_connection(self.bot.http_session, provider, model, key)
         except gateway.GatewayError as e:
             await _replace_setup_card(interaction, UnifiedSetupView(
                 self.bot, uid, mode="model", category="ai", provider=provider,
