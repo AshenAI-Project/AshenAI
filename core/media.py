@@ -317,6 +317,117 @@ def normalize_speech_text(text: str) -> str:
     return normalized
 
 
+async def generate_fal_image(
+    session: Any, prompt: str, api_key: str, model: str = "fal-ai/flux/schnell"
+) -> bytes:
+    """Generate one FLUX Schnell image using fal.ai's documented queue API."""
+    if not api_key:
+        raise MediaError("fal.ai API key is missing.")
+    if model != "fal-ai/flux/schnell":
+        raise MediaError("This fal.ai adapter currently supports only FLUX.1 Schnell.")
+    submit_url = "https://queue.fal.run/fal-ai/flux/schnell"
+    headers = {"Authorization": f"Key {api_key}", "Content-Type": "application/json"}
+    try:
+        async with session.post(
+            submit_url,
+            headers=headers,
+            json={
+                "prompt": prompt,
+                "num_inference_steps": 4,
+                "image_size": "square_hd",
+                "num_images": 1,
+                "enable_safety_checker": True,
+                "output_format": "jpeg",
+            },
+            timeout=45,
+        ) as response:
+            body = await _read_bounded(response, 512 * 1024)
+            if response.status >= 400:
+                if response.status in (401, 403):
+                    raise MediaError("fal.ai rejected the API key or account permissions.", response.status)
+                if response.status in (402, 429):
+                    raise MediaError("fal.ai rejected the request because of billing, credits or rate limits.", response.status)
+                raise MediaError(f"fal.ai image submission failed (HTTP {response.status}).", response.status)
+            try:
+                submitted = json.loads(body)
+            except (ValueError, UnicodeDecodeError) as exc:
+                raise MediaError("fal.ai returned an invalid queue response.") from exc
+
+        if not isinstance(submitted, dict):
+            raise MediaError("fal.ai returned an invalid queue response.")
+        request_id = submitted.get("request_id")
+        status_url = submitted.get("status_url")
+        response_url = submitted.get("response_url")
+        if (
+            not isinstance(request_id, str)
+            or not re.fullmatch(r"[A-Za-z0-9_-]{16,100}", request_id)
+            or not isinstance(status_url, str)
+            or not isinstance(response_url, str)
+        ):
+            raise MediaError("fal.ai did not return valid queue tracking details.")
+        expected_path = f"/fal-ai/flux/requests/{request_id}"
+        status_parsed = await _validate_public_https_url(status_url, ("queue.fal.run",))
+        result_parsed = await _validate_public_https_url(response_url, ("queue.fal.run",))
+        if (
+            status_parsed.path != expected_path + "/status"
+            or result_parsed.path != expected_path
+            or status_parsed.query
+            or status_parsed.fragment
+            or result_parsed.query
+            or result_parsed.fragment
+        ):
+            raise MediaError("fal.ai returned untrusted queue tracking URLs.")
+
+        deadline = asyncio.get_running_loop().time() + 120
+        while True:
+            async with session.get(
+                status_url, headers=headers, timeout=20, allow_redirects=False
+            ) as response:
+                body = await _read_bounded(response, 512 * 1024)
+                if response.status >= 400:
+                    raise MediaError(f"fal.ai queue status failed (HTTP {response.status}).", response.status)
+                try:
+                    status_payload = json.loads(body)
+                except (ValueError, UnicodeDecodeError) as exc:
+                    raise MediaError("fal.ai returned an invalid queue status.") from exc
+            status = status_payload.get("status") if isinstance(status_payload, dict) else None
+            if status == "COMPLETED":
+                break
+            if status == "FAILED":
+                raise MediaError("fal.ai could not complete the image request. Check model availability and account quota.")
+            if status not in {"IN_QUEUE", "IN_PROGRESS"}:
+                raise MediaError("fal.ai returned an unknown image queue status.")
+            remaining = deadline - asyncio.get_running_loop().time()
+            if remaining <= 0:
+                raise MediaError("fal.ai image generation timed out while waiting in the queue.", 408)
+            await asyncio.sleep(min(2, remaining))
+
+        async with session.get(
+            response_url, headers=headers, timeout=30, allow_redirects=False
+        ) as response:
+            body = await _read_bounded(response, 512 * 1024)
+            if response.status >= 400:
+                raise MediaError(f"fal.ai image result retrieval failed (HTTP {response.status}).", response.status)
+            try:
+                result = json.loads(body)
+            except (ValueError, UnicodeDecodeError) as exc:
+                raise MediaError("fal.ai returned an invalid image result.") from exc
+        images = result.get("images") if isinstance(result, dict) else None
+        if not isinstance(images, list) or not images or not isinstance(images[0], dict):
+            raise MediaError("fal.ai completed the request but returned no image.")
+        image_url = images[0].get("url")
+        return await _fetch_remote_image(
+            session, image_url, timeout=45, allowed_domains=("fal.media",)
+        )
+    except MediaError:
+        raise
+    except Exception as exc:
+        log.warning("fal.ai image request failed error_type=%s", type(exc).__name__)
+        if isinstance(exc, TimeoutError):
+            raise MediaError("fal.ai image generation timed out. Please try again.", 408) from exc
+        raise MediaError("AshenAI could not complete the fal.ai image request. Check the connection and provider status.") from exc
+
+
 async def synthesize_speech(session, text: str, api_key: str, model: str = "flux-cliff-en") -> bytes:
     """Speak with the single fixed Great Sage voice: Deepgram Flux Cliff.
 
