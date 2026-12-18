@@ -331,3 +331,9 @@ A second search against the current docs.bigmodel.cn documentation (rather than 
 - Template child records, tombstones and installation rollback snapshots are handled with subqueries inside the same transaction, avoiding an owner-template lookup race.
 - The Discord confirmation now catches transaction failure and reports that local cleanup did not complete. OpenRouter OAuth/PKCE values are local database records; this action removes the local copies but does not revoke provider-side keys or accounts.
 - Added a real SQLite rollback regression test and updated lifecycle tests to inspect the transaction batch.
+## Phase 35 — CodeQL high-severity OAuth initiation finding
+
+- The first CodeQL run identified a high-severity user-controlled security-check bypass in the Providers dashboard: a URL query parameter could automatically start OpenRouter OAuth after Discord sign-in.
+- Removed URL/session-storage-driven automatic authorization. The query parameter may preselect OpenRouter, and a prior sign-in intent now displays a prompt, but starting provider authorization requires an explicit click on the Authorize button.
+- Added a regression test asserting that URL-driven auto-start is absent and the explicit click handler remains wired.
+- The initial CodeQL check correctly failed on the finding. A new exact-head scan is required to verify the remediation; do not mark the alert fixed until that scan is complete.
