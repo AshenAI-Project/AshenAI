@@ -531,6 +531,49 @@ class SharedMediaSetupTests(unittest.TestCase):
             self.assertEqual(modal.model, "flux-cliff-en")
 
 class CrossProviderFallbackTests(unittest.TestCase):
+    def test_paid_fallback_entry_cannot_escalate_free_chain(self):
+        calls = []
+
+        async def fake_stream(session, provider, model, keys, messages, billing_mode="free"):
+            calls.append((provider, model, billing_mode))
+            if provider == "groq":
+                raise gateway.GatewayError("quota exhausted", 429)
+            yield ("delta", "safe free fallback")
+
+        routes = [
+            {
+                "provider": "groq",
+                "model": "openai/gpt-oss-120b",
+                "keys": ["groq-key"],
+                "billing_mode": "free",
+            },
+            {
+                "provider": "sambanova",
+                "model": "DeepSeek-R1",
+                "keys": ["sambanova-key"],
+                "billing_mode": "paid",
+            },
+        ]
+
+        async def collect():
+            with patch.object(gateway, "stream_chat", fake_stream):
+                return [
+                    event
+                    async for event in gateway.stream_chat_chain(
+                        object(), routes, [{"role": "user", "content": "hi"}]
+                    )
+                ]
+
+        events = asyncio.run(collect())
+        self.assertEqual(
+            calls,
+            [
+                ("groq", "openai/gpt-oss-120b", "free"),
+                ("sambanova", "gpt-oss-120b", "free"),
+            ],
+        )
+        self.assertEqual(events, [("delta", "safe free fallback")])
+
     def test_openrouter_exhaustion_is_not_a_cross_provider_fallback(self):
         setup = asyncio.run(chat.fallback_free_setup(42, "openrouter"))
         self.assertIsNone(setup)
