@@ -1,0 +1,91 @@
+# AshenAI end-to-end product and release review
+
+**Review date:** 18 December 2026  
+**Repository:** `resheeruu/AshenAI`  
+**Reviewed base:** `main` at `a88698ad17f37b7684b914573dce32aaed6972d3`  
+**Working branch:** `upgrade/end-to-end-product-polish-2026-12-18`
+
+## Scope
+
+This review re-read the current repository tree, product architecture, provider policy, Discord command implementation, website and dashboard source, deployment notes, tests, open PR state, public website pages and Cloudflare Worker inventory. It is an implementation-oriented review, not a certification of production security or an authenticated end-to-end test.
+
+## Product architecture confirmed
+
+- AshenAI is a Discord bot with an authenticated dashboard and native in-process Python AI gateway.
+- Provider requests use native adapters. The core path does not require LocalAI, LiteLLM or a Bifrost sidecar.
+- Personal provider credentials are encrypted and user-scoped.
+- Free is the default personal billing mode; Paid is explicit opt-in. Free mode must not silently route to a paid model.
+- The operator-owned OpenRouter `openrouter/free` fallback is Discord-only and protected by persistent request/token limits and concurrency controls.
+- Dashboard Playground and Template Studio inference must use only the signed-in user's saved credentials.
+- The separate optional starter backend is controlled by `STARTER_ENABLED`, `STARTER_URL`, and `STARTER_KEY`; it is disabled by default and is not currently offered.
+- Template Studio, Marketplace, server management, version history, approval-based AI suggestions and preview-first installation are implemented in source, but still require authenticated browser acceptance.
+
+## Verified live website observations
+
+Read-only Firecrawl checks on 18 December 2026 returned HTTP 200 for:
+
+- `https://ashenai.freesrv.com/`
+- `https://ashenai.freesrv.com/commands.html`
+- `https://ashenai.freesrv.com/status.html`
+- `https://ashenai.freesrv.com/guides/`
+- `https://ashenai.freesrv.com/privacy.html`
+- `https://ashenai.freesrv.com/dashboard/insights.html`
+
+The live status page reported Discord connected/ready, the native gateway ready, website operational and dashboard API/bot ready at the time of capture. This is a point-in-time public health observation, not an uptime guarantee or proof of authenticated dashboard functionality.
+
+### Critical public-copy discrepancy
+
+The live and repository homepage described a daily shared starter allowance, sample remaining starter messages and a shared-capacity percentage. The current code defaults the separate starter backend to disabled. The actual operator-global OpenRouter fallback is a distinct Discord-only free route with request/token caps, not the same product as the starter backend.
+
+The public privacy and terms pages also described the optional starter allowance in a way that could be read as currently available. This could mislead users about whether prompts are routed through their own provider or a shared service.
+
+## Discord behavior defect found
+
+The `StarterView` consent callback previously saved consent and replied “Starter enabled for you” without checking whether the backend was configured and enabled. The backend remained unavailable, but the UI falsely told users that it had been enabled. Its “Use my own key” action also jumped directly to OpenRouter rather than the general provider chooser.
+
+The working branch now:
+- Disables the starter-consent button when the backend is unavailable.
+- Re-checks backend availability when the callback runs, so a stale view cannot save consent after configuration changes.
+- Never records consent or claims success when the backend is off.
+- Opens the general provider setup flow from the BYOK action.
+- Clarifies `/starter`, `/mode` and the separate `/aimode` Free/Paid setting.
+
+Regression tests were added for the disabled state, click-time guard and generic provider setup.
+
+## Website and documentation changes in this branch
+
+- Homepage hero and feature tour no longer promise a daily starter allowance.
+- Homepage explains Free default, Paid opt-in, provider billing and the Discord-only shared fallback.
+- FAQ clarifies how to avoid paid-model routing and what may be available without a personal key.
+- Privacy notice separates personal BYOK, the operator-managed Discord fallback and the disabled starter backend.
+- Terms page no longer presents the starter backend as an available product.
+- Provider guide index explains Free/Paid and shared-route boundaries.
+- Public command reference now includes `/aimode` and accurately describes `/starter` and `/mode`.
+- README, provider policy documentation, implementation plan and documentation index are being aligned with the actual behavior.
+
+## Cloudflare infrastructure observation
+
+The Cloudflare read-only Worker diagrams confirmed that legacy Workers named `ashenai`, `ashenai-dashboard-api-proxy`, and `ashenai-oauth-gateway` remain deployed. The `ashenai` and `ashenai-oauth-gateway` Workers still have D1/KV bindings; the dashboard proxy has a Durable Object binding. Their existence does not prove that they are part of the current Wispbyte single-host request path. The current deployment docs say they are legacy/inactive for production traffic.
+
+Cloudflare reported Workers Logs and Traces disabled for the inspected Workers. This is a monitoring gap to review before the next Worker release. No Cloudflare resources, secrets, databases or deployments were changed during this review.
+
+## Open PR #43 reconciliation
+
+PR #43 remains open and draft. Its current API metadata reports an older base SHA and a large historical changed-file count, while a direct compare of its head to current `main` reported 17 commits ahead, zero behind and only three effective changed files. This discrepancy must be reconciled by refreshing the PR base/diff before merging. Passing CI does not resolve this metadata discrepancy. No merge was performed.
+
+## Release gates still outstanding
+
+1. Run the current full Python, TypeScript, website and Docker checks on the upgrade branch.
+2. Reconcile PR #43 base and diff metadata.
+3. Complete an owner-controlled authenticated Discord OAuth journey.
+4. Test personal provider add/test/save/delete, Free/Paid enforcement and fallback behavior with test credentials.
+5. Test Template Studio AI suggestions, selective apply, marketplace publishing/review, My Servers permissions, preview/install and rollback in a test guild.
+6. Verify image generation and Great Sage TTS delivery using configured provider credentials.
+7. Verify restart persistence on the real Wispbyte volume and confirm the deployed commit SHA.
+8. Decide whether legacy Workers should be retained or retired; do not delete them until all dependencies and credential migration paths are proven.
+9. Review Worker observability and any configuration change against the current Wrangler/Cloudflare schema before deploying.
+10. Re-scrape the production site after a merge/deployment. Source changes on this branch are not live changes.
+
+## Safety boundaries
+
+No production deploy, Wispbyte restart, Cloudflare mutation, secret read/write, D1/KV/DO deletion, branch deletion, PR merge or legal placeholder invention was performed. The production database and encryption key must remain untouched during website-only releases.
