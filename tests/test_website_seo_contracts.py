@@ -91,6 +91,15 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         self.assertIn("min-height: 44px", styles)
         self.assertIn("scroll-snap-type: x proximity", styles)
 
+    def test_dashboard_pages_use_the_shared_responsive_shell(self):
+        pages = sorted((ROOT / "website" / "dashboard").glob("*.html"))
+        for page in pages:
+            with self.subTest(page=page.name):
+                html = page.read_text(encoding="utf-8")
+                if "http-equiv=\"refresh\"" in html.lower():
+                    continue
+                self.assertIn("shared-shell.js", html)
+
     def test_public_mobile_navigation_closes_on_escape_and_restores_focus(self):
         shell = (ROOT / "website" / "site-shell.js").read_text(encoding="utf-8")
         self.assertIn('event.key === "Escape"', shell)
