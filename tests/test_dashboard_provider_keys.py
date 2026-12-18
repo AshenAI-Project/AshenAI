@@ -39,6 +39,42 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(usage, {"inputTokens": 2, "outputTokens": 3})
         self.assertEqual((used_provider, used_model), ("openai", "gpt-4o-mini"))
 
+    async def test_disabling_backup_keys_stops_after_primary_credential(self):
+        entries = [
+            {"id": "primary", "key": "personal-primary"},
+            {"id": "backup", "key": "personal-backup"},
+        ]
+        attempts = []
+
+        async def complete(_client, _provider, _model, key, _system, _message, billing_mode="free"):
+            attempts.append(key)
+            raise dashboard_runtime.DashboardProviderError("Rate limited.", status=429)
+
+        with (
+            patch("bot.provider_api.credentials.list_keys", new=AsyncMock(return_value=entries)),
+            patch("bot.provider_api.db.fetchall", new=AsyncMock(return_value=[])),
+            patch("bot.provider_api.db.fetchone", new=AsyncMock(side_effect=[
+                None, {"value": "false"},
+            ])),
+            patch("bot.provider_api.db.execute", new=AsyncMock()),
+            patch("bot.provider_api.dashboard_runtime.complete_personal", new=AsyncMock(side_effect=complete)),
+        ):
+            with self.assertRaises(dashboard_runtime.DashboardProviderError):
+                await provider_api._complete_with_personal_keys(
+                    object(), 123, "openai", "gpt-4o-mini", "", "hello", billing_mode="paid"
+                )
+
+        self.assertEqual(attempts, ["personal-primary"])
+
+    async def test_backup_key_preference_defaults_to_enabled(self):
+        with patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value=None)):
+            self.assertTrue(await provider_api.get_backup_keys_enabled(123))
+
+    async def test_backup_key_preference_is_scoped_to_user(self):
+        with patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value={"value": "false"})) as fetch:
+            self.assertFalse(await provider_api.get_backup_keys_enabled(456))
+        self.assertEqual(fetch.await_args.args[1], ("ai_backup_keys_enabled:456",))
+
     async def test_dashboard_never_falls_back_to_global_key(self):
         with (
             patch("bot.provider_api.credentials.list_keys", new=AsyncMock(return_value=[])),
