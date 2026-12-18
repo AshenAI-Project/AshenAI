@@ -305,6 +305,7 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(session.calls[0][0], "POST")
         self.assertEqual(session.calls[0][1], "https://queue.fal.run/fal-ai/flux/schnell")
         self.assertEqual(session.calls[0][2]["headers"]["Authorization"], "Key fal-test-key")
+        self.assertFalse(session.calls[0][2]["allow_redirects"])
         self.assertEqual(session.calls[0][2]["json"]["enable_safety_checker"], True)
         fetch_image.assert_awaited_once_with(
             session, "https://v3.fal.media/files/example.jpg",
