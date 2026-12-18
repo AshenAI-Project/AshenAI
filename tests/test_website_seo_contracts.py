@@ -182,6 +182,7 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         self.assertIn('aria-live="polite"', html)
         self.assertIn('x.setAttribute("aria-pressed",String(selected))', html)
         self.assertIn('class="studio-actions"', html)
+        self.assertLess(html.index('</section><div class="studio-actions"'), html.index('<aside>'))
         self.assertIn('env(safe-area-inset-bottom)', html)
 
     def test_template_marketplace_filters_have_accessible_names(self):
