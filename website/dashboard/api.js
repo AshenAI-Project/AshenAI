@@ -57,22 +57,36 @@
 
   const api = async (path, options = {}) => {
     if (!apiBase) throw new Error("API endpoint is not configured");
-    const response = await fetch(apiBase + path, {
-      ...options,
-      credentials: "include",
-      cache: "no-store",
-      headers: {
-        ...(options.headers || {}),
-        ...(options.body ? { "Content-Type": "application/json" } : {})
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 12000);
+    try {
+      const response = await fetch(apiBase + path, {
+        ...options,
+        credentials: "include",
+        cache: "no-store",
+        signal: controller.signal,
+        headers: {
+          ...(options.headers || {}),
+          ...(options.body ? { "Content-Type": "application/json" } : {})
+        }
+      });
+      if (!response.ok) {
+        const message = await response.text();
+        const error = new Error(message || "Dashboard API request failed");
+        error.status = response.status;
+        throw error;
       }
-    });
-    if (!response.ok) {
-      const message = await response.text();
-      const error = new Error(message || "Dashboard API request failed");
-      error.status = response.status;
+      return response.status === 204 ? null : await response.json();
+    } catch (error) {
+      if (error && error.name === "AbortError") {
+        const timeoutError = new Error("Dashboard API request timed out");
+        timeoutError.code = "DASHBOARD_TIMEOUT";
+        throw timeoutError;
+      }
       throw error;
+    } finally {
+      window.clearTimeout(timeout);
     }
-    return response.status === 204 ? null : response.json();
   };
 
   window.AshenAI = Object.freeze({ api, getApiBase: () => apiBase });
@@ -299,27 +313,36 @@
   }).catch((error) => {
     lockPreviewControls();
     const signedOut = error.status === 401;
+    const timedOut = error.code === "DASHBOARD_TIMEOUT";
     status.textContent = signedOut
       ? "Sign in with Discord to load live account data. This preview is read-only."
-      : "The dashboard API could not be reached. Live data is unavailable and this preview is read-only.";
+      : timedOut
+        ? "The dashboard API did not respond within 12 seconds. Live data is unavailable and this preview is read-only."
+        : "The dashboard API could not be reached. Live data is unavailable and this preview is read-only.";
     const dataStatus = document.querySelector("#data-status");
     if (dataStatus) {
-      dataStatus.textContent = signedOut ? "Sign-in required" : "API unavailable";
-      dataStatus.className = signedOut ? "badge badge-warn" : "badge badge-error";
+      dataStatus.textContent = signedOut ? "Sign-in required" : timedOut ? "API timeout" : "API unavailable";
+      dataStatus.className = signedOut || timedOut ? "badge badge-warn" : "badge badge-error";
     }
     const provider = document.querySelector("#active-provider");
-    if (provider) provider.textContent = signedOut ? "Sign in to view your provider" : "Provider status unavailable";
+    if (provider) provider.textContent = signedOut ? "Sign in to view your provider" : timedOut ? "Provider status timed out" : "Provider status unavailable";
     const setup = document.querySelector("#setup-title");
-    if (setup) setup.textContent = signedOut ? "Connect your Discord account" : "Dashboard connection unavailable";
+    if (setup) setup.textContent = signedOut
+      ? "Connect your Discord account"
+      : timedOut
+        ? "Dashboard is taking too long to respond"
+        : "Dashboard connection unavailable";
     const setupDetail = document.querySelector(".content > .card .card-header + div > div:last-child > div:last-child");
     if (setupDetail) setupDetail.textContent = signedOut
       ? "Sign in with Discord to view your saved provider and model."
-      : "The API could not be reached. Please reload and try again.";
+      : timedOut
+        ? "The dashboard API did not respond within 12 seconds. Please reload and try again."
+        : "The API could not be reached. Please reload and try again.";
     document.querySelectorAll(".stats-grid .stat-card").forEach((card) => {
       const value = card.querySelector(".stat-value");
       const sub = card.querySelector(".stat-sub");
       if (value) value.textContent = "—";
-      if (sub) sub.textContent = signedOut ? "Available after Discord sign-in" : "Temporarily unavailable";
+      if (sub) sub.textContent = signedOut ? "Available after Discord sign-in" : timedOut ? "Connection timed out" : "Temporarily unavailable";
       const fill = card.querySelector(".progress-fill");
       if (fill) fill.style.width = "0%";
     });
