@@ -87,6 +87,39 @@ class ProviderIntelligenceTests(unittest.TestCase):
         self.assertFalse(models.is_free_model("groq", "new-discovered-model"))
         self.assertTrue(models.is_free_model("groq", "openai/gpt-oss-120b"))
 
+    def test_running_process_reloads_when_snapshot_file_changes(self):
+        first = {
+            "schema_version": 1, "generated_at": "first",
+            "providers": {"groq": {"name": "Groq", "models": []}},
+        }
+        second = {
+            "schema_version": 1, "generated_at": "second-refresh",
+            "providers": {"groq": {"name": "Groq", "models": []},
+                          "new-provider": {"name": "New Provider", "models": []}},
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "provider-intelligence.json"
+            with patch.object(provider_intelligence, "SNAPSHOT_PATH", path):
+                provider_intelligence.snapshot.cache_clear()
+                path.write_text(json.dumps(first), encoding="utf-8")
+                self.assertEqual(provider_intelligence.snapshot()["generated_at"], "first")
+                path.write_text(json.dumps(second), encoding="utf-8")
+                refreshed = provider_intelligence.snapshot()
+                self.assertEqual(refreshed["generated_at"], "second-refresh")
+                self.assertIn("new-provider", refreshed["providers"])
+                provider_intelligence.snapshot.cache_clear()
+
+    def test_rejects_invalid_provider_container(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "provider-intelligence.json"
+            path.write_text(json.dumps({"schema_version": 1, "providers": []}), encoding="utf-8")
+            with patch.object(provider_intelligence, "SNAPSHOT_PATH", path):
+                provider_intelligence.snapshot.cache_clear()
+                result = provider_intelligence.snapshot()
+                self.assertEqual(result["refresh_status"], "invalid_snapshot")
+                self.assertEqual(result["providers"], {})
+                provider_intelligence.snapshot.cache_clear()
+
 
 if __name__ == "__main__":
     unittest.main()
