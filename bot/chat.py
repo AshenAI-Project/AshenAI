@@ -448,8 +448,10 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
             # Prefer this Discord user's own saved OpenRouter BYOK key. Use the
             # operator's global key only when the user has no personal key saved.
             saved_key = await db.fetchone(
-                "SELECT 1 FROM user_keys WHERE user_id=? AND provider=?",
-                (user_id, "openrouter"),
+                "SELECT 1 FROM user_keys WHERE user_id=? AND provider=? "
+                "UNION SELECT 1 FROM provider_credentials "
+                "WHERE user_id=? AND provider=? AND enabled=1 LIMIT 1",
+                (user_id, "openrouter", user_id, "openrouter"),
             )
             if saved_key:
                 key = await load_key(user_id, "openrouter")
