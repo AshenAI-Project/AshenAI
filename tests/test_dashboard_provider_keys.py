@@ -102,6 +102,78 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("cred-123", serialized)
         self.assertIn('"latencyMs":45', serialized)
 
+    async def test_provider_usage_aggregates_reported_tokens_and_credential_attempts(self):
+        stored = {"value": "{}"}
+        async def fetchone(_query, args):
+            return stored if args[0] == "dashboard_ai_usage_analytics:654" else None
+        async def execute(_query, args):
+            stored["value"] = args[1]
+            return 1
+
+        with (
+            patch("bot.provider_api.db.fetchone", new=AsyncMock(side_effect=fetchone)),
+            patch("bot.provider_api.db.execute", new=AsyncMock(side_effect=execute)),
+        ):
+            await provider_api._record_provider_usage(
+                654, "groq", "requested-model", "gemini", "gemini-flash",
+                [
+                    {"provider": "groq", "credentialId": "primary", "outcome": "failed"},
+                    {"provider": "gemini", "credentialId": "backup", "outcome": "success"},
+                ],
+                {"inputTokens": 12, "outputTokens": 8},
+                "success",
+            )
+
+        data = __import__("json").loads(stored["value"])
+        day = next(iter(data["days"].values()))
+        self.assertEqual(day["requests"], 1)
+        self.assertEqual(day["successes"], 1)
+        self.assertEqual(day["inputTokens"], 12)
+        self.assertEqual(day["outputTokens"], 8)
+        self.assertEqual(day["reportedUsageRequests"], 1)
+        self.assertEqual(day["credentials"]["groq|primary"]["failures"], 1)
+        self.assertEqual(day["credentials"]["gemini|backup"]["successes"], 1)
+        self.assertEqual(day["credentials"]["gemini|backup"]["inputTokens"], 12)
+
+    async def test_provider_usage_does_not_invent_missing_or_invalid_tokens(self):
+        stored = {"value": "{}"}
+        async def fetchone(_query, _args):
+            return stored
+        async def execute(_query, args):
+            stored["value"] = args[1]
+            return 1
+
+        with (
+            patch("bot.provider_api.db.fetchone", new=AsyncMock(side_effect=fetchone)),
+            patch("bot.provider_api.db.execute", new=AsyncMock(side_effect=execute)),
+        ):
+            await provider_api._record_provider_usage(
+                654, "openai", "model", "openai", "model",
+                [{"provider": "openai", "credentialId": "key-1", "outcome": "success"}],
+                {"inputTokens": True, "outputTokens": -4},
+                "success",
+            )
+
+        day = next(iter(__import__("json").loads(stored["value"])["days"].values()))
+        self.assertEqual(day["requests"], 1)
+        self.assertEqual(day["reportedUsageRequests"], 0)
+        self.assertEqual(day["inputTokens"], 0)
+        self.assertEqual(day["outputTokens"], 0)
+
+    async def test_usage_analytics_isolated_to_signed_in_user(self):
+        request = type("Request", (), {})()
+        with (
+            patch("bot.provider_api.current_session", new=AsyncMock(return_value={"discord_user_id": "987"})),
+            patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value=None)) as fetch,
+        ):
+            response = await provider_api.get_provider_usage_analytics(request)
+        self.assertEqual(fetch.await_args.args[1], ("dashboard_ai_usage_analytics:987",))
+        self.assertEqual(response.status, 200)
+        payload = __import__("json").loads(response.text)
+        self.assertEqual(payload["scope"], "signed_in_user_dashboard_ai_only")
+        self.assertIsNone(payload["costEstimate"])
+        self.assertEqual(payload["periods"]["currentMonth"]["requests"], 0)
+
     async def test_backup_key_preference_defaults_to_enabled(self):
         with patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value=None)):
             self.assertTrue(await provider_api.get_backup_keys_enabled(123))
