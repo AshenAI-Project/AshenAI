@@ -1573,8 +1573,13 @@ class UnifiedSetupView(discord.ui.LayoutView):
                     ))
                 self.add_item(discord.ui.ActionRow(connect))
                 self.add_item(discord.ui.ActionRow(
+                    self._button(
+                        "View discovery", discord.ButtonStyle.primary,
+                        "discover-providers", self.on_discover_providers,
+                        emoji=icons.emoji("spark"),
+                    ),
                     self._button("← Back", discord.ButtonStyle.secondary,
-                                 "legacy-back", self.on_back)
+                                 "legacy-back", self.on_back),
                 ))
             else:
                 select = discord.ui.Select(
@@ -1599,8 +1604,15 @@ class UnifiedSetupView(discord.ui.LayoutView):
                         "ai-priority", self.on_manage_priority,
                         emoji=icons.emoji("list"),
                     ))
-                actions.extend(self._provider_page_controls())
+                actions.append(self._button(
+                    "View discovery", discord.ButtonStyle.primary,
+                    "discover-providers", self.on_discover_providers,
+                    emoji=icons.emoji("spark"),
+                ))
                 self.add_item(discord.ui.ActionRow(*actions))
+                page_controls = self._provider_page_controls()
+                if page_controls:
+                    self.add_item(discord.ui.ActionRow(*page_controls))
             if self.category in {"image", "voice"} and _is_configured_owner(self.owner_id):
                 shared = self._button(
                     "Shared-key entry mode: ON" if self.global_default else "Enter shared-key setup mode",
@@ -1634,15 +1646,19 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 "search-providers", self.on_search_providers,
                 emoji=icons.emoji("search"),
             )
-            actions = [back, search]
-            if self.category in {"image", "voice"}:
-                actions.append(self._button(
+            actions = [
+                back,
+                search,
+                self._button(
                     "View discovery", discord.ButtonStyle.primary,
                     "discover-providers", self.on_discover_providers,
                     emoji=icons.emoji("spark"),
-                ))
-            actions.extend(self._provider_page_controls())
+                ),
+            ]
             self.add_item(discord.ui.ActionRow(*actions))
+            page_controls = self._provider_page_controls()
+            if page_controls:
+                self.add_item(discord.ui.ActionRow(*page_controls))
             return
 
         if self.mode != "model" or not self.provider:
