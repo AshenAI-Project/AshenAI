@@ -46,4 +46,4 @@ The connected GitHub actions available for this session do not expose a branch-r
 
 ## Safety
 
-PR #67 was merged at `b8e5648d70697d0ec405cbfddfd409547da8c34f`. Tests and Docker build passed on the PR head and the subsequent main push; CodeQL on the main push was still in progress at the last check. No manual production deployment/restart, credential mutation, database migration, database-path change, `MASTER_KEY` change or Cloudflare resource change was performed.
+PR #67 and documentation-only PR #68 were merged. Current main is `0435696cd9a3a8b9b38fc764ef5f078c0411d2f5`. Tests, Docker image build and CodeQL passed on the PR #67 main push; PR #68 only synchronized documentation. No manual production deployment/restart, credential mutation, database migration, database-path change, `MASTER_KEY` change or Cloudflare resource change was performed.
