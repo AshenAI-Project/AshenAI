@@ -164,6 +164,24 @@ class WebsiteSeoContractsTests(unittest.TestCase):
             r'content="How to create an OpenRouter API key and connect it to AshenAI\. Check current model availability and account billing before use\."\s*/>',
         )
 
+    def test_command_reference_search_filters_cards_and_sections(self):
+        html = (ROOT / "website" / "commands.html").read_text(encoding="utf-8")
+        self.assertIn('role="search"', html)
+        self.assertIn('id="commandSearch"', html)
+        self.assertIn('aria-live="polite"', html)
+        self.assertIn("card.hidden = !match", html)
+        self.assertIn('section.hidden = !section.querySelector("article:not([hidden])")', html)
+        self.assertIn('id="commandEmpty"', html)
+
+    def test_command_and_provider_guide_pages_have_no_literal_newline_escapes(self):
+        pages = [
+            ROOT / "website" / "commands.html",
+            *sorted((ROOT / "website" / "guides").glob("*.html")),
+        ]
+        for page in pages:
+            with self.subTest(page=page.name):
+                self.assertNotIn("\\\\n", page.read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()
