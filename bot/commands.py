@@ -3095,6 +3095,9 @@ class AshenCog(commands.Cog):
                 f"• **Requests today:** `{requests_used}/{route_usage['request_limit']:,}`\n"
                 f"• **Reported tokens today:** `{tokens_used}/{route_usage['token_limit']:,}`\n"
                 f"• **Concurrency:** `{route_usage['concurrent_limit']}`\n"
+                f"• **Daily caps:** `{route_usage['request_limit']:,}` requests • "
+                f"`{route_usage['token_limit']:,}` tokens • "
+                f"`{route_usage['concurrent_limit']}` concurrent\n"
                 "-# Failed shared-route attempts consume a request. Token usage is based on provider-reported usage. "
                 "This shared route is Discord-only; dashboard inference uses each user's own keys."
             )
