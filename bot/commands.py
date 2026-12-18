@@ -3368,11 +3368,12 @@ class AshenCog(commands.Cog):
     )
     async def starter_cmd(self, interaction: discord.Interaction):
         s = await starter.status(interaction.user.id)
-        embed = discord.Embed(title="Starter allowance", color=EMBER)
+        embed = discord.Embed(title="Optional starter service", color=EMBER)
         if not s["enabled"]:
             embed.description = (
-                "The starter is currently **off**. Use `/setup` with your own API key, "
-                "or the shared global free option, to keep chatting."
+                "The optional starter service is currently **off**. Connect any provider with `/setup`; "
+                "the operator-managed OpenRouter free-only Discord fallback may be available "
+                "when configured and within its limits."
             )
             await interaction.response.send_message(embed=embed, ephemeral=True)
             return
@@ -3396,16 +3397,17 @@ class AshenCog(commands.Cog):
     async def mode_cmd(self, interaction: discord.Interaction):
         s = await starter.status(interaction.user.id)
         mode = (
-            "starter allowance"
+            "opted-in starter backend"
             if (s["enabled"] and s["consent"])
-            else "your own key / global free"
+            else "personal provider / shared Discord free fallback"
         )
         embed = discord.Embed(
             title="AshenAI mode",
             color=EMBER,
             description=(
-                f"Your current route: **{mode}**.\n"
-                "The optional starter backend is off unless the owner configures and enables it. Use /aimode to control Free/Paid model access, or choose a provider below."
+                f"Your route status: **{mode}**.\n"
+                "The shared Discord fallback is free-only and may be unavailable when its caps are reached. "
+                "Use /setup to connect any provider. Use /aimode separately to control Free/Paid model eligibility."
             ),
         )
         await interaction.response.send_message(
