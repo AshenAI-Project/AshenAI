@@ -62,6 +62,24 @@ These are operational checks, not claims that the integrations have already been
 - [ ] Verify website pages, mobile layout, legal links and production domain independently of bot CI.
 - [ ] Confirm Docker image tag and production host restart procedure before a bot release.
 
+## End-to-end product polish — 18 December 2026
+
+- [x] Recheck current `main`, the PR #43 branch, the public site, dashboard routes, repository docs and deployed legacy Worker inventory.
+- [x] Fix the Discord starter consent UI so a disabled/unconfigured starter backend cannot record consent or claim to be enabled.
+- [x] Disable the starter consent control while the backend is unavailable and re-check availability when clicked.
+- [x] Change the starter fallback button to open the general provider setup flow rather than silently assuming OpenRouter.
+- [x] Correct public homepage, provider guide, commands, privacy and terms copy to distinguish the disabled optional starter backend from the limited Discord-only OpenRouter free fallback.
+- [x] Document `/aimode` Free/Paid behavior and the no-paid-fallback rule in the public command reference.
+- [ ] Run the complete GitHub Actions test suite and Docker build for this branch; resolve all regressions.
+- [ ] Reconcile PR #43's historical base metadata/diff discrepancy before any merge.
+- [ ] Complete authenticated Discord OAuth, provider key, Template Studio, Marketplace, My Servers, Playground and server-install browser acceptance with owner-controlled test data.
+- [ ] Verify live image generation and Great Sage voice delivery with configured provider credentials.
+- [ ] Verify Wispbyte deployment SHA, restart persistence and storage behavior after explicit release approval.
+- [ ] Review legacy Cloudflare Workers and observability configuration before any cleanup or production deployment.
+- [ ] Reconcile public product copy after source changes are merged and deployed; do not claim live website updates from branch-only changes.
+
+See `docs/END_TO_END_REVIEW_2026-12-18.md` for evidence and limitations.
+
 ## Decisions and constraints
 
 - Image generation and TTS are in scope; video generation is explicitly out of scope.
