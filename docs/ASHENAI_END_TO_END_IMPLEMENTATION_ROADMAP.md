@@ -57,7 +57,7 @@ This is the living implementation plan for the whole product. It distinguishes i
 - Remove or anonymize user-created template/character content without leaving orphaned marketplace references. Preserve other users' reviews/favorites/reports/install history where possible, while removing the deleted user's identity and content.
 - Clear server routing references to a deleted personal credential owner without deleting unrelated guild configuration.
 - Test deletion against a real in-memory SQLite database built from the production schema, not only mocked SQL calls.
-- Verify remote OAuth deletion and report unconfirmed remote cleanup honestly.
+- Verify that local OAuth credentials and PKCE markers are deleted with the account. Do not describe this as provider-side token revocation; users manage any provider-issued keys or account access with that provider.
 
 **Acceptance:** SQLite integration tests prove deleted user/session/key records are gone, other users' data remains, no marketplace references are orphaned, and secrets never appear in exports. Authenticated OAuth deletion still requires a test-account acceptance cycle.
 
