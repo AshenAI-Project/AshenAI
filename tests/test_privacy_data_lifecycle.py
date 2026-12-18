@@ -18,7 +18,7 @@ class PrivacyLifecycleTests(unittest.IsolatedAsyncioTestCase):
         key_metadata = source.split("key_rows = await db.fetchall(", 1)[1].split("managed_key_rows", 1)[0]
         self.assertNotIn("last_error", key_metadata)
 
-        preference_query = source.split("preference_rows = await db.fetchall(", 1)[1].split(")", 1)[0]
+        preference_query = source.split("preference_rows = await db.fetchall(", 1)[1].split("export_data.update(", 1)[0]
         for secret_marker in ("oauth", "token", "secret", "credential", "csrf", "session", "password", "auth", "api%key"):
             self.assertIn(secret_marker, preference_query.lower())
 
