@@ -6,6 +6,22 @@ from bot.privacy_cog import delete_user_data
 
 
 class PrivacyLifecycleTests(unittest.IsolatedAsyncioTestCase):
+    def test_export_includes_failed_usage_but_excludes_secret_metadata(self):
+        from pathlib import Path
+
+        source = (Path(__file__).resolve().parents[1] / "bot" / "privacy_cog.py").read_text(
+            encoding="utf-8"
+        )
+        usage_query = source.split("usage_rows = await db.fetchall(", 1)[1].split(")", 1)[0]
+        self.assertNotIn("status='success'", usage_query)
+
+        key_metadata = source.split("key_rows = await db.fetchall(", 1)[1].split("managed_key_rows", 1)[0]
+        self.assertNotIn("last_error", key_metadata)
+
+        preference_query = source.split("preference_rows = await db.fetchall(", 1)[1].split(")", 1)[0]
+        for secret_marker in ("oauth", "token", "secret", "credential", "csrf", "session", "password", "auth", "api%key"):
+            self.assertIn(secret_marker, preference_query.lower())
+
     async def test_delete_revokes_dashboard_and_shared_resource_records(self):
         with patch("bot.privacy_cog.db.fetchall", new=AsyncMock(return_value=[{"template_id": "owned-template"}])), patch(
             "bot.privacy_cog.db.execute", new=AsyncMock(return_value=1)
