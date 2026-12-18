@@ -71,6 +71,20 @@ class GlobalRouteBudgetTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(snapshot["requests"], 1)
         self.assertEqual(snapshot["tokens"], 100)
 
+    async def test_failure_before_output_settles_input_only(self):
+        await global_route.set_limit("tokens", 100)
+        now = global_route.utc_day_start() + 100
+        allowed, _, reservation_id, _ = await global_route.reserve_request(
+            5, [{"role": "user", "content": "hello"}], now=now
+        )
+        self.assertTrue(allowed)
+        await global_route.complete_request(
+            reservation_id, None, emitted=False, completed=False
+        )
+        snapshot = await global_route.usage_snapshot(now)
+        self.assertEqual(snapshot["tokens"], 9)
+        self.assertEqual(snapshot["reported_tokens"], 0)
+
     async def test_limits_persist_and_reject_invalid_values(self):
         self.assertEqual(await global_route.set_limit("requests", 25), 25)
         self.assertEqual((await global_route.get_limits())["requests"], 25)
@@ -127,7 +141,9 @@ class GlobalRouteGatewayGuardTests(unittest.IsolatedAsyncioTestCase):
                 {},
             )]
         self.assertEqual(events[0], ("delta", "answer"))
-        complete.assert_awaited_once_with("reservation-1", (8, 12))
+        complete.assert_awaited_once_with(
+            "reservation-1", (8, 12), emitted=True, completed=True
+        )
 
     async def test_personal_byok_route_does_not_reserve_global_budget(self):
         async def fake_stream(*args, **kwargs):
