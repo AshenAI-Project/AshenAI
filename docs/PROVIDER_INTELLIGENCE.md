@@ -118,3 +118,20 @@ The dashboard stores each signed-in user's model favorites (up to 20) and recent
 The picker can filter to favorites or recently used models. Selecting a model adds it to the recent list. Favorites can be toggled without changing the selected model or billing mode. A side-by-side comparison tray supports up to three models and displays only available catalog metadata (provider, allow-list status, context, maximum output and modalities). Missing metadata remains unknown. Comparison is a local UI operation and never changes routing.
 
 The backend revalidates provider IDs and model IDs against AshenAI's current native provider catalog before persisting preferences. Stale or unsupported entries are discarded when preferences are read, so removed models do not remain actionable in the picker. These preferences do not affect provider priority, automatic fallback, Free eligibility or Paid opt-in.
+
+
+## Catalog-based model fit suggestions
+
+The dashboard includes a lightweight **Model fit suggestions** panel. Users can choose general chat, coding, reasoning, vision, or long-context work and optionally require a minimum reported context window. Suggestions are limited to providers with native AshenAI adapters and model IDs present in the authenticated model catalog.
+
+The matching is deliberately conservative and explainable:
+
+- Vision suggestions use catalog modality metadata or an explicit vision-related model-ID marker.
+- Coding and reasoning suggestions use model-ID markers only; these are hints, not evidence of benchmark performance.
+- Long-context suggestions require a reported context value that meets the user's selected minimum.
+- General chat lists selectable catalog models without asserting a quality ranking.
+- In Free mode, models outside AshenAI's explicit Free allow-list are excluded. In Paid mode, other selectable models may appear, with their non-Free status shown.
+
+When multiple candidates match, the list is ordered first by Free allow-list eligibility and then by reported context size where available. This ordering is a catalog-fit heuristic only. AshenAI does not invent speed, latency, quality, cost, uptime or benchmark scores. Unknown capability metadata remains unknown. The user must still explicitly select a suggestion; a suggestion never changes provider credentials, billing mode, model routing or fallback policy. Paid-mode charges remain possible when the user has explicitly enabled Paid mode.
+
+No inference request is made to generate these suggestions. They are computed from the local provider catalog and the signed-in user's current billing mode.
