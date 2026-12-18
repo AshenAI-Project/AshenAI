@@ -8,6 +8,17 @@ This guide covers connecting the Wispbyte remote MCP server to an MCP-capable cl
 
 The endpoint is an MCP HTTP endpoint, not a normal web page. A browser-style GET request may return `Method not allowed`; that alone does not indicate a broken MCP server. MCP clients must use the supported HTTP transport and complete the account authorization flow.
 
+## ChatGPT setup
+
+ChatGPT uses its own connected-app/MCP authorization; an OpenCode configuration is not shared with ChatGPT.
+
+1. Add or enable the Wispbyte connector in the ChatGPT app/Plugins surface when it is available to the account.
+2. Authenticate with the Wispbyte account in the provider authorization flow and approve only the permissions needed for the task.
+3. Return to ChatGPT and verify that the intended AshenAI server appears in the connected Wispbyte server list.
+4. Use read-only deployment/status tools for routine verification. Do not request console output or copy OAuth credentials into chat, source files, issue comments or documentation.
+
+**Current AshenAI operator verification (18 December 2026):** the Wispbyte MCP connector is connected in ChatGPT for the AshenAI Wispbyte server. Read-only server listing, GitHub deployment history and server status were successfully checked. The live deployment was `a88698a`, the server was running, and the latest deployment completed pull and restart successfully. No console output was read and no production mutation was made during that verification.
+
 ## OpenCode setup
 
 Use OpenCode's remote MCP command from the Termux environment where OpenCode runs:
