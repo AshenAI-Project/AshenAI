@@ -15,8 +15,7 @@ from .catalog import IMAGE_PROVIDERS, VOICE_PROVIDERS
 # No model IDs or billing claims are invented for them.
 MEDIA_CANDIDATES = {
     "image": (
-        {"id": "fal", "name": "fal.ai", "documentation_url": "https://fal.ai/docs",
-         "description": "Image-generation API candidate; adapter and model verification required."},
+
         {"id": "replicate", "name": "Replicate", "documentation_url": "https://replicate.com/docs",
          "description": "Hosted model API candidate; each image model needs a verified adapter contract."},
         {"id": "runware", "name": "Runware", "documentation_url": "https://runware.ai/docs",
