@@ -40,6 +40,7 @@ AshenAI exposes three separate provider catalogs through the public
 
 ### Image generation
 
+- fal.ai FLUX.1 Schnell (`fal-ai/flux/schnell`)
 - Cloudflare Workers AI
 - Zhipu BigModel
 - AI Horde
@@ -50,8 +51,8 @@ AshenAI exposes three separate provider catalogs through the public
 
 ## Research candidates
 
-Image API candidates currently listed for evaluation: fal.ai, Replicate,
-Runware, and Black Forest Labs.
+Image API candidates currently listed for evaluation: Replicate, Runware,
+and Black Forest Labs.
 
 TTS API candidates currently listed for evaluation: ElevenLabs, Cartesia,
 OpenAI Realtime speech output, Google Cloud Text-to-Speech, and Azure AI Speech.
