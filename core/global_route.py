@@ -56,7 +56,7 @@ async def set_limit(kind: str, value: int) -> int:
 def _input_token_reserve(messages: list) -> int:
     """Conservative character-based input estimate plus per-message overhead."""
     characters = sum(len(str(item.get("content", ""))) for item in messages if isinstance(item, dict))
-    return max(1, math.ceil(characters / 2) + 4 * len(messages))
+    return max(1, characters + 4 * len(messages))
 
 
 async def usage_snapshot(now: int | None = None) -> dict[str, int]:
@@ -99,23 +99,21 @@ async def reserve_request(
     input_tokens = _input_token_reserve(messages)
     reservation_id = uuid.uuid4().hex
 
-    # Both request and token capacity are checked in the same INSERT statement.
-    # The sum includes actual completed usage and still-open reservations.
+    # Both request and token capacity are checked and reserved in the same
+    # INSERT statement. The output allowance is capped by the remaining budget.
     inserted = await db.execute(
         "INSERT INTO global_route_reservations("
         "reservation_id,user_id,reserved_tokens,created_at) "
-        "SELECT ?,?,?,? WHERE "
-        "(SELECT COUNT(*) FROM global_route_reservations WHERE created_at>=?) < ? "
-        "AND "
+        "SELECT ?,?,?,? + MIN(?, MAX(0, ? - "
         "(SELECT COALESCE(SUM(COALESCE(actual_tokens,reserved_tokens)),0) "
-        "FROM global_route_reservations WHERE created_at>=?) + "
-        "MIN(?, MAX(0, ? - (SELECT COALESCE(SUM(COALESCE(actual_tokens,reserved_tokens)),0) "
-        "FROM global_route_reservations WHERE created_at>=?) - ?)) + ? <= ?",
+        "FROM global_route_reservations WHERE created_at>=?) - ?)) "
+        "WHERE (SELECT COUNT(*) FROM global_route_reservations WHERE created_at>=?) < ? "
+        "AND (? - (SELECT COALESCE(SUM(COALESCE(actual_tokens,reserved_tokens)),0) "
+        "FROM global_route_reservations WHERE created_at>=?) - ?) > 0",
         (
             reservation_id, int(user_id), input_tokens, timestamp,
-            start, limits["requests"],
-            start, _MAX_OUTPUT_TOKENS, limits["tokens"], start, input_tokens,
-            input_tokens, limits["tokens"],
+            _MAX_OUTPUT_TOKENS, limits["tokens"], start, input_tokens,
+            start, limits["requests"], limits["tokens"], start, input_tokens,
         ),
     )
     if not inserted:
@@ -130,14 +128,11 @@ async def reserve_request(
             "Try again after the 00:00 UTC reset or connect your own provider key with /setup."
         ), None, 0
 
-    # The same remaining-budget expression determines the actual output cap.
-    used = await db.fetchone(
-        "SELECT COALESCE(SUM(COALESCE(actual_tokens,reserved_tokens)),0) AS n "
-        "FROM global_route_reservations WHERE created_at>=? AND reservation_id<>?",
-        (start, reservation_id),
+    row = await db.fetchone(
+        "SELECT reserved_tokens FROM global_route_reservations WHERE reservation_id=?",
+        (reservation_id,),
     )
-    remaining = max(0, limits["tokens"] - int(used["n"] or 0) - input_tokens)
-    max_output_tokens = min(_MAX_OUTPUT_TOKENS, remaining)
+    max_output_tokens = max(0, int(row["reserved_tokens"]) - input_tokens)
     if max_output_tokens <= 0:
         await db.execute(
             "DELETE FROM global_route_reservations WHERE reservation_id=?",
@@ -147,12 +142,6 @@ async def reserve_request(
             "The shared Discord free-route token budget has no remaining output capacity today. "
             "Try again after the 00:00 UTC reset or connect your own provider key with /setup."
         ), None, 0
-    # Keep the persisted reservation equal to the input estimate plus the
-    # bounded output allowance actually sent to OpenRouter.
-    await db.execute(
-        "UPDATE global_route_reservations SET reserved_tokens=? WHERE reservation_id=?",
-        (input_tokens + max_output_tokens, reservation_id),
-    )
     return True, None, reservation_id, max_output_tokens
 
 
