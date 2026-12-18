@@ -15,7 +15,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from bot import chat
+from bot import chat, dashboard_auth
 from core.discord_invite import DISCORD_INVITE_PERMISSIONS, discord_invite_url
 from core import (
     config,
@@ -1516,9 +1516,8 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 )
                 try:
                     oauth_key = await chat.load_oauth_key(interaction.user.id)
-                    if oauth_key:
-                        await chat.mark_oauth_connected(interaction.user.id)
-                        row = {"connected": True}
+                    if not oauth_key:
+                        row = None
                 except chat.UserError:
                     row = None
                 await interaction.followup.send(
@@ -1624,9 +1623,7 @@ class OpenRouterPicker(discord.ui.View):
         """
         await interaction.response.defer(ephemeral=True, thinking=True)
 
-        import os
-        port = os.getenv("PORT") or os.getenv("API_PORT") or "9002"
-        gateway_url = f"http://127.0.0.1:{port}"
+        gateway_url = dashboard_auth._openrouter_oauth_gateway_url()
         if not config.GATEWAY_AUTH_SECRET:
             await interaction.followup.send(
                 icons.custom_prefix("x_circle", "❌")
