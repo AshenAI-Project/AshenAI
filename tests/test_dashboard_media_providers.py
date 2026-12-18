@@ -13,7 +13,7 @@ from bot import provider_api
 
 def test_media_fingerprint(secret):
     with patch("core.vault.config.master_key", return_value=b"t" * 32):
-        return test_media_fingerprint(secret)
+        return provider_api._media_test_credential_fingerprint(secret)
 
 
 class DashboardMediaProviderContractTests(unittest.TestCase):
@@ -187,6 +187,11 @@ class MediaSetupRateLimitTests(unittest.IsolatedAsyncioTestCase):
 
 
 class MediaTestTicketTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.master_key_patch = patch("core.vault.config.master_key", return_value=b"t" * 32)
+        self.master_key_patch.start()
+        self.addCleanup(self.master_key_patch.stop)
+
     async def test_ticket_is_short_lived_and_stores_only_hashes(self):
         with patch("bot.provider_api.db.execute", new=AsyncMock()) as execute:
             ticket, expires_at = await provider_api._issue_media_test_ticket(
