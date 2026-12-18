@@ -145,6 +145,7 @@ def create_app(bot: object) -> web.Application:
         web.get("/api/v1/dashboard/keys", dashboard_auth.dashboard_keys),
         web.get("/api/v1/dashboard/models", provider_api.get_model_catalog),
         web.get("/api/v1/dashboard/provider-health", provider_api.get_provider_health),
+        web.post("/api/v1/dashboard/provider-fallback-recommendations", provider_api.recommend_provider_fallback),
         web.get("/api/v1/dashboard/model-preferences", provider_api.get_model_preferences),
         web.put("/api/v1/dashboard/model-preferences", provider_api.save_model_preferences),
         web.get("/api/v1/dashboard/ai-mode", provider_api.get_ai_mode),
