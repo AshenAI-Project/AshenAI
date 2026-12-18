@@ -138,7 +138,9 @@ class OpenRouterOAuthEndpointTests(unittest.IsolatedAsyncioTestCase):
             "completed_at": None,
         }
         with (
-            patch.object(openrouter_oauth.db, "fetchone", new=AsyncMock(return_value=state_row)),
+            patch.object(openrouter_oauth.db, "fetchone", new=AsyncMock(side_effect=[
+                state_row, None, None, [],
+            ])),
             patch.object(openrouter_oauth.db, "execute", new=AsyncMock(return_value=1)) as execute,
             patch.object(openrouter_oauth.aiohttp, "ClientSession", FakeHttpSession),
             patch.object(openrouter_oauth.aiohttp, "ClientTimeout", return_value=object()),
@@ -158,6 +160,53 @@ class OpenRouterOAuthEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(credential_insert[1][0], 42)
         self.assertEqual(credential_insert[1][1], b"ciphertext")
         self.assertNotIn("sk-or-test-credential", str(credential_insert[1]))
+
+    async def test_callback_preserves_legacy_byok_instead_of_overwriting_it(self):
+        request = SimpleNamespace(query={"code": "auth-code", "state": "random-state"})
+        state_row = {
+            "user_id": 42,
+            "verifier": "pkce-verifier",
+            "expires_at": 2000,
+            "used": 0,
+            "completed_at": None,
+        }
+        with (
+            patch.object(openrouter_oauth.db, "fetchone", new=AsyncMock(side_effect=[
+                state_row, {"1": 1}, None,
+            ])),
+            patch.object(openrouter_oauth.db, "execute", new=AsyncMock(return_value=1)) as execute,
+            patch.object(openrouter_oauth.aiohttp, "ClientSession") as client,
+            patch.object(openrouter_oauth.time, "time", return_value=1000),
+        ):
+            response = await openrouter_oauth.callback(request)
+        self.assertIn("existing key was left unchanged", response.text)
+        client.assert_not_called()
+        self.assertEqual(execute.await_count, 1)  # state is consumed, but no credential is changed
+
+    async def test_callback_rejects_when_managed_key_limit_is_full(self):
+        request = SimpleNamespace(query={"code": "auth-code", "state": "random-state"})
+        state_row = {
+            "user_id": 42,
+            "verifier": "pkce-verifier",
+            "expires_at": 2000,
+            "used": 0,
+            "completed_at": None,
+        }
+        with (
+            patch.object(openrouter_oauth.db, "fetchone", new=AsyncMock(side_effect=[
+                state_row, None, None,
+            ])),
+            patch.object(openrouter_oauth.credentials, "list_keys", new=AsyncMock(return_value=[
+                {"id": "one"}, {"id": "two"}, {"id": "three"}, {"id": "four"}, {"id": "five"},
+            ])),
+            patch.object(openrouter_oauth.db, "execute", new=AsyncMock(return_value=1)) as execute,
+            patch.object(openrouter_oauth.aiohttp, "ClientSession") as client,
+            patch.object(openrouter_oauth.time, "time", return_value=1000),
+        ):
+            response = await openrouter_oauth.callback(request)
+        self.assertIn("five saved OpenRouter keys", response.text)
+        client.assert_not_called()
+        self.assertEqual(execute.await_count, 1)
 
     async def test_callback_rejects_replayed_state_before_network_exchange(self):
         request = SimpleNamespace(query={"code": "auth-code", "state": "random-state"})
