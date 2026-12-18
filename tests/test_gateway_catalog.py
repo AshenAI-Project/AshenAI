@@ -31,6 +31,29 @@ class FakeSession:
 
 
 class ModelCatalogAdapterTests(unittest.IsolatedAsyncioTestCase):
+    def test_additional_openai_compatible_adapters_are_registered(self):
+        expected = {
+            "chutes": "https://llm.chutes.ai/v1",
+            "siliconflow": "https://api.siliconflow.com/v1",
+            "zai": "https://open.bigmodel.cn/api/paas/v4",
+            "llm7": "https://api.llm7.io/v1",
+        }
+        for provider, base_url in expected.items():
+            with self.subTest(provider=provider):
+                self.assertEqual(gateway.OPENAI_COMPAT[provider], base_url)
+                self.assertIn(provider, gateway.PROVIDERS)
+                url, model, headers = gateway._openai_target(provider, "test-model", "personal-secret")
+                self.assertEqual(url, base_url + "/chat/completions")
+                self.assertEqual(model, "test-model")
+                self.assertEqual(headers["Authorization"], "Bearer personal-secret")
+
+    def test_new_adapters_do_not_become_free_automatically(self):
+        from core import models
+        for provider in ("chutes", "siliconflow", "zai", "llm7"):
+            with self.subTest(provider=provider):
+                self.assertFalse(models.free_models(provider))
+                self.assertFalse(models.is_free_model(provider, "any-model"))
+
     async def asyncSetUp(self):
         self.original_key = config.OPENROUTER_API_KEY
         config.OPENROUTER_API_KEY = "test-openrouter-key"
