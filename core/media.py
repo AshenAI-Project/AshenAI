@@ -419,6 +419,9 @@ async def generate_fal_image(
         except asyncio.CancelledError:
             await cancel_queued_request()
             raise
+        except Exception:
+            await cancel_queued_request()
+            raise
 
         async with session.get(
             response_url, headers=headers, timeout=30, allow_redirects=False
