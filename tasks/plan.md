@@ -14,7 +14,7 @@ This file tracks current work. Historical phase reports and old test counts are 
 - [x] Website landing-page and brand assets integrated; legal placeholders remain intentionally unfilled pending owner review.
 - [x] Bundled website staging now has regression coverage for allowlisted assets, fingerprint refresh, last-known-good recovery and private-file exclusion.
 - [x] Image generation via optional Cloudflare Workers AI FLUX.1 Schnell configuration.
-- [x] Text-to-speech via optional Deepgram Aura-2 Zeus; one fixed masculine Great Sage-style voice.
+- [x] Text-to-speech via Deepgram Flux Cliff (flux-cliff-en); one fixed masculine Great Sage voice.
 - [x] Discord asset extraction, upload reconciliation and Unicode fallbacks.
 - [x] Reminder scheduler wired into bot startup and shutdown; persistent SQLite storage.
 - [x] OAuth Worker PKCE, D1 credential storage, encrypted key retrieval, bot-to-Worker authorization and remote credential deletion.
