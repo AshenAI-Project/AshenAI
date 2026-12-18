@@ -2536,16 +2536,35 @@ class AshenCog(commands.Cog):
         ]
 
         async def run(provider, model, key):
+            request_source = (
+                a.get("request_source", "personal_byok")
+                if provider == a["provider"]
+                else ("personal_openrouter" if provider == "openrouter" else "personal_byok")
+            )
+            route_state = {"provider": provider, "model": model}
+            route = {
+                "provider": provider,
+                "model": model,
+                "keys": [key],
+                "billing_mode": a.get("billing_mode", "free"),
+                "request_source": request_source,
+                "user_id": uid,
+            }
             try:
                 async with self.bot.sem:
-                    text, usage = await gateway.complete(
-                        self.bot.http_session, provider, model, key, msgs, billing_mode=a.get("billing_mode", "free")
+                    text, usage = await gateway.complete_route(
+                        self.bot.http_session, route, msgs, route_state
                     )
-                await chat.record_usage(uid, provider, model, usage, "success")
+                await chat.record_usage(
+                    uid, provider, route_state.get("model", model), usage, "success",
+                    request_source=route_state.get("request_source", request_source),
+                )
                 return text.strip() or "(empty reply)"
             except gateway.GatewayError as e:
                 await chat.record_usage(
-                    uid, provider, model, None, "failed", error_status=e.status
+                    uid, provider, route_state.get("model", model), None, "failed",
+                    error_status=e.status,
+                    request_source=route_state.get("request_source", request_source),
                 )
                 return icons.custom("x_circle", "❌") + f" {e.user_message}"
 
