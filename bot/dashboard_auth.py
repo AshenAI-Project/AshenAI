@@ -12,7 +12,7 @@ import logging
 import os
 import secrets
 import time
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import aiohttp
 from aiohttp import web
@@ -357,6 +357,36 @@ async def dashboard_keys(request: web.Request) -> web.Response:
     })
 
 
+def _openrouter_oauth_gateway_url() -> str:
+    """Resolve only the same-host loopback gateway used by the active deployment."""
+    configured = (
+        os.getenv("OPENROUTER_OAUTH_GATEWAY_URL", "").strip()
+        or str(getattr(config, "OPENROUTER_OAUTH_GATEWAY_URL", "") or "").strip()
+    )
+    if configured:
+        parsed = urlsplit(configured)
+        if (
+            parsed.scheme != "http"
+            or parsed.hostname not in {"127.0.0.1", "localhost"}
+            or parsed.port is None
+            or parsed.path not in {"", "/"}
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise web.HTTPServiceUnavailable(
+                text="OpenRouter OAuth must use the local same-host gateway."
+            )
+        return f"http://{parsed.hostname}:{parsed.port}"
+    raw_port = os.getenv("API_PORT") or os.getenv("PORT") or "9002"
+    try:
+        port = int(raw_port)
+    except (TypeError, ValueError):
+        port = 0
+    if not 1 <= port <= 65535:
+        raise web.HTTPServiceUnavailable(text="The local OpenRouter OAuth port is invalid.")
+    return f"http://127.0.0.1:{port}"
+
+
 async def dashboard_openrouter_oauth_start(request: web.Request) -> web.Response:
     """Create a per-user OpenRouter OAuth URL without exposing the gateway secret."""
     session = await current_session(request)
@@ -367,8 +397,7 @@ async def dashboard_openrouter_oauth_start(request: web.Request) -> web.Response
         raise web.HTTPForbidden(text="CSRF validation failed.")
 
     import os
-    port = os.getenv("PORT") or os.getenv("API_PORT") or "9002"
-    gateway_url = f"http://127.0.0.1:{port}"
+    gateway_url = _openrouter_oauth_gateway_url()
     gateway_secret = config.GATEWAY_AUTH_SECRET
     if not gateway_secret:
         raise web.HTTPServiceUnavailable(text="OpenRouter OAuth is not configured.")
