@@ -1275,7 +1275,7 @@ async def _issue_media_test_ticket(user_id: int, service: str, provider: str, mo
     token = secrets.token_urlsafe(32)
     expires_at = int(time.time()) + 180
     record = {
-        "token_hash": hashlib.sha256(token.encode("utf-8")).hexdigest(),
+        "token_hash": vault.keyed_fingerprint(token, "media-setup-ticket-v1"),
         "provider": provider,
         "model": model,
         "credential_fingerprint": _media_test_credential_fingerprint(secret),
@@ -1306,7 +1306,7 @@ async def _consume_media_test_ticket(
         return False
     expected_token = str(record.get("token_hash") or "")
     expected_credential = str(record.get("credential_fingerprint") or "")
-    supplied_token = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    supplied_token = vault.keyed_fingerprint(token, "media-setup-ticket-v1")
     supplied_credential = _media_test_credential_fingerprint(secret)
     try:
         expires_at = int(record.get("expires_at") or 0)
