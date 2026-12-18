@@ -223,8 +223,21 @@ class SetupModal(discord.ui.Modal):
         await interaction.response.defer()
         uid, provider = interaction.user.id, self.provider
         key, model = self.api_key.value.strip(), self.model.value.strip()
+        from core import ai_policy
+        billing_mode = await ai_policy.get_mode(uid)
+        if not ai_policy.model_allowed(billing_mode, provider, model):
+            await interaction.followup.send(
+                "That model is not marked as free. Your account is in **Free mode**, "
+                "so it cannot be tested or used because it may incur charges. "
+                "Choose a listed free model or explicitly run /aimode paid first.",
+                ephemeral=True,
+            )
+            return
         try:
-            usage = await providers.chat.test_connection(self.bot.http_session, provider, model, key)
+            usage = await providers.chat.test_connection(
+                self.bot.http_session, provider, model, key,
+                billing_mode=billing_mode,
+            )
         except gateway.GatewayError as e:
             await _replace_setup_card(interaction, UnifiedSetupView(
                 self.bot, uid, mode="model", category="ai", provider=provider,
@@ -244,6 +257,24 @@ class SetupModal(discord.ui.Modal):
             "ciphertext=excluded.ciphertext, nonce=excluded.nonce, "
             "key_version=excluded.key_version, created_at=excluded.created_at",
             (uid, provider, ct, nonce, vault.KEY_VERSION, now),
+        )
+        # Preserve the primary-provider and ordered-fallback behavior from main.
+        order_key = f"ai_provider_order:{uid}"
+        order_row = await db.fetchone("SELECT value FROM meta WHERE key=?", (order_key,))
+        try:
+            provider_order = json.loads(order_row["value"]) if order_row and order_row["value"] else []
+        except (TypeError, ValueError):
+            provider_order = []
+        if not isinstance(provider_order, list):
+            provider_order = []
+        provider_order = [provider] + [
+            item for item in provider_order
+            if isinstance(item, str) and item in gateway.PROVIDERS and item != provider
+        ]
+        await db.execute(
+            "INSERT INTO meta(key, value) VALUES(?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (order_key, json.dumps(provider_order[:len(gateway.PROVIDERS)])),
         )
         await chat.record_usage(uid, provider, model, usage, "success")
         await insights.record_event(uid, "setup_completed")
