@@ -42,7 +42,7 @@ class PublicProductCopyTests(unittest.TestCase):
         self.assertIn("starter backend is disabled by default", guides)
 
     def test_mistral_guide_does_not_advertise_free_api_usage(self):
-        guide = self.read("website/guides/mistral.html")
+        guide = " ".join(self.read("website/guides/mistral.html").split())
         self.assertIn("does not include api inference", guide)
         self.assertIn("does not include mistral in its free-model allow-list", guide)
         self.assertIn("/aimode paid", guide)
