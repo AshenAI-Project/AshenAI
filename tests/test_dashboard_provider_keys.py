@@ -272,5 +272,65 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
         ])
 
 
+    async def test_usage_limit_validation_rejects_boolean_and_negative_values(self):
+        with self.assertRaises(web.HTTPBadRequest):
+            provider_api._clean_usage_limits({
+                "dailyRequests": True, "monthlyRequests": 0,
+                "dailyTokens": 0, "monthlyTokens": 0, "stopAtLimit": True,
+            })
+        with self.assertRaises(web.HTTPBadRequest):
+            provider_api._clean_usage_limits({
+                "dailyRequests": -1, "monthlyRequests": 0,
+                "dailyTokens": 0, "monthlyTokens": 0, "stopAtLimit": True,
+            })
+
+    async def test_usage_limit_validation_keeps_zero_as_disabled_and_fixed_warnings(self):
+        result = provider_api._clean_usage_limits({
+            "dailyRequests": 0, "monthlyRequests": 25,
+            "dailyTokens": 1000, "monthlyTokens": 5000, "stopAtLimit": False,
+        })
+        self.assertEqual(result["dailyRequests"], 0)
+        self.assertFalse(result["stopAtLimit"])
+        self.assertEqual(result["warningThresholds"], [50, 75, 90, 100])
+
+    async def test_usage_limit_snapshot_calculates_daily_and_monthly_progress(self):
+        today = provider_api.datetime.datetime.now(provider_api.datetime.timezone.utc).date().isoformat()
+        analytics = {"days": {today: {
+            "requests": 5, "successes": 4, "failures": 1,
+            "inputTokens": 20, "outputTokens": 30,
+        }}}
+        with (
+            patch("bot.provider_api._get_usage_limits", new=AsyncMock(return_value={
+                "dailyRequests": 10, "monthlyRequests": 20,
+                "dailyTokens": 100, "monthlyTokens": 200,
+                "stopAtLimit": True, "warningThresholds": [50, 75, 90, 100],
+            })),
+            patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value={
+                "value": __import__("json").dumps(analytics),
+            })),
+        ):
+            result = await provider_api._usage_limit_snapshot(246)
+        self.assertEqual(result["progress"]["dailyRequests"]["percent"], 50)
+        self.assertEqual(result["progress"]["dailyTokens"]["used"], 50)
+        self.assertEqual(result["progress"]["monthlyTokens"]["used"], 50)
+        self.assertEqual(result["warningPercent"], 50)
+        self.assertEqual(result["reached"], [])
+
+    async def test_usage_limit_enforcement_blocks_when_configured_limit_is_reached(self):
+        with patch("bot.provider_api._usage_limit_snapshot", new=AsyncMock(return_value={
+            "limits": {"stopAtLimit": True},
+            "reached": ["dailyRequests"],
+        })):
+            with self.assertRaises(web.HTTPTooManyRequests):
+                await provider_api._enforce_usage_limits(246)
+
+    async def test_usage_limit_enforcement_can_be_disabled_by_user(self):
+        with patch("bot.provider_api._usage_limit_snapshot", new=AsyncMock(return_value={
+            "limits": {"stopAtLimit": False},
+            "reached": ["dailyRequests"],
+        })):
+            await provider_api._enforce_usage_limits(246)
+
+
 if __name__ == "__main__":
     unittest.main()
