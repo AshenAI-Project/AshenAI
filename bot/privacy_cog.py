@@ -382,10 +382,11 @@ class PrivacyView(ui.LayoutView):
 
 
 async def delete_user_data(user_id: int, bot=None) -> bool | None:
-    """Delete local user-owned rows, including every encrypted provider credential.
+    """Delete local user-owned rows atomically, including encrypted credentials.
 
-    Returns True when local OAuth deletion is confirmed, False when it could
-    not be completed, and None when no bot/gateway operation was requested.
+    Remote OpenRouter revocation is attempted first. The local SQLite cleanup is
+    one transaction: a schema or storage error rolls back every local deletion
+    rather than leaving a partially erased account.
     """
     oauth_deleted = None
     if bot is not None:
@@ -405,38 +406,6 @@ async def delete_user_data(user_id: int, bot=None) -> bool | None:
                 user_id,
             )
 
-    # Remove votes before deleting rounds created by this user. This single
-    # statement also removes this user's votes on other users' rounds.
-    await db.execute(
-        "DELETE FROM arena_votes WHERE user_id=? OR round_id IN "
-        "(SELECT id FROM arena_rounds WHERE started_by=?)",
-        (user_id, user_id),
-    )
-    await db.execute("DELETE FROM arena_rounds WHERE started_by=?", (user_id,))
-
-    # Dashboard sessions contain encrypted Discord OAuth access/refresh tokens.
-    await db.execute(
-        "DELETE FROM dashboard_sessions WHERE discord_user_id=?",
-        (str(user_id),),
-    )
-    await db.execute("DELETE FROM openrouter_oauth_sessions WHERE user_id=?", (user_id,))
-    await db.execute("DELETE FROM global_route_reservations WHERE user_id=?", (user_id,))
-    await db.execute("DELETE FROM global_media_usage WHERE user_id=?", (user_id,))
-    # Remove this account as a server's personal AI credential owner. Preserve
-    # unrelated guild settings while preventing a stale user ID from routing
-    # future requests to a credential that has just been deleted.
-    await db.execute(
-        "UPDATE guild_settings SET ai_owner_id=NULL, ai_provider=NULL, ai_model=NULL, "
-        "allow_personal_fallback=0 WHERE ai_owner_id=?",
-        (user_id,),
-    )
-
-    # Keep marketplace references valid without retaining the deleted owner's
-    # content or identity. A published tombstone preserves other users' reviews,
-    # favorites, reports and installation history without exposing the template.
-    owned_templates = await db.fetchall(
-        "SELECT template_id FROM templates WHERE owner_id=?", (user_id,)
-    )
     removed_template_json = json.dumps({
         "schemaVersion": 1,
         "metadata": {
@@ -456,49 +425,62 @@ async def delete_user_data(user_id: int, bot=None) -> bool | None:
             "model": "",
         },
     }, ensure_ascii=False, separators=(",", ":"))
-    for row in owned_templates:
-        template_id = str(row["template_id"])
-        await db.execute("DELETE FROM template_versions WHERE template_id=?", (template_id,))
-        await db.execute("DELETE FROM template_submissions WHERE template_id=?", (template_id,))
-        await db.execute(
+
+    # All local cleanup statements commit together. Subqueries keep template
+    # child cleanup and installation snapshot scrubbing race-safe without
+    # fetching owner IDs outside the transaction.
+    statements: list[tuple[str, tuple]] = [
+        (
+            "DELETE FROM arena_votes WHERE user_id=? OR round_id IN "
+            "(SELECT id FROM arena_rounds WHERE started_by=?)",
+            (user_id, user_id),
+        ),
+        ("DELETE FROM arena_rounds WHERE started_by=?", (user_id,)),
+        ("DELETE FROM dashboard_sessions WHERE discord_user_id=?", (str(user_id),)),
+        ("DELETE FROM openrouter_oauth_sessions WHERE user_id=?", (user_id,)),
+        ("DELETE FROM global_route_reservations WHERE user_id=?", (user_id,)),
+        ("DELETE FROM global_media_usage WHERE user_id=?", (user_id,)),
+        (
+            "UPDATE guild_settings SET ai_owner_id=NULL, ai_provider=NULL, ai_model=NULL, "
+            "allow_personal_fallback=0 WHERE ai_owner_id=?",
+            (user_id,),
+        ),
+        (
+            "DELETE FROM template_versions WHERE template_id IN "
+            "(SELECT template_id FROM templates WHERE owner_id=?)",
+            (user_id,),
+        ),
+        (
+            "DELETE FROM template_submissions WHERE template_id IN "
+            "(SELECT template_id FROM templates WHERE owner_id=?)",
+            (user_id,),
+        ),
+        (
+            "UPDATE template_installations SET snapshot_json=? WHERE template_id IN "
+            "(SELECT template_id FROM templates WHERE owner_id=?)",
+            (removed_template_json, user_id),
+        ),
+        (
             "UPDATE templates SET owner_id=0, name='Removed template', "
             "description='This template was removed by its owner.', category='removed', "
             "visibility='private', version=1, template_json=?, created_at=0, updated_at=? "
-            "WHERE template_id=? AND owner_id=?",
-            (removed_template_json, int(time.time()), template_id, user_id),
-        )
-        # Installations retain snapshots for rollback. Replace the snapshot too:
-        # otherwise deleted private prompts/server configuration remain recoverable
-        # from guild installation history after the owner's deletion request.
-        await db.execute(
-            "UPDATE template_installations SET snapshot_json=? WHERE template_id=?",
-            (removed_template_json, template_id),
-        )
-    await db.execute("DELETE FROM template_favorites WHERE user_id=?", (user_id,))
-    await db.execute("DELETE FROM template_reviews WHERE user_id=?", (user_id,))
-    await db.execute("DELETE FROM template_reports WHERE reporter_id=?", (user_id,))
-    await db.execute("DELETE FROM template_submissions WHERE submitted_by=?", (user_id,))
-    await db.execute(
-        "DELETE FROM template_notifications WHERE recipient_id=?", (user_id,)
-    )
-    # Preserve community notifications while anonymizing the deleted actor.
-    await db.execute(
-        "UPDATE template_notifications SET actor_id=0, "
-        "message='A template was removed by its owner.' WHERE actor_id=?",
-        (user_id,),
-    )
-    await db.execute(
-        "UPDATE template_installations SET installed_by=0 WHERE installed_by=?",
-        (user_id,),
-    )
-    await db.execute(
-        "UPDATE template_submissions SET reviewed_by=NULL WHERE reviewed_by=?",
-        (user_id,),
-    )
-    await db.execute(
-        "UPDATE template_reports SET reviewed_by=NULL WHERE reviewed_by=?",
-        (user_id,),
-    )
+            "WHERE owner_id=?",
+            (removed_template_json, int(time.time()), user_id),
+        ),
+        ("DELETE FROM template_favorites WHERE user_id=?", (user_id,)),
+        ("DELETE FROM template_reviews WHERE user_id=?", (user_id,)),
+        ("DELETE FROM template_reports WHERE reporter_id=?", (user_id,)),
+        ("DELETE FROM template_submissions WHERE submitted_by=?", (user_id,)),
+        ("DELETE FROM template_notifications WHERE recipient_id=?", (user_id,)),
+        (
+            "UPDATE template_notifications SET actor_id=0, "
+            "message='A template was removed by its owner.' WHERE actor_id=?",
+            (user_id,),
+        ),
+        ("UPDATE template_installations SET installed_by=0 WHERE installed_by=?", (user_id,)),
+        ("UPDATE template_submissions SET reviewed_by=NULL WHERE reviewed_by=?", (user_id,)),
+        ("UPDATE template_reports SET reviewed_by=NULL WHERE reviewed_by=?", (user_id,)),
+    ]
 
     for table, column in (
         ("messages", "user_id"),
@@ -520,22 +502,21 @@ async def delete_user_data(user_id: int, bot=None) -> bool | None:
         ("games", "started_by"),
         ("users", "user_id"),
     ):
-        await db.execute(f"DELETE FROM {table} WHERE {column}=?", (user_id,))
+        statements.append((f"DELETE FROM {table} WHERE {column}=?", (user_id,)))
 
-    # Preserve references from other users' reports while removing the
-    # character owner's identity and all published character content.
-    await db.execute(
+    # Preserve other users' reports while removing the deleted owner's identity
+    # and all published shared-character content.
+    statements.append((
         "UPDATE shared_characters SET owner_id=0, name='Removed character', "
         "prompt='', avatar_url=NULL, status='removed', installs=0, created_at=0 "
         "WHERE owner_id=?",
         (user_id,),
-    )
-
-    # Per-user preferences and OAuth markers use user IDs in their key names.
-    await db.execute(
+    ))
+    # User-specific settings are stored as namespaced metadata keys.
+    statements.append((
         "DELETE FROM meta WHERE key LIKE ? OR key LIKE ?",
         (f"%:{user_id}", f"%:{user_id}:%"),
-    )
+    ))
     if oauth_deleted is True:
         for key in (
             f"openrouter_oauth:{user_id}",
@@ -544,9 +525,10 @@ async def delete_user_data(user_id: int, bot=None) -> bool | None:
             f"openrouter_auth:{user_id}",
             f"openrouter_oauth_auto:{user_id}",
         ):
-            await db.execute("DELETE FROM meta WHERE key=?", (key,))
-    return oauth_deleted
+            statements.append(("DELETE FROM meta WHERE key=?", (key,)))
 
+    await db.execute_transaction(statements)
+    return oauth_deleted
 
 class DeleteConfirmView(ui.View):
     """Confirmation view for deleting all data."""
