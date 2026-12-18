@@ -158,3 +158,12 @@ The dashboard connection list represents each saved API key independently. It ex
 Making a key primary raises its priority within that user's provider credentials. It does not change billing mode, select a paid model, or test the key. The explicit Test key action sends one small inference request through the native gateway using only the selected key and the current billing-mode-eligible model; it does not fall back to another credential. The test may consume provider quota or incur charges, and a successful request does not verify free-tier status.
 
 All management writes require the authenticated dashboard session and CSRF token. Every credential lookup and mutation is scoped by Discord user ID, provider, and credential ID. API responses contain no key values, ciphertext, nonce, or credential fingerprints. Existing legacy credentials are preserved; if a legacy entry cannot be managed individually, the dashboard requires reconnecting it rather than silently migrating or deleting it.
+
+
+## Per-key connection health and backup visibility
+
+The dashboard's connection list now shows observed health separately for each saved credential, not only a provider-wide aggregate. The signed-in user's authenticated health request maps the gateway's one-way in-memory credential fingerprints back to the user's own saved credential IDs server-side. The response contains only the opaque credential ID, provider, request/success/failure counts, last observed latency and HTTP status, last success time, cooldown state and a success percentage. It never returns the key or its fingerprint.
+
+A key with no recorded request is labeled **not tested**. A key with recent authentication, billing, quota or availability failures may show **cooling down** with the remaining cooldown estimate. A provider aggregate remains available for the existing connection-health and fallback-insight panels, but it must not be interpreted as the health of every key belonging to that provider.
+
+Health is recorded by the native gateway when a key is used by normal streaming or dashboard inference, including explicit per-key tests. Observations remain process-memory-only and reset on restart. Disabled saved keys can still be shown as not tested or with their previous in-process observations; they are excluded from normal credential selection. The health display does not automatically reorder, enable, disable, delete or switch credentials, and does not alter Free/Paid mode or provider/model selection. Users retain explicit control through Make primary and Enable/Disable.
