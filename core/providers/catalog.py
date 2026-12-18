@@ -19,5 +19,5 @@ IMAGE_PROVIDERS = {
 # One fixed masculine Great Sage voice and one synthesis engine. This prevents
 # provider/model switching from changing the character's identity or delivery.
 VOICE_PROVIDERS = {
-    "deepgram": ProviderSpec("deepgram", "Deepgram", "Flux Cliff · fixed masculine Great Sage voice", "https://cdn.simpleicons.org/deepgram", (("flux-cliff-en", "Flux Cliff · masculine English voice"),)),
+    "deepgram": ProviderSpec("deepgram", "Deepgram", "Flux Cliff · fixed masculine Great Sage voice", "https://deepgram.com/apple-icon.png?apple-icon.3lzbh04bm-n0p.png", (("flux-cliff-en", "Flux Cliff · masculine English voice"),)),
 }
