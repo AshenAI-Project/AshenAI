@@ -91,14 +91,14 @@ class SetupModalBillingGuardTests(unittest.IsolatedAsyncioTestCase):
         interaction = SimpleNamespace(
             user=SimpleNamespace(id=42),
             response=SimpleNamespace(defer=AsyncMock()),
-            followup=SimpleNamespace(send=__import__("unittest").mock.AsyncMock()),
+            followup=SimpleNamespace(send=AsyncMock()),
         )
         with (
             patch("core.ai_policy.get_mode", return_value="free"),
             patch("core.ai_policy.model_allowed", return_value=False),
             patch("bot.commands.providers.chat.test_connection", new_callable=AsyncMock) as test_connection,
             patch("bot.commands.vault.encrypt") as encrypt,
-            patch("bot.commands.db.execute", new_callable=__import__("unittest").mock.AsyncMock) as save,
+            patch("bot.commands.db.execute", new_callable=AsyncMock) as save,
         ):
             await SetupModal.on_submit(modal, interaction)
 
