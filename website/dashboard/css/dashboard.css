@@ -612,3 +612,36 @@ h3 {
   .dashboard .sidebar { height: auto; }
   .dashboard .header { top: calc(var(--site-nav-height) + 64px); }
 }
+
+
+/* LobeHub Mono provider/model marks — shared across dashboard selectors and saved keys. */
+.provider-icon {
+  display: inline-block;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  object-fit: contain;
+  filter: brightness(0) invert(1);
+}
+.provider-icon-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 7px 0 2px;
+  color: var(--muted);
+  font-size: .86rem;
+}
+.provider-icon-fallback { font-size: .76rem; }
+.provider-key-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.provider-key-identity > div { min-width: 0; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .provider-icon { filter: none; }
+}
+:root[data-theme="light"] .provider-icon { filter: none; }
+:root[data-theme="dark"] .provider-icon { filter: brightness(0) invert(1); }
