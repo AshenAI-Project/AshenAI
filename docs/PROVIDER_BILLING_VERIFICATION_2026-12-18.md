@@ -33,6 +33,7 @@
 - [Zhipu model overview](https://docs.bigmodel.cn/cn/guide/start/model-overview)
 - [Zhipu current pricing](https://docs.bigmodel.cn/cn/guide/start/pricing)
 - [Zhipu image-generation API](https://docs.bigmodel.cn/api-reference/模型-api/图像生成)
+- [fal.ai FLUX Schnell pricing](https://fal.ai/models/fal-ai/flux/schnell)
 - [fal.ai FLUX Schnell API](https://fal.ai/models/fal-ai/flux/schnell/api)
 - [fal.ai Queue API](https://fal.ai/docs/documentation/model-apis/inference/queue)
 - [Deepgram Flux TTS voices](https://developers.deepgram.com/docs/flux-tts/voices)
