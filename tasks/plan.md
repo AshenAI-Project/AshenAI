@@ -49,6 +49,7 @@ This is the single active checklist. Historical phase plans, old test totals and
 ## Repository hygiene
 
 - [x] Remove unused website ZIP exports while retaining `website/ashenai-assets.zip`, which is required by Docker, CI and Discord emoji extraction.
+- [x] Keep the bundled website source in the Docker context because `SINGLE_HOST_MODE=1` requires it; exclude design drafts/docs and assert the required pages during image build.
 - [x] Correct current README Great Sage pacing to `0.75`.
 - [x] Replace duplicated/stale task snapshots with this active checklist.
 - [ ] Prune merged and superseded Git branches after verifying their PR merge state; retain `main` and any genuinely unmerged work until reviewed.
