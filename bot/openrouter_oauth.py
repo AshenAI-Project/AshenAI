@@ -223,6 +223,8 @@ async def callback(request: web.Request) -> web.Response:
 async def key(request: web.Request) -> web.Response:
     if not _authorized(request):
         raise web.HTTPUnauthorized(text="Unauthorized.")
+    if request.method not in {"GET", "DELETE"}:
+        raise web.HTTPMethodNotAllowed(request.method, {"GET", "DELETE"})
     user_id = _user_id(request.query.get("userId"))
     if user_id is None:
         raise web.HTTPBadRequest(text="Missing or invalid userId.")
