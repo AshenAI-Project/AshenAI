@@ -255,7 +255,11 @@ class MediaCog(commands.Cog):
                     await self._refund_global_use(uid, "image", reserved_day)
                 raise
             ext = media.image_extension(data)
-            await interaction.followup.send(content=f"**Image generated · {provider.title()}** · {interaction.user.mention}\n{prompt[:900]}", file=discord.File(io.BytesIO(data), filename=f"ashenai-image.{ext}"))
+            await interaction.followup.send(
+                content=f"**Image generated · ${provider.title()}** · {interaction.user.mention}\\n{prompt[:900]}",
+                file=discord.File(io.BytesIO(data), filename=f"ashenai-image.{ext}"),
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
         except media.MediaError as exc:
             await interaction.followup.send(str(exc), ephemeral=True)
         except gateway.GatewayError as exc:
