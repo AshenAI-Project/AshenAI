@@ -138,6 +138,17 @@
 - New managed credentials receive a priority above the existing primary, so a successfully connected replacement becomes the first key attempted while previous keys remain backups.
 - Added the private `/keys` command with owner-scoped ephemeral controls to list credential metadata (never secret material), select a saved key, promote a managed key to primary, remove a retired key, and open setup to add another key.
 - Added primary-key selection in `core.credentials`; removal clears the selected provider only when no saved credentials remain and cleans up the legacy OpenRouter OAuth marker when applicable.
-- Added regression coverage for primary ordering, managed-key setup, owner-only controls, and the guarantee that saved key material never appears in the UI. CI validation is pending for this phase.
+- Added regression coverage for primary ordering, managed-key setup, owner-only controls, duplicate rejection before provider testing, and the guarantee that saved key material never appears in the UI. CI passed on commit `01a74ed64b3b2729f214d79ab0ddd188d0dd8ae8` (634 Python tests plus TypeScript tests); Docker build-and-push also passed on that commit.
 - Updated README, public command documentation, project map and task plan. No deployment was performed.
+
+
+## Phase 28 — Media credential routing and shared quota regression coverage
+
+- Added command-level regression tests for image and Great Sage voice routing: personal keys bypass the operator shared secret and shared daily-use counter; shared keys are used only when no personal key is configured.
+- Verified that corrupt personal credentials and provider authentication failures fail closed rather than silently falling back to shared credentials.
+- Verified that shared image and voice operations reserve the per-user daily allowance, quota exhaustion prevents generation, and failed shared image generation refunds its reserved use.
+- Verified that `/mediareset` removes the personal media key and clears the personal provider/model selection so shared defaults can be used again.
+- Existing media key-rotation coverage continues to verify retrying a second saved personal credential after retryable upstream failures.
+- Added `tests/test_media_routing_policy.py`. CI passed on commit `0a183fdecbb795a7329ec98b2324f5b465f11517` (643 Python tests plus TypeScript tests); the Docker build-and-push workflow also passed on that commit.
+- Live provider delivery, real Discord attachment acceptance and restart persistence remain unverified and are still pending. No deployment was performed.
 
