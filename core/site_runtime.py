@@ -14,6 +14,7 @@ from pathlib import Path, PurePosixPath
 
 log = logging.getLogger("ashen.site")
 ROOT_EXTENSIONS = {".html", ".css", ".js", ".svg", ".xml", ".txt"}
+PUBLIC_EXTENSIONS = ROOT_EXTENSIONS | {".png", ".jpg", ".jpeg", ".webp", ".gif", ".ico", ".woff", ".woff2"}
 PUBLIC_DIRECTORIES = {"brand", "images", "dashboard", "guides", "revision"}
 WEBSITE_SOURCE_DIR = Path(__file__).resolve().parent.parent / "website"
 
@@ -23,7 +24,7 @@ def _allowed(relative: PurePosixPath) -> bool:
         return False
     if len(relative.parts) == 1:
         return relative.suffix.lower() in ROOT_EXTENSIONS or relative.name in {"robots.txt", "sitemap.xml"}
-    return relative.parts[0] in PUBLIC_DIRECTORIES
+    return relative.parts[0] in PUBLIC_DIRECTORIES and relative.suffix.lower() in PUBLIC_EXTENSIONS
 
 
 def _public_files(source: Path):
