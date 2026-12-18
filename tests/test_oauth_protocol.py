@@ -205,7 +205,7 @@ class OpenRouterOAuthEndpointTests(unittest.IsolatedAsyncioTestCase):
             patch.object(openrouter_oauth.time, "time", return_value=1000),
         ):
             response = await openrouter_oauth.callback(request)
-        self.assertIn("five saved OpenRouter keys", response.text)
+        self.assertIn("5 saved OpenRouter keys", response.text)
         client.assert_not_called()
         self.assertEqual(execute.await_count, 1)
 
