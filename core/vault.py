@@ -4,6 +4,8 @@ The user id and provider are bound to each ciphertext as 'associated data', so a
 ciphertext copied to another user's row (or another provider) will not decrypt.
 """
 
+import hashlib
+import hmac
 import os
 
 from . import config
@@ -29,6 +31,17 @@ def _aesgcm():
 
 def _aad(user_id: int, provider: str) -> bytes:
     return f"{user_id}:{provider}".encode()
+
+
+def keyed_fingerprint(value: str, purpose: str) -> str:
+    """Return a purpose-separated HMAC fingerprint using the application master key."""
+    if not isinstance(value, str) or not isinstance(purpose, str) or not purpose:
+        raise ValueError("A value and fingerprint purpose are required.")
+    derived_key = hmac.new(
+        config.master_key(), b"ashenai-keyed-fingerprint-v1", hashlib.sha256
+    ).digest()
+    message = (purpose + "\0" + value).encode("utf-8")
+    return hmac.new(derived_key, message, hashlib.sha256).hexdigest()
 
 
 def encrypt(plaintext: str, user_id: int, provider: str) -> tuple[bytes, bytes]:
