@@ -118,6 +118,8 @@ FREE_MODELS: dict[str, list[str]] = {
         "@cf/meta/llama-3.2-3b-instruct",
         "@cf/meta/llama-3.1-8b-instruct-fp8-fast",
     ],
+    # SambaNova Free Tier is no-card/no-payment-method, with strict daily request caps.
+    "sambanova": ["gpt-oss-120b", "gemma-4-31B-it"],
 }
 
 
