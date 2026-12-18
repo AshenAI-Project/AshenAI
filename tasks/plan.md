@@ -183,3 +183,7 @@ The maintained phase-by-phase plan is now [docs/ASHENAI_END_TO_END_IMPLEMENTATIO
 - [ ] Perform isolated backup/restore and restart-persistence acceptance without modifying production DB location or MASTER_KEY.
 
 Production remains release-gated. Never push to main, merge, deploy or restart without explicit approval.
+
+
+- [x] Apply billing-aware model visibility consistently across Components V2 setup, legacy provider selection and OpenRouter key entry.
+- [ ] Verify exact-head tests and Docker build after the billing-aware setup picker update.
