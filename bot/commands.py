@@ -585,7 +585,7 @@ def _is_configured_owner(user_id: int) -> bool:
         return False
 
 
-MEDIA_FREE_MODELS = {
+MEDIA_MODELS = {
     "image": {key: list(spec.models) for key, spec in providers.catalog.IMAGE_PROVIDERS.items()},
     "voice": {key: list(spec.models) for key, spec in providers.catalog.VOICE_PROVIDERS.items()},
 }
@@ -623,8 +623,8 @@ def _media_provider_gallery(service: str) -> list[discord.Embed]:
     return embeds[:9]
 
 
-class FreeMediaCredentialModal(discord.ui.Modal):
-    """Test a selected free media model before saving its credentials."""
+class MediaCredentialModal(discord.ui.Modal):
+    """Test a selected media provider/model before saving credentials."""
 
     def __init__(self, service: str, provider: str, model: str, bot, *, global_default: bool = False, setup_context: dict | None = None):
         self.service, self.provider, self.model, self.bot = service, provider, model, bot
@@ -647,7 +647,7 @@ class FreeMediaCredentialModal(discord.ui.Modal):
             )
             self.api_key = discord.ui.TextInput(
                 label="Cloudflare API token", min_length=8, max_length=300,
-                placeholder="Workers AI Run permission · Free plan",
+                placeholder="Workers AI Run permission · Workers Free for capped no-charge usage",
             )
             self.add_item(self.account_id)
             self.add_item(self.api_key)
@@ -774,7 +774,7 @@ class MediaModelSelectView(discord.ui.View):
         super().__init__(timeout=180)
         self.service, self.provider, self.owner_id, self.bot = service, provider, owner_id, bot
         self.global_default = bool(global_default and _is_configured_owner(owner_id))
-        choices = MEDIA_FREE_MODELS[service][provider]
+        choices = MEDIA_MODELS[service][provider]
         if model_names is not None:
             choices = [choice for choice in choices if choice[0] in model_names]
         self.select = discord.ui.Select(
@@ -807,7 +807,7 @@ class MediaModelSelectView(discord.ui.View):
             await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
             return
         model = self.select.values[0]
-        await interaction.response.send_modal(FreeMediaCredentialModal(
+        await interaction.response.send_modal(MediaCredentialModal(
             self.service, self.provider, model, self.bot,
             global_default=self.global_default,
         ))
@@ -822,7 +822,7 @@ class MediaModelSearchModal(discord.ui.Modal):
         self.add_item(self.query)
 
     async def on_submit(self, interaction: discord.Interaction):
-        choices = MEDIA_FREE_MODELS[self.service][self.provider]
+        choices = MEDIA_MODELS[self.service][self.provider]
         query = self.query.value.strip().lower()
         matches = [(model, description) for model, description in choices if query in model.lower() or query in description.lower()]
         if not matches:
@@ -1042,7 +1042,7 @@ class ProviderPicker(discord.ui.View):
 
     async def on_voice_setup(self, interaction: discord.Interaction):
         await interaction.response.send_modal(
-            FreeMediaCredentialModal(
+            MediaCredentialModal(
                 "voice", "deepgram", "flux-cliff-en", self.bot
             )
         )
@@ -1271,7 +1271,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
             if self.model_names is not None:
                 ordered = [name for name in ordered if name in self.model_names]
             return [(name, models.model_description(self.provider, name)) for name in ordered[:25]]
-        choices = MEDIA_FREE_MODELS.get(self.category, {}).get(self.provider, [])
+        choices = MEDIA_MODELS.get(self.category, {}).get(self.provider, [])
         if self.model_names is not None:
             choices = [item for item in choices if item[0] in self.model_names]
         return choices[:25]
@@ -1569,7 +1569,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
     async def on_voice_connect(self, interaction):
         if not await self._owner(interaction):
             return
-        await interaction.response.send_modal(FreeMediaCredentialModal(
+        await interaction.response.send_modal(MediaCredentialModal(
             "voice", "deepgram", "flux-cliff-en", self.bot,
             global_default=self.global_default,
             setup_context={
@@ -1682,7 +1682,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
             )
         else:
             await interaction.response.send_modal(
-                FreeMediaCredentialModal(
+                MediaCredentialModal(
                     self.category, self.provider, model or "", self.bot,
                     global_default=self.global_default,
                 )
