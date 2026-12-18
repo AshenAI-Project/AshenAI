@@ -1601,26 +1601,10 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 ephemeral=True,
             )
             return
-        service = self.category
-        owner_id = int(config.OWNER_ID)
-        # Remove every stored shared credential for this service, not just the
-        # currently selected provider. Environment variables are separate and
-        # must be removed from the host configuration if they are also set.
-        await db.execute(
-            "DELETE FROM user_keys WHERE user_id=? AND provider GLOB ?",
-            (owner_id, f"global_media_{service}_*"),
-        )
-        await db.execute(
-            "DELETE FROM provider_credentials WHERE user_id=? AND provider GLOB ?",
-            (owner_id, f"global_media_{service}_*"),
-        )
-        await db.execute(
-            "DELETE FROM meta WHERE key IN (?, ?)",
-            (f"media_global_provider:{service}", f"media_global_model:{service}"),
-        )
         await interaction.response.send_message(
-            f"Stored shared {service} credentials and the shared default selection have been revoked. "
-            "Any matching environment-variable fallback remains configured on the host and must be removed there separately.",
+            f"Confirm revocation of every stored shared {self.category} credential and its shared provider selection? "
+            "This does not remove any environment-variable fallback configured on the host.",
+            view=SharedMediaRevokeConfirmView(self.owner_id, self.category),
             ephemeral=True,
         )
 
@@ -1781,6 +1765,53 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 await interaction.response.send_message(message, ephemeral=True)
         except discord.HTTPException:
             log.exception("single-card setup error reply failed")
+
+
+class SharedMediaRevokeConfirmView(discord.ui.View):
+    """Explicit confirmation before deleting operator-owned shared media keys."""
+
+    def __init__(self, owner_id: int, service: str):
+        super().__init__(timeout=60)
+        self.owner_id = int(owner_id)
+        self.service = service
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id == self.owner_id and _is_configured_owner(interaction.user.id):
+            return True
+        await interaction.response.send_message(
+            "Only the configured AshenAI owner can revoke shared media credentials.",
+            ephemeral=True,
+        )
+        return False
+
+    @discord.ui.button(label="Confirm revoke", style=discord.ButtonStyle.danger)
+    async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button):
+        owner_id = int(config.OWNER_ID)
+        await db.execute(
+            "DELETE FROM user_keys WHERE user_id=? AND provider GLOB ?",
+            (owner_id, f"global_media_{self.service}_*"),
+        )
+        await db.execute(
+            "DELETE FROM provider_credentials WHERE user_id=? AND provider GLOB ?",
+            (owner_id, f"global_media_{self.service}_*"),
+        )
+        await db.execute(
+            "DELETE FROM meta WHERE key IN (?, ?)",
+            (f"media_global_provider:{self.service}", f"media_global_model:{self.service}"),
+        )
+        await interaction.response.edit_message(
+            content=(
+                f"Stored shared {self.service} credentials and the shared default selection have been revoked. "
+                "Any matching environment-variable fallback remains configured on the host and must be removed there separately."
+            ),
+            view=None,
+        )
+
+    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
+    async def cancel(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.edit_message(
+            content="Shared credential revocation cancelled.", view=None
+        )
 
 
 # ---------------- /setup: OpenRouter connection options ----------------
