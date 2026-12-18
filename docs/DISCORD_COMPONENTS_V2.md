@@ -34,6 +34,9 @@ Keep the Discord component limits in mind when composing cards:
 
 - A message can contain at most 40 components.
 - The combined content across all TextDisplay components in one message or modal may total up to 4,000 characters.
+- A Section can contain up to three TextDisplay children and requires an accessory.
+- A Thumbnail can only be used as a Section accessory.
+- A MediaGallery can contain up to 10 media items.
 - An Action Row can contain up to five buttons/overflow menus, or one select component.
 - Interactive custom_id values must be unique within the message and contain 1–100 characters.
 - Interactive component custom_id values must be unique within the message and fit Discord's documented length limit.
