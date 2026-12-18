@@ -129,7 +129,9 @@ def _media_catalog(service: str, registry: dict) -> dict:
             "documentationUrl": DOCS.get(key),
             "adapterStatus": "native",
             "connectionStatus": "connectable",
-            "billingClassification": "unverified",
+            "billingClassification": "usage_based" if key == "fal" else "unverified",
+            "billingEvidenceUrl": "https://fal.ai/models/fal-ai/flux/schnell" if key == "fal" else None,
+            "freeEligibility": "not_free_allowlisted" if key == "fal" else "unverified",
             "modelCount": len(spec.models),
             "models": [{"id": model, "name": label, "routable": False}
                        for model, label in spec.models],
