@@ -109,4 +109,27 @@ describe("dashboard My Servers", () => {
     expect(elements.message.textContent).not.toContain("internal session details");
     expect(elements.servers.children).toHaveLength(0);
   });
+  it("explains missing Discord server access without exposing API details", async () => {
+    const api = vi.fn().mockRejectedValue(Object.assign(new Error("raw permission payload"), { status: 403 }));
+    const elements = { servers: new FakeElement(), message: new FakeElement(), state: new FakeElement() };
+    const document = {
+      getElementById: (id: keyof typeof elements) => elements[id] ?? null,
+      createElement: () => new FakeElement(),
+    };
+    runInNewContext(source, { document, URL, window: { AshenAI: { api } } });
+    await vi.waitFor(() => expect(elements.message.textContent).toContain("Reconnect Discord"));
+    expect(elements.message.textContent).not.toContain("raw permission payload");
+  });
+
+  it("uses a generic retry message for unexpected server-list failures", async () => {
+    const api = vi.fn().mockRejectedValue(Object.assign(new Error("database host or stack details"), { status: 500 }));
+    const elements = { servers: new FakeElement(), message: new FakeElement(), state: new FakeElement() };
+    const document = {
+      getElementById: (id: keyof typeof elements) => elements[id] ?? null,
+      createElement: () => new FakeElement(),
+    };
+    runInNewContext(source, { document, URL, window: { AshenAI: { api } } });
+    await vi.waitFor(() => expect(elements.message.textContent).toContain("Please reload and try again"));
+    expect(elements.message.textContent).not.toContain("database host");
+  });
 });
