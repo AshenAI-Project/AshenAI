@@ -1,0 +1,34 @@
+# AshenAI documentation index
+
+## Start here
+
+- [Repository and system map](PROJECT_MAP.md) — product boundaries, code areas, user workflows, validation and operations.
+- [README](../README.md) — product overview, Discord commands and quick start.
+- [Engineering changelog — 18 December 2026](ENGINEERING_CHANGELOG_2026-12-18.md) — provider recovery, Usage Insights, privacy and verification.
+
+## AI providers and dashboard
+
+- [Provider intelligence](PROVIDER_INTELLIGENCE.md) — provider health, credentials, model discovery, usage limits, quota signals and manual fallback.
+- [Free-tier provider and failover policy](AI_PROVIDER_FREE_TIER_AND_FAILOVER.md) — free eligibility, paid-mode boundary and routing constraints.
+- [Dashboard Usage Insights](DASHBOARD_USAGE_INSIGHTS.md) — analytics data scope, retention, privacy and UI behavior.
+- [Provider model/logo asset notes](provider-model-logo-assets.md) — source and usage notes for provider marks.
+
+## Discord features
+
+- [Ash action provider matrix](ASH_ACTION_PROVIDER_MATRIX.md) — supported Ash reaction/media actions and provider mapping.
+
+## Operations and hosting
+
+- [Single-host deployment](../SINGLE_HOST_DEPLOYMENT.md)
+- [Deployment instructions](../DEPLOYMENT_INSTRUCTIONS.md)
+- [Operational and security portal](ashenai-portal/README.md)
+- [Portal architecture](ashenai-portal/docs/architecture.md)
+- [Portal Discord guide](ashenai-portal/docs/discord.md)
+- [Portal hosting guide](ashenai-portal/docs/hosting-wispbyte.md)
+- [Portal operations](ashenai-portal/docs/operations.md)
+- [Portal security guide](ashenai-portal/docs/security-flood.md)
+
+## Audits
+
+- [Live website audit — 18 December 2026](LIVE_WEBSITE_AUDIT_2026-12-18.md)
+- [Earlier engineering changelog — 16 December 2026](ENGINEERING_CHANGELOG_2026-12-16.md)
