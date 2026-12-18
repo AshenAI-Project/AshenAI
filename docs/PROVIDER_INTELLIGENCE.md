@@ -135,3 +135,10 @@ The matching is deliberately conservative and explainable:
 When multiple candidates match, the list is ordered first by Free allow-list eligibility and then by reported context size where available. This ordering is a catalog-fit heuristic only. AshenAI does not invent speed, latency, quality, cost, uptime or benchmark scores. Unknown capability metadata remains unknown. The user must still explicitly select a suggestion; a suggestion never changes provider credentials, billing mode, model routing or fallback policy. Paid-mode charges remain possible when the user has explicitly enabled Paid mode.
 
 No inference request is made to generate these suggestions. They are computed from the local provider catalog and the signed-in user's current billing mode.
+
+
+## Per-user provider health in the dashboard
+
+The **Connection health** panel reads observations already recorded by AshenAI's native gateway while the signed-in user's saved credentials are used. Metrics are filtered by one-way credential fingerprints matched against that user's own saved keys; the API does not return credentials or fingerprints and does not expose global Discord-key health. The panel reports request, success and failure counts, observed success percentage, last request latency/status and circuit cooldown state.
+
+Health observations are held in process memory only and reset when the bot restarts. They are not a durable uptime monitor, provider-wide status page, latency benchmark or prediction of future availability. A provider with no observed requests is labeled **not tested**. Refreshing the panel is read-only and makes no provider request. It cannot verify account billing, Free eligibility or paid-overage settings, and it never changes routing, provider priority or billing mode.
