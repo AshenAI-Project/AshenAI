@@ -180,6 +180,30 @@ async def get_key(user_id: int, provider: str, credential_id: str) -> dict | Non
     }
 
 
+async def set_primary(user_id: int, provider: str, credential_id: str) -> bool:
+    """Promote one enabled managed credential without exposing or changing its secret."""
+    if credential_id == "legacy":
+        return False
+    selected = await db.fetchone(
+        "SELECT 1 FROM provider_credentials "
+        "WHERE user_id=? AND provider=? AND credential_id=? AND enabled=1",
+        (user_id, provider, credential_id),
+    )
+    if not selected:
+        return False
+    maximum = await db.fetchone(
+        "SELECT COALESCE(MAX(priority),0) AS value FROM provider_credentials "
+        "WHERE user_id=? AND provider=? AND enabled=1",
+        (user_id, provider),
+    )
+    priority = int(maximum["value"] or 0) + 1
+    return bool(await db.execute(
+        "UPDATE provider_credentials SET priority=? "
+        "WHERE user_id=? AND provider=? AND credential_id=? AND enabled=1",
+        (priority, user_id, provider, credential_id),
+    ))
+
+
 async def configure_key(
     user_id: int, provider: str, credential_id: str, *, enabled: bool, priority: int
 ) -> bool:
