@@ -187,26 +187,33 @@ async def save_model_preferences(request: web.Request) -> web.Response:
 
 
 async def get_provider_health(request: web.Request) -> web.Response:
-    """Return runtime observations for only the signed-in user's saved keys."""
+    """Return per-key observations for only the signed-in user's saved keys."""
     session = await current_session(request)
     if not session:
         raise web.HTTPUnauthorized(text="Login required.")
     user_id = int(session["discord_user_id"])
     rows = await db.fetchall(
-        "SELECT provider FROM user_keys WHERE user_id=? UNION SELECT provider FROM provider_credentials WHERE user_id=? AND enabled=1",
+        """SELECT provider, 'legacy' AS credential_id FROM user_keys WHERE user_id=?
+           AND NOT EXISTS (
+               SELECT 1 FROM provider_credentials p
+               WHERE p.user_id=user_keys.user_id AND p.provider=user_keys.provider
+                 AND p.ciphertext=user_keys.ciphertext
+           )
+           UNION ALL
+           SELECT provider, credential_id FROM provider_credentials WHERE user_id=?
+           ORDER BY provider, credential_id""",
         (user_id, user_id),
     )
     observed = []
     for row in rows:
         provider = str(row["provider"] or "")
+        credential_id = str(row["credential_id"] or "")
         if provider not in (*gateway.OPENAI_COMPAT.keys(), "anthropic", "cloudflare"):
             continue
-        for entry in await credentials.list_keys(user_id, provider):
-            key = entry.get("key")
-            if isinstance(key, str) and key:
-                observed.append((provider, key))
+        entry = await credentials.get_key(user_id, provider, credential_id)
+        if entry and isinstance(entry.get("key"), str) and entry["key"]:
+            observed.append((provider, entry["key"], credential_id))
     return web.json_response(gateway.health_for_credentials(observed))
-
 
 async def recommend_provider_fallback(request: web.Request) -> web.Response:
     """Suggest configured alternatives for manual approval; never routes a request."""
