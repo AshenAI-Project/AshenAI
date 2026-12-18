@@ -47,6 +47,17 @@ def keyed_fingerprint(value: str, purpose: str) -> str:
     return hashlib.pbkdf2_hmac("sha256", message, salt, 120_000, dklen=32).hex()
 
 
+def keyed_mac(value: str, purpose: str) -> str:
+    """Return a purpose-separated HMAC for high-entropy one-use tokens."""
+    if not isinstance(value, str) or not isinstance(purpose, str) or not purpose:
+        raise ValueError("A value and MAC purpose are required.")
+    derived_key = hmac.new(
+        config.master_key(), b"ashenai-keyed-mac-v1", hashlib.sha512
+    ).digest()
+    message = (purpose + "\0" + value).encode("utf-8")
+    return hmac.new(derived_key, message, hashlib.sha512).hexdigest()
+
+
 def encrypt(plaintext: str, user_id: int, provider: str) -> tuple[bytes, bytes]:
     nonce = os.urandom(12)  # fresh random nonce for every key
     ct = _aesgcm().encrypt(nonce, plaintext.encode(), _aad(user_id, provider))
