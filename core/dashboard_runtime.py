@@ -4,6 +4,7 @@ from __future__ import annotations
 import aiohttp
 import asyncio
 import time
+import hashlib
 
 from core import gateway
 from core.gateway import OPENAI_COMPAT, ANTHROPIC_URL, GatewayError
@@ -140,3 +141,108 @@ async def complete_personal(
     if usage:
         safe_usage = {"inputTokens": usage[0], "outputTokens": usage[1]}
     return answer[:12000], safe_usage
+
+
+# Small bounded in-process cache: never stores credentials, only model IDs.
+_MODEL_DISCOVERY_CACHE: dict[tuple[str, str], tuple[float, list[str]]] = {}
+_MODEL_DISCOVERY_TTL = 300
+_MODEL_DISCOVERY_MAX_ENTRIES = 128
+_MODEL_DISCOVERY_LIMIT = 2000
+
+
+def _model_ids_from_payload(payload: object) -> list[str]:
+    """Extract conservative model identifiers from common provider list envelopes."""
+    if not isinstance(payload, dict):
+        return []
+    entries = payload.get("data")
+    if not isinstance(entries, list):
+        entries = payload.get("models")
+    if not isinstance(entries, list):
+        return []
+    result: list[str] = []
+    seen: set[str] = set()
+    for item in entries:
+        if not isinstance(item, dict):
+            continue
+        model_id = item.get("id") or item.get("name")
+        if not isinstance(model_id, str):
+            continue
+        model_id = model_id.strip()
+        if not model_id or len(model_id) > 160 or model_id in seen:
+            continue
+        if any(ord(char) < 32 for char in model_id):
+            continue
+        seen.add(model_id)
+        result.append(model_id)
+        if len(result) >= _MODEL_DISCOVERY_LIMIT:
+            break
+    return sorted(result, key=str.casefold)
+
+
+def clear_model_discovery_cache() -> None:
+    """Clear model discovery cache for deterministic tests."""
+    _MODEL_DISCOVERY_CACHE.clear()
+
+
+async def discover_personal_models(
+    session: aiohttp.ClientSession, provider: str, api_key: str
+) -> dict:
+    """List models using only the supplied personal credential; never infer billing."""
+    if provider not in (*OPENAI_COMPAT.keys(), "anthropic", "cloudflare"):
+        raise DashboardProviderError("This provider does not support dashboard model discovery.")
+    if not isinstance(api_key, str) or not 8 <= len(api_key) <= 4096:
+        raise DashboardProviderError("Enter a valid provider API key.")
+
+    # Cloudflare requires account-scoped routing and its model-list endpoint differs;
+    # avoid guessing the account API shape. The curated catalog remains available.
+    if provider == "cloudflare":
+        return {"supported": False, "source": "curated", "models": [],
+                "message": "Live model listing is not enabled for this provider. Use the curated catalog."}
+
+    fingerprint = hashlib.sha256((provider + "\0" + api_key).encode("utf-8")).hexdigest()
+    cache_key = (provider, fingerprint)
+    now = time.monotonic()
+    cached = _MODEL_DISCOVERY_CACHE.get(cache_key)
+    if cached and now - cached[0] < _MODEL_DISCOVERY_TTL:
+        return {"supported": True, "source": "live-cache", "models": list(cached[1]),
+                "cached": True, "billingVerified": False}
+
+    timeout = aiohttp.ClientTimeout(total=8, sock_connect=4)
+    if provider == "anthropic":
+        url = "https://api.anthropic.com/v1/models?limit=100"
+        headers = {"x-api-key": api_key, "anthropic-version": "2023-06-01"}
+    else:
+        base = OPENAI_COMPAT[provider]
+        url = base.rstrip("/") + "/models"
+        headers = {"Authorization": f"Bearer {api_key}"}
+
+    try:
+        async with session.get(url, headers=headers, timeout=timeout) as response:
+            if response.status in (401, 403):
+                raise DashboardProviderError("The provider rejected this key. Check the credential and try again.", response.status)
+            if response.status in (404, 405, 501):
+                return {"supported": False, "source": "curated", "models": [],
+                        "message": "This provider does not expose a compatible model-list endpoint. Use the curated catalog."}
+            if response.status != 200:
+                return {"supported": False, "source": "curated", "models": [],
+                        "message": f"Live discovery is temporarily unavailable (HTTP {response.status}). Use the curated catalog."}
+            try:
+                payload = await response.json(content_type=None)
+            except (ValueError, aiohttp.ContentTypeError):
+                return {"supported": False, "source": "curated", "models": [],
+                        "message": "The provider returned an unsupported model-list response. Use the curated catalog."}
+    except DashboardProviderError:
+        raise
+    except (aiohttp.ClientError, asyncio.TimeoutError):
+        return {"supported": False, "source": "curated", "models": [],
+                "message": "The provider could not be reached for live discovery. Use the curated catalog."}
+
+    model_ids = _model_ids_from_payload(payload)
+    if not model_ids:
+        return {"supported": False, "source": "curated", "models": [],
+                "message": "The provider returned no recognizable model IDs. Use the curated catalog."}
+    _MODEL_DISCOVERY_CACHE[cache_key] = (now, model_ids)
+    while len(_MODEL_DISCOVERY_CACHE) > _MODEL_DISCOVERY_MAX_ENTRIES:
+        _MODEL_DISCOVERY_CACHE.pop(next(iter(_MODEL_DISCOVERY_CACHE)))
+    return {"supported": True, "source": "live", "models": model_ids,
+            "cached": False, "billingVerified": False}
