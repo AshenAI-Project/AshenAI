@@ -213,3 +213,14 @@ Settings are stored in the existing `meta` table under a Discord-user-scoped key
 Request counts use completed dashboard inference attempts, including failed attempts that AshenAI records. Token counts include only valid input and output token totals reported by a provider after successful inference; AshenAI never estimates missing tokens. This means a provider that omits usage cannot contribute to token-limit accounting. A token limit is checked before a new request against already reported usage, so the in-flight request can take the total over the threshold. Concurrent requests may also pass the same pre-request threshold before either finishes. The control is therefore a best-effort dashboard usage guard, not a strict concurrency-safe quota, provider-side hard cap, or guarantee against provider charges.
 
 Daily and monthly periods use UTC. The limits are independent of the analytics retention window and are private to the signed-in dashboard account. No currency budgets or spending estimates are included because provider pricing and account-specific billing are not verified.
+
+
+## Provider quota signals and credential awareness
+
+My AI Providers exposes `GET /api/v1/dashboard/provider-quota-status`, authenticated to the signed-in user. It derives the latest observed signal for each provider/credential pair from the latest 20 dashboard AI request events. HTTP 429 is shown as rate-limited, HTTP 402 as credits/billing required, and HTTP 401/403 as credential rejected. A later successful request clears the prior warning for that credential in this recent-history view.
+
+The gateway captures only a narrow allow-list of numeric response headers when providers return them: request/token limits, remaining request/token counts, reset values, and numeric `Retry-After`. Header names and formats vary by provider, so AshenAI does not claim that missing fields mean quota is unlimited or healthy. Reset values are displayed as provider-supplied values rather than converted into an assumed timestamp. Remaining quota is displayed only when a recognized provider response header supplied it.
+
+Quota metadata is attached to the failed credential attempt and stored in the per-user, latest-20 request history. Arbitrary headers, response bodies, account identifiers, authorization data, API keys, prompts, and responses are not persisted. No quota polling requests are sent; refresh reads the existing local history and does not consume provider quota. The dashboard's existing alternative finder can be used to review other configured providers, but this feature never switches provider, credential, model, or billing mode automatically.
+
+These are observations from recent requests, not guaranteed live balances, complete provider quota APIs, billing verification, or a prediction of future availability. The panel does not affect Discord inference or the global Discord key.
