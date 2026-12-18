@@ -1,0 +1,46 @@
+"""Tests for per-user saved provider credential management."""
+import unittest
+from unittest.mock import AsyncMock, patch
+
+from core import credentials
+
+
+class CredentialManagementTests(unittest.IsolatedAsyncioTestCase):
+    async def test_get_key_is_scoped_and_returns_disabled_state_without_exposing_metadata(self):
+        row = {
+            "ciphertext": b"cipher", "nonce": b"nonce", "created_at": 10,
+            "last_used": 20, "last_error": None, "priority": 4, "enabled": 0,
+        }
+        with patch.object(credentials.db, "fetchone", new=AsyncMock(return_value=row)) as fetch, \
+             patch.object(credentials.vault, "decrypt", return_value="personal-secret"):
+            result = await credentials.get_key(42, "openai", "cred-1")
+        fetch.assert_awaited_once()
+        self.assertEqual(fetch.await_args.args[1], (42, "openai", "cred-1"))
+        self.assertEqual(result["key"], "personal-secret")
+        self.assertFalse(result["enabled"])
+        self.assertEqual(result["priority"], 4)
+        self.assertNotIn("ciphertext", result)
+        self.assertNotIn("nonce", result)
+
+    async def test_get_key_returns_none_for_another_users_credential(self):
+        with patch.object(credentials.db, "fetchone", new=AsyncMock(return_value=None)):
+            self.assertIsNone(await credentials.get_key(7, "groq", "someone-elses-id"))
+
+    async def test_configure_key_updates_only_the_owned_credential(self):
+        with patch.object(credentials.db, "execute", new=AsyncMock(return_value=1)) as execute:
+            changed = await credentials.configure_key(
+                42, "openai", "cred-1", enabled=False, priority=5
+            )
+        self.assertTrue(changed)
+        self.assertEqual(execute.await_args.args[1], (0, 5, 42, "openai", "cred-1"))
+
+    async def test_legacy_credential_is_not_silently_reconfigured(self):
+        with patch.object(credentials.db, "execute", new=AsyncMock()) as execute:
+            self.assertFalse(await credentials.configure_key(
+                42, "openai", "legacy", enabled=False, priority=0
+            ))
+        execute.assert_not_awaited()
+
+
+if __name__ == "__main__":
+    unittest.main()
