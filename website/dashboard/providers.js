@@ -303,7 +303,7 @@
  }
  async function request(path,options={}){const r=await fetch(api+path,{...options,credentials:"include",cache:"no-store",headers:{...(options.headers||{}),...(options.body?{"Content-Type":"application/json"}:{})}});const text=await r.text();let data={};try{data=JSON.parse(text)}catch{}if(!r.ok)throw Object.assign(new Error(data.error||data.message||text||"Request failed"),{status:r.status,data});return data;}
  function updateProviderMode(){const isOpenRouter=provider.value==="openrouter";oauthPanel.hidden=!isOpenRouter;window.AshenProviderIcons?.refresh(provider);if(isOpenRouter){oauthStatus.textContent=oauthState==="connected"?"OpenRouter is authorized for this Discord account.":oauthState==="unavailable"?"OAuth status is temporarily unavailable. You can retry or use a manual API key.":"Authorize your OpenRouter account with one click.";oauthButton.textContent=oauthState==="connected"?"Reconnect OpenRouter":"Authorize with OpenRouter";}}
- async function load(){setControlsEnabled(false);save.disabled=true;if(backupKeysEnabled)backupKeysEnabled.disabled=true;try{const me=await request("/api/v1/me");csrf=me.csrfToken||"";const backupSettings=await request("/api/v1/dashboard/backup-key-settings");if(backupKeysEnabled)backupKeysEnabled.checked=backupSettings.enabled!==false;if(backupKeysStatus)backupKeysStatus.textContent=backupSettings.enabled===false?"Automatic backup-key attempts are off. AshenAI will use only the first enabled key per provider.":"Automatic backup-key attempts are on. Enabled saved keys are tried in priority order.";const billing=await request("/api/v1/dashboard/ai-mode");aiMode.value=billing.mode||"free";currentBillingMode=aiMode.value;aiModeStatus.textContent=billing.description||"Free mode is the default.";const data=await request("/api/v1/dashboard/keys");oauthState=data.oauth?.status||"not_connected";const keys=data.keys||[];listStatus.textContent=keys.length+" saved connection"+(keys.length===1?"":"s")+". Keys are masked and never displayed.";renderSavedConnections(keys);loadProviderHealth();loadProviderAttemptHistory();setControlsEnabled(true);save.disabled=false;if(backupKeysEnabled)backupKeysEnabled.disabled=false;updateProviderMode();if(shouldConnectOpenRouter&&provider.value==="openrouter"&&oauthState!=="connected"){oauthStatus.textContent="Discord connected. Redirecting to OpenRouter authorization…";startOpenRouterOAuth();}if(new URLSearchParams(location.search).get("connected")==="openrouter"){oauthStatus.textContent="OpenRouter authorization completed. Your encrypted key is connected.";history.replaceState(null,"",location.pathname);}}catch(e){csrf="";setControlsEnabled(false);save.disabled=true;if(backupKeysEnabled)backupKeysEnabled.disabled=true;if(backupKeysStatus)backupKeysStatus.textContent="Could not load backup-key preference: "+e.message;if(e.status===401){provider.value="openrouter";oauthPanel.hidden=false;oauthButton.hidden=false;oauthButton.disabled=false;oauthButton.textContent="Sign in with Discord to connect OpenRouter";oauthStatus.textContent="Sign in once with Discord. AshenAI will continue directly to OpenRouter authorization.";listStatus.textContent="Sign in with Discord to connect your OpenRouter account.";}else{listStatus.textContent=e.message;}}}
+ async function load(){setControlsEnabled(false);save.disabled=true;if(backupKeysEnabled)backupKeysEnabled.disabled=true;try{const me=await request("/api/v1/me");csrf=me.csrfToken||"";const backupSettings=await request("/api/v1/dashboard/backup-key-settings");if(backupKeysEnabled)backupKeysEnabled.checked=backupSettings.enabled!==false;if(backupKeysStatus)backupKeysStatus.textContent=backupSettings.enabled===false?"Automatic backup-key attempts are off. AshenAI will use only the first enabled key per provider.":"Automatic backup-key attempts are on. Enabled saved keys are tried in priority order.";const billing=await request("/api/v1/dashboard/ai-mode");aiMode.value=billing.mode||"free";currentBillingMode=aiMode.value;aiModeStatus.textContent=billing.description||"Free mode is the default.";const data=await request("/api/v1/dashboard/keys");oauthState=data.oauth?.status||"not_connected";const keys=data.keys||[];listStatus.textContent=keys.length+" saved connection"+(keys.length===1?"":"s")+". Keys are masked and never displayed.";renderSavedConnections(keys);loadProviderHealth();loadProviderAttemptHistory();loadProviderUsage();setControlsEnabled(true);save.disabled=false;if(backupKeysEnabled)backupKeysEnabled.disabled=false;updateProviderMode();if(shouldConnectOpenRouter&&provider.value==="openrouter"&&oauthState!=="connected"){oauthStatus.textContent="Discord connected. Redirecting to OpenRouter authorization…";startOpenRouterOAuth();}if(new URLSearchParams(location.search).get("connected")==="openrouter"){oauthStatus.textContent="OpenRouter authorization completed. Your encrypted key is connected.";history.replaceState(null,"",location.pathname);}}catch(e){csrf="";setControlsEnabled(false);save.disabled=true;if(backupKeysEnabled)backupKeysEnabled.disabled=true;if(backupKeysStatus)backupKeysStatus.textContent="Could not load backup-key preference: "+e.message;if(e.status===401){provider.value="openrouter";oauthPanel.hidden=false;oauthButton.hidden=false;oauthButton.disabled=false;oauthButton.textContent="Sign in with Discord to connect OpenRouter";oauthStatus.textContent="Sign in once with Discord. AshenAI will continue directly to OpenRouter authorization.";listStatus.textContent="Sign in with Discord to connect your OpenRouter account.";}else{listStatus.textContent=e.message;}}}
 
  backupKeysEnabled?.addEventListener("change",async()=>{if(!csrf)return;const desired=backupKeysEnabled.checked;backupKeysEnabled.disabled=true;if(backupKeysStatus)backupKeysStatus.textContent="Saving preference…";try{const result=await request("/api/v1/dashboard/backup-key-settings",{method:"PUT",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({enabled:desired})});backupKeysEnabled.checked=result.enabled;if(backupKeysStatus)backupKeysStatus.textContent=result.enabled?"Automatic backup-key attempts are on. Enabled saved keys are tried in priority order.":"Automatic backup-key attempts are off. AshenAI will use only the first enabled key per provider.";}catch(e){backupKeysEnabled.checked=!desired;if(backupKeysStatus)backupKeysStatus.textContent="Could not save preference: "+e.message;}finally{backupKeysEnabled.disabled=!csrf;}});
  const discoverButton=document.getElementById("discover-models"),discoveredModels=document.getElementById("discovered-models"),discoveryStatus=document.getElementById("model-discovery-status");
@@ -391,6 +391,47 @@
    attemptStatus.textContent="Showing "+events.length+" most recent dashboard AI request"+(events.length===1?"":"s")+". Credential IDs are labels only; secrets and prompts are not included.";
   }catch(e){attemptStatus.textContent="Request history unavailable: "+e.message;}
  }
+ const usageRefresh=document.getElementById("refresh-provider-usage"),usageStatus=document.getElementById("provider-usage-status"),usageSummary=document.getElementById("provider-usage-summary");
+ const usageProviders=document.getElementById("provider-usage-providers"),usageModels=document.getElementById("provider-usage-models"),usageCredentials=document.getElementById("provider-usage-credentials");
+ const formatCount=value=>Number(value||0).toLocaleString();
+ function renderUsageBreakdown(target,items,kind){
+  if(!target)return;
+  target.replaceChildren();
+  const entries=Object.entries(items||{}).sort((a,b)=>(b[1].requests||b[1].attempts||0)-(a[1].requests||a[1].attempts||0)).slice(0,8);
+  if(!entries.length){const empty=document.createElement("p");empty.className="form-hint";empty.textContent="No recorded usage yet.";target.append(empty);return;}
+  for(const [name,value] of entries){
+   const line=document.createElement("p");line.className="form-hint";
+   const label=kind==="credentials"?(name.split("|")[0]+" · credential "+name.split("|").slice(1).join("|")):name.replace("|"," · ");
+   const count=kind==="credentials"?(value.attempts||0)+" attempts":(value.requests||0)+" requests";
+   line.textContent=label+" — "+count+" · "+formatCount(value.inputTokens)+" input / "+formatCount(value.outputTokens)+" output tokens";
+   target.append(line);
+  }
+ }
+ async function loadProviderUsage(){
+  if(!usageStatus||!csrf)return;
+  usageStatus.textContent="Loading token usage…";
+  try{
+   const result=await request("/api/v1/dashboard/provider-usage");
+   const current=result.periods?.currentMonth||{},recent=result.periods?.last30Days||{};
+   usageSummary.replaceChildren();
+   const cards=[
+    ["Requests this month",current.requests],["Successful",current.successes],["Failed",current.failures],
+    ["Input tokens (reported)",current.inputTokens],["Output tokens (reported)",current.outputTokens],
+    ["Requests with reported usage",current.reportedUsageRequests]
+   ];
+   for(const [label,value] of cards){
+    const card=document.createElement("div");card.className="usage-summary-card";
+    const title=document.createElement("span");title.className="form-hint";title.textContent=label;
+    const number=document.createElement("strong");number.textContent=formatCount(value);
+    card.append(title,number);usageSummary.append(card);
+   }
+   renderUsageBreakdown(usageProviders,recent.providers,"providers");
+   renderUsageBreakdown(usageModels,recent.models,"models");
+   renderUsageBreakdown(usageCredentials,recent.credentials,"credentials");
+   usageStatus.textContent="Current month totals · "+result.timezone+" · last 30 days breakdown · retained for "+result.retentionDays+" days. "+(recent.reportedUsageRequests||0)+" of "+(recent.successes||0)+" successful recent requests reported token usage.";
+  }catch(e){usageStatus.textContent="Usage analytics unavailable: "+e.message;}
+ }
+ usageRefresh?.addEventListener("click",()=>loadProviderUsage());
  attemptRefresh?.addEventListener("click",()=>loadProviderAttemptHistory());
  healthRefresh?.addEventListener("click",()=>loadProviderHealth());
  const fallbackButton=document.getElementById("find-provider-alternatives"),fallbackStatus=document.getElementById("provider-fallback-status"),fallbackList=document.getElementById("provider-fallback-list"),failedProviderSelect=document.getElementById("failed-provider");
