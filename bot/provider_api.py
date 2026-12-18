@@ -1250,7 +1250,23 @@ def _media_test_ticket_key(service: str, user_id: int) -> str:
 
 
 def _media_test_credential_fingerprint(secret: str) -> str:
-    return hashlib.sha256(secret.encode("utf-8")).hexdigest()
+    return vault.keyed_fingerprint(secret, "media-setup-credential-v1")
+
+
+def _safe_media_setup_failure(exc: Exception) -> str:
+    """Return a bounded, non-sensitive explanation without reflecting provider exceptions."""
+    status = getattr(exc, "status", None)
+    if status in (401, 403):
+        return "The provider rejected the API key or account permissions."
+    if status == 402:
+        return "The provider reports a billing or credit issue. Review the account balance and model pricing."
+    if status == 429:
+        return "The provider rate-limited the request. Wait before retrying."
+    if status == 408:
+        return "The provider request timed out. Check provider status before retrying to avoid duplicate billing."
+    if isinstance(status, int) and status >= 500:
+        return "The provider could not complete the request. Check provider status before retrying to avoid duplicate billing."
+    return "The provider test failed. Check the key, model, account permissions, and available quota."
 
 
 async def _issue_media_test_ticket(user_id: int, service: str, provider: str, model: str, secret: str) -> tuple[str, int]:
@@ -1299,9 +1315,9 @@ async def _consume_media_test_ticket(
         expires_at >= int(time.time())
         and record.get("provider") == provider
         and record.get("model") == model
-        and bool(expected_token)
+        and isinstance(record.get("token_hash"), str)
         and secrets.compare_digest(expected_token, supplied_token)
-        and bool(expected_credential)
+        and isinstance(record.get("credential_fingerprint"), str)
         and secrets.compare_digest(expected_credential, supplied_credential)
     )
     if not valid:
@@ -1385,19 +1401,16 @@ async def test_media_provider_setup(request: web.Request) -> web.Response:
     try:
         payload = await request.json()
         provider, model, secret = _validate_media_setup(service, payload)
-    except ValueError as exc:
-        raise web.HTTPBadRequest(text=str(exc))
+    except ValueError:
+        raise web.HTTPBadRequest(
+            text="Invalid media setup. Choose a supported provider and model and enter the required credential."
+        )
     await _reserve_media_setup_test_slot(int(session["discord_user_id"]), service)
     try:
         await _run_media_setup_test(service, provider, model, secret)
     except Exception as exc:
-        from core.media import MediaError
-        if isinstance(exc, MediaError):
-            message = str(exc)
-        else:
-            log.warning("dashboard media test failed service=%s provider=%s type=%s",
-                        service, provider, type(exc).__name__)
-            message = "The provider test failed. Check the key, account permissions, quota, billing and model availability."
+        log.warning("dashboard media test failed error_type=%s", type(exc).__name__)
+        message = _safe_media_setup_failure(exc)
         return web.json_response({
             "ok": False, "provider": provider, "model": model,
             "requestTestPassed": False, "billingVerified": False,
@@ -1424,8 +1437,10 @@ async def save_media_provider_setup(request: web.Request) -> web.Response:
     try:
         payload = await request.json()
         provider, model, secret = _validate_media_setup(service, payload)
-    except ValueError as exc:
-        raise web.HTTPBadRequest(text=str(exc))
+    except ValueError:
+        raise web.HTTPBadRequest(
+            text="Invalid media setup. Choose a supported provider and model and enter the required credential."
+        )
     ticket = payload.get("testTicket", "")
     test_already_passed = await _consume_media_test_ticket(
         user_id, service, provider, model, secret, ticket
@@ -1437,13 +1452,8 @@ async def save_media_provider_setup(request: web.Request) -> web.Response:
     except web.HTTPTooManyRequests:
         raise
     except Exception as exc:
-        from core.media import MediaError
-        if isinstance(exc, MediaError):
-            message = str(exc)
-        else:
-            log.warning("dashboard media save test failed service=%s provider=%s type=%s",
-                        service, provider, type(exc).__name__)
-            message = "The provider test failed. Nothing was saved. Check the key, account permissions, quota and model."
+        log.warning("dashboard media save test failed error_type=%s", type(exc).__name__)
+        message = _safe_media_setup_failure(exc) + " Nothing was saved."
         return web.json_response({"ok": False, "saved": False, "error": message}, status=400)
     storage_provider = _media_storage_provider(service, provider)
     now = int(time.time())
@@ -1477,8 +1487,7 @@ async def save_media_provider_setup(request: web.Request) -> web.Response:
             ))
         await db.execute_transaction(statements)
     except Exception as exc:
-        log.error("dashboard media credential/config save failed service=%s provider=%s type=%s",
-                  service, provider, type(exc).__name__)
+        log.error("dashboard media credential/config save failed error_type=%s", type(exc).__name__)
         raise web.HTTPInternalServerError(text="The provider test passed, but the encrypted configuration could not be saved. The previous configuration remains active.")
     return web.json_response({
         "ok": True, "saved": True, "provider": provider, "model": model,
