@@ -7,7 +7,7 @@ from pathlib import Path
 SNAPSHOT_PATH = Path(__file__).resolve().parents[1] / "data" / "provider-intelligence.json"
 
 
-def snapshot() -> dict:
+@lru_cache(maxsize=1)\ndef snapshot() -> dict:
     try:
         payload = json.loads(SNAPSHOT_PATH.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError):
