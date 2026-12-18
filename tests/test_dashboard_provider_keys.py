@@ -54,7 +54,7 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
             patch("bot.provider_api.credentials.list_keys", new=AsyncMock(return_value=entries)),
             patch("bot.provider_api.db.fetchall", new=AsyncMock(return_value=[])),
             patch("bot.provider_api.db.fetchone", new=AsyncMock(side_effect=[
-                None, {"value": "false"}, None,
+                None, None, None, {"value": "false"}, None,
             ])),
             patch("bot.provider_api.db.execute", new=AsyncMock()),
             patch("bot.provider_api.dashboard_runtime.complete_personal", new=AsyncMock(side_effect=complete)),
