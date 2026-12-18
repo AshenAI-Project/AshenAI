@@ -47,7 +47,7 @@
    const title=document.createElement("strong");title.textContent=item.name;identity.append(title);
    const state=document.createElement("span");state.className="provider-catalog-state";state.textContent=item.adapter_status==="native"?"Native adapter":"Not integrated";
    head.append(identity,state);row.append(head);
-   const meta=document.createElement("p");meta.className="form-hint";meta.textContent=(item.category||"Provider")+" · "+(item.model_count||0)+" discovered models · Billing: unverified";row.append(meta);
+   const verification=item.verification||{};const billing=verification.billing_classification||"unverified";const integration=verification.integration_status|| (item.adapter_status==="native"?"adapter_available_billing_unverified":"not_integrated");const meta=document.createElement("p");meta.className="form-hint";meta.textContent=(item.category||"Provider")+" · "+(item.model_count||0)+" discovered models · Integration: "+integration.replaceAll("_"," ")+" · Billing: "+billing.replaceAll("_"," ");row.append(meta);
    if(item.description){const desc=document.createElement("p");desc.className="form-hint";desc.textContent=item.description;row.append(desc);}
    const models=(item.models||[]).slice(0,8);
    if(models.length){const modelList=document.createElement("div");modelList.className="provider-catalog-models";for(const model of models){const chip=document.createElement("span");chip.className="provider-catalog-model";chip.textContent=model.id;modelList.append(chip);}row.append(modelList);}
@@ -73,7 +73,7 @@
     ? " · changes since previous sync: +"+(delta.added_providers||0)+" / -"+(delta.removed_providers||0)+" providers, +"+(delta.added_models||0)+" / -"+(delta.removed_models||0)+" models, "+(delta.changed_providers||0)+" provider updates"
     : " · initial comparison baseline";
    catalogStatus.textContent=data.generated_at
-    ? "Last synced "+new Date(data.generated_at).toLocaleString()+" · "+(summary.provider_count||0)+" providers · "+(summary.model_count||0)+" models"+changeText+" · model source updated "+modelSourceDate+" · health source updated "+healthSourceDate+". Sync runs daily; upstream source dates are shown separately."
+    ? "Last synced "+new Date(data.generated_at).toLocaleString()+" · "+(summary.provider_count||0)+" providers · "+(summary.model_count||0)+" models"+changeText+" · model source updated "+modelSourceDate+" · health source updated "+healthSourceDate+". Sync runs every six hours; upstream source dates are shown separately."
     : "The automatic catalog refresh has not completed yet. It will populate after the first scheduled run.";
    renderCatalogChanges(data.changes,data.providers||{});
    renderProviderCatalog();
