@@ -83,7 +83,6 @@ class PrivacyView(ui.LayoutView):
         """Build a V2 privacy card and its export/delete/cancel action row."""
         super().__init__(timeout=300)
         self.uid = uid
-        self.bot = bot
         self.add_item(discord.ui.Container(discord.ui.TextDisplay(content=content)))
         actions = discord.ui.ActionRow()
         export_button = discord.ui.Button(label="Export Data", style=discord.ButtonStyle.primary)
@@ -524,13 +523,12 @@ class DeleteConfirmView(ui.View):
         # Defer the component update before the multi-table cleanup and OAuth
         # revocation so Discord does not expire the interaction mid-deletion.
         await interaction.response.defer(ephemeral=True)
-        # Delete local data and remove the local OpenRouter OAuth credential.
+        # Delete all local data and stored OpenRouter OAuth credentials atomically.
         try:
-            oauth_deleted = await delete_user_data(self.uid)
+            await delete_user_data(self.uid)
         except Exception:
-            # The local transaction rolls back as a unit. The remote OAuth key
-            # may already have been revoked, so report partial uncertainty and
-            # never tell the user that the complete deletion succeeded.
+            # The local transaction rolls back as a unit; never tell the user
+            # that deletion succeeded when any statement failed.
             log.exception("privacy deletion transaction failed user=%s", self.uid)
             await interaction.edit_original_response(
                 content=(
