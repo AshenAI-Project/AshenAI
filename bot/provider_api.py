@@ -1344,13 +1344,8 @@ async def test_media_provider_setup(request: web.Request) -> web.Response:
         provider, model, secret = _validate_media_setup(service, payload)
     except ValueError as exc:
         raise web.HTTPBadRequest(text=str(exc))
-    ticket = payload.get("testTicket", "")
-    test_already_passed = await _consume_media_test_ticket(
-        user_id, service, provider, model, secret, ticket
-    )
     try:
-        if not test_already_passed:
-            await _run_media_setup_test(service, provider, model, secret)
+        await _run_media_setup_test(service, provider, model, secret)
     except Exception as exc:
         from core.media import MediaError
         if isinstance(exc, MediaError):
@@ -1387,8 +1382,13 @@ async def save_media_provider_setup(request: web.Request) -> web.Response:
         provider, model, secret = _validate_media_setup(service, payload)
     except ValueError as exc:
         raise web.HTTPBadRequest(text=str(exc))
+    ticket = payload.get("testTicket", "")
+    test_already_passed = await _consume_media_test_ticket(
+        user_id, service, provider, model, secret, ticket
+    )
     try:
-        await _run_media_setup_test(service, provider, model, secret)
+        if not test_already_passed:
+            await _run_media_setup_test(service, provider, model, secret)
     except Exception as exc:
         from core.media import MediaError
         if isinstance(exc, MediaError):
