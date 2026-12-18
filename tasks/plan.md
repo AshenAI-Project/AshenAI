@@ -17,6 +17,7 @@ This file tracks current work. Historical phase reports and old test counts are 
 - [x] Discord asset extraction, upload reconciliation and Unicode fallbacks.
 - [x] Reminder scheduler wired into bot startup and shutdown; persistent SQLite storage.
 - [x] OAuth Worker PKCE, D1 credential storage, encrypted key retrieval, bot-to-Worker authorization and remote credential deletion.
+- [x] Dashboard provider/template/guild writes require per-session CSRF validation; Discord OAuth refresh-token rotation is serialized and re-reads current session state to avoid concurrent refresh races.
 - [x] CI coverage for Python, Worker typecheck/tests and bundled Discord asset extraction.
 - [x] Worker production releases changed to manual-only; D1 schema preflight added before manual deployment.
 
