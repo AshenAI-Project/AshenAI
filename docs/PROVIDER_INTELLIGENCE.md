@@ -224,3 +224,8 @@ The gateway captures only a narrow allow-list of numeric response headers when p
 Quota metadata is attached to the failed credential attempt and stored in the per-user, latest-20 request history. Arbitrary headers, response bodies, account identifiers, authorization data, API keys, prompts, and responses are not persisted. No quota polling requests are sent; refresh reads the existing local history and does not consume provider quota. The dashboard's existing alternative finder can be used to review other configured providers, but this feature never switches provider, credential, model, or billing mode automatically.
 
 These are observations from recent requests, not guaranteed live balances, complete provider quota APIs, billing verification, or a prediction of future availability. The panel does not affect Discord inference or the global Discord key.
+
+
+## Recovery-aware health state
+
+Health observations are process-memory-only and are reset when the bot process restarts. The current health state is based on the latest credential condition rather than lifetime failure totals: a successful request resets consecutive failures and cooldown, so a recovered credential returns to `healthy` while its historical failure counter remains available for diagnostics. For providers with multiple saved credentials, the aggregate provider state is `healthy` when at least one observed credential is healthy; individual cooling credentials remain visible in the per-credential view.
