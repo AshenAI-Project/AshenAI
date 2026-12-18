@@ -57,3 +57,8 @@ The repository has since been updated with:
 ## Repository SEO follow-up
 
 After the live scrape, the repository gained `website/sitemap.xml` for public pages and `website/robots.txt` to exclude authenticated dashboard routes from crawler discovery. The static website checker now validates sitemap XML, canonical host/path targets, duplicate URLs and the robots sitemap/dashboard directives. These files are source changes only; their presence on the published host has not been rechecked and requires a separate deployment.
+
+
+## Follow-up verification — 2026-12-18
+
+The placeholder finding above reflects the earlier point-in-time scrape. A later read-only verification returned HTTP 200 for the homepage, status page, dashboard Insights page, and dashboard Providers page. The Insights page now renders the analytics interface and the Providers page renders its provider-management view. This verifies public page delivery only; authenticated dashboard journeys and the exact Wispbyte deployed commit still require separate acceptance checks.
