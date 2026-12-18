@@ -27,6 +27,11 @@
    ].join(" ").toLowerCase().includes(query));
    const section=document.createElement("section");section.className="provider-catalog-service";
    const heading=document.createElement("h3");heading.textContent=labels[service];section.append(heading);
+   if(service==="chat"){
+    const note=document.createElement("p");note.className="form-hint";note.textContent="The detailed chat provider and model catalog is shown below, including model fit, context, modality and Free allow-list information.";
+    const link=document.createElement("a");link.href="#chat-provider-model-catalog";link.textContent="Browse chat providers and models";
+    section.append(note,link);serviceCatalogList.append(section);continue;
+   }
    const summary=document.createElement("p");summary.className="form-hint";
    summary.textContent=service==="chat"
     ?(data.providerCount||0)+" discovered providers · "+(data.modelCount||0)+" models · snapshot "+(data.status||"unknown")
@@ -294,7 +299,14 @@
   if(catalogResults)catalogResults.textContent=visibleProviders+" provider"+(visibleProviders===1?"":"s")+" · "+totalMatches.toLocaleString()+" matching model"+(totalMatches===1?"":"s")+(totalMatches>shown?" · showing up to 30 per provider":"");
   if(selectionStatus&&!selectionStatus.textContent)selectionStatus.textContent=totalMatches+" model entries match the current filters.";
  }
- serviceCatalogSearch?.addEventListener("input",()=>renderServiceProviderCatalog(currentServiceCatalog));
+ serviceCatalogSearch?.addEventListener("input",()=>{
+  const chatSearch=document.getElementById("provider-catalog-search");
+  if(chatSearch&&chatSearch.value!==serviceCatalogSearch.value){
+   chatSearch.value=serviceCatalogSearch.value;
+   chatSearch.dispatchEvent(new Event("input",{bubbles:true}));
+  }
+  renderServiceProviderCatalog(currentServiceCatalog);
+ });
  async function loadProviderCatalog(){
   if(!catalogList)return;
   try{
