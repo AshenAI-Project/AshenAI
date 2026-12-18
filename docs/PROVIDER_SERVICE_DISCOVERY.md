@@ -22,6 +22,7 @@ AshenAI exposes three separate provider catalogs through the public
 | `discovery_only` | Informational candidate only; no native adapter is available. |
 | `adapter_needed` | Integration work and exact-model tests are required before selection. |
 | `unverified` | Billing, quota, account eligibility, or current availability has not been verified. |
+| `usage_based` | Provider publishes usage-based pricing; the user's balance, plan and final charge still need review. |
 
 ## Safety rules
 
@@ -57,9 +58,7 @@ and Black Forest Labs.
 TTS API candidates currently listed for evaluation: ElevenLabs, Cartesia,
 OpenAI Realtime Audio, Google Cloud Text-to-Speech, and Azure AI Speech.
 
-These are documentation-backed research starting points, not claims of
-free access, current model availability, adapter compatibility, or
-production readiness. The list is maintained deliberately rather than
+fal.ai FLUX Schnell is usage-based and is not Free-allowlisted. Its current model page lists $0.003 per megapixel, rounded up to the nearest megapixel; review the live page before each cost-sensitive rollout. The remaining candidates are documentation-backed research starting points, not claims of free access, current model availability, adapter compatibility, or production readiness. The list is maintained deliberately rather than
 pretending there is a universal public image/TTS provider feed.
 
 ## Refresh and ownership
