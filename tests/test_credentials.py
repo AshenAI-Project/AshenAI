@@ -35,16 +35,17 @@ class CredentialManagementTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(execute.await_args.args[1], (0, 5, 42, "openai", "cred-1"))
 
     async def test_list_keys_keeps_explicit_priority_ahead_of_legacy_key(self):
+        # Mock the SQL ORDER BY priority DESC result as the database returns it.
         rows = [
-            {
-                "credential_id": "backup", "ciphertext": b"backup-cipher",
-                "nonce": b"backup-nonce", "created_at": 10, "last_used": None,
-                "last_error": None, "priority": 1, "enabled": 1,
-            },
             {
                 "credential_id": "primary", "ciphertext": b"primary-cipher",
                 "nonce": b"primary-nonce", "created_at": 20, "last_used": None,
                 "last_error": None, "priority": 5, "enabled": 1,
+            },
+            {
+                "credential_id": "backup", "ciphertext": b"backup-cipher",
+                "nonce": b"backup-nonce", "created_at": 10, "last_used": None,
+                "last_error": None, "priority": 1, "enabled": 1,
             },
         ]
         legacy = {
