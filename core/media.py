@@ -348,6 +348,7 @@ async def generate_fal_image(
                 "output_format": "jpeg",
             },
             timeout=45,
+            allow_redirects=False,
         ) as response:
             body = await _read_bounded(response, 512 * 1024)
             if response.status >= 400:
