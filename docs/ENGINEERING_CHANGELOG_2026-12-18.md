@@ -31,6 +31,8 @@
 - Replaced the dashboard Usage Insights placeholder with a read-only view backed by the existing authenticated usage analytics endpoint.
 - Added monthly totals, daily request visualization, a daily breakdown table, accessible status text and empty/error states.
 - Added Usage Insights to the shared dashboard navigation and the dashboard Overview.
+- Added a public-only XML sitemap and crawler policy excluding authenticated dashboard routes.
+- Extended the static website checker to validate sitemap targets and crawler directives.
 - Updated the privacy notice to disclose dashboard-only aggregate usage, 90-day retention, provider-reported tokens and the absence of cost estimates.
 - Expanded README dashboard documentation.
 - Added [Dashboard Usage Insights](DASHBOARD_USAGE_INSIGHTS.md), [Project Map](PROJECT_MAP.md), and [Live Website Audit](LIVE_WEBSITE_AUDIT_2026-12-18.md).
