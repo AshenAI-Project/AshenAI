@@ -1302,6 +1302,13 @@ class UnifiedSetupView(discord.ui.LayoutView):
         if self.mode == "overview":
             discovery = provider_intelligence.snapshot()
             discovered_providers = discovery.get("providers", {})
+            discovery_summary = discovery.get("summary")
+            if not isinstance(discovery_summary, dict):
+                discovery_summary = {}
+            try:
+                discovered_model_count = max(0, int(discovery_summary.get("model_count") or 0))
+            except (TypeError, ValueError):
+                discovered_model_count = 0
             discovered_count = len(discovered_providers) if isinstance(discovered_providers, dict) else 0
             discovered_preview = []
             if isinstance(discovered_providers, dict):
@@ -1312,7 +1319,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 ]
             discovery_line = (
                 f"**Automatic discovery:** {discovered_count} providers / "
-                f"{discovery.get('summary', {}).get('model_count', 0)} models indexed"
+                f"{discovered_model_count} models indexed"
                 + (f" · {', '.join(discovered_preview)}" if discovered_preview else "")
                 + ". Discovered entries are not treated as verified free or connectable automatically."
             )
@@ -1699,9 +1706,12 @@ class UnifiedSetupView(discord.ui.LayoutView):
         for key, item in sorted(discovered.items(), key=lambda pair: str(pair[1].get("name", pair[0])).casefold()):
             if not isinstance(item, dict):
                 continue
-            name = discord.utils.escape_markdown(str(item.get("name") or key))[:80]
+            name = discord.utils.escape_markdown(discord.utils.escape_mentions(str(item.get("name") or key)))[:80]
             adapter = item.get("adapter_id")
-            model_count = int(item.get("model_count") or 0)
+            try:
+                model_count = max(0, int(item.get("model_count") or 0))
+            except (TypeError, ValueError):
+                model_count = 0
             billing = str(item.get("billing_classification") or "unverified")
             line = f"• **{name}** — {model_count} discovered models · billing: {billing}"
             if item.get("adapter_status") == "native" and adapter in gateway.PROVIDERS:
@@ -1718,7 +1728,9 @@ class UnifiedSetupView(discord.ui.LayoutView):
             "AshenAI · Automatic Provider Discovery",
             ("\n\n".join(sections) or "No providers were returned by the discovery snapshot.")[:4000],
         )
-        summary = snapshot.get("summary", {})
+        summary = snapshot.get("summary")
+        if not isinstance(summary, dict):
+            summary = {}
         embed.add_field(
             name="Discovery snapshot",
             value=f"{summary.get('provider_count', len(discovered))} providers · {summary.get('model_count', 0)} models\nUpdated: {str(generated)[:80]}",
