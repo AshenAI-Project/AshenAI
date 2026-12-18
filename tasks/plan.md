@@ -1,6 +1,6 @@
 # AshenAI implementation plan
 
-**Status snapshot:** 2026-12-17  
+**Status snapshot:** 2026-12-18  
 **Repository:** `resheeruu/AshenAI`  
 **Runtime:** Python Discord bot + SQLite, same-host website/dashboard/OAuth, and the built-in AshenAI AI gateway.
 
@@ -24,14 +24,14 @@ This file tracks current work. Historical phase reports and old test counts are 
 
 ### Architecture
 - [x] Direct provider adapters run inside the AshenAI Python process; no external gateway host or sidecar is needed.
-- [x] Chat and dashboard requests use direct provider URLs and the caller's selected personal credential.
+- [x] Chat and dashboard requests use direct provider URLs. Discord uses the caller's selected personal credential except for explicitly designated operator-global free routes; dashboard inference is personal-key-only.
 - [x] Per-credential health tracking uses one-way fingerprints; raw API keys and fingerprints are never exposed in health responses or logs.
 - [x] Circuit cooldowns isolate invalid, exhausted, rate-limited and temporarily unavailable credentials.
-- [x] Bounded model fallback, provider-safe errors and in-process gateway health are wired into API readiness and bot status.
+- [x] Bounded model fallback, provider-safe errors and in-process gateway health are wired into API readiness and bot status.\n- [x] Operator-global Discord free routing is permanently free-only, isolated from personal BYOK, and protected by persistent daily request/token caps plus a dedicated concurrency gate.\n- [x] Owner controls persist request/token cap changes; status exposes current shared-route usage and limits.
 - [x] Same-host Wispbyte deployment docs no longer require a separate gateway process or virtual keys.
 - [ ] Finish end-to-end media routing and shared/personal key lifecycle tests.
 - [ ] Add explicit multi-key-per-provider management and user-facing key rotation controls.
-- [ ] Verify provider failover and recovery with controlled mock failures and live provider smoke tests.
+- [x] Verify provider failover and recovery with controlled mock failures and regression tests.\n- [ ] Verify provider failover and recovery with live provider smoke tests.
 - [ ] Deploy to Wispbyte and verify health/readiness, Discord chat, dashboard, image generation, Great Sage TTS and restart persistence.
 
 The gateway is an AshenAI subsystem, not a separately branded product. It must preserve per-user key isolation, keep the existing global fallback policy explicit, and never retry a non-idempotent request in a way that could duplicate a paid operation.
