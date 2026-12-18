@@ -179,3 +179,10 @@ When a request uses a provider with multiple enabled saved credentials, AshenAI 
 - Credentials remain server-side and scoped to the signed-in user. No global Discord key is used for dashboard BYOK, and no key material or fingerprints are returned to the browser.
 
 This is credential resilience, not provider/model selection intelligence: key rotation does not silently change the selected provider, model, or Free/Paid mode. Provider-level alternatives remain a separate route decision and must continue to respect the current billing policy.
+### User-controlled automatic backup-key attempts
+
+The My AI Providers dashboard includes a per-user **Automatically try backup keys** preference. It defaults to enabled to preserve existing behavior. When disabled, AshenAI tries only the first enabled saved credential in priority order for each provider; it does not attempt the next saved credential after a retryable failure.
+
+The preference is stored in the backend `meta` table under a user-scoped key, read and written through authenticated dashboard endpoints, and writes require the session CSRF token. The browser receives only the boolean preference, never credential material.
+
+This setting controls additional credentials within a provider. It does not alter the user's provider order, selected model, or Free/Paid mode, and it does not disable the separate provider-level fallback behavior. Free-mode allow-list enforcement remains authoritative. The default is enabled for existing users; users can opt out at any time.
