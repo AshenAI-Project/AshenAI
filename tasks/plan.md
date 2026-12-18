@@ -1,10 +1,12 @@
 # AshenAI implementation plan
 
-**Status snapshot:** 2026-12-18  
+**Status snapshot:** 2026-12-19  
 **Repository:** `resheeruu/AshenAI`  
 **Runtime:** Python Discord bot + SQLite, same-host website/dashboard/OAuth, and the built-in AshenAI AI gateway.
 
 This file tracks current work. Historical phase reports and old test counts are not release evidence; use current source, CI and the deployment runbook.
+
+**Checklist note:** Older unchecked items below are retained as historical snapshots and may be superseded or duplicated. Use the final “Current checkpoint — 19 December 2026” section as the authoritative active acceptance checklist; do not treat older duplicate checkboxes as current release gates.
 
 ## Completed product work
 
