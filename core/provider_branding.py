@@ -134,11 +134,16 @@ PROVIDER_LOGO_URLS = {
     "cloudflare": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/cloudflare-color.png",
     "zhipu": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/zai.png",
     "qwen": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/qwen-color.png",
-    "deepgram": "https://cdn.simpleicons.org/deepgram",
+    "deepgram": "https://deepgram.com/apple-icon.png?apple-icon.3lzbh04bm-n0p.png",
     "flux": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/flux.png",
     "stability": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/stability-color.png",
     "cogview": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/cogview-color.png",
     "aihorde": "https://aihorde.net/favicon.ico",
+}
+
+PROVIDER_IMAGE_URLS = {
+    # Official Deepgram homepage social image; used as the Great Sage Voice hero artwork.
+    "deepgram": "https://cdn.sanity.io/images/zf5tfwjf/production/7fda761638aa69f0a1a482d154745816a5278053-1200x630.jpg?w=1200&h=630",
 }
 
 PROVIDER_DETAILS = {
@@ -162,6 +167,13 @@ def logo_url(provider: str) -> str | None:
     """Direct static provider logo URL used in setup embeds and search results."""
     key = (provider or "").strip().lower()
     value = PROVIDER_LOGO_URLS.get(key) or get_provider_info(key).get("logo_url")
+    return value if isinstance(value, str) and value.startswith("https://") else None
+
+
+def image_url(provider: str) -> str | None:
+    """Return a verified provider hero/banner image when one is available."""
+    key = (provider or "").strip().lower()
+    value = PROVIDER_IMAGE_URLS.get(key)
     return value if isinstance(value, str) and value.startswith("https://") else None
 
 
