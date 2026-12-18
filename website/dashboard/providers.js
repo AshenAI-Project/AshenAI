@@ -35,7 +35,7 @@
   if(!changed)catalogChanges.textContent="No provider or model changes detected in the latest refresh.";
  }
  function contextNumber(value){
-  const match=String(value||"").trim().match(/^([0-9]+(?:\\.[0-9]+)?)\\s*([KMB])?$/i);
+  const match=String(value||"").trim().toUpperCase().match(/^([0-9]+(?:[.][0-9]+)?)([KMB])?$/);
   if(!match)return 0;
   const scale={K:1024,M:1048576,B:1073741824}[(match[2]||"").toUpperCase()]||1;
   return Number(match[1])*scale;
@@ -93,7 +93,7 @@
     if(billing==="free"&&!free)return false;
     if(billing==="not-free"&&free)return false;
     const modalityText=String(model.modality||"").toLowerCase();
-    if(modality==="text"&&modalityText&&!modalityText.includes("text"))return false;
+    if(modality==="text"&&!modalityText.includes("text"))return false;
     if(modality==="multimodal"&&!/(vision|image|audio|video|multimodal)/.test(modalityText))return false;
     if(minimum&&contextNumber(model.context)<minimum)return false;
     return true;
