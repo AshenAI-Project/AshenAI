@@ -44,7 +44,7 @@
    document.getElementById("systemPrompt").value=settings.systemPrompt||"";
    document.getElementById("personality").value=settings.defaultPersonality||"friendly";
    if(settings.aiProvider&&!Array.from(providerSelect.options).some(o=>o.value===settings.aiProvider)){const option=document.createElement("option");option.value=settings.aiProvider;option.textContent=settings.aiProvider+" (configured by another manager)";providerSelect.append(option);}
-   providerSelect.value=settings.aiProvider||"";
+   providerSelect.value=settings.aiProvider||"";window.AshenProviderIcons?.refresh(providerSelect);
    document.getElementById("aiModel").value=settings.aiModel||"";
    document.getElementById("personalFallback").checked=!!settings.allowPersonalFallback;
    document.getElementById("globalFree").checked=!!settings.allowGlobalFree;
