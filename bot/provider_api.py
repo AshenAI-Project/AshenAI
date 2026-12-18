@@ -1253,8 +1253,12 @@ async def _consume_media_test_ticket(
     expected_credential = str(record.get("credential_fingerprint") or "")
     supplied_token = hashlib.sha256(token.encode("utf-8")).hexdigest()
     supplied_credential = _media_test_credential_fingerprint(secret)
+    try:
+        expires_at = int(record.get("expires_at") or 0)
+    except (TypeError, ValueError, OverflowError):
+        return False
     valid = (
-        int(record.get("expires_at") or 0) >= int(time.time())
+        expires_at >= int(time.time())
         and record.get("provider") == provider
         and record.get("model") == model
         and bool(expected_token)
