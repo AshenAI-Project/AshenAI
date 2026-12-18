@@ -9,7 +9,8 @@ REGISTRY = ROOT / "website" / "dashboard" / "provider-icons.js"
 class ProviderIconRegistryTests(unittest.TestCase):
     def test_registry_uses_pinned_lobehub_static_svg_assets(self):
         source = REGISTRY.read_text(encoding="utf-8")
-        self.assertIn("https://unpkg.com/@lobehub/icons-static-svg@1.107.0/icons/", source)
+        self.assertIn('const PACKAGE_VERSION = "1.107.0";', source)
+        self.assertIn('"https://unpkg.com/@lobehub/icons-static-svg@" + PACKAGE_VERSION + "/icons/"', source)
         self.assertIn("https://lobehub.com/icons?type=mono", source)
         self.assertIn("image.src = src;", source)
         self.assertNotIn("simpleicons.org", source)
