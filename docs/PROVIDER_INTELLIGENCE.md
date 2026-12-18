@@ -77,3 +77,16 @@ When a user connects a provider in the dashboard, AshenAI sends one minimal, sin
 Failed tests are classified into safe categories: authentication rejected (401/403), billing or credits required (402), model/endpoint not found (404), quota/rate limited (429), timeout, provider unavailable (5xx), or request/model rejected (400). Raw provider response bodies and credentials are not included in diagnostic output.
 
 A successful test proves only that one request worked at that moment. It does **not** prove the account is free, has no payment method, has no paid overage, that every model is available, or that future requests will succeed. The test itself is an inference request and may consume provider quota or incur charges; Paid mode must be explicitly selected before paid models can be tested. Dashboard diagnostics never change the Free allow-list.
+
+
+## Dashboard live model discovery
+
+The dashboard's **Discover models with my key** action sends the submitted personal credential to AshenAI's authenticated backend and uses it only for a provider model-list request. It does not save the key, send an inference prompt, or consult the global Discord credential. The browser receives model IDs and source labels only.
+
+- OpenAI-compatible providers use their configured API base URL with `GET /models`; Anthropic uses its native `GET /v1/models` endpoint and authentication headers.
+- Cloudflare live listing is intentionally not enabled until its account-scoped model-list contract is verified. The UI falls back to the curated catalog rather than guessing an endpoint.
+- Results are cached in memory for five minutes using a one-way credential fingerprint. The cache is bounded to 128 provider/credential entries and stores model IDs only.
+- A provider's model-list endpoint may be unsupported, rate-limited, or temporarily unavailable. In those cases the dashboard shows the curated catalog with an explanatory message.
+- Live discovery means only that the provider listed a model at that time. It does not establish price, free-tier status, quota, context size, modalities, or future availability.
+- The server marks a model Free-eligible only when it already exists in AshenAI's separately maintained allow-list. Live discovery never mutates that list. The normal billing-mode policy remains enforced by the API when saving or using a model.
+- Discovery does not send a test prompt and does not intentionally consume inference tokens. Provider API requests may still be subject to that provider's account-level API limits.
