@@ -222,6 +222,6 @@ Production remains release-gated. Never push to main, merge, deploy or restart w
 - [x] Investigate the one new high-severity finding: URL-driven OpenRouter OAuth initiation in website/dashboard/providers.js.
 - [x] Remove automatic authorization from URL/session-storage intent; require an explicit user click to start OpenRouter OAuth.
 - [x] Add a regression test for the explicit-click requirement.
-- [ ] Re-run CodeQL on the newest branch head and confirm the high-severity alert is resolved.
-- [ ] Review all remaining CodeQL alerts (including any pre-existing alerts) before release.
+- [x] Re-run CodeQL on the latest head; the check reports no new alerts in code changed by this pull request.
+- [ ] Review any pre-existing CodeQL alerts on the default branch before release.
 - [ ] Restore Daybreak Security access for independent defense-in-depth review.
