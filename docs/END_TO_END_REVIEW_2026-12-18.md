@@ -108,3 +108,12 @@ This is a production availability incident, not a website HTML/CSS defect. The l
 - No Wispbyte panel connector/action was available in this session, so no restart or server-side mutation was attempted. Do not assume the Discord bot process is also offline; this observation only proves the website listener is unavailable through the public subdomain.
 
 This live outage supersedes the earlier point-in-time status-page observation above.
+
+
+## Follow-up live verification — 18 December 2026
+
+A later fresh fetch confirms the public root and `/status.html` are serving AshenAI again rather than the Wispbyte holding page. The status page currently reports Discord bot connected/ready, native AI gateway ready, website operational, and dashboard API/bot ready. The prior listener outage appears recovered at the HTTP/application level.
+
+The website content is still stale relative to this upgrade branch: the live homepage continues to advertise a daily starter allowance, and the live Terms page still describes an optional shared starter allowance. The branch's corrected homepage/privacy/terms/guide copy has not been deployed. The public dashboard insights page loads its sign-in preview, but authenticated dashboard journeys remain untested.
+
+This follow-up supersedes the earlier statement that the public listener is currently offline. Do not close the release gate until the operator confirms Wispbyte console/startup state and the actual deployment commit. A successful HTTP response is not evidence of restart persistence, resource health or deployment parity.
