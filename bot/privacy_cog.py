@@ -520,8 +520,8 @@ class DeleteConfirmView(ui.View):
 
     @ui.button(label="yes", style=discord.ButtonStyle.danger)
     async def confirm(self, interaction: discord.Interaction, button: ui.Button):
-        # Defer the component update before the multi-table cleanup and OAuth
-        # revocation so Discord does not expire the interaction mid-deletion.
+        # Defer the component update before the multi-table cleanup so Discord
+        # does not expire the interaction while the SQLite transaction runs.
         await interaction.response.defer(ephemeral=True)
         # Delete all local data and stored OpenRouter OAuth credentials atomically.
         try:
