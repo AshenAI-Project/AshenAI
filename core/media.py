@@ -358,49 +358,67 @@ async def generate_fal_image(
         request_id = submitted.get("request_id")
         status_url = submitted.get("status_url")
         response_url = submitted.get("response_url")
+        cancel_url = submitted.get("cancel_url")
         if (
             not isinstance(request_id, str)
             or not re.fullmatch(r"[A-Za-z0-9_-]{16,100}", request_id)
             or not isinstance(status_url, str)
             or not isinstance(response_url, str)
+            or not isinstance(cancel_url, str)
         ):
             raise MediaError("fal.ai did not return valid queue tracking details.")
         expected_path = f"/fal-ai/flux/requests/{request_id}"
         status_parsed = await _validate_public_https_url(status_url, ("queue.fal.run",))
         result_parsed = await _validate_public_https_url(response_url, ("queue.fal.run",))
+        cancel_parsed = await _validate_public_https_url(cancel_url, ("queue.fal.run",))
         if (
             status_parsed.path != expected_path + "/status"
             or result_parsed.path != expected_path
+            or cancel_parsed.path != expected_path + "/cancel"
             or status_parsed.query
             or status_parsed.fragment
             or result_parsed.query
             or result_parsed.fragment
+            or cancel_parsed.query
+            or cancel_parsed.fragment
         ):
             raise MediaError("fal.ai returned untrusted queue tracking URLs.")
 
+        async def cancel_queued_request():
+            try:
+                async with session.put(
+                    cancel_url, headers=headers, timeout=10, allow_redirects=False
+                ) as cancel_response:
+                    await _read_bounded(cancel_response, 64 * 1024)
+            except Exception as cancel_error:
+                log.warning("fal.ai queue cancellation failed error_type=%s", type(cancel_error).__name__)
+
         deadline = asyncio.get_running_loop().time() + 120
-        while True:
-            async with session.get(
-                status_url, headers=headers, timeout=20, allow_redirects=False
-            ) as response:
-                body = await _read_bounded(response, 512 * 1024)
-                if response.status >= 400:
-                    raise MediaError(f"fal.ai queue status failed (HTTP {response.status}).", response.status)
-                try:
-                    status_payload = json.loads(body)
-                except (ValueError, UnicodeDecodeError) as exc:
-                    raise MediaError("fal.ai returned an invalid queue status.") from exc
-            status = status_payload.get("status") if isinstance(status_payload, dict) else None
-            if status == "COMPLETED":
-                break
-            if status == "FAILED":
-                raise MediaError("fal.ai could not complete the image request. Check model availability and account quota.")
-            if status not in {"IN_QUEUE", "IN_PROGRESS"}:
-                raise MediaError("fal.ai returned an unknown image queue status.")
-            remaining = deadline - asyncio.get_running_loop().time()
-            if remaining <= 0:
-                raise MediaError("fal.ai image generation timed out while waiting in the queue.", 408)
-            await asyncio.sleep(min(2, remaining))
+        try:
+            while True:
+                async with session.get(
+                    status_url, headers=headers, timeout=20, allow_redirects=False
+                ) as response:
+                    body = await _read_bounded(response, 512 * 1024)
+                    if response.status >= 400:
+                        raise MediaError(f"fal.ai queue status failed (HTTP {response.status}).", response.status)
+                    try:
+                        status_payload = json.loads(body)
+                    except (ValueError, UnicodeDecodeError) as exc:
+                        raise MediaError("fal.ai returned an invalid queue status.") from exc
+                status = status_payload.get("status") if isinstance(status_payload, dict) else None
+                if status == "COMPLETED":
+                    break
+                if status not in {"IN_QUEUE", "IN_PROGRESS"}:
+                    raise MediaError("fal.ai returned an unknown image queue status.")
+                remaining = deadline - asyncio.get_running_loop().time()
+                if remaining <= 0:
+                    await cancel_queued_request()
+                    raise MediaError("fal.ai image generation timed out while waiting in the queue.", 408)
+                await asyncio.sleep(min(2, remaining))
+        except asyncio.CancelledError:
+            await cancel_queued_request()
+            raise
 
         async with session.get(
             response_url, headers=headers, timeout=30, allow_redirects=False
