@@ -22,6 +22,7 @@ class SiteRuntimeTests(unittest.TestCase):
         (root / "bundle.zip").write_bytes(b"not-public")
         (root / "ashenai-website.html").write_text("legacy source", encoding="utf-8")
         (root / "landing-v2-source.html").write_text("reference source", encoding="utf-8")
+        (root / "README.txt").write_text("website source documentation", encoding="utf-8")
         (root / "revision").mkdir()
         (root / "revision" / "README.txt").write_text("sample data only", encoding="utf-8")
         (root / "revision" / "index-byok-only.html").write_text("prototype page", encoding="utf-8")
@@ -55,6 +56,7 @@ class SiteRuntimeTests(unittest.TestCase):
                 self.assertFalse((site / "dashboard/internal.md").exists())
                 self.assertFalse((site / "ashenai-website.html").exists())
                 self.assertFalse((site / "landing-v2-source.html").exists())
+                self.assertFalse((site / "README.txt").exists())
                 self.assertFalse((site / "revision").exists())
 
                 marker = site.parent / ".ashenai-website-commit"
