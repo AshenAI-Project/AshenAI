@@ -203,3 +203,11 @@
 - Added endpoint tests proving retrieval is scoped to the requested Discord user, deletion removes that user's OpenRouter credentials and clears the active provider selection and OAuth sessions, and unsupported methods are rejected.
 - Tests workflow passed on commit `846a799ef3cb6df13ccd905400f11f27b64416e7`. Docker build-and-push was queued at the time of this update.
 - Live OAuth start/callback/key retrieval/chat/disconnect still requires an owner-controlled test account; no live credentials were requested or used. No deployment was performed.
+
+## Phase 35 — UTC-safe media allowance refunds
+
+- Changed shared image/voice reservations to retain the UTC date on which the allowance was consumed.
+- Refunds now update that original date instead of recomputing the current date. This prevents a request that crosses midnight UTC and then fails from incorrectly decrementing the user's new-day allowance.
+- Added regression coverage for passing the original reservation date through the image failure path and for the exact SQL refund scope.
+- Tests workflow passed on commit `279b3c9d8959e57c1f629d1d97bc30165fc0afcb`: 651 Python tests plus TypeScript tests. The Docker workflow for that exact commit was superseded by later commits before completion.
+- No live provider calls or deployments were performed.
