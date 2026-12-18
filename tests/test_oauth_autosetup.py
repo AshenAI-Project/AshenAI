@@ -197,3 +197,63 @@ class ProviderCommandOAuthTests(unittest.TestCase):
         message = send.await_args.args[0]
         self.assertIn("gateway unavailable", message)
         self.assertNotIn("You have no key", message)
+
+
+class OAuthDisconnectIsolationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_disconnect_without_explicit_oauth_marker_preserves_legacy_byok(self):
+        with (
+            patch.object(chat.db, "fetchone", new=AsyncMock(return_value=None)),
+            patch.object(chat.db, "execute", new=AsyncMock()) as execute,
+            patch.object(chat.credentials, "list_keys", new=AsyncMock()) as list_keys,
+        ):
+            removed = await chat.delete_oauth_key(42)
+        self.assertFalse(removed)
+        execute.assert_not_awaited()
+        list_keys.assert_not_awaited()
+
+    async def test_disconnect_removes_only_legacy_oauth_key_and_preserves_managed_byok(self):
+        with (
+            patch.object(chat.db, "fetchone", new=AsyncMock(return_value={"1": 1})),
+            patch.object(chat.db, "execute", new=AsyncMock(return_value=1)) as execute,
+            patch.object(chat.credentials, "list_keys", new=AsyncMock(return_value=[
+                {"id": "managed-key", "key": "separate-byok"},
+            ])),
+        ):
+            removed = await chat.delete_oauth_key(42)
+        self.assertTrue(removed)
+        statements = [call.args[0] for call in execute.await_args_list]
+        self.assertTrue(any("DELETE FROM user_keys" in sql for sql in statements))
+        self.assertFalse(any("DELETE FROM provider_credentials" in sql for sql in statements))
+        self.assertFalse(any("UPDATE users SET provider=NULL" in sql for sql in statements))
+
+    async def test_disconnect_clears_provider_only_when_no_openrouter_keys_remain(self):
+        with (
+            patch.object(chat.db, "fetchone", new=AsyncMock(return_value={"1": 1})),
+            patch.object(chat.db, "execute", new=AsyncMock(return_value=1)) as execute,
+            patch.object(chat.credentials, "list_keys", new=AsyncMock(return_value=[])),
+        ):
+            removed = await chat.delete_oauth_key(42)
+        self.assertTrue(removed)
+        self.assertTrue(any(
+            "UPDATE users SET provider=NULL,model=NULL" in call.args[0]
+            for call in execute.await_args_list
+        ))
+
+    async def test_oauth_marker_requires_explicit_meta_and_legacy_credential(self):
+        with patch.object(chat.db, "fetchone", new=AsyncMock(side_effect=[
+            None,
+        ])) as fetch:
+            self.assertFalse(await chat.has_oauth_marker(42))
+        fetch.assert_awaited_once()
+
+        with patch.object(chat.db, "fetchone", new=AsyncMock(side_effect=[
+            {"1": 1}, None,
+        ])) as fetch:
+            self.assertFalse(await chat.has_oauth_marker(42))
+        self.assertEqual(fetch.await_count, 2)
+
+        with patch.object(chat.db, "fetchone", new=AsyncMock(side_effect=[
+            {"1": 1}, {"1": 1},
+        ])) as fetch:
+            self.assertTrue(await chat.has_oauth_marker(42))
+        self.assertEqual(fetch.await_count, 2)
