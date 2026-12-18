@@ -28,6 +28,31 @@ class PrivacyLifecycleTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(interaction.edit_original_response.await_args.kwargs["view"])
 
 
+
+    async def test_delete_confirmation_reports_failure_without_false_success(self):
+        from types import SimpleNamespace
+
+        view = DeleteConfirmView(424242)
+        interaction = SimpleNamespace(
+            response=SimpleNamespace(defer=AsyncMock()),
+            edit_original_response=AsyncMock(),
+        )
+        button = SimpleNamespace()
+
+        with patch(
+            "bot.privacy_cog.delete_user_data",
+            new=AsyncMock(side_effect=RuntimeError("database unavailable")),
+        ):
+            await DeleteConfirmView.confirm(view, interaction, button)
+
+        interaction.response.defer.assert_awaited_once_with(ephemeral=True)
+        interaction.edit_original_response.assert_awaited_once()
+        content = interaction.edit_original_response.await_args.kwargs["content"]
+        self.assertIn("Data deletion could not be completed", content)
+        self.assertNotIn("have been deleted", content)
+        self.assertIsNone(interaction.edit_original_response.await_args.kwargs["view"])
+
+
     async def test_sqlite_transaction_rolls_back_every_statement_on_error(self):
         import sqlite3
         from core import db
