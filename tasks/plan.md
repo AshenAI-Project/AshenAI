@@ -29,7 +29,7 @@ This file tracks current work. Historical phase reports and old test counts are 
 - [x] Circuit cooldowns isolate invalid, exhausted, rate-limited and temporarily unavailable credentials.
 - [x] Bounded model fallback, provider-safe errors and in-process gateway health are wired into API readiness and bot status.\n- [x] Operator-global Discord free routing is permanently free-only, isolated from personal BYOK, and protected by persistent daily request/token caps plus a dedicated concurrency gate.\n- [x] Owner controls persist request/token cap changes; status exposes current shared-route usage and limits.
 - [x] Same-host Wispbyte deployment docs no longer require a separate gateway process or virtual keys.
-- [ ] Finish end-to-end media routing and shared/personal key lifecycle tests.
+- [x] Add offline regression coverage for personal/shared image and voice routing, fail-closed personal-key errors, shared quota/refund behavior, media key reset, and key rotation.\n- [ ] Complete live image/voice provider delivery smoke tests and restart-persistence verification.
 - [x] Add encrypted multi-key-per-provider setup and user-facing `/keys` controls for adding backups, promoting a primary key and removing retired credentials.
 - [x] Verify provider failover and recovery with controlled mock failures and regression tests.\n- [ ] Verify provider failover and recovery with live provider smoke tests.
 - [ ] Deploy to Wispbyte and verify health/readiness, Discord chat, dashboard, image generation, Great Sage TTS and restart persistence.
