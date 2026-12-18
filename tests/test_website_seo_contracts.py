@@ -293,5 +293,14 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         self.assertGreater(image_count, 0)
 
 
+    def test_dashboard_overview_uses_real_seven_day_request_metric(self):
+        html = (ROOT / "website" / "dashboard" / "index.html").read_text(encoding="utf-8")
+        script = (ROOT / "website" / "dashboard" / "api.js").read_text(encoding="utf-8")
+        self.assertIn('<div class="stat-label">7-Day Requests</div>', html)
+        self.assertIn('Number(usage.sevenDayRequests || 0).toLocaleString()', script)
+        self.assertIn('Dashboard requests in the last 7 days', script)
+        self.assertNotIn('Not tracked by API yet', script)
+
+
 if __name__ == "__main__":
     unittest.main()
