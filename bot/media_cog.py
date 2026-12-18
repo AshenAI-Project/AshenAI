@@ -6,9 +6,34 @@ from datetime import datetime, timezone
 import discord
 from discord import app_commands
 from discord.ext import commands
-from core import config, db, media, vault, providers, gateway, credentials
+from core import config, db, media, vault, providers, gateway, credentials, provider_branding
 
 log = logging.getLogger("ashen.media")
+
+
+
+def _voice_response_embed(provider: str, model: str) -> discord.Embed:
+    """Build a branded voice response with verified provider assets."""
+    info = provider_branding.get_provider_info(provider)
+    provider_name = str(info.get("name") or provider.title())
+    embed = discord.Embed(
+        title="AshenAI · Great Sage Voice",
+        description=(
+            f"**Provider:** {provider_name}\n"
+            f"**Model:** {model}\n\n"
+            "Your generated speech is attached below."
+        ),
+        color=0xE042FF,
+    )
+    logo = provider_branding.logo_url(provider)
+    if logo:
+        embed.set_thumbnail(url=logo)
+    image = provider_branding.image_url(provider)
+    if image:
+        embed.set_image(url=image)
+    embed.set_footer(text="Fixed voice profile · Deepgram Flux Cliff")
+    return embed
+
 
 class MediaCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
@@ -275,7 +300,7 @@ class MediaCog(commands.Cog):
                 if reserved:
                     await self._refund_global_use(uid, "voice")
                 raise
-            await interaction.followup.send(content=f"**AshenAI · Great Sage voice · {provider.title()}**", file=discord.File(io.BytesIO(data), filename=filename))
+            await interaction.followup.send(embed=_voice_response_embed(provider, model), file=discord.File(io.BytesIO(data), filename=filename))
         except media.MediaError as exc:
             await interaction.followup.send(str(exc), ephemeral=True)
         except discord.HTTPException:
