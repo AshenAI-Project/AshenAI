@@ -427,11 +427,10 @@ async def delete_user_data(user_id: int, bot=None) -> bool | None:
     )
     template_ids = [str(row["template_id"]) for row in owned_templates]
     for template_id in template_ids:
-        for table in (
-            "template_versions", "template_favorites", "template_reviews",
-            "template_reports", "template_notifications", "template_submissions",
-            "template_installations",
-        ):
+        # Remove the owner's template content and revision/submission records.
+        # Other users' reviews, favorites, reports, and guild installations are
+        # not the owner's personal data and must not be deleted with the parent.
+        for table in ("template_versions", "template_submissions"):
             await db.execute(f"DELETE FROM {table} WHERE template_id=?", (template_id,))
     await db.execute("DELETE FROM templates WHERE owner_id=?", (user_id,))
     await db.execute("DELETE FROM template_favorites WHERE user_id=?", (user_id,))
@@ -439,10 +438,17 @@ async def delete_user_data(user_id: int, bot=None) -> bool | None:
     await db.execute("DELETE FROM template_reports WHERE reporter_id=?", (user_id,))
     await db.execute("DELETE FROM template_submissions WHERE submitted_by=?", (user_id,))
     await db.execute(
-        "DELETE FROM template_notifications WHERE recipient_id=? OR actor_id=?",
-        (user_id, user_id),
+        "DELETE FROM template_notifications WHERE recipient_id=?", (user_id,)
     )
-    await db.execute("DELETE FROM template_installations WHERE installed_by=?", (user_id,))
+    # Preserve notifications and guild installation snapshots for other users
+    # while removing this user's actor/installer identity.
+    await db.execute(
+        "UPDATE template_notifications SET actor_id=0 WHERE actor_id=?", (user_id,)
+    )
+    await db.execute(
+        "UPDATE template_installations SET installed_by=0 WHERE installed_by=?",
+        (user_id,),
+    )
     await db.execute(
         "UPDATE template_submissions SET reviewed_by=NULL WHERE reviewed_by=?",
         (user_id,),
