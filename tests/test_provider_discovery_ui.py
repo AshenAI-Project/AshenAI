@@ -67,7 +67,7 @@ class ProviderDiscoveryUiTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_media_provider_search_shows_candidates_without_connecting(self):
         modal = MediaProviderSearchModal("image", owner_id=424242, bot=SimpleNamespace())
-        modal.query = SimpleNamespace(value="fal")
+        modal.query = SimpleNamespace(value="runware")
         interaction = SimpleNamespace(
             response=SimpleNamespace(send_message=AsyncMock()),
         )
@@ -76,7 +76,7 @@ class ProviderDiscoveryUiTests(unittest.IsolatedAsyncioTestCase):
         kwargs = interaction.response.send_message.await_args.kwargs
         self.assertTrue(kwargs["ephemeral"])
         self.assertNotIn("view", kwargs)
-        self.assertIn("fal.ai", kwargs["embed"].description)
+        self.assertIn("Runware", kwargs["embed"].description)
         self.assertIn("research candidate", kwargs["embed"].description)
         self.assertIn("adapter", kwargs["embed"].description)
 
