@@ -59,6 +59,14 @@ Relevant coverage includes tests/test_free_defaults.py, tests/test_status_extras
 
 /status may show a user's own provider and general gateway health. Details about the operator's global Discord free route, including its configured provider/model and shared caps, are owner-only. Dashboard inference remains BYOK and must never be described as using the operator's global Discord key.
 
-## Pending setup-flow review
+## Single-card /setup flow — PR #43 review notes
 
-The open single-card /setup proposal in PR #43 is not ready to merge. Its proposed SetupModal.on_submit path does not currently preserve the main-branch free/paid model-policy check before testing and saving a model. It also documents OpenRouter OAuth and owner-only shared-media-default controls as follow-up work. Preserve the main-branch policy guard and complete those integrations before considering that redesign for production.
+PR #43 proposes an owner-scoped ephemeral Components V2 `LayoutView` with overview, category, provider, model/key and completion states.
+
+The branch preserves the Free/Paid safety boundary: `SetupModal.on_submit` reads the user's billing mode and calls `ai_policy.model_allowed` before testing or saving a chat provider key. A paid model is rejected in Free mode before any connection test or credential save. Keep this guard and its regression test.
+
+The branch also wires OpenRouter OAuth connect/disconnect controls into the single-card AI model step, and owner-only shared-default toggles into the image and Great Sage Voice categories. Media credentials are tested with a real image/audio payload before encryption and persistence. The shared-default path is restricted to the configured bot owner and stores image/voice credentials in distinct owner-scoped credential namespaces.
+
+**Discord modal limitation:** a modal is not attached to a message; submitting it creates a new interaction. Do not assume the modal-submit interaction always contains the ephemeral setup card's message. The current helper edits a message only when Discord supplies one; otherwise it sends a separate ephemeral result card. This is an intentional safe fallback, not proof that the original setup card was replaced. Keep this behavior explicit in UX copy and tests. See [Discord's Components & Modals guide](https://docs.discord.com/developers/platform/components) and [interaction response documentation](https://docs.discord.com/developers/interactions/receiving-and-responding).
+
+Before merge, verify owner-only shared image and voice defaults, user isolation, OpenRouter OAuth lifecycle, modal success/failure/duplicate-key paths, timeout behavior, and the full CI suite on the final PR head.
