@@ -2,7 +2,7 @@
  "use strict";
  const api=window.location.origin,form=document.getElementById("provider-form"),status=document.getElementById("form-status"),list=document.getElementById("keys"),listStatus=document.getElementById("keys-status"),save=document.getElementById("save");
  const provider=document.getElementById("provider"),oauthPanel=document.getElementById("openrouter-oauth"),oauthButton=document.getElementById("openrouter-auth"),oauthStatus=document.getElementById("oauth-status"),aiMode=document.getElementById("ai-mode"),aiModeStatus=document.getElementById("ai-mode-status");
- let csrf="",oauthState="not_connected";
+ let csrf="",oauthState="not_connected",savedKeys=[],credentialHealth=new Map();
  const catalogSearch=document.getElementById("provider-catalog-search"),catalogList=document.getElementById("provider-catalog-list"),catalogStatus=document.getElementById("provider-catalog-status");
  let catalogProviders=[],pickerCatalog={},currentBillingMode="free",modelPreferences={favorites:[],recent:[]},compareModels=[];
  const recommendationTask=document.getElementById("recommendation-task"),recommendationContext=document.getElementById("recommendation-context"),recommendationResults=document.getElementById("model-recommendation-results");
@@ -268,6 +268,7 @@
  setControlsEnabled(false);
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  function renderSavedConnections(keys){
+  savedKeys=keys;
   list.replaceChildren();
   if(!keys.length){const empty=document.createElement("p");empty.className="form-hint";empty.textContent="No provider connections saved yet.";list.append(empty);return;}
   for(const key of keys){
@@ -276,8 +277,10 @@
    const icon=window.AshenProviderIcons?.createImage(key.provider,28);if(icon)identity.append(icon);
    const details=document.createElement("div"),name=document.createElement("strong");name.textContent=key.provider+(key.authMethod==="oauth"?" · OAuth":"");
    const meta=document.createElement("div");meta.className="form-hint";
+   const observed=credentialHealth.get(key.provider+":"+key.credentialId);
+   const healthLabel=observed?(observed.state==="not_tested"?"Health not tested":observed.state.replaceAll("_"," ")+(observed.successRatePercent===null?"":" · "+observed.successRatePercent+"% success")+(observed.lastLatencyMs===null?"":" · "+observed.lastLatencyMs+" ms")+(observed.cooldownRemainingSeconds>0?" · cooldown "+observed.cooldownRemainingSeconds+"s":"")):"Health not available";
    meta.textContent=(key.enabled===false?"Disabled · ":"")+(key.lastError?"Last test/request failed · ":key.status==="error"?"Needs attention · ":"Saved · ")+(key.priority>0?"Priority "+key.priority+" · ":"")+
-    "added "+(key.createdAt?new Date(key.createdAt*1000).toLocaleDateString():"date unavailable")+
+    healthLabel+" · added "+(key.createdAt?new Date(key.createdAt*1000).toLocaleDateString():"date unavailable")+
     (key.lastUsed?" · last used "+new Date(key.lastUsed*1000).toLocaleString():" · not used yet");
    details.append(name,meta);identity.append(details);
    const actions=document.createElement("div");actions.className="key-actions";
@@ -337,6 +340,8 @@
    const result=await request("/api/v1/dashboard/provider-health");
    healthList.replaceChildren();
    const entries=Object.entries(result.providers||{});
+   credentialHealth=new Map((result.credentials||[]).map(item=>[item.provider+":"+item.credentialId,item]));
+   renderSavedConnections(savedKeys);
    if(failedProviderSelect){
     const selected=failedProviderSelect.value;
     failedProviderSelect.replaceChildren();
