@@ -140,3 +140,18 @@ This addendum supersedes the earlier open-PR statements above where they conflic
 - A later read-only live-site check returned HTTP 200 for the homepage, status page, dashboard Insights page, and dashboard Providers page. Insights now renders its analytics interface rather than the retired placeholder.
 - The exact commit running on Wispbyte was not independently confirmed. Public HTTP success and a ready status page are not proof of the deployed Git SHA.
 - No production restart, database mutation, key rotation, or deployment was performed during the follow-up audit.
+
+
+## Full repository re-audit addendum — 18 December 2026
+
+This addendum supersedes earlier point-in-time branch and PR statements above where they differ.
+
+- The canonical repository was re-read from its current GitHub tree. The baseline inventory contained 471 tracked files across bot/assets, website/dashboard, core, tests, documentation and configuration.
+- PRs #43, #44 and #45 are merged. PR #46 remains open and unmerged; it contains the privacy lifecycle, shared media quota/revocation, Paid-mode search, provider discovery, startup dependency mapping and documentation fixes.
+- The earlier PR #46 revision passed 671 Python tests plus Worker TypeScript/typecheck, dashboard JavaScript syntax and Docker build checks. Follow-up changes were then added: SQLite-backed privacy deletion coverage, anonymized template/character tombstones, guild-route cleanup, complete media credential reset, discovery metadata escaping, signed-out dashboard provider UX and public privacy/status copy. These later changes must pass fresh exact-head CI before release.
+- The provider discovery snapshot is refreshed every six hours. The Discord setup action displays the current cached snapshot; it does not synchronously scrape providers. Discovery remains non-routable and does not imply Free eligibility.
+- A fresh public-site sample returned HTTP 200 for the homepage, commands, privacy, terms, status, dashboard overview, Insights, Marketplace and Template Studio. Signed-in OAuth, dashboard mutations, live provider delivery and real Discord command acceptance remain unverified.
+- The Providers dashboard's signed-out state exposed a misleading discovery error. A source fix now separates public discovery metadata from personalized model selection and displays an explicit Discord sign-in requirement.
+- The status page reports bot/gateway/dashboard readiness only; it does not actively probe image generation or Great Sage TTS. The public copy now says so.
+- Wispbyte MCP access is currently blocked because the account AI pass expired. The latest deployed SHA cannot be verified. Do not treat an earlier deployment record or public HTTP 200 as proof of the current runtime.
+- No merge, production database migration, database path change, MASTER_KEY change, Wispbyte restart or Cloudflare Worker deployment is authorized by this audit. The exact PR head and CI must be rechecked before any release.
