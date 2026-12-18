@@ -1323,38 +1323,40 @@ async def save_media_provider_setup(request: web.Request) -> web.Response:
             message = "The provider test failed. Nothing was saved. Check the key, account permissions, quota and model."
         return web.json_response({"ok": False, "saved": False, "error": message}, status=400)
     storage_provider = _media_storage_provider(service, provider)
-    if secret:
-        try:
+    now = int(time.time())
+    statements = []
+    try:
+        if secret:
             ciphertext, nonce = vault.encrypt(secret, user_id, storage_provider)
-            await db.execute(
+            statements.append((
                 "INSERT INTO user_keys(user_id,provider,ciphertext,nonce,key_version,created_at) "
                 "VALUES(?,?,?,?,?,?) ON CONFLICT(user_id,provider) DO UPDATE SET "
                 "ciphertext=excluded.ciphertext,nonce=excluded.nonce,"
                 "key_version=excluded.key_version,created_at=excluded.created_at",
-                (user_id, storage_provider, ciphertext, nonce, vault.KEY_VERSION, int(time.time())),
-            )
-        except Exception as exc:
-            log.error("dashboard media credential save failed service=%s provider=%s type=%s",
-                      service, provider, type(exc).__name__)
-            raise web.HTTPInternalServerError(text="The provider test passed, but encrypted storage failed. The previous configuration was not intentionally replaced.")
-    else:
-        # Explicitly selecting anonymous AI Horde must not silently reuse an older key.
-        await db.execute(
-            "DELETE FROM user_keys WHERE user_id=? AND provider=?",
-            (user_id, storage_provider),
-        )
-    now = int(time.time())
-    for kind, value in (
-        ("provider", provider), ("model", model),
-        ("test", __import__("json").dumps({
-            "passed": True, "verifiedAt": now,
-            "scope": "one_real_generation_request_for_this_exact_model",
-        }, separators=(",", ":"))),
-    ):
-        await db.execute(
-            "INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-            (_media_meta_key(kind, service, user_id), value),
-        )
+                (user_id, storage_provider, ciphertext, nonce, vault.KEY_VERSION, now),
+            ))
+        else:
+            # Explicitly selecting anonymous AI Horde must not silently reuse an older key.
+            statements.append((
+                "DELETE FROM user_keys WHERE user_id=? AND provider=?",
+                (user_id, storage_provider),
+            ))
+        for kind, value in (
+            ("provider", provider), ("model", model),
+            ("test", __import__("json").dumps({
+                "passed": True, "verifiedAt": now,
+                "scope": "one_real_generation_request_for_this_exact_model",
+            }, separators=(",", ":"))),
+        ):
+            statements.append((
+                "INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (_media_meta_key(kind, service, user_id), value),
+            ))
+        await db.execute_transaction(statements)
+    except Exception as exc:
+        log.error("dashboard media credential/config save failed service=%s provider=%s type=%s",
+                  service, provider, type(exc).__name__)
+        raise web.HTTPInternalServerError(text="The provider test passed, but the encrypted configuration could not be saved. The previous configuration remains active.")
     return web.json_response({
         "ok": True, "saved": True, "provider": provider, "model": model,
         "credentialConfigured": bool(secret), "requestTestPassed": True,
@@ -1374,11 +1376,13 @@ async def delete_media_provider_setup(request: web.Request) -> web.Response:
         (_media_meta_key("provider", service, user_id),),
     )
     provider = str(row["value"]) if row and row["value"] else None
+    statements = []
     if provider in _media_registry(service):
-        await db.execute(
+        statements.append((
             "DELETE FROM user_keys WHERE user_id=? AND provider=?",
             (user_id, _media_storage_provider(service, provider)),
-        )
+        ))
     for kind in ("provider", "model", "test"):
-        await db.execute("DELETE FROM meta WHERE key=?", (_media_meta_key(kind, service, user_id),))
+        statements.append(("DELETE FROM meta WHERE key=?", (_media_meta_key(kind, service, user_id),)))
+    await db.execute_transaction(statements)
     return web.json_response({"ok": True, "deleted": True, "service": service})
