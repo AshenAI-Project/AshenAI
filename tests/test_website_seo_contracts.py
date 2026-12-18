@@ -174,6 +174,40 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         self.assertIn('section.hidden = !section.querySelector("article:not([hidden])")', html)
         self.assertIn('id="commandEmpty"', html)
 
+
+    def test_template_studio_preset_controls_expose_selection_to_assistive_technology(self):
+        html = (ROOT / "website" / "dashboard" / "template-studio.html").read_text(encoding="utf-8")
+        self.assertIn('role="group" aria-label="Starter template layouts"', html)
+        self.assertIn('aria-pressed="true" data-preset="community"', html)
+        self.assertIn('aria-live="polite"', html)
+        self.assertIn('x.setAttribute("aria-pressed",String(selected))', html)
+        self.assertIn('class="studio-actions"', html)
+        self.assertLess(html.index('</section><div class="studio-actions"'), html.index('<aside>'))
+        self.assertIn('env(safe-area-inset-bottom)', html)
+        self.assertIn('id="preview-server-name"', html)
+        self.assertIn('id="preview-channels"', html)
+        self.assertIn('id="preview-roles"', html)
+        self.assertIn("function renderLivePreview()", html)
+        self.assertIn("label.textContent", html)
+        self.assertIn("meta.textContent", html)
+        self.assertIn("chip.textContent=role", html)
+
+
+    def test_template_studio_preview_syncs_after_load_starter_and_import(self):
+        html = (ROOT / "website" / "dashboard" / "template-studio.html").read_text(encoding="utf-8")
+        self.assertIn("await loadVersions();syncVisual();", html)
+        self.assertIn('editor.value=JSON.stringify(starter,null,2);syncVisual();dirty=true;', html)
+        self.assertIn('editor.value=JSON.stringify(imported.config,null,2);syncVisual();dirty=false;', html)
+        self.assertIn('editor.value=JSON.stringify(current,null,2);syncVisual();dirty=true;', html)
+
+
+    def test_template_marketplace_filters_have_accessible_names(self):
+        html = (ROOT / "website" / "dashboard" / "templates.html").read_text(encoding="utf-8")
+        self.assertIn('aria-label="Search templates by name, description or category"', html)
+        self.assertIn('aria-label="Filter templates by category"', html)
+        self.assertIn('aria-label="Filter templates by visibility and favorites"', html)
+
+
     def test_command_and_provider_guide_pages_have_no_literal_newline_escapes(self):
         pages = [
             ROOT / "website" / "commands.html",
