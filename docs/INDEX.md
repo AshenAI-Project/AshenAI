@@ -33,6 +33,11 @@
 - [Portal operations](ashenai-portal/docs/operations.md)
 - [Portal security guide](ashenai-portal/docs/security-flood.md)
 
+## Security
+
+- [Security policy](../SECURITY.md) — private vulnerability reporting, scope, safe testing and production-release boundaries.
+- [Automated security workflows](../.github/workflows/codeql.yml) — scheduled CodeQL analysis for Python and TypeScript; Dependabot update policy is in [`.github/dependabot.yml`](../.github/dependabot.yml).
+
 ## Audits
 
 - [End-to-end product and release review — 18 December 2026](END_TO_END_REVIEW_2026-12-18.md)
