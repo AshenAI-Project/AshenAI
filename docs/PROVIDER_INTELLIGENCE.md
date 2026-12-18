@@ -193,3 +193,12 @@ My AI Providers includes a **Recent AI request attempts** panel for dashboard Pl
 The history is scoped to the authenticated Discord user and retains at most the latest 20 dashboard AI requests. It is stored in the existing `meta` table; it does not store API keys, credential fingerprints, prompts, generated responses, or raw provider error text. Credential IDs are management identifiers, not secret material. The authenticated read endpoint is `GET /api/v1/dashboard/provider-attempt-history`.
 
 This history is separate from gateway circuit health. Gateway health remains process-memory-only and covers gateway inference; the request history persists across restarts for dashboard BYOK requests. Neither is a provider availability guarantee or billing verification. Discord global-key requests are not included in this dashboard history.
+## Dashboard AI usage analytics
+
+The My AI Providers page includes usage analytics for dashboard Playground and Template Studio inference. Successful requests contribute provider-reported input/output token counts only when both values are valid non-negative integers. Missing usage remains unreported; AshenAI does not estimate tokens from prompt length or invent values.
+
+Usage is stored as compact UTC daily aggregates in the existing `meta` table under a per-user key. The aggregate includes request/success/failure counts, provider and model totals, credential attempt/success/failure counts, and provider-reported token totals. It retains at most 90 days and bounds the number of model/credential dimensions per day. No prompts, completions, API keys, fingerprints, or raw provider errors are stored in usage analytics.
+
+Authenticated endpoint: `GET /api/v1/dashboard/provider-usage`. It returns current-month totals, last-30-day provider/model/credential breakdowns, and daily totals. The endpoint is scoped to the signed-in dashboard user; it does not include Discord global-key traffic, provider connection tests, model discovery calls, or other non-dashboard inference.
+
+Cost estimates and spending alerts are intentionally not presented in this phase. AshenAI does not have verified, current, account-specific provider pricing or billing-plan data, so token counts must not be represented as currency or as a guarantee of provider charges. Any future cost display must use explicit pricing provenance and clearly identify estimates.
