@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import datetime
+import hashlib
+import json
 import logging
 import secrets
 import time
@@ -1206,6 +1208,66 @@ async def _run_media_setup_test(service: str, provider: str, model: str, secret:
             await providers.voice.test_connection(client, provider, model, secret)
 
 
+def _media_test_ticket_key(service: str, user_id: int) -> str:
+    return f"media_setup_test_ticket:{service}:{int(user_id)}"
+
+
+def _media_test_credential_fingerprint(secret: str) -> str:
+    return hashlib.sha256(secret.encode("utf-8")).hexdigest()
+
+
+async def _issue_media_test_ticket(user_id: int, service: str, provider: str, model: str, secret: str) -> tuple[str, int]:
+    """Issue a short-lived, one-use ticket for the exact successful test input."""
+    token = secrets.token_urlsafe(32)
+    expires_at = int(time.time()) + 180
+    record = {
+        "token_hash": hashlib.sha256(token.encode("utf-8")).hexdigest(),
+        "provider": provider,
+        "model": model,
+        "credential_fingerprint": _media_test_credential_fingerprint(secret),
+        "expires_at": expires_at,
+    }
+    await db.execute(
+        "INSERT INTO meta(key,value) VALUES(?,?) "
+        "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        (_media_test_ticket_key(service, user_id), json.dumps(record, separators=(",", ":"))),
+    )
+    return token, expires_at
+
+
+async def _consume_media_test_ticket(
+    user_id: int, service: str, provider: str, model: str, secret: str, token: str,
+) -> bool:
+    """Consume a test ticket only when identity, service, model, key and expiry match."""
+    if not isinstance(token, str) or not 32 <= len(token) <= 128:
+        return False
+    key = _media_test_ticket_key(service, user_id)
+    row = await db.fetchone("SELECT value FROM meta WHERE key=?", (key,))
+    try:
+        record = json.loads(row["value"]) if row and row["value"] else {}
+    except (KeyError, TypeError, ValueError):
+        record = {}
+    if not isinstance(record, dict):
+        return False
+    expected_token = str(record.get("token_hash") or "")
+    expected_credential = str(record.get("credential_fingerprint") or "")
+    supplied_token = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    supplied_credential = _media_test_credential_fingerprint(secret)
+    valid = (
+        int(record.get("expires_at") or 0) >= int(time.time())
+        and record.get("provider") == provider
+        and record.get("model") == model
+        and bool(expected_token)
+        and secrets.compare_digest(expected_token, supplied_token)
+        and bool(expected_credential)
+        and secrets.compare_digest(expected_credential, supplied_credential)
+    )
+    if not valid:
+        return False
+    await db.execute("DELETE FROM meta WHERE key=?", (key,))
+    return True
+
+
 async def get_media_provider_settings(request: web.Request) -> web.Response:
     """Return media catalog and this user's selected configuration, never credentials."""
     session = await current_session(request)
@@ -1278,8 +1340,13 @@ async def test_media_provider_setup(request: web.Request) -> web.Response:
         provider, model, secret = _validate_media_setup(service, payload)
     except ValueError as exc:
         raise web.HTTPBadRequest(text=str(exc))
+    ticket = payload.get("testTicket", "")
+    test_already_passed = await _consume_media_test_ticket(
+        user_id, service, provider, model, secret, ticket
+    )
     try:
-        await _run_media_setup_test(service, provider, model, secret)
+        if not test_already_passed:
+            await _run_media_setup_test(service, provider, model, secret)
     except Exception as exc:
         from core.media import MediaError
         if isinstance(exc, MediaError):
@@ -1293,11 +1360,16 @@ async def test_media_provider_setup(request: web.Request) -> web.Response:
             "requestTestPassed": False, "billingVerified": False,
             "error": message,
         }, status=400)
+    ticket, expires_at = await _issue_media_test_ticket(
+        int(session["discord_user_id"]), service, provider, model, secret
+    )
     return web.json_response({
         "ok": True, "provider": provider, "model": model,
         "requestTestPassed": True, "billingVerified": False,
         "verificationScope": "one_real_generation_request_for_this_exact_model",
-        "message": "The selected model completed a real generation test. This does not verify account billing, ongoing quota, or future availability.",
+        "testTicket": ticket,
+        "testTicketExpiresAt": expires_at,
+        "message": "The selected model completed a real generation test. You can save this exact provider, model and credential within three minutes without sending a second generation request. Billing remains unverified.",
     })
 
 
