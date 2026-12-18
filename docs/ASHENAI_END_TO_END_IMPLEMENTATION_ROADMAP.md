@@ -210,3 +210,14 @@ This is the living implementation plan for the whole product. It distinguishes i
 ## Continuous engineering cadence
 
 Each engineering pass should: re-read current main/PRs/tree/docs/site; select the highest-impact confirmed defect; implement one coherent change on a branch; add regression tests and docs; run exact-head CI; update this roadmap and the Notion engineering program; and leave merge/deployment decisions to the user. If no safe code change is justified, do a read-only audit and report blockers rather than creating speculative work.
+
+## Latest implementation note — automatic discovery UX
+
+- /setup shows the latest indexed provider/model counts and a separate discovery browser.
+- Provider search now also searches discovered model IDs and provider metadata. Results with an existing native adapter open the current setup path; discovered providers without an adapter are explicitly marked as not integrated and cannot be connected or routed.
+- Discovery data remains informational. It never enrolls a model into FREE_MODELS, verifies account billing, or silently changes provider/model/billing mode.
+- Mistral is Paid-mode only: official Mistral documentation says Free mode has no API usage. The provider guide now describes the API allowance / prepaid-credit requirement and HTTP 402 billing failures.
+- Latest feature-branch commit currently under validation: 78cfa53ca41736ed46d8d21262d9a61abb816bfc. The exact-head Tests workflow is queued and Docker workflow is in progress at the time this note was written.
+- Current main has a separate test-only commit 61e77e62e4266f1cffcd96cee95cbd82d198f585 which causes the main Python suite to fail because /mediareset does not yet delete managed credentials. A narrow remediation PR #47 adds that missing behavior; do not merge until exact-head CI passes.
+- Wispbyte status/deploy verification is blocked because the AI pass expired. Do not infer deployed SHA or restart state from GitHub CI or public HTTP.
+- No production release action is authorized by these source changes.
