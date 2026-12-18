@@ -6,6 +6,7 @@ import json
 import sys
 import unittest
 from unittest.mock import AsyncMock, patch
+from urllib.parse import urlparse
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -13,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core.media import (
     MediaError,
     decode_image_response,
+    generate_fal_image,
     generate_image,
     synthesize_speech,
     normalize_speech_text,
@@ -54,6 +56,20 @@ class FakeResponse:
 
     async def __aexit__(self, *_args):
         return False
+
+
+class FakeFalSession:
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.calls = []
+
+    def post(self, url, **kwargs):
+        self.calls.append(("POST", url, kwargs))
+        return self.responses.pop(0)
+
+    def get(self, url, **kwargs):
+        self.calls.append(("GET", url, kwargs))
+        return self.responses.pop(0)
 
 
 class FakeSession:
@@ -266,6 +282,45 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
         invalid = FakeSession(FakeResponse(b'{"result":{"image":"not-base64"}}', content_type="application/json"))
         with self.assertRaises(MediaError):
             await generate_image(invalid, "prompt", "account", "token")
+
+    async def test_fal_queue_image_generation_polls_and_downloads_safe_result(self):
+        request_id = "764cabcf-b745-4b3e-ae38-1200304cf45b"
+        status_url = f"https://queue.fal.run/fal-ai/flux/requests/{request_id}/status"
+        response_url = f"https://queue.fal.run/fal-ai/flux/requests/{request_id}"
+        session = FakeFalSession([
+            FakeResponse(json.dumps({
+                "request_id": request_id, "status_url": status_url, "response_url": response_url,
+            }).encode(), content_type="application/json"),
+            FakeResponse(b'{"status":"IN_QUEUE"}', content_type="application/json"),
+            FakeResponse(b'{"status":"COMPLETED"}', content_type="application/json"),
+            FakeResponse(b'{"images":[{"url":"https://v3.fal.media/files/example.jpg"}]}', content_type="application/json"),
+        ])
+        png = b"\x89PNG\r\n\x1a\n" + b"x" * 64
+        with patch("core.media._validate_public_https_url", new=AsyncMock(side_effect=lambda url, _domains: urlparse(url))), patch(
+            "core.media._fetch_remote_image", new=AsyncMock(return_value=png)
+        ) as fetch_image, patch("core.media.asyncio.sleep", new=AsyncMock()):
+            result = await generate_fal_image(session, "A small orange flame", "fal-test-key")
+        self.assertEqual(result, png)
+        self.assertEqual(session.calls[0][0], "POST")
+        self.assertEqual(session.calls[0][1], "https://queue.fal.run/fal-ai/flux/schnell")
+        self.assertEqual(session.calls[0][2]["headers"]["Authorization"], "Key fal-test-key")
+        self.assertEqual(session.calls[0][2]["json"]["enable_safety_checker"], True)
+        fetch_image.assert_awaited_once_with(
+            session, "https://v3.fal.media/files/example.jpg",
+            timeout=45, allowed_domains=("fal.media",),
+        )
+
+    async def test_fal_queue_rejects_untrusted_status_urls(self):
+        request_id = "764cabcf-b745-4b3e-ae38-1200304cf45b"
+        session = FakeFalSession([
+            FakeResponse(json.dumps({
+                "request_id": request_id,
+                "status_url": f"https://attacker.invalid/fal-ai/flux/requests/{request_id}/status",
+                "response_url": f"https://queue.fal.run/fal-ai/flux/requests/{request_id}",
+            }).encode(), content_type="application/json"),
+        ])
+        with self.assertRaisesRegex(MediaError, "untrusted image URL"):
+            await generate_fal_image(session, "prompt", "fal-test-key")
 
     async def test_image_provider_http_and_timeout_failures_are_normalized(self):
         http_error = FakeSession(FakeResponse(b"unavailable", status=503))
