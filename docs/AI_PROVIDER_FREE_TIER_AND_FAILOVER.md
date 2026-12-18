@@ -43,6 +43,7 @@ Provider IDs are grounded in `core/gateway.py` and `core/models.py`. The native 
 | Groq | Yes | GPT-OSS 120B/20B and Qwen model entries | Free Developer tier with model-specific rate and daily limits. |
 | Google Gemini | Yes | Flash / Flash-Lite entries | Free eligibility and quotas depend on project/model. |
 | Cloudflare Workers AI | Yes | Llama 3.2 1B, Llama 3.2 3B, Llama 3.1 8B Fast | Cloudflare provides 10,000 Neurons/day at no charge. Workers Free fails requests after the allocation; Workers Paid bills overage at $0.011/1,000 Neurons. AshenAI cannot detect plan type or aggregate account usage, so use a Workers Free account for strict no-charge mode. Credential format is `ACCOUNT_ID|API_TOKEN`. |
+| SambaNova | Yes | `gpt-oss-120b`, `gemma-4-31B-it` | Official SambaNova rate-limit docs list a cardless Free Tier: 20 RPM, 20 requests/day, 200,000 tokens/day. Do not attach a payment method (that moves the account to Developer tier). Official docs state hosted models are Preview/evaluation only and may be removed; use as an opt-in user-key fallback, not guaranteed production capacity. |
 | Cohere | Yes | None currently | Trial and production key types are not reliably distinguished by AshenAI. Paid-mode only until trial eligibility can be verified. |
 | OpenAI | Yes | None | Paid API usage; Paid mode only. |
 | Anthropic | Yes | None | Paid API usage; Paid mode only. |
@@ -57,7 +58,7 @@ Provider IDs are grounded in `core/gateway.py` and `core/models.py`. The native 
 | NVIDIA NIM | Yes | None | OpenAI-compatible hosted NIM endpoint; Paid mode only. |
 | Hugging Face Inference Providers | Yes | None | Router supports OpenAI-compatible chat completions; provider billing applies, Paid mode only. |
 
-The current direct OpenAI-compatible base URLs are maintained in `core/gateway.py`; Anthropic uses its Messages API adapter and Cloudflare uses its account-scoped endpoint. The dashboard provider allowlist mirrors supported native adapters.
+SambaNova uses the existing direct OpenAI-compatible adapter at `https://api.sambanova.ai/v1`; no gateway/dependency change is required. The current direct OpenAI-compatible base URLs are maintained in `core/gateway.py`; Anthropic uses its Messages API adapter and Cloudflare uses its account-scoped endpoint. The dashboard provider allowlist mirrors supported native adapters.
 
 ## Free catalogue and policy enforcement
 
@@ -67,6 +68,7 @@ The current direct OpenAI-compatible base URLs are maintained in `core/gateway.p
 - OpenRouter's current Free collection is refreshed at https://openrouter.ai/collections/free-models. AshenAI's hand-curated model choices are snapshots; the `openrouter/free` dynamic route is the safer default when exact model IDs or provider availability change.
 - AshenAI cannot inspect whether a user's Gemini project has billing enabled. In Free mode, use a Google AI Studio project that is genuinely on the no-billing Free tier; a paid-billed project may charge for the same model. Free mode blocks paid model IDs but cannot override the provider account's own billing plan.
 - If a provider has no Free model, it is skipped in Free mode. The gateway never sends a paid-only provider/model in Free mode.
+- SambaNova Free mode is limited to `gpt-oss-120b` and `gemma-4-31B-it`, based on its official rate-limit table (20 RPM, 20 RPD, 200,000 TPD); do not attach a payment method, as that changes the account tier. SambaNova currently labels hosted models Preview/evaluation only and says they may be removed, so treat it as an extra user-key fallback rather than production SLA.
 - Cloudflare Workers AI is now eligible for Free mode on three low-to-medium cost models under its 10,000-Neuron daily allocation. The official pricing docs state that excess usage fails on Workers Free, but is billed on Workers Paid; users wanting strict zero-cost must connect a Workers Free account and monitor their shared daily allocation.
 - Mistral's official usage-limits documentation says API calls in its Free mode return HTTP 402; its free Vibe/Studio allowance is not free API inference. Do not include Mistral API models in Free mode unless Mistral changes its API pricing policy.
 - A Free provider's quota/billing error can advance to the next configured Free provider; when all configured Free routes fail, the request stops with a safe error.
