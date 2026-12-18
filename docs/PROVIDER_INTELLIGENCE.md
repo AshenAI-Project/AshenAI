@@ -92,6 +92,16 @@ The dashboard's **Discover models with my key** action sends the submitted perso
 - Discovery does not send a test prompt and does not intentionally consume inference tokens. Provider API requests may still be subject to that provider's account-level API limits.
 
 
+## Dashboard model selection and billing safeguards
+
+The **My AI Providers** catalog includes search plus filters for AshenAI Free eligibility, reported modality and minimum context size. Filters use only fields actually present in the discovery snapshot; missing capability values are not inferred. The picker shows only model IDs from the discovery feed, while its selectable-provider list comes from an authenticated backend endpoint built from native adapters and AshenAI's maintained model catalog.
+
+A model is labeled **Free allow-listed** only when its exact provider/model ID is present in `core.models.FREE_MODELS`. Every other model is labeled **Not on AshenAI Free allow-list**; this is not a claim that the provider charges for it, because account-specific and model-specific billing may remain unknown. The UI never promotes upstream `free` claims or the discovery registry into routing permission.
+
+Selecting a model outside the Free allow-list while the account is in Free mode requires a separate explicit confirmation before the dashboard changes the account to Paid mode and fills the provider/model fields. No model is silently selected or switched to Paid. The backend still enforces `core.ai_policy` when testing, saving, and using a model; the picker is convenience UI, not a security boundary. Paid mode may incur provider charges.
+
+The model-picker endpoint requires a signed-in Discord session and returns model IDs and allow-list booleans only. It never returns stored credentials or consults the global Discord provider key. Discovery-only providers remain visible for research but cannot be selected until AshenAI has a native adapter.
+
 ## Model capability metadata in the dashboard
 
 The Provider & model discovery panel displays source-reported model context size, maximum output, modality and rate-limit notes when those fields are present in the refreshed community catalog. Search matches these fields as well as provider and model names. The display is deliberately labeled as catalog information: values may be stale, incomplete or expressed in provider-specific formats.
