@@ -113,6 +113,8 @@ async def _record_provider_attempt_history(user_id: int, event: dict) -> None:
                 "status": int(item["status"]) if isinstance(item.get("status"), int) else None,
                 "latencyMs": max(0, int(item.get("latencyMs") or 0)),
                 "outcome": "success" if item.get("outcome") == "success" else "failed",
+                "quota": {field: str(value)[:64] for field, value in (item.get("quota") or {}).items() if field in {"requestsLimit", "requestsRemaining", "requestsReset", "tokensLimit", "tokensRemaining", "tokensReset"} and isinstance(value, (str, int, float)) and not isinstance(value, bool) and len(str(value)) <= 64},
+                "retryAfterSeconds": min(86400, max(0, int(item["retryAfterSeconds"]))) if isinstance(item.get("retryAfterSeconds"), int) and not isinstance(item.get("retryAfterSeconds"), bool) else None,
             }
             for item in event.get("attempts", []) if isinstance(item, dict)
         ][:12],
