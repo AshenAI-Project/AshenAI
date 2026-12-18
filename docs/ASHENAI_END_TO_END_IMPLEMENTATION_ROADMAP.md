@@ -253,3 +253,8 @@ Each engineering pass should: re-read current main/PRs/tree/docs/site; select th
 - `/deletedata` now executes its local cleanup as one SQLite transaction, including credential removal, owned-template tombstoning, installation snapshot scrubbing, and anonymization of community references.
 - Any local SQL failure rolls back the full local cleanup. The Discord confirmation reports incomplete deletion rather than a false success; remote OAuth revocation may have already succeeded and is disclosed as uncertain.
 - In-memory SQLite tests verify successful lifecycle behavior and rollback on an injected SQL failure.
+## Phase 35 — explicit OAuth initiation security
+
+- CodeQL found a high-severity user-controlled security-check bypass in the Providers dashboard: the URL parameter `connect=openrouter` could automatically begin OpenRouter authorization.
+- The dashboard now treats URL/session-storage intent only as a provider preselection and explanatory prompt. Provider authorization starts only after the user explicitly clicks the OAuth button.
+- A regression test protects the explicit-click requirement. The remediation remains pending a fresh CodeQL run and alert review.
