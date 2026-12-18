@@ -3,7 +3,7 @@
 **Snapshot:** 19 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production host:** Wispbyte only  
-**Current main:** `b8e5648d70697d0ec405cbfddfd409547da8c34f`
+**Current main:** `0435696cd9a3a8b9b38fc764ef5f078c0411d2f5`
 
 This is the single active checklist. Historical phase plans, old test totals and prior release snapshots remain in Git history and dated audit reports; they are not current acceptance evidence.
 
@@ -17,6 +17,7 @@ This is the single active checklist. Historical phase plans, old test totals and
 - [x] PR #63 — release checkpoint and roadmap reconciliation.
 - [x] PR #64 — real seven-day Discord bot request metric; bot analytics and dashboard Playground/Template Studio analytics are explicitly distinguished.
 - [x] PR #67 — repository hygiene, website public-staging allowlist, and single-host Docker website packaging correction.
+- [x] PR #68 — documentation-only checkpoint synchronization after PR #67.
 - [x] Current implementation uses the in-process Python provider gateway; no Bifrost/Render sidecar is required for the active Wispbyte path.
 - [x] Website and dashboard source are bundled in this repository and staged locally by `core/site_runtime.py`.
 - [x] Video generation is out of scope. Great Sage remains one fixed masculine voice; no voice picker.
@@ -24,8 +25,9 @@ This is the single active checklist. Historical phase plans, old test totals and
 ## Verification evidence
 
 - PR #64 exact-head checks: 724 Python tests, TypeScript typecheck/tests, Docker build and CodeQL passed.
-- The post-merge `main` push: Python/TypeScript test workflow passed and Docker image build passed. CodeQL was still running at the last check; confirm its final result before treating the latest main push as fully green.
+- PR #67 exact-head and the subsequent `main` push: Tests, single-host Docker image build and CodeQL security analysis all passed. PR #68 was documentation-only and merged at `0435696cd9a3a8b9b38fc764ef5f078c0411d2f5`.
 - A Vercel preview status has failed due to external preview infrastructure/rate limits. Vercel is not a production target and this is not evidence of Wispbyte deployment failure.
+- The reviewed guide-route, writable-site-runtime and media-reset branches are superseded by current `main` source/tests. Provider-intelligence snapshots have no unique catalogue content beyond `main`; they are not candidates for merging.
 - Wispbyte read-only deployment history showed `07370ba` queued. Do not describe it as live until the deployed SHA and success status match.
 
 ## Active acceptance gates
@@ -37,7 +39,7 @@ This is the single active checklist. Historical phase plans, old test totals and
 - [ ] Verify session expiry, CSRF rejection, account isolation and permission-denied guild actions with owner-controlled test accounts.
 - [ ] Verify reminders, credentials, profiles, notes and website staging survive restart; perform backup/restore only against an isolated database copy.
 - [ ] Review legal date placeholders and privacy/terms language with the owner; do not invent legal dates or publish unapproved claims.
-- [ ] Review pre-existing default-branch CodeQL alerts and run an independent security scan when Daybreak access is available.
+- [ ] Review pre-existing default-branch CodeQL alerts and run an independent security scan when Daybreak access is available; the latest main CodeQL workflow passed, but that does not establish that no historical alerts exist.
 - [ ] Review provider-intelligence snapshots manually. Discovery metadata is informational only; no unverified provider may become routable or be described as free without evidence.
 
 ## Legacy infrastructure retirement — do not delete yet
@@ -54,7 +56,7 @@ This is the single active checklist. Historical phase plans, old test totals and
 - [x] Add tests that prevent README/reference/prototype pages from entering the public site staging allowlist.
 - [x] Correct current README Great Sage pacing to `0.75`.
 - [x] Replace duplicated/stale task snapshots with this active checklist.
-- [ ] Prune merged and superseded Git branches after verifying their PR merge state; retain `main` and any genuinely unmerged work until reviewed.
+- [ ] Prune merged and superseded Git branches after verifying their PR merge state; retain `main` and any genuinely unmerged work until reviewed. The connected GitHub actions currently available do not expose branch deletion.
 - [ ] Review old root-level historical audit reports and keep their historical/superseded labels intact.
 
 ## Production safety rules
