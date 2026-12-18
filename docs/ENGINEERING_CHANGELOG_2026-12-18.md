@@ -314,3 +314,8 @@ A second search against the current docs.bigmodel.cn documentation (rather than 
 
 - Added a direct callback test proving `/deletedata` defers the Discord component response before invoking the multi-table cleanup, then edits the original ephemeral response.
 - This complements the in-memory SQLite lifecycle test for deleted marketplace content and installation snapshot scrubbing.
+## Phase 31 — automated discovery PR validation
+
+- Fixed a GitHub Actions event gap: provider-intelligence PRs are created with `GITHUB_TOKEN`, so GitHub does not automatically start `pull_request` workflows for those bot-created PRs.
+- The refresh workflow now explicitly dispatches the safe `tests.yml` workflow against the exact generated branch after opening its PR.
+- It deliberately does not dispatch `docker.yml`, because that workflow's manual dispatch path publishes the image. Automated metadata refreshes must never publish a release artifact.
