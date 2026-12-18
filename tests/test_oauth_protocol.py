@@ -114,7 +114,7 @@ class OpenRouterOAuthEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("INSERT INTO openrouter_oauth_sessions", sql)
         self.assertEqual(params[0], hashlib.sha256(b"random-state").hexdigest())
         self.assertEqual(params[1], 42)
-        self.assertEqual(params[3:], (1300, 0))
+        self.assertEqual(params[3:], (1300,))
         query = parse_qs(urlparse(payload["authUrl"]).query)
         self.assertEqual(query["code_challenge_method"], ["S256"])
         self.assertEqual(query["state"], ["random-state"])
