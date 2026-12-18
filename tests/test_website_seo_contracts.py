@@ -53,20 +53,20 @@ class WebsiteSeoContractsTests(unittest.TestCase):
                 self.assertNotIn("free api key guides", html)
 
     def test_mistral_guide_discloses_that_free_plan_has_no_api_usage(self):
-        html = (ROOT / "website" / "guides" / "mistral.html").read_text(encoding="utf-8").lower()
+        html = " ".join((ROOT / "website" / "guides" / "mistral.html").read_text(encoding="utf-8").lower().split())
         self.assertIn("does not include api inference", html)
         self.assertIn("http 402", html)
         self.assertNotIn("offers free-tier access to its models", html)
 
     def test_cerebras_guide_describes_trial_credits_not_a_permanent_free_tier(self):
-        html = (ROOT / "website" / "guides" / "cerebras.html").read_text(encoding="utf-8").lower()
+        html = " ".join((ROOT / "website" / "guides" / "cerebras.html").read_text(encoding="utf-8").lower().split())
         self.assertIn("$5 in trial credits", html)
         self.assertIn("expire 30 days", html)
         self.assertIn("not a permanent free api tier", html)
 
     def test_gemini_and_groq_guides_qualify_account_specific_free_limits(self):
-        gemini = (ROOT / "website" / "guides" / "gemini.html").read_text(encoding="utf-8").lower()
-        groq = (ROOT / "website" / "guides" / "groq.html").read_text(encoding="utf-8").lower()
+        gemini = " ".join((ROOT / "website" / "guides" / "gemini.html").read_text(encoding="utf-8").lower().split())
+        groq = " ".join((ROOT / "website" / "guides" / "groq.html").read_text(encoding="utf-8").lower().split())
         self.assertIn("eligible for the free tier", gemini)
         self.assertIn("cannot inspect your google billing tier", gemini)
         self.assertIn("organization level", groq)
