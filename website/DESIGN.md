@@ -91,6 +91,7 @@ The homepage and dashboard define matching color roles, so future changes should
 - The homepage feature tour now has an explicit pause/resume control, arrow/Home/End keyboard navigation, selected-tab focus management and hidden-state announcements for inactive panels. It continues to respect reduced-motion preferences.
 - The homepage-specific How it works, Features, Privacy and FAQ links are preserved in the shared header instead of being lost when the original homepage header is replaced.
 - Public command, provider-guide, status and legal pages now expose matching canonical, Open Graph and Twitter title/description metadata, with absolute social-image URLs. Provider guides also declare their canonical and Open Graph URL; the OpenRouter guide's malformed description tag is corrected.
+- The command reference now has a live, accessible search field that filters command cards, hides empty categories and announces result counts. Literal `\\n` text artifacts were removed from the command page and provider-guide navigation.
 - Mobile dashboard navigation uses horizontal scroll snapping and explicit keyboard focus styling.
 - The new changes preserve the existing orange/dark/light palette and do not introduce a new UI framework or external runtime dependency.
 
