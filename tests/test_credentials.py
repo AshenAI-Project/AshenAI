@@ -55,7 +55,7 @@ class CredentialManagementTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(credentials.db, "fetchall", new=AsyncMock(return_value=rows)), \
              patch.object(credentials.db, "fetchone", new=AsyncMock(return_value=legacy)), \
              patch.object(credentials.vault, "decrypt", side_effect=[
-                 "backup-secret", "primary-secret", "legacy-secret",
+                 "primary-secret", "backup-secret", "legacy-secret",
              ]):
             result = await credentials.list_keys(42, "openai")
 
