@@ -54,3 +54,27 @@
 - The repository currently has 31 non-main branches.
 - Branch comparison found 27 branches with commits ahead of main and four already behind main with no unique commits.
 - The ahead branches contain a mix of old Bifrost experiments, media/voice changes, Discord UI changes, deployment fixes and documentation. They were not deleted because their unique commits have not been audited for equivalence with current main; deleting them blindly risks losing work.
+
+
+## Phase 21 — Discord Components V2 command cards
+
+- Merged PR #42 (87995b18046af8ca608b1c8be1224f857db70e22): Components V2 cards for /budget, /privacy, /notes, and /serversetup, plus corrected media-provider gallery line breaks.
+- Fixed the privacy Cancel action so it replaces the V2 card with another V2 view instead of attempting to write legacy message content (7adfcc25a19ae133ad10bf35563c61948b2c9e85).
+- Added regression coverage for the privacy card structure and cancellation callback (68056630e3b5dfcde88044fea547e0451d0ce958).
+- Merged PR #41 (32966a28807c80bbab7c32129c12ec7bd2d61fe3): Components V2 cards for /status, /model, and /leaderboard, with provider branding and clearer empty states.
+- Corrected escaped newline rendering in model and leaderboard cards.
+- Restored the global Discord route's provider/model/cap diagnostics to owner-only visibility. Regular /status remains user-scoped and does not expose shared route limits.
+- Updated regression tests to inspect LayoutView/TextDisplay content instead of assuming plain-text positional arguments.
+- Added a regression test that verifies non-owners cannot see global route limits.
+- Added the Discord Components V2 implementation guide.
+
+## Fresh integration audit
+
+- Re-read the current main tree and rechecked the open Discord UI proposals.
+- PR #43 remains unmerged and conflict-marked. Its proposed setup modal currently omits the main-branch free/paid model-policy guard before connection testing and credential saving; its PR description also lists OpenRouter OAuth and owner-only shared-media-default controls as follow-up work. Do not merge until these gaps are addressed and the branch is reconciled with current main.
+- The live homepage currently returns HTTP 200 and presents the current BYOK/starter positioning.
+- The live /dashboard/insights.html route still serves the old “not available yet” placeholder even though the repository source contains the Usage Insights implementation. This is a hosting/deployment mismatch, not a passing live-page check.
+- A read-only Cloudflare inspection confirmed the deployed ashenai Worker and its current resource connections. No manual deployment command was issued during this audit.
+- The latest GitHub Actions Tests run on 74248f2be859e8651c2d7f33c7ef28d332e74139 passed Python unit tests, website reference validation, Worker typecheck, Worker test harness and dashboard JavaScript syntax checks.
+- The Docker image build for that commit was still in progress at the time of this update.
+- No Wispbyte deployment or manual website deployment was performed.
