@@ -26,14 +26,14 @@ class UniversalAdapterRegistryTests(unittest.TestCase):
         self.assertEqual(protocol_for("anthropic"), "anthropic_messages")
 
     def test_cloudflare_account_scoped_target_and_validation(self):
-        url, model, headers = build_chat_target("cloudflare", "@cf/model", "account123|token123")
-        self.assertEqual(url, "https://api.cloudflare.com/client/v4/accounts/account123/ai/v1/chat/completions")
+        url, model, headers = build_chat_target("cloudflare", "@cf/model", "a" * 32 + "|token123")
+        self.assertEqual(url, "https://api.cloudflare.com/client/v4/accounts/" + "a" * 32 + "/ai/v1/chat/completions")
         self.assertEqual(model, "@cf/model")
         self.assertEqual(headers["Authorization"], "Bearer token123")
         with self.assertRaises(ValueError):
             build_chat_target("cloudflare", "@cf/model", "missing-separator")
         with self.assertRaises(ValueError):
-            build_chat_target("cloudflare", "@cf/model", "bad/account|token")
+            build_chat_target("cloudflare", "@cf/model", "bad/account/with/slash|token")
 
     def test_unknown_provider_cannot_inject_endpoint(self):
         self.assertIsNone(get_adapter("https://attacker.example"))
