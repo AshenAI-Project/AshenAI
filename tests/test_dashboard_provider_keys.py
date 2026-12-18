@@ -132,6 +132,7 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
             patch("bot.provider_api.credentials.list_keys", new=AsyncMock(return_value=[])),
             patch("bot.provider_api.db.fetchall", new=AsyncMock(return_value=[])),
             patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value=None)),
+            patch("bot.provider_api.db.execute", new=AsyncMock()),
         ):
             with self.assertRaises(web.HTTPBadRequest):
                 await provider_api._complete_with_personal_keys(
