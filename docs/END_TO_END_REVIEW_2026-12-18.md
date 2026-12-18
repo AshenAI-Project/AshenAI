@@ -203,3 +203,13 @@ This section supersedes earlier branch/PR and live-provider-UI statements where 
 - Fresh CodeQL v4 scan on head `1b56d953d4e6f155de55806a2cbe7cb247068d50` completed successfully and reports **no new alerts in code changed by this pull request**. This is not a claim that the repository has zero pre-existing alerts.
 - Exact-head Python suite: 704 tests passed; TypeScript tests passed; single-host Docker PR build passed; Cloudflare Worker preview build passed. The Cloudflare result is a PR preview only, not a production Worker deployment.
 - Daybreak Security remains inaccessible (`access=denied`), and Graphify's monthly PR-review limit is exhausted. These tools did not provide an additional review.
+## Final continuation checkpoint — 18 December 2026
+
+- Current PR #46 head at this checkpoint: `4e50e0300ad32ae972ec7cb10adcf85015bf3e49`; base `main` remains `61e77e62e4266f1cffcd96cee95cbd82d198f585`. PR remains open, mergeable and unmerged.
+- Exact-head checks: 705 Python tests passed, TypeScript Worker checks passed, single-host Docker PR build passed, CodeQL v4 passed with no new alerts in code changed by this PR, and the Cloudflare Worker PR preview build passed.
+- The first CodeQL run's high-severity URL-driven OAuth initiation finding was fixed; authorization now requires an explicit button click. The regression test passes.
+- Provider-intelligence CI dispatch now uses repository_dispatch with a branch payload, so the refresh workflow no longer needs actions:write. Both test jobs check out the exact payload branch.
+- Added weekly Dependabot groups, CodeQL schedule, SECURITY.md and docs index links.
+- Wispbyte read-only status still confirms production is running main `61e77e6`; no additional production deployment/restart occurred during this continuation. Required image/Deepgram environment variables are present, but real provider generation/audio playback remains untested.
+- Graphify review is unavailable until 1 January UTC due monthly free limit; Daybreak Security returned access denied. CodeQL is the only completed automated static security scan in this continuation.
+- The PR has 201 incremental commits; a squash merge is recommended after explicit owner approval to keep main's history clean. No merge or production release is authorized by this audit.
