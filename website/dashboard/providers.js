@@ -10,13 +10,21 @@
  const billingFilter=document.getElementById("catalog-billing-filter"),modalityFilter=document.getElementById("catalog-modality-filter"),contextFilter=document.getElementById("catalog-context-filter"),scopeFilter=document.getElementById("catalog-scope-filter"),selectionStatus=document.getElementById("catalog-selection-status"),comparisonItems=document.getElementById("model-comparison-items");
  const serviceCatalogList=document.getElementById("service-provider-discovery-list");
  const serviceCatalogStatus=document.getElementById("service-provider-discovery-status");
+ const serviceCatalogSearch=document.getElementById("service-provider-search");
+ let currentServiceCatalog={};
  function renderServiceProviderCatalog(services){
   if(!serviceCatalogList)return;
+  if(services)currentServiceCatalog=services;
+  services=currentServiceCatalog;
+  const query=(serviceCatalogSearch?.value||"").trim().toLowerCase();
   serviceCatalogList.replaceChildren();
   if(serviceCatalogStatus)serviceCatalogStatus.textContent="Separate service catalogs loaded. Discovery candidates are informational and cannot be connected until a native adapter is implemented and tested.";
   const labels={chat:"AI Chat",image:"Imagine · Image Generation",voice:"Great Sage Voice"};
   for(const service of ["chat","image","voice"]){
    const data=services?.[service]||{},providers=Array.isArray(data.providers)?data.providers:[];
+   const visibleProviders=providers.filter(item=>!query||[
+    item.id,item.name,item.description,...(item.models||[]).map(model=>model.id)
+   ].join(" ").toLowerCase().includes(query));
    const section=document.createElement("section");section.className="provider-catalog-service";
    const heading=document.createElement("h3");heading.textContent=labels[service];section.append(heading);
    const summary=document.createElement("p");summary.className="form-hint";
@@ -24,8 +32,8 @@
     ?(data.providerCount||0)+" discovered providers · "+(data.modelCount||0)+" models · snapshot "+(data.status||"unknown")
     :(data.connectableCount||0)+" connectable · "+(data.candidateCount||0)+" research candidates";
    section.append(summary);
-   if(!providers.length){const empty=document.createElement("p");empty.className="form-hint";empty.textContent="No provider records are available for this service.";section.append(empty);}
-   for(const item of providers){
+   if(!visibleProviders.length){const empty=document.createElement("p");empty.className="form-hint";empty.textContent=query?"No matching providers or models in this service.":"No provider records are available for this service.";section.append(empty);}
+   for(const item of visibleProviders){
     const row=document.createElement("article");row.className="provider-catalog-row";
     const head=document.createElement("div");head.className="provider-catalog-head";
     const name=document.createElement("strong");name.textContent=String(item.name||item.id||"Unnamed provider");
@@ -37,6 +45,8 @@
     detail.textContent=(item.modelCount||0)+" listed models · billing "+String(item.billingClassification||"unverified").replaceAll("_"," ");
     if(service==="voice")detail.textContent+=" · Great Sage voice identity remains locked";
     row.append(detail);
+    const modelIds=(item.models||[]).map(model=>model.id).filter(Boolean).slice(0,4);
+    if(modelIds.length){const modelList=document.createElement("p");modelList.className="form-hint";modelList.textContent="Models: "+modelIds.join(" · ")+(item.modelCount>modelIds.length?" · and more":"");row.append(modelList);}
     const url=item.documentationUrl||item.website;
     if(typeof url==="string"&&url.startsWith("https://")){
      const link=document.createElement("a");link.href=url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Official documentation";row.append(link);
@@ -284,6 +294,7 @@
   if(catalogResults)catalogResults.textContent=visibleProviders+" provider"+(visibleProviders===1?"":"s")+" · "+totalMatches.toLocaleString()+" matching model"+(totalMatches===1?"":"s")+(totalMatches>shown?" · showing up to 30 per provider":"");
   if(selectionStatus&&!selectionStatus.textContent)selectionStatus.textContent=totalMatches+" model entries match the current filters.";
  }
+ serviceCatalogSearch?.addEventListener("input",()=>renderServiceProviderCatalog(currentServiceCatalog));
  async function loadProviderCatalog(){
   if(!catalogList)return;
   try{
