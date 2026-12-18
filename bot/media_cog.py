@@ -1,4 +1,4 @@
-"""Discord slash commands for free-only image generation and Great Sage TTS."""
+"""Discord slash commands for image generation and fixed Great Sage TTS."""
 from __future__ import annotations
 import io
 import logging
@@ -264,7 +264,7 @@ class MediaCog(commands.Cog):
             ephemeral=True,
         )
 
-    @app_commands.command(name="imagine", description="Generate an image using a free-only provider")
+    @app_commands.command(name="imagine", description="Generate an image using your configured provider")
     @app_commands.describe(prompt="Describe the image you want AshenAI to create")
     @app_commands.checks.cooldown(1, 45.0, key=lambda interaction: interaction.user.id)
     async def imagine_cmd(self, interaction: discord.Interaction, prompt: app_commands.Range[str, 3, 1000]):
