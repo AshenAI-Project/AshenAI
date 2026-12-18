@@ -242,3 +242,9 @@ Each engineering pass should: re-read current main/PRs/tree/docs/site; select th
 - Provider-intelligence refreshes create review PRs rather than pushing metadata directly to main.
 - Because GitHub suppresses automatic `pull_request` workflows for PRs created with `GITHUB_TOKEN`, the refresh workflow explicitly dispatches `tests.yml` against the generated branch.
 - The automation never dispatches `docker.yml`, whose manual workflow path publishes the Docker image.
+## Phase 32 — repository security maintenance
+
+- Weekly grouped Dependabot updates cover Python, npm and GitHub Actions dependencies.
+- CodeQL v4 scans Python and JavaScript/TypeScript with the security-extended query suite on main pushes, pull requests, weekly schedule and manual dispatch.
+- Acceptance remains pending the first CodeQL workflow result and review of any findings. A configured scan is not a clean scan.
+- Daybreak's separate security workspace currently denies access, so its scanner cannot be used until access is restored.
