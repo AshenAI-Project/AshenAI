@@ -3,7 +3,7 @@
 **Snapshot:** 19 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production host:** Wispbyte only  
-**Current main:** `07370baea748948391bd7ecc5860c75618188962`
+**Current main:** `b8e5648d70697d0ec405cbfddfd409547da8c34f`
 
 This is the single active checklist. Historical phase plans, old test totals and prior release snapshots remain in Git history and dated audit reports; they are not current acceptance evidence.
 
@@ -16,6 +16,7 @@ This is the single active checklist. Historical phase plans, old test totals and
 - [x] PR #62 — fixed Great Sage Deepgram Flux Cliff voice, speed `0.75`, expressivity `0` and loudness normalization.
 - [x] PR #63 — release checkpoint and roadmap reconciliation.
 - [x] PR #64 — real seven-day Discord bot request metric; bot analytics and dashboard Playground/Template Studio analytics are explicitly distinguished.
+- [x] PR #67 — repository hygiene, website public-staging allowlist, and single-host Docker website packaging correction.
 - [x] Current implementation uses the in-process Python provider gateway; no Bifrost/Render sidecar is required for the active Wispbyte path.
 - [x] Website and dashboard source are bundled in this repository and staged locally by `core/site_runtime.py`.
 - [x] Video generation is out of scope. Great Sage remains one fixed masculine voice; no voice picker.
@@ -50,6 +51,7 @@ This is the single active checklist. Historical phase plans, old test totals and
 
 - [x] Remove unused website ZIP exports while retaining `website/ashenai-assets.zip`, which is required by Docker, CI and Discord emoji extraction.
 - [x] Keep the bundled website source in the Docker context because `SINGLE_HOST_MODE=1` requires it; exclude design drafts/docs and assert the required pages during image build.
+- [x] Add tests that prevent README/reference/prototype pages from entering the public site staging allowlist.
 - [x] Correct current README Great Sage pacing to `0.75`.
 - [x] Replace duplicated/stale task snapshots with this active checklist.
 - [ ] Prune merged and superseded Git branches after verifying their PR merge state; retain `main` and any genuinely unmerged work until reviewed.
