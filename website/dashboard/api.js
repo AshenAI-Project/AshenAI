@@ -259,8 +259,8 @@
         if (cards[3]) {
           const value = cards[3].querySelector(".stat-value");
           const sub = cards[3].querySelector(".stat-sub");
-          if (value) value.textContent = "—";
-          if (sub) sub.textContent = "Not tracked by API yet";
+          if (value) value.textContent = Number(usage.sevenDayRequests || 0).toLocaleString();
+          if (sub) sub.textContent = "Dashboard requests in the last 7 days";
         }
         const tbody = document.querySelector(".table tbody");
         if (tbody) {
