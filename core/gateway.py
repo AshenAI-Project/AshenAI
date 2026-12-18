@@ -525,7 +525,12 @@ async def stream_chat(session, provider: str, model: str, api_key: str | list[st
         started = time.monotonic()
         emitted = False
         try:
-            async for event in _stream_chat_impl(session, provider, model, key, messages, billing_mode, max_tokens):
+            stream = (
+                _stream_chat_impl(session, provider, model, key, messages, billing_mode)
+                if max_tokens is None
+                else _stream_chat_impl(session, provider, model, key, messages, billing_mode, max_tokens)
+            )
+            async for event in stream:
                 if event[0] == "delta" and event[1]:
                     emitted = True
                 yield event
