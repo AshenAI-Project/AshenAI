@@ -237,6 +237,10 @@ class MediaCog(commands.Cog):
                 (owner_id, service.value),
             )
             await db.execute(
+                "DELETE FROM provider_credentials WHERE user_id=? AND provider=?",
+                (owner_id, service.value),
+            )
+            await db.execute(
                 "DELETE FROM meta WHERE key IN (?, ?)",
                 (f"media_global_provider:{service_name}", f"media_global_model:{service_name}"),
             )
