@@ -22,6 +22,58 @@ async def _write_session(request):
     return session
 
 
+def _backup_keys_setting_key(user_id: int) -> str:
+    return f"ai_backup_keys_enabled:{int(user_id)}"
+
+
+async def get_backup_keys_enabled(user_id: int) -> bool:
+    """Default to enabled for backward compatibility; setting is per user."""
+    row = await db.fetchone("SELECT value FROM meta WHERE key=?", (_backup_keys_setting_key(user_id),))
+    try:
+        value = str(row["value"]).strip().lower() if row else ""
+    except (KeyError, IndexError, TypeError):
+        value = ""
+    return value not in {"0", "false", "off", "disabled"}
+
+
+async def set_backup_keys_enabled(user_id: int, enabled: bool) -> bool:
+    if not isinstance(enabled, bool):
+        raise ValueError("Backup-key preference must be a boolean.")
+    await db.execute(
+        "INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        (_backup_keys_setting_key(user_id), "true" if enabled else "false"),
+    )
+    return enabled
+
+
+async def get_backup_key_settings(request: web.Request) -> web.Response:
+    session = await current_session(request)
+    if not session:
+        raise web.HTTPUnauthorized(text="Login required.")
+    enabled = await get_backup_keys_enabled(int(session["discord_user_id"]))
+    return web.json_response({
+        "enabled": enabled,
+        "scope": "additional_saved_keys_per_provider",
+        "providerFailoverUnaffected": True,
+    })
+
+
+async def save_backup_key_settings(request: web.Request) -> web.Response:
+    session = await _write_session(request)
+    try:
+        payload = await request.json()
+    except (ValueError, web.HTTPException):
+        raise web.HTTPBadRequest(text="A valid JSON request is required.")
+    if not isinstance(payload, dict) or not isinstance(payload.get("enabled"), bool):
+        raise web.HTTPBadRequest(text="The enabled setting must be true or false.")
+    enabled = await set_backup_keys_enabled(int(session["discord_user_id"]), payload["enabled"])
+    return web.json_response({
+        "enabled": enabled,
+        "scope": "additional_saved_keys_per_provider",
+        "providerFailoverUnaffected": True,
+    })
+
+
 async def _complete_with_personal_keys(
     client: aiohttp.ClientSession,
     user_id: int,
@@ -49,12 +101,15 @@ async def _complete_with_personal_keys(
         if isinstance(item, str) and item in configured and item not in candidates:
             candidates.append(item)
     retryable = {401, 402, 403, 408, 429, 500, 502, 503, 504}
+    backup_keys_enabled = await get_backup_keys_enabled(user_id)
     last_error = None
     for route_provider in candidates:
         route_model = model if route_provider == provider else ai_policy.fallback_model(billing_mode, route_provider)
         if not route_model or not ai_policy.model_allowed(billing_mode, route_provider, route_model):
             continue
         entries = await credentials.list_keys(user_id, route_provider)
+        if not backup_keys_enabled:
+            entries = entries[:1]
         for entry in entries:
             try:
                 result = await dashboard_runtime.complete_personal(
