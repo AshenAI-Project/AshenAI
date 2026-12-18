@@ -1,6 +1,7 @@
 """Authenticated personal provider credential management for the dashboard."""
 from __future__ import annotations
 
+import datetime
 import logging
 import secrets
 import time
@@ -98,6 +99,12 @@ async def _record_provider_attempt_history(user_id: int, event: dict) -> None:
         "usedProvider": str(event.get("usedProvider") or "")[:48] or None,
         "usedModel": str(event.get("usedModel") or "")[:160] or None,
         "outcome": "success" if event.get("outcome") == "success" else "failed",
+        "usage": {
+            "inputTokens": _safe_token_count((event.get("usage") or {}).get("inputTokens")),
+            "outputTokens": _safe_token_count((event.get("usage") or {}).get("outputTokens")),
+        } if isinstance(event.get("usage"), dict)
+          and _safe_token_count(event["usage"].get("inputTokens")) is not None
+          and _safe_token_count(event["usage"].get("outputTokens")) is not None else None,
         "attempts": [
             {
                 "provider": str(item.get("provider") or "")[:48],
@@ -115,6 +122,167 @@ async def _record_provider_attempt_history(user_id: int, event: dict) -> None:
         "INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
         (key, __import__("json").dumps(history[:20], separators=(",", ":"))),
     )
+
+
+def _usage_analytics_key(user_id: int) -> str:
+    return f"dashboard_ai_usage_analytics:{int(user_id)}"
+
+
+def _safe_token_count(value) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0 or value > 10**12:
+        return None
+    return value
+
+
+def _usage_bucket(container: dict, key: str) -> dict:
+    if key not in container and len(container) >= 100:
+        key = "other"
+    return container.setdefault(key, {
+        "requests": 0, "successes": 0, "failures": 0,
+        "attempts": 0, "inputTokens": 0, "outputTokens": 0,
+    })
+
+
+async def _record_provider_usage(
+    user_id: int,
+    requested_provider: str,
+    requested_model: str,
+    used_provider: str | None,
+    used_model: str | None,
+    attempts: list[dict],
+    usage: dict | None,
+    outcome: str,
+) -> None:
+    """Persist bounded UTC daily counters; no prompts, responses, keys, or pricing."""
+    key = _usage_analytics_key(user_id)
+    row = await db.fetchone("SELECT value FROM meta WHERE key=?", (key,))
+    try:
+        stored = __import__("json").loads(row["value"]) if row and row["value"] else {}
+    except (KeyError, TypeError, ValueError):
+        stored = {}
+    if not isinstance(stored, dict):
+        stored = {}
+    days = stored.get("days")
+    if not isinstance(days, dict):
+        days = {}
+    today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+    day = days.get(today)
+    if not isinstance(day, dict):
+        day = {
+            "requests": 0, "successes": 0, "failures": 0,
+            "reportedUsageRequests": 0, "inputTokens": 0, "outputTokens": 0,
+            "providers": {}, "models": {}, "credentials": {},
+        }
+    success = outcome == "success"
+    provider_name = str(used_provider or requested_provider or "unknown")[:48]
+    model_name = str(used_model or requested_model or "unknown")[:160]
+    for field in ("providers", "models", "credentials"):
+        if not isinstance(day.get(field), dict):
+            day[field] = {}
+    day["requests"] = int(day.get("requests", 0)) + 1
+    day["successes" if success else "failures"] = int(day.get("successes" if success else "failures", 0)) + 1
+
+    provider_bucket = _usage_bucket(day["providers"], provider_name)
+    model_bucket = _usage_bucket(day["models"], provider_name + "|" + model_name)
+    for bucket in (provider_bucket, model_bucket):
+        bucket["requests"] += 1
+        bucket["successes" if success else "failures"] += 1
+
+    valid_usage = None
+    if success and isinstance(usage, dict):
+        input_tokens = _safe_token_count(usage.get("inputTokens"))
+        output_tokens = _safe_token_count(usage.get("outputTokens"))
+        if input_tokens is not None and output_tokens is not None:
+            valid_usage = {"inputTokens": input_tokens, "outputTokens": output_tokens}
+            day["reportedUsageRequests"] = int(day.get("reportedUsageRequests", 0)) + 1
+            day["inputTokens"] = int(day.get("inputTokens", 0)) + input_tokens
+            day["outputTokens"] = int(day.get("outputTokens", 0)) + output_tokens
+            for bucket in (provider_bucket, model_bucket):
+                bucket["inputTokens"] += input_tokens
+                bucket["outputTokens"] += output_tokens
+
+    for attempt in attempts[:12]:
+        if not isinstance(attempt, dict):
+            continue
+        attempt_provider = str(attempt.get("provider") or "unknown")[:48]
+        credential_id = str(attempt.get("credentialId") or "unknown")[:80]
+        credential_bucket = _usage_bucket(day["credentials"], attempt_provider + "|" + credential_id)
+        credential_bucket["attempts"] += 1
+        attempt_success = attempt.get("outcome") == "success"
+        credential_bucket["successes" if attempt_success else "failures"] += 1
+        if attempt_success and valid_usage:
+            credential_bucket["inputTokens"] += valid_usage["inputTokens"]
+            credential_bucket["outputTokens"] += valid_usage["outputTokens"]
+
+    days[today] = day
+    cutoff = (datetime.datetime.now(datetime.timezone.utc).date() - datetime.timedelta(days=89)).isoformat()
+    stored["days"] = {date: value for date, value in days.items() if isinstance(date, str) and date >= cutoff}
+    await db.execute(
+        "INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        (key, __import__("json").dumps(stored, separators=(",", ":"))),
+    )
+
+
+def _sum_usage_days(days: dict, start_date: str) -> dict:
+    result = {
+        "requests": 0, "successes": 0, "failures": 0,
+        "reportedUsageRequests": 0, "inputTokens": 0, "outputTokens": 0,
+        "providers": {}, "models": {}, "credentials": {},
+    }
+    for date, day in days.items():
+        if not isinstance(date, str) or date < start_date or not isinstance(day, dict):
+            continue
+        for field in ("requests", "successes", "failures", "reportedUsageRequests", "inputTokens", "outputTokens"):
+            result[field] += int(day.get(field, 0) or 0)
+        for field in ("providers", "models", "credentials"):
+            values = day.get(field, {})
+            if not isinstance(values, dict):
+                continue
+            for name, source in values.items():
+                if not isinstance(source, dict):
+                    continue
+                target = result[field].setdefault(name, {
+                    "requests": 0, "successes": 0, "failures": 0,
+                    "attempts": 0, "inputTokens": 0, "outputTokens": 0,
+                })
+                for metric in target:
+                    target[metric] += int(source.get(metric, 0) or 0)
+    return result
+
+
+async def get_provider_usage_analytics(request: web.Request) -> web.Response:
+    """Return only the signed-in user's bounded provider usage aggregates."""
+    session = await current_session(request)
+    if not session:
+        raise web.HTTPUnauthorized(text="Login required.")
+    user_id = int(session["discord_user_id"])
+    row = await db.fetchone("SELECT value FROM meta WHERE key=?", (_usage_analytics_key(user_id),))
+    try:
+        stored = __import__("json").loads(row["value"]) if row and row["value"] else {}
+    except (KeyError, TypeError, ValueError):
+        stored = {}
+    days = stored.get("days", {}) if isinstance(stored, dict) else {}
+    if not isinstance(days, dict):
+        days = {}
+    now = datetime.datetime.now(datetime.timezone.utc).date()
+    month_start = now.replace(day=1).isoformat()
+    last_30_start = (now - datetime.timedelta(days=29)).isoformat()
+    return web.json_response({
+        "periods": {
+            "currentMonth": _sum_usage_days(days, month_start),
+            "last30Days": _sum_usage_days(days, last_30_start),
+        },
+        "daily": [
+            {"date": date, **{field: value for field, value in day.items()
+                              if field in ("requests", "successes", "failures", "reportedUsageRequests", "inputTokens", "outputTokens")}}
+            for date, day in sorted(days.items()) if date >= last_30_start and isinstance(day, dict)
+        ],
+        "retentionDays": 90,
+        "timezone": "UTC",
+        "scope": "signed_in_user_dashboard_ai_only",
+        "costEstimate": None,
+        "costNote": "No cost is estimated because provider pricing and billing terms are not verified by AshenAI.",
+    })
 
 
 async def get_provider_attempt_history(request: web.Request) -> web.Response:
@@ -170,20 +338,32 @@ async def _complete_with_personal_keys(
     attempts: list[dict] = []
     last_error = None
 
-    async def persist(outcome: str, used_provider: str | None = None, used_model: str | None = None):
+    async def persist(
+        outcome: str, used_provider: str | None = None,
+        used_model: str | None = None, usage: dict | None = None,
+    ):
+        event = {
+            "timestamp": int(time.time()),
+            "requestedProvider": provider,
+            "requestedModel": model,
+            "usedProvider": used_provider,
+            "usedModel": used_model,
+            "outcome": outcome,
+            "usage": usage,
+            "attempts": attempts,
+        }
         try:
-            await _record_provider_attempt_history(user_id, {
-                "timestamp": int(time.time()),
-                "requestedProvider": provider,
-                "requestedModel": model,
-                "usedProvider": used_provider,
-                "usedModel": used_model,
-                "outcome": outcome,
-                "attempts": attempts,
-            })
+            await _record_provider_attempt_history(user_id, event)
         except Exception:
-            # Observability must never turn an otherwise valid inference into a failure.
             log.exception("could not persist dashboard provider attempt history user_id=%s", user_id)
+        try:
+            await _record_provider_usage(
+                user_id, provider, model, used_provider, used_model,
+                attempts, usage, outcome,
+            )
+        except Exception:
+            # Analytics must never turn a valid inference into a failed response.
+            log.exception("could not persist dashboard provider usage user_id=%s", user_id)
 
     for route_provider in candidates:
         route_model = model if route_provider == provider else ai_policy.fallback_model(billing_mode, route_provider)
@@ -239,7 +419,7 @@ async def _complete_with_personal_keys(
                     "UPDATE provider_credentials SET last_used=?,last_error=NULL WHERE user_id=? AND provider=? AND credential_id=?",
                     (now, user_id, route_provider, entry["id"]),
                 )
-            await persist("success", route_provider, route_model)
+            await persist("success", route_provider, route_model, result[1])
             return result[0], result[1], route_provider, route_model
     await persist("failed")
     if last_error:
