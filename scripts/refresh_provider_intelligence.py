@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""Refresh AshenAI's discovery-only provider/model intelligence snapshot.
+
+Upstream lists are discovery inputs, never billing authority. Nothing imported
+here is added to core.models.FREE_MODELS or made routable automatically.
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+import urllib.error
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+OUTPUT = ROOT / "data" / "provider-intelligence.json"
+SOURCES = {
+    "open_free_status": "https://raw.githubusercontent.com/open-free-llm-api/awesome-freellm-apis/main/status.json",
+    "mnfst_catalog": "https://raw.githubusercontent.com/mnfst/awesome-free-llm-apis/main/data.json",
+    "mnfst_evidence": "https://raw.githubusercontent.com/mnfst/awesome-free-llm-apis/main/sources.json",
+}
+# This mapping describes existing native adapters only. Unknown providers stay
+# discoverable but cannot be connected until an adapter is deliberately added.
+ADAPTERS = {
+    "openai": "openai", "anthropic": "anthropic", "openrouter": "openrouter",
+    "groq": "groq", "google gemini": "gemini", "gemini": "gemini",
+    "deepseek": "deepseek", "mistral": "mistral", "mistral ai": "mistral",
+    "together ai": "together", "together": "together", "cerebras": "cerebras",
+    "cohere": "cohere", "cloudflare workers ai": "cloudflare", "cloudflare": "cloudflare",
+    "xai": "xai", "grok (xai)": "xai", "fireworks ai": "fireworks",
+    "deepinfra": "deepinfra", "sambanova": "sambanova", "nvidia nim": "nvidia",
+    "hugging face": "huggingface", "huggingface": "huggingface",
+}
+USER_AGENT = "AshenAI-Provider-Intelligence/1.0 (+https://github.com/resheeruu/AshenAI)"
+
+
+def fetch_json(url: str):
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+    with urllib.request.urlopen(request, timeout=25) as response:
+        if response.status != 200:
+            raise RuntimeError(f"Upstream returned HTTP {response.status}: {url}")
+        payload = json.loads(response.read().decode("utf-8"))
+    if not isinstance(payload, (dict, list)):
+        raise ValueError(f"Unexpected JSON root from {url}")
+    return payload
+
+
+def slugify(value: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
+
+
+def build_snapshot(open_status, mnfst_data, evidence, generated_at=None):
+    if not isinstance(open_status.get("providers"), list):
+        raise ValueError("open-free status has no providers array")
+    if not isinstance(mnfst_data.get("providers"), list):
+        raise ValueError("mnfst catalog has no providers array")
+    evidence_rows = evidence.get("sources", []) if isinstance(evidence, dict) else []
+    evidence_by_provider = {}
+    for row in evidence_rows if isinstance(evidence_rows, list) else []:
+        if isinstance(row, dict) and isinstance(row.get("provider"), str):
+            evidence_by_provider.setdefault(row["provider"].casefold(), []).append({
+                "model": row.get("model"), "fact": row.get("fact"),
+                "value": row.get("value"), "url": row.get("url"),
+            })
+
+    providers = {}
+    for item in mnfst_data["providers"]:
+        if not isinstance(item, dict) or not isinstance(item.get("name"), str):
+            continue
+        name = item["name"].strip()
+        if not name:
+            continue
+        slug = slugify(name)
+        if not slug:
+            continue
+        models = []
+        seen = set()
+        for model in item.get("models", []) if isinstance(item.get("models", []), list) else []:
+            if not isinstance(model, dict):
+                continue
+            model_id = model.get("id")
+            if not isinstance(model_id, str) or not model_id.strip() or model_id in seen:
+                continue
+            seen.add(model_id)
+            models.append({
+                "id": model_id.strip(),
+                "name": str(model.get("name") or model_id).strip(),
+                "context": model.get("context"),
+                "max_output": model.get("maxOutput"),
+                "modality": model.get("modality"),
+                "rate_limit": model.get("rateLimit"),
+                "billing_classification": "unverified",
+                "routable": False,
+            })
+        providers[slug] = {
+            "id": slug,
+            "name": name,
+            "category": item.get("category", "unknown"),
+            "country": item.get("country"),
+            "website": item.get("url"),
+            "base_url": item.get("baseUrl"),
+            "description": item.get("description", ""),
+            "models": models,
+            "model_count": len(models),
+            "adapter_id": ADAPTERS.get(name.casefold()),
+            "adapter_status": "native" if name.casefold() in ADAPTERS else "not_implemented",
+            "billing_classification": "unverified",
+            "free_tier_claim": "claimed_by_upstream_not_verified",
+            "evidence": evidence_by_provider.get(name.casefold(), []),
+            "sources": ["mnfst_catalog"],
+        }
+
+    open_status_by_name = {}
+    for item in open_status["providers"]:
+        if isinstance(item, dict) and isinstance(item.get("provider"), str):
+            open_status_by_name[item["provider"].casefold()] = item
+    for slug, provider in providers.items():
+        match = open_status_by_name.get(provider["name"].casefold())
+        if match:
+            provider["health_observation"] = {
+                "status": match.get("status"),
+                "free_models_count": match.get("free_models_count"),
+                "max_context": match.get("max_context"),
+                "verified_protocols_claimed": match.get("verified_protocols", []),
+                "observed_at": open_status.get("generated_at") or open_status.get("catalog_updated_at"),
+            }
+            provider["sources"].append("open_free_status")
+
+    # Keep health-only providers discoverable even if the second catalog has
+    # no model records for them. Never invent model IDs from aggregate counts.
+    for name, item in open_status_by_name.items():
+        slug = slugify(name)
+        if slug in providers:
+            continue
+        providers[slug] = {
+            "id": slug, "name": item["provider"], "category": "discovery_only",
+            "country": None, "website": None, "base_url": item.get("base_url"),
+            "description": item.get("tagline", ""), "models": [],
+            "model_count": 0, "adapter_id": ADAPTERS.get(name),
+            "adapter_status": "native" if name in ADAPTERS else "not_implemented",
+            "billing_classification": "unverified",
+            "free_tier_claim": "claimed_by_upstream_not_verified",
+            "evidence": [], "sources": ["open_free_status"],
+            "health_observation": {
+                "status": item.get("status"),
+                "free_models_count": item.get("free_models_count"),
+                "max_context": item.get("max_context"),
+                "verified_protocols_claimed": item.get("verified_protocols", []),
+                "observed_at": open_status.get("generated_at") or open_status.get("catalog_updated_at"),
+            },
+        }
+
+    total_models = sum(p["model_count"] for p in providers.values())
+    return {
+        "schema_version": 1,
+        "generated_at": generated_at or datetime.now(timezone.utc).isoformat(),
+        "policy": {
+            "purpose": "discovery_only",
+            "automatic_free_enrollment": False,
+            "billing_authority": "official_provider_documentation_and_explicit_review",
+            "warning": "Upstream free-tier claims and health checks are informational, not billing guarantees.",
+        },
+        "sources": {
+            "open_free_status": {"url": SOURCES["open_free_status"], "updated_at": open_status.get("catalog_updated_at")},
+            "mnfst_catalog": {"url": SOURCES["mnfst_catalog"], "updated_at": mnfst_data.get("lastUpdated")},
+            "mnfst_evidence": {"url": SOURCES["mnfst_evidence"], "records": len(evidence_rows) if isinstance(evidence_rows, list) else 0},
+        },
+        "summary": {
+            "provider_count": len(providers),
+            "model_count": total_models,
+            "native_adapter_count": sum(1 for p in providers.values() if p["adapter_status"] == "native"),
+            "unverified_provider_count": len(providers),
+        },
+        "providers": dict(sorted(providers.items())),
+    }
+
+
+def main():
+    try:
+        payloads = {key: fetch_json(url) for key, url in SOURCES.items()}
+        snapshot = build_snapshot(
+            payloads["open_free_status"], payloads["mnfst_catalog"], payloads["mnfst_evidence"]
+        )
+        if snapshot["summary"]["provider_count"] < 1:
+            raise RuntimeError("Refusing to publish an empty provider snapshot")
+        OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+        temp = OUTPUT.with_suffix(".json.tmp")
+        temp.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        temp.replace(OUTPUT)
+        print(json.dumps(snapshot["summary"], sort_keys=True))
+    except (OSError, ValueError, RuntimeError, urllib.error.URLError, json.JSONDecodeError) as exc:
+        print(f"Provider intelligence refresh failed: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
