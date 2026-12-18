@@ -7,6 +7,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 import re
 import sys
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 SKIP_SCHEMES = {"http", "https", "mailto", "tel", "data", "javascript"}
@@ -78,6 +79,43 @@ def main() -> int:
             checked += 1
             if not candidate.is_file():
                 errors.append(f"{css_file.relative_to(ROOT)}: missing CSS asset: {value}")
+
+    sitemap = ROOT / "sitemap.xml"
+    if sitemap.is_file():
+        try:
+            tree = ET.parse(sitemap)
+            namespace = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+            locations = [node.text.strip() for node in tree.getroot().findall(f".//{namespace}loc") if node.text]
+            if not locations:
+                errors.append("sitemap.xml: no <loc> entries found")
+            if len(locations) != len(set(locations)):
+                errors.append("sitemap.xml: duplicate URL entries found")
+            for location in locations:
+                parsed = urlsplit(location)
+                if parsed.scheme != "https" or parsed.netloc != "ashenai.freesrv.com":
+                    errors.append(f"sitemap.xml: unexpected canonical host or scheme: {location}")
+                    continue
+                target = unquote(parsed.path).lstrip("/") or "index.html"
+                candidate = (ROOT / target).resolve()
+                try:
+                    candidate.relative_to(ROOT.resolve())
+                except ValueError:
+                    errors.append(f"sitemap.xml: URL escapes website root: {location}")
+                    continue
+                if candidate.is_dir():
+                    candidate = candidate / "index.html"
+                if not candidate.is_file():
+                    errors.append(f"sitemap.xml: URL has no local page: {location}")
+        except (ET.ParseError, OSError) as exc:
+            errors.append(f"sitemap.xml: parse/read error: {exc}")
+
+    robots = ROOT / "robots.txt"
+    if robots.is_file():
+        robots_text = robots.read_text(encoding="utf-8")
+        if "https://ashenai.freesrv.com/sitemap.xml" not in robots_text:
+            errors.append("robots.txt: sitemap directive is missing")
+        if "Disallow: /dashboard/" not in robots_text:
+            errors.append("robots.txt: authenticated dashboard exclusion is missing")
 
     if errors:
         print(f"FAILED: {len(errors)} broken reference(s) across {len(html_files)} HTML files")
