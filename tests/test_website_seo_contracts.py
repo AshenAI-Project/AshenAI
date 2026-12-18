@@ -77,6 +77,111 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         self.assertIn("documented free cogview-3-flash", source)
         self.assertNotIn("zhipu free image generation failed", source)
 
+    def test_dashboard_global_navigation_has_accessible_mobile_menu(self):
+        shell = (ROOT / "website" / "dashboard" / "shared-shell.js").read_text(encoding="utf-8")
+        styles = (ROOT / "website" / "dashboard" / "css" / "dashboard.css").read_text(encoding="utf-8")
+        self.assertIn('class="site-nav-toggle"', shell)
+        self.assertIn('aria-controls="site-nav-links"', shell)
+        self.assertIn('aria-expanded', shell)
+        self.assertIn("permissions=310043077648&amp;integration_type=0", shell)
+        self.assertNotIn("permissions=8&amp;integration_type=0", shell)
+        self.assertIn('event.key === "Escape"', shell)
+        self.assertIn('closeSiteMenu(true)', shell)
+        self.assertIn(".site-nav.has-mobile-menu .site-nav-links.is-open", styles)
+        self.assertIn("min-height: 44px", styles)
+        self.assertIn("scroll-snap-type: x proximity", styles)
+
+    def test_dashboard_pages_use_the_shared_responsive_shell(self):
+        pages = sorted((ROOT / "website" / "dashboard").glob("*.html"))
+        for page in pages:
+            with self.subTest(page=page.name):
+                html = page.read_text(encoding="utf-8")
+                if "http-equiv=\"refresh\"" in html.lower():
+                    continue
+                self.assertIn("shared-shell.js", html)
+
+    def test_public_mobile_navigation_closes_on_escape_and_restores_focus(self):
+        shell = (ROOT / "website" / "site-shell.js").read_text(encoding="utf-8")
+        self.assertIn('event.key === "Escape"', shell)
+        self.assertIn("closeMenu(true)", shell)
+        self.assertIn("if (restoreFocus) toggle.focus()", shell)
+        self.assertIn('aria-expanded', shell)
+
+    def test_homepage_navigation_preserves_in_page_discovery_links(self):
+        shell = (ROOT / "website" / "site-shell.js").read_text(encoding="utf-8")
+        for href in ('["How it works", "#how"', '["Features", "#features"', '["Privacy", "#privacy"', '["FAQ", "#faq"'):
+            with self.subTest(href=href):
+                self.assertIn(href, shell)
+        self.assertIn("const visibleRoutes = path === \"\" || path === \"/\" ? homeRoutes : routes;", shell)
+
+    def test_homepage_feature_tour_has_pause_and_keyboard_controls(self):
+        html = (ROOT / "website" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="tourToggle"', html)
+        self.assertIn('aria-pressed="false"', html)
+        self.assertIn("function pauseTour(paused)", html)
+        self.assertIn("pauseTour(true);go(i,false)", html)
+        self.assertIn("pauseTour(true);go(next,false)", html)
+        self.assertIn("e.key==='ArrowRight'", html)
+        self.assertIn("e.key==='ArrowLeft'", html)
+        self.assertIn("e.key==='Home'", html)
+        self.assertIn("e.key==='End'", html)
+        self.assertIn("prefers-reduced-motion: reduce", html)
+        self.assertIn("setAttribute('aria-hidden',i!==cur)", html)
+
+    def test_public_pages_have_complete_social_and_canonical_metadata(self):
+        pages = [
+            ROOT / "website" / "commands.html",
+            ROOT / "website" / "guides" / "index.html",
+            ROOT / "website" / "status.html",
+            ROOT / "website" / "privacy.html",
+            ROOT / "website" / "terms.html",
+            *sorted((ROOT / "website" / "guides").glob("*.html")),
+        ]
+        for page in pages:
+            with self.subTest(page=page.name):
+                html = page.read_text(encoding="utf-8")
+                for token in (
+                    'rel="canonical"',
+                    'property="og:url"',
+                    'property="og:title"',
+                    'property="og:description"',
+                    'property="og:image"',
+                    'name="twitter:title"',
+                    'name="twitter:description"',
+                    'name="twitter:image"',
+                ):
+                    self.assertIn(token, html)
+                self.assertIn('name="description"', html)
+                self.assertIn(
+                    "https://ashenai.freesrv.com/brand/ashenai-social-preview-1200x630.png",
+                    html,
+                )
+
+    def test_openrouter_guide_description_meta_is_well_formed(self):
+        html = (ROOT / "website" / "guides" / "openrouter.html").read_text(encoding="utf-8")
+        self.assertRegex(
+            html,
+            r'content="How to create an OpenRouter API key and connect it to AshenAI\. Check current model availability and account billing before use\."\s*/>',
+        )
+
+    def test_command_reference_search_filters_cards_and_sections(self):
+        html = (ROOT / "website" / "commands.html").read_text(encoding="utf-8")
+        self.assertIn('class="command-search" role="search" hidden', html)
+        self.assertIn('id="commandSearch"', html)
+        self.assertIn('field.closest(".command-search").hidden = false', html)
+        self.assertIn('aria-live="polite"', html)
+        self.assertIn("card.hidden = !match", html)
+        self.assertIn('section.hidden = !section.querySelector("article:not([hidden])")', html)
+        self.assertIn('id="commandEmpty"', html)
+
+    def test_command_and_provider_guide_pages_have_no_literal_newline_escapes(self):
+        pages = [
+            ROOT / "website" / "commands.html",
+            *sorted((ROOT / "website" / "guides").glob("*.html")),
+        ]
+        for page in pages:
+            with self.subTest(page=page.name):
+                self.assertNotIn("\\n", page.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

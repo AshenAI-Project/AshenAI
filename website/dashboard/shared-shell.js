@@ -52,7 +52,38 @@
   const nav = document.createElement("header");
   nav.className = "site-nav";
   nav.dataset.ashenaiSiteNav = "";
-  nav.innerHTML = '<div class="site-nav-inner"><a class="site-brand" href="/" aria-label="AshenAI home"><img src="/brand/ashenai-icon-512.svg" width="30" height="30" alt=""><span>AshenAI</span></a><nav class="site-nav-links" aria-label="Main navigation"><a href="/">Home</a><a href="/commands.html">Commands</a><a href="/guides/">Guides</a><a href="/status.html">Status</a><a href="/dashboard/" aria-current="page">Dashboard</a></nav><a class="site-nav-cta" href="https://discord.com/oauth2/authorize?client_id=1579022649714155532&amp;permissions=8&amp;integration_type=0&amp;scope=applications.commands%20bot">Add to Discord</a></div>';
+  nav.innerHTML = '<div class="site-nav-inner"><a class="site-brand" href="/" aria-label="AshenAI home"><img src="/brand/ashenai-icon-512.svg" width="30" height="30" alt=""><span>AshenAI</span></a><button class="site-nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav-links" aria-label="Open website navigation">☰ <span>Menu</span></button><nav class="site-nav-links" id="site-nav-links" aria-label="Main navigation"><a href="/">Home</a><a href="/commands.html">Commands</a><a href="/guides/">Guides</a><a href="/status.html">Status</a><a href="/dashboard/" aria-current="page">Dashboard</a></nav><a class="site-nav-cta" href="https://discord.com/oauth2/authorize?client_id=1579022649714155532&amp;permissions=310043077648&amp;integration_type=0&amp;scope=applications.commands%20bot">Add to Discord</a></div>';
+  const menuButton = nav.querySelector(".site-nav-toggle");
+  const siteLinks = nav.querySelector(".site-nav-links");
+  const closeSiteMenu = restoreFocus => {
+    siteLinks.classList.remove("is-open");
+    menuButton.setAttribute("aria-expanded", "false");
+    menuButton.setAttribute("aria-label", "Open website navigation");
+    menuButton.querySelector("span").textContent = "Menu";
+    menuButton.firstChild.textContent = "☰ ";
+    if (restoreFocus) menuButton.focus();
+  };
+  menuButton.addEventListener("click", () => {
+    const open = menuButton.getAttribute("aria-expanded") !== "true";
+    menuButton.setAttribute("aria-expanded", String(open));
+    menuButton.setAttribute("aria-label", open ? "Close website navigation" : "Open website navigation");
+    menuButton.querySelector("span").textContent = open ? "Close" : "Menu";
+    menuButton.firstChild.textContent = open ? "× " : "☰ ";
+    siteLinks.classList.toggle("is-open", open);
+  });
+  siteLinks.addEventListener("click", event => {
+    if (event.target.closest("a")) closeSiteMenu(false);
+  });
+  nav.addEventListener("keydown", event => {
+    if (event.key === "Escape" && siteLinks.classList.contains("is-open")) {
+      event.preventDefault();
+      closeSiteMenu(true);
+    }
+  });
+  document.addEventListener("click", event => {
+    if (!nav.contains(event.target) && siteLinks.classList.contains("is-open")) closeSiteMenu(false);
+  });
+  nav.classList.add("has-mobile-menu");
   document.body.insertBefore(nav, document.body.firstChild);
 
   const sidebar = document.querySelector(".sidebar");

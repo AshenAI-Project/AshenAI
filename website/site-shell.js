@@ -11,12 +11,24 @@
     ["Status", "/status.html", path === "/status" || path === "/status.html"],
     ["Dashboard", "/dashboard/", path === "/dashboard" || path.indexOf("/dashboard/") === 0]
   ];
+  // Preserve the homepage's in-page discovery links when its original header is replaced.
+  const homeRoutes = [
+    ["How it works", "#how", false],
+    ["Features", "#features", false],
+    ["Privacy", "#privacy", false],
+    ["FAQ", "#faq", false],
+    ["Commands", "/commands.html", false],
+    ["Guides", "/guides/", false],
+    ["Status", "/status.html", false],
+    ["Dashboard", "/dashboard/", false]
+  ];
+  const visibleRoutes = path === "" || path === "/" ? homeRoutes : routes;
   const oldHeader = document.querySelector("body > header, body > nav");
   const header = document.createElement("header");
   header.className = "site-shell-header";
   header.innerHTML = '<div class="site-shell-inner"><a class="site-shell-brand" href="/" aria-label="AshenAI home"><img src="/brand/ashenai-icon-512.svg" width="32" height="32" alt=""><span>AshenAI</span></a><button class="site-shell-toggle" type="button" aria-expanded="false" aria-controls="site-shell-nav" aria-label="Open navigation">☰</button><nav class="site-shell-nav" id="site-shell-nav" aria-label="Main navigation"></nav><a class="site-shell-cta" href="' + addBot + '">Add to Discord</a></div>';
   const nav = header.querySelector("nav");
-  routes.forEach(([label, href, active]) => {
+  visibleRoutes.forEach(([label, href, active]) => {
     const link = document.createElement("a");
     link.href = href;
     link.textContent = label;
@@ -26,6 +38,13 @@
   if (oldHeader) oldHeader.replaceWith(header);
   else document.body.insertBefore(header, document.body.firstChild);
   const toggle = header.querySelector("button");
+  const closeMenu = restoreFocus => {
+    nav.classList.remove("is-open");
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.setAttribute("aria-label", "Open navigation");
+    toggle.textContent = "☰";
+    if (restoreFocus) toggle.focus();
+  };
   toggle.addEventListener("click", () => {
     const open = toggle.getAttribute("aria-expanded") !== "true";
     toggle.setAttribute("aria-expanded", String(open));
@@ -34,12 +53,16 @@
     nav.classList.toggle("is-open", open);
   });
   nav.addEventListener("click", event => {
-    if (event.target.closest("a")) {
-      nav.classList.remove("is-open");
-      toggle.setAttribute("aria-expanded", "false");
-      toggle.setAttribute("aria-label", "Open navigation");
-      toggle.textContent = "☰";
+    if (event.target.closest("a")) closeMenu(false);
+  });
+  header.addEventListener("keydown", event => {
+    if (event.key === "Escape" && nav.classList.contains("is-open")) {
+      event.preventDefault();
+      closeMenu(true);
     }
+  });
+  document.addEventListener("click", event => {
+    if (!header.contains(event.target) && nav.classList.contains("is-open")) closeMenu(false);
   });
   const oldFooter = document.querySelector("body > footer");
   const footer = document.createElement("footer");
