@@ -186,3 +186,10 @@ The My AI Providers dashboard includes a per-user **Automatically try backup key
 The preference is stored in the backend `meta` table under a user-scoped key, read and written through authenticated dashboard endpoints, and writes require the session CSRF token. The browser receives only the boolean preference, never credential material.
 
 This setting controls additional credentials within a provider. It does not alter the user's provider order, selected model, or Free/Paid mode, and it does not disable the separate provider-level fallback behavior. Free-mode allow-list enforcement remains authoritative. The default is enabled for existing users; users can opt out at any time.
+## Dashboard provider attempt history
+
+My AI Providers includes a **Recent AI request attempts** panel for dashboard Playground and Template Studio model calls. Each event records the requested provider/model, the provider/model that ultimately returned a response, and the ordered credential attempts with opaque credential IDs, HTTP status (when available), latency, and success/failure outcome.
+
+The history is scoped to the authenticated Discord user and retains at most the latest 20 dashboard AI requests. It is stored in the existing `meta` table; it does not store API keys, credential fingerprints, prompts, generated responses, or raw provider error text. Credential IDs are management identifiers, not secret material. The authenticated read endpoint is `GET /api/v1/dashboard/provider-attempt-history`.
+
+This history is separate from gateway circuit health. Gateway health remains process-memory-only and covers gateway inference; the request history persists across restarts for dashboard BYOK requests. Neither is a provider availability guarantee or billing verification. Discord global-key requests are not included in this dashboard history.
