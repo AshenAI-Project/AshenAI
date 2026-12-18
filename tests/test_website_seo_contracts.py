@@ -247,8 +247,8 @@ class WebsiteSeoContractsTests(unittest.TestCase):
     def test_dashboard_overview_quota_bars_expose_accessible_progress_values(self):
         html = (ROOT / "website" / "dashboard" / "index.html").read_text(encoding="utf-8")
         script = (ROOT / "website" / "dashboard" / "api.js").read_text(encoding="utf-8")
-        self.assertIn('role="progressbar" aria-label="Today’s request quota used"', html)
-        self.assertIn('role="progressbar" aria-label="Today’s token quota used"', html)
+        self.assertIn('role="progressbar" aria-label="Today’s Discord bot request quota used"', html)
+        self.assertIn('role="progressbar" aria-label="Today’s Discord bot token quota used"', html)
         self.assertIn('aria-valuenow', script)
         self.assertIn('daily requests used', script)
         self.assertIn('daily tokens used', script)
@@ -291,6 +291,19 @@ class WebsiteSeoContractsTests(unittest.TestCase):
                             "Non-decorative content images should be lazy-loaded unless a deliberate above-the-fold exception is documented.",
                         )
         self.assertGreater(image_count, 0)
+
+
+    def test_dashboard_overview_uses_real_seven_day_request_metric(self):
+        html = (ROOT / "website" / "dashboard" / "index.html").read_text(encoding="utf-8")
+        script = (ROOT / "website" / "dashboard" / "api.js").read_text(encoding="utf-8")
+        self.assertIn('<div class="stat-label">Bot Requests (7d)</div>', html)
+        self.assertIn('<div class="stat-label">Bot Requests Today</div>', html)
+        self.assertIn('<div class="stat-label">Bot Reported Tokens</div>', html)
+        self.assertIn('<div class="stat-label">Bot Success Rate (7d)</div>', html)
+        self.assertIn("The summary cards above show Discord bot activity.", html)
+        self.assertIn('Number(usage.sevenDayRequests || 0).toLocaleString()', script)
+        self.assertIn('Discord bot requests in the last 7 days', script)
+        self.assertNotIn('Not tracked by API yet', script)
 
 
 if __name__ == "__main__":

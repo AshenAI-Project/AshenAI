@@ -234,7 +234,7 @@
             const percentage = Math.min(100, Number(usage.dailyRequestLimit) > 0 ? Number(usage.todayRequests || 0) / Number(usage.dailyRequestLimit) * 100 : 0);
             fill.style.width = percentage + "%";
             fill.parentElement?.setAttribute("aria-valuenow", String(Math.round(percentage)));
-            fill.parentElement?.setAttribute("aria-valuetext", Number(usage.todayRequests || 0).toLocaleString() + " of " + Number(usage.dailyRequestLimit || 0).toLocaleString() + " daily requests used");
+            fill.parentElement?.setAttribute("aria-valuetext", Number(usage.todayRequests || 0).toLocaleString() + " of " + Number(usage.dailyRequestLimit || 0).toLocaleString() + " Discord bot daily requests used");
           }
         }
         if (cards[1]) {
@@ -247,7 +247,7 @@
             const percentage = Math.min(100, Number(usage.dailyTokenLimit) > 0 ? Number(usage.todayTokens || 0) / Number(usage.dailyTokenLimit) * 100 : 0);
             fill.style.width = percentage + "%";
             fill.parentElement?.setAttribute("aria-valuenow", String(Math.round(percentage)));
-            fill.parentElement?.setAttribute("aria-valuetext", Number(usage.todayTokens || 0).toLocaleString() + " of " + Number(usage.dailyTokenLimit || 0).toLocaleString() + " daily tokens used");
+            fill.parentElement?.setAttribute("aria-valuetext", Number(usage.todayTokens || 0).toLocaleString() + " of " + Number(usage.dailyTokenLimit || 0).toLocaleString() + " Discord bot daily tokens used");
           }
         }
         if (cards[2]) {
@@ -259,8 +259,8 @@
         if (cards[3]) {
           const value = cards[3].querySelector(".stat-value");
           const sub = cards[3].querySelector(".stat-sub");
-          if (value) value.textContent = "—";
-          if (sub) sub.textContent = "Not tracked by API yet";
+          if (value) value.textContent = Number(usage.sevenDayRequests || 0).toLocaleString();
+          if (sub) sub.textContent = "Discord bot requests in the last 7 days";
         }
         const tbody = document.querySelector(".table tbody");
         if (tbody) {
