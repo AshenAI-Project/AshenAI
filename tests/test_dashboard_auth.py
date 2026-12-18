@@ -50,6 +50,44 @@ class DashboardAuthHelperTests(unittest.TestCase):
             with self.assertRaises(web.HTTPServiceUnavailable):
                 dashboard_auth._require_config()
 
+    def test_local_oauth_gateway_prefers_explicit_same_host_url(self):
+        with (
+            patch.object(dashboard_auth.config, "OPENROUTER_OAUTH_GATEWAY_URL", "", create=True),
+            patch.dict(os.environ, {
+                "OPENROUTER_OAUTH_GATEWAY_URL": "http://127.0.0.1:9100",
+                "API_PORT": "9002",
+                "PORT": "8080",
+            }, clear=False),
+        ):
+            self.assertEqual(
+                dashboard_auth._openrouter_oauth_gateway_url(),
+                "http://127.0.0.1:9100",
+            )
+
+    def test_local_oauth_gateway_prefers_api_port_over_platform_port(self):
+        with (
+            patch.object(dashboard_auth.config, "OPENROUTER_OAUTH_GATEWAY_URL", "", create=True),
+            patch.dict(os.environ, {
+                "OPENROUTER_OAUTH_GATEWAY_URL": "",
+                "API_PORT": "9100",
+                "PORT": "8080",
+            }, clear=False),
+        ):
+            self.assertEqual(
+                dashboard_auth._openrouter_oauth_gateway_url(),
+                "http://127.0.0.1:9100",
+            )
+
+    def test_local_oauth_gateway_rejects_non_loopback_url(self):
+        with (
+            patch.object(dashboard_auth.config, "OPENROUTER_OAUTH_GATEWAY_URL", "", create=True),
+            patch.dict(os.environ, {
+                "OPENROUTER_OAUTH_GATEWAY_URL": "https://attacker.example/oauth",
+            }, clear=False),
+        ):
+            with self.assertRaises(web.HTTPServiceUnavailable):
+                dashboard_auth._openrouter_oauth_gateway_url()
+
     def test_oauth_accepts_configured_https_urls(self):
         with patch.object(dashboard_auth.config, "DISCORD_CLIENT_ID", "app-id"), patch.object(
             dashboard_auth.config, "DISCORD_CLIENT_SECRET", "client-secret"
