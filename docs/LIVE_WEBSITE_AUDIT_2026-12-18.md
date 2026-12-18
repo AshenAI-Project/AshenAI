@@ -91,7 +91,7 @@ Additional source changes:
 
 A direct read-only request to `https://ashenai.freesrv.com/api/v1/provider-catalog` returned HTTP 200 and a generated discovery snapshot. The live response reported 27 providers and 81 model records, source timestamps, a six-hour refresh cadence, and explicit `discovery_only` policy: no automatic Free enrollment and no billing authority. This confirms the public discovery metadata endpoint is serving data; it does not prove every provider adapter works or that any listed account/model is free.
 
-The Providers page scrape also surfaced a `Login required` message in its rendered text. The source implementation intentionally loads the public catalog separately from personalized OAuth-only models/favorites; the exact live UI behavior needs a real browser session test to distinguish a scrape-rendering artifact from a client-side error. Do not mark that UI issue closed based only on the public API response.
+The Providers page scrape surfaced a real signed-out UI defect. The deployed `providers.js` batches the public catalog request together with two OAuth-protected endpoints in one `Promise.all`; the expected 401 from a signed-out user rejects the entire batch and hides the otherwise-public catalog behind `Provider/model discovery is temporarily unavailable: Login required.` The repository branch fixes this by loading public discovery metadata first, then fetching personalized selectable models/favorites separately and handling 401 as a sign-in notice. The public API is live; the client-side fix is source-only until an approved Wispbyte release.
 
 ## Privacy deletion follow-up
 
