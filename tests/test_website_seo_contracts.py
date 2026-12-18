@@ -270,12 +270,12 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         image_count = 0
         for page in pages:
             html = page.read_text(encoding="utf-8")
-            for tag in re.findall(r"<img\\b[^>]*>", html, flags=re.IGNORECASE):
+            for tag in re.findall(r"<img\b[^>]*>", html, flags=re.IGNORECASE):
                 image_count += 1
                 attrs = {
                     name.lower(): value
                     for name, value in re.findall(
-                        r"""([a-zA-Z_:][-a-zA-Z0-9_:.]*)\\s*=\\s*["']([^"']*)["']""",
+                        r"""([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*["']([^"']*)["']""",
                         tag,
                     )
                 }
