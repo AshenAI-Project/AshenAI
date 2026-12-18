@@ -68,7 +68,8 @@ async def usage_snapshot(now: int | None = None) -> dict[str, int]:
     )
     tokens = await db.fetchone(
         "SELECT COALESCE(SUM(COALESCE(actual_tokens,reserved_tokens)),0) AS n, "
-        "COALESCE(SUM(CASE WHEN actual_tokens IS NOT NULL THEN actual_tokens ELSE 0 END),0) AS reported, "
+        "COALESCE(SUM(CASE WHEN usage_reported=1 THEN actual_tokens ELSE 0 END),0) AS reported, "
+        "COALESCE(SUM(CASE WHEN actual_tokens IS NOT NULL AND usage_reported=0 THEN actual_tokens ELSE 0 END),0) AS estimated, "
         "COALESCE(SUM(CASE WHEN actual_tokens IS NULL THEN reserved_tokens ELSE 0 END),0) AS reserved "
         "FROM global_route_reservations WHERE created_at>=?",
         (start,),
@@ -77,6 +78,7 @@ async def usage_snapshot(now: int | None = None) -> dict[str, int]:
         "requests": int(requests["n"] or 0),
         "tokens": int(tokens["n"] or 0),
         "reported_tokens": int(tokens["reported"] or 0),
+        "estimated_tokens": int(tokens["estimated"] or 0),
         "reserved_tokens": int(tokens["reserved"] or 0),
         "request_limit": limits["requests"],
         "token_limit": limits["tokens"],
@@ -165,9 +167,11 @@ async def complete_request(
     if not row:
         return
     actual = None
+    usage_reported = 0
     if usage and len(usage) == 2 and all(value is not None for value in usage):
         try:
             actual = max(0, int(usage[0])) + max(0, int(usage[1]))
+            usage_reported = 1
         except (TypeError, ValueError, OverflowError):
             actual = None
     if actual is None:
@@ -177,7 +181,7 @@ async def complete_request(
             else int(row["input_tokens"] or 0)
         )
     await db.execute(
-        "UPDATE global_route_reservations SET actual_tokens=?, completed_at=? "
+        "UPDATE global_route_reservations SET actual_tokens=?, usage_reported=?, completed_at=? "
         "WHERE reservation_id=?",
-        (actual, int(datetime.now(timezone.utc).timestamp()), reservation_id),
+        (actual, usage_reported, int(datetime.now(timezone.utc).timestamp()), reservation_id),
     )
