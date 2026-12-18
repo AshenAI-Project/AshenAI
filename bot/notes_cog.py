@@ -50,26 +50,26 @@ class NotesCog(commands.Cog):
             "SELECT text, created_at FROM notes WHERE user_id=?", (uid,)
         )
         if not rows:
-            await interaction.response.send_message(
-                "You have no saved notes.", ephemeral=True
-            )
-            return
-        note_count = len(rows)
-        preview_lines = []
-        bullet = icons.custom("bullet", "•")
-        for r in rows[:10]:  # show max 10 notes
-            created = time.strftime("%Y-%m-%d", time.gmtime(r["created_at"]))
-            text = r["text"]
-            # Truncate long notes in the list
-            if len(text) > 200:
-                text = text[:200] + "..."
-            preview_lines.append(f"{bullet} {text} (saved {created})")
-        remaining = note_count - 10
-        if remaining > 0:
-            preview_lines.append(f"... and {remaining} more notes")
-        await interaction.response.send_message(
-            "\n".join(preview_lines), ephemeral=True
-        )
+            notes_list = "You have no saved notes. Use `/remember` to save one."
+        else:
+            note_count = len(rows)
+            preview_lines = []
+            bullet = icons.custom("bullet", "•")
+            for r in rows[:10]:
+                created = time.strftime("%Y-%m-%d", time.gmtime(r["created_at"]))
+                note_text = r["text"]
+                if len(note_text) > 200:
+                    note_text = note_text[:200] + "..."
+                preview_lines.append(f"{bullet} {note_text} (saved {created})")
+            remaining = note_count - 10
+            if remaining > 0:
+                preview_lines.append(f"... and {remaining} more notes")
+            notes_list = "\n".join(preview_lines)
+        content = f"### 📝 Your Saved Notes\n{notes_list}"
+        view = discord.ui.LayoutView(timeout=300)
+        view.add_item(discord.ui.Container(discord.ui.TextDisplay(content=content)))
+        await interaction.response.send_message(view=view, ephemeral=True)
+
 
 
 async def setup(bot):

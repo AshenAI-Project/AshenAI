@@ -393,15 +393,15 @@ def _media_provider_gallery(service: str) -> list[discord.Embed]:
     label = "Imagine" if service == "image" else "Great Sage Voice"
     embeds: list[discord.Embed] = []
     for key, spec in registry.items():
-        model_lines = "\\n".join(
+        model_lines = "\n".join(
             f"• **{model}** — {description}"
             for model, description in spec.models[:4]
         )
         card = discord.Embed(
             title=spec.name,
             description=(
-                f"{spec.description}\\n\\n"
-                f"**Available models**\\n{model_lines or 'Choose a model after selecting this provider.'}\\n\\n"
+                f"{spec.description}\n\n"
+                f"**Available models**\n{model_lines or 'Choose a model after selecting this provider.'}\n\n"
                 "Select this provider from the menu below to configure and test your own API key."
             ),
             color=EMBER,
@@ -2320,44 +2320,36 @@ class AshenCog(commands.Cog):
                 "ON CONFLICT(user_id) DO UPDATE SET monthly_token_budget=NULL",
                 (uid, int(time.time())),
             )
-            await interaction.response.send_message(
-                "Budget removed; only the daily caps apply.", ephemeral=True
-            )
-            return
-        if tokens:
+            budget_status_line = "Your monthly budget has been removed. Only daily caps apply."
+            used_tokens = await limits.month_tokens(uid)
+        elif tokens:
             await db.execute(
                 "INSERT INTO users(user_id, monthly_token_budget, created_at) VALUES(?,?,?) "
                 "ON CONFLICT(user_id) DO UPDATE SET monthly_token_budget=excluded.monthly_token_budget",
                 (uid, int(tokens), int(time.time())),
             )
-            await interaction.response.send_message(
-                icons.custom("check_circle", "✅")
-                + f" Monthly budget set to **{int(tokens):,} tokens** (estimate). I warn at 80% and stop at 100%. "
-                "Real cost is on your provider's dashboard.",
-                ephemeral=True,
-            )
-            return
-        row = await db.fetchone(
-            "SELECT monthly_token_budget FROM users WHERE user_id=?", (uid,)
-        )
-        budget = (
-            int(row["monthly_token_budget"])
-            if row and row["monthly_token_budget"]
-            else 0
-        )
-        used = await limits.month_tokens(uid)
-        if budget:
-            await interaction.response.send_message(
-                f"**Budget:** {used:,} of ~{budget:,} estimated tokens used this month. "
-                "Use `/budget clear=True` to remove it.",
-                ephemeral=True,
-            )
+            budget_status_line = f"**Budget set:** ~{int(tokens):,} tokens/month. I warn at 80% and stop at 100%."
+            used_tokens = await limits.month_tokens(uid)
         else:
-            await interaction.response.send_message(
-                f"No monthly budget set. This month so far: **{used:,}** estimated tokens. "
-                "Use `/budget tokens=500000` to set one.",
-                ephemeral=True,
+            row = await db.fetchone(
+                "SELECT monthly_token_budget FROM users WHERE user_id=?", (uid,)
             )
+            budget = int(row["monthly_token_budget"]) if row and row["monthly_token_budget"] else 0
+            used_tokens = await limits.month_tokens(uid)
+            budget_status_line = (
+                f"**Budget:** {used_tokens:,} of ~{budget:,} estimated tokens used this month."
+                if budget else
+                "No monthly budget is set. Daily caps still apply."
+            )
+        content = (
+            "### 💰 Monthly Token Budget\n"
+            f"{budget_status_line}\n"
+            f"**This month so far:** `{used_tokens:,}` estimated tokens\n\n"
+            "*Use `/budget tokens=500000` to set or update your monthly limit.*"
+        )
+        view = discord.ui.LayoutView(timeout=300)
+        view.add_item(discord.ui.Container(discord.ui.TextDisplay(content=content)))
+        await interaction.response.send_message(view=view, ephemeral=True)
 
     # ----- chatting -----
 

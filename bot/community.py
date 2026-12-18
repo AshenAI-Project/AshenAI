@@ -686,16 +686,11 @@ class CommunityCog(commands.Cog):
             (interaction.guild_id,),
         )
         wizard = SetupWizard(interaction.guild_id, interaction.user.id, row)
-        await interaction.response.send_message(
-            icons.custom("users", "🧙")
-            + " Click through the choices below; nothing is saved until **Save and show summary**.",
-            view=wizard,
-            ephemeral=True,
-        )
+        await interaction.response.send_message(view=wizard, ephemeral=True)
         wizard.message = await interaction.original_response()
 
 
-class SetupWizard(discord.ui.View):
+class SetupWizard(discord.ui.LayoutView):
     """D1: click-through server settings that end in a read-back summary."""
 
     def __init__(self, guild_id: int, owner_id: int, current):
@@ -765,10 +760,35 @@ class SetupWizard(discord.ui.View):
                     default=self.auto_thread,
                 ),
             ],
-            row=2,
         )
         self.thread_select.callback = self._on_thread
-        self.add_item(self.thread_select)
+        panel = discord.ui.Container(
+            discord.ui.TextDisplay(content=(
+                "### 🛠️ Server Setup\n"
+                "Choose the server defaults below. Changes are staged and nothing is saved until **Save and show summary**."
+            )),
+            discord.ui.ActionRow(self.where_select),
+            discord.ui.ActionRow(self.personality_select),
+            discord.ui.ActionRow(self.thread_select),
+        )
+        self.add_item(panel)
+        actions = discord.ui.ActionRow()
+        lore_button = discord.ui.Button(
+            label="Server lore...",
+            emoji=icons.emoji("doc", "📜"),
+            style=discord.ButtonStyle.secondary,
+        )
+        lore_button.callback = self.lore_button
+        save_button = discord.ui.Button(
+            label="Save and show summary",
+            emoji=icons.emoji("download", "💾"),
+            style=discord.ButtonStyle.primary,
+        )
+        save_button.callback = self.save_button
+        actions.add_item(lore_button)
+        actions.add_item(save_button)
+        self.add_item(actions)
+
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.owner_id:
@@ -810,12 +830,6 @@ class SetupWizard(discord.ui.View):
             ephemeral=True,
         )
 
-    @discord.ui.button(
-        label="Server lore" + icons.custom("dots", "…"),
-        emoji=icons.emoji("doc", "📜"),
-        row=3,
-        style=discord.ButtonStyle.secondary,
-    )
     async def lore_button(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ):
@@ -826,12 +840,6 @@ class SetupWizard(discord.ui.View):
             WizardLoreModal(self, existing["text"] if existing else "")
         )
 
-    @discord.ui.button(
-        label="Save and show summary",
-        emoji=icons.emoji("download", "💾"),
-        row=3,
-        style=discord.ButtonStyle.primary,
-    )
     async def save_button(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ):
@@ -878,26 +886,24 @@ class SetupWizard(discord.ui.View):
         thread = "on" if row and row["auto_thread"] else "off"
         guard = "on" if row and row["keyguard"] else "off"
         lore_txt = f"{len(lore_row['text'])} chars" if lore_row else "none"
-        e = discord.Embed(
-            title=icons.custom("check_circle", "✅")
-            + " Everything is saved "
-            + icons.custom("bullet", "—")
-            + " read back from the database",
-            color=0x2F9E44,
-            description=(
-                f"{icons.custom('bullet', '•')} Allowed channel: **{chan}**\n"
-                f"{icons.custom('bullet', '•')} Default personality: **{pers}** (applies to users who never chose one)\n"
-                f"{icons.custom('bullet', '•')} Auto-thread for /chat: **{thread}**\n"
-                f"{icons.custom('bullet', '•')} Server lore: **{lore_txt}**\n"
-                f"{icons.custom('bullet', '•')} Key guard: **{guard}** (change with `/keyguard`)\n\n"
-                "Users can always override the personality with `/personality`. "
-                "An admin channel restriction can be lifted with `/allowanywhere`."
-            ),
+        summary = (
+            "### ✅ Server Setup Saved\n"
+            "Settings were saved and read back from the database.\n\n"
+            f"• **Allowed channel:** {chan}\n"
+            f"• **Default personality:** {pers} (for users who haven't chosen one)\n"
+            f"• **Auto-thread for /chat:** {thread}\n"
+            f"• **Server lore:** {lore_txt}\n"
+            f"• **Key guard:** {guard} (change with `/keyguard`)\n\n"
+            "Users can override the personality with `/personality`. "
+            "Admins can lift channel restrictions with `/allowanywhere`."
         )
+        result_view = discord.ui.LayoutView(timeout=300)
+        result_view.add_item(discord.ui.Container(discord.ui.TextDisplay(content=summary)))
         try:
-            await interaction.edit_original_response(content=None, embed=e, view=None)
+            await interaction.edit_original_response(content=None, embeds=[], view=result_view)
         except discord.HTTPException:
-            await interaction.followup.send(embed=e, ephemeral=True)
+            await interaction.followup.send(view=result_view, ephemeral=True)
+
 
 
 class WizardLoreModal(discord.ui.Modal):
