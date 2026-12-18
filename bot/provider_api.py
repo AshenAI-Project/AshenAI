@@ -493,16 +493,28 @@ async def test_saved_credential(request: web.Request) -> web.Response:
                 client, provider, model, entry["key"], billing_mode=mode
             )
     except dashboard_runtime.DashboardProviderError as exc:
-        await db.execute(
-            "UPDATE provider_credentials SET last_error=? WHERE user_id=? AND provider=? AND credential_id=?",
-            (str(exc)[:240], user_id, provider, credential_id),
-        )
+        if credential_id == "legacy":
+            await db.execute(
+                "UPDATE user_keys SET last_error=? WHERE user_id=? AND provider=?",
+                (str(exc)[:240], user_id, provider),
+            )
+        else:
+            await db.execute(
+                "UPDATE provider_credentials SET last_error=? WHERE user_id=? AND provider=? AND credential_id=?",
+                (str(exc)[:240], user_id, provider, credential_id),
+            )
         failure = dashboard_runtime.failure_diagnostic(provider, model, exc.status)
         return web.json_response({"ok": False, "error": str(exc), "diagnostic": failure}, status=400)
-    await db.execute(
-        "UPDATE provider_credentials SET last_used=?,last_error=NULL WHERE user_id=? AND provider=? AND credential_id=?",
-        (int(time.time()), user_id, provider, credential_id),
-    )
+    if credential_id == "legacy":
+        await db.execute(
+            "UPDATE user_keys SET last_used=?,last_error=NULL WHERE user_id=? AND provider=?",
+            (int(time.time()), user_id, provider),
+        )
+    else:
+        await db.execute(
+            "UPDATE provider_credentials SET last_used=?,last_error=NULL WHERE user_id=? AND provider=? AND credential_id=?",
+            (int(time.time()), user_id, provider, credential_id),
+        )
     return web.json_response({
         "ok": True, "provider": provider, "credentialId": credential_id,
         "model": model, "tested": True, "diagnostic": diagnostic,
