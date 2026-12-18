@@ -527,7 +527,8 @@ class SharedMediaSetupTests(unittest.TestCase):
             item for item in self._descendants(other_view.children)
             if isinstance(item, discord.ui.Button)
         ]
-        self.assertTrue(any(item.label == "Make shared default" for item in owner_buttons))
+        self.assertTrue(any(item.label == "Enter shared-key setup mode" for item in owner_buttons))
+        self.assertTrue(any(item.label == "Revoke stored shared key" for item in owner_buttons))
         self.assertFalse(any("shared default" in item.label.lower() for item in other_buttons))
 
     def test_shared_default_mode_reaches_the_credential_modal(self):
