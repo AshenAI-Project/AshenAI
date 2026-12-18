@@ -196,3 +196,16 @@ Production remains release-gated. Never push to main, merge, deploy or restart w
 - [ ] Re-run exact-head CI for the newest privacy interaction change and docs.
 - [ ] Verify Providers page rendered behavior in a real browser session; Firecrawl page scrape surfaced `Login required` despite public provider-catalog API returning 200.
 - [ ] Complete authenticated dashboard and Discord acceptance tests after Wispbyte access is restored.
+## Live and repository automation checkpoint — 18 December 2026
+
+- [x] Reconnected Wispbyte MCP and verified production is running `main` at `61e77e6`; the test-only commit deploy/restart completed successfully.
+- [x] Verified production process is running with resource headroom; did not read console output or expose internal connection details.
+- [x] Confirmed required image and Deepgram voice environment variables are present without reading their values.
+- [x] Added weekly grouped Dependabot updates for pip, npm and GitHub Actions.
+- [x] Added CodeQL v4 scheduled and PR security analysis for Python and JavaScript/TypeScript using `security-extended` queries.
+- [x] Fixed provider-intelligence bot PR workflow triggering by explicitly dispatching the safe Tests workflow for each generated discovery branch; no Docker publish dispatch.
+- [ ] Await current exact-head CodeQL result and inspect all findings.
+- [ ] Await current exact-head Python/TypeScript and Docker PR checks.
+- [ ] Complete authenticated dashboard/OAuth, Discord media attachment and restart-persistence acceptance.
+- [ ] Restore Daybreak Security access for a separate full security scan.
+- [ ] Merge PR #46 only after owner release approval; it remains unmerged.
