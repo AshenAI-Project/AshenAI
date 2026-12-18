@@ -1703,7 +1703,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
             )
             return
         native, pending = [], []
-        for key, item in sorted(discovered.items(), key=lambda pair: str(pair[1].get("name", pair[0])).casefold()):
+        for key, item in sorted(discovered.items(), key=lambda pair: str(pair[1].get("name", pair[0]) if isinstance(pair[1], dict) else pair[0]).casefold()):
             if not isinstance(item, dict):
                 continue
             name = discord.utils.escape_markdown(discord.utils.escape_mentions(str(item.get("name") or key)))[:80]
