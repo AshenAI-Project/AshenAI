@@ -2184,6 +2184,39 @@ class AshenCog(commands.Cog):
         await interaction.followup.send(view=view, ephemeral=True)
 
     @app_commands.command(
+        name="keys", description="Manage, rotate or remove your saved provider API keys"
+    )
+    @app_commands.choices(provider=PROVIDER_CHOICES)
+    async def keys_cmd(
+        self, interaction: discord.Interaction, provider: app_commands.Choice[str]
+    ):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        uid = interaction.user.id
+        try:
+            saved = await credentials.list_keys(uid, provider.value)
+        except credentials.CredentialDecryptionError as exc:
+            await interaction.followup.send(str(exc), ephemeral=True)
+            return
+        if not saved:
+            await interaction.followup.send(
+                "No saved keys for **{}**. Run /setup to connect one.".format(
+                    provider_branding.provider_label(provider.value)
+                ),
+                ephemeral=True,
+            )
+            return
+        row = await db.fetchone(
+            "SELECT model FROM users WHERE user_id=? AND provider=?",
+            (uid, provider.value),
+        )
+        view = ManageKeysView(
+            self.bot, uid, provider.value, saved, row["model"] if row else None
+        )
+        await interaction.followup.send(
+            embed=view.build_embed(), view=view, ephemeral=True
+        )
+
+    @app_commands.command(
         name="provider", description="Switch to a provider you already added a key for"
     )
     @app_commands.choices(name=PROVIDER_CHOICES)
