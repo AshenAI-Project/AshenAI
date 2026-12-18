@@ -96,7 +96,7 @@ class ProviderIntelligenceTests(unittest.TestCase):
         with patch.object(provider_intelligence, "SNAPSHOT_PATH", Path("/path/that/does/not/exist")):
             result = provider_intelligence.snapshot()
         provider_intelligence.snapshot.cache_clear()
-        self.assertEqual(result["refresh_status"], "not_yet_generated")
+        self.assertEqual(result["refresh_status"], "unavailable")
         self.assertFalse(result["policy"]["automatic_free_enrollment"])
 
     def test_discovered_models_extend_native_catalog_but_never_free_allowlist(self):
