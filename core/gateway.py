@@ -434,6 +434,8 @@ def health_for_credentials(credentials: list[tuple]) -> dict:
             per_key.append(item_summary)
     for item in providers.values():
         item["successRatePercent"] = round(item["successes"] * 100 / item["requests"], 1) if item["requests"] else None
+        if item["requests"]:
+            item["state"] = "degraded" if item["failures"] else "healthy"
         if item["coolingDown"]:
             item["state"] = "cooling_down"
     for item in per_key:
