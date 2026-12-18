@@ -631,6 +631,16 @@ async def complete(session, provider: str, model: str, api_key: str, messages: l
             usage = val
     return "".join(parts), usage
 
+async def complete_route(session, route: dict, messages: list, route_state: dict | None = None):
+    """Non-streaming completion through the same route policy as Discord chat."""
+    parts, usage = [], None
+    async for kind, value in stream_chat_chain(session, [route], messages, route_state):
+        if kind == "delta":
+            parts.append(value)
+        elif kind == "usage":
+            usage = value
+    return "".join(parts), usage
+
 
 async def run_media(provider: str, api_key: str, operation):
     """Run image or speech work through the same per-credential gateway health layer."""
