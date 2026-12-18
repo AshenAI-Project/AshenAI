@@ -69,5 +69,8 @@ Image and voice candidate research is currently curated in
 and tests before it can be added to the connectable registry.
 
 The Discord `/setup` discovery view and dashboard service discovery panel
-consume the same service catalog. User credentials remain in the existing
-encrypted per-user storage and are never included in public catalog data.
+consume the same service catalog. Dashboard media setup tests share the
+per-user daily media allowance, enforce a short cooldown, and issue a
+short-lived one-use ticket so a successful test can be reused when saving the
+exact same provider, model and credential. User credentials remain in the
+existing encrypted per-user storage and are never included in public catalog data.
