@@ -32,7 +32,7 @@ The privacy panel follows this rule: its Cancel action replaces the privacy card
 Keep the Discord component limits in mind when composing cards:
 
 - A message can contain at most 40 components.
-- Text across all TextDisplay components in a message or modal is limited to 4,000 characters.
+- Each TextDisplay component has a 4,000-character content limit; keep the combined card concise.
 - A Container can hold up to 10 child components.
 - Interactive component custom_id values must be unique within the message and fit Discord's documented length limit.
 
