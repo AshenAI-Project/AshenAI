@@ -14,6 +14,14 @@ class VaultFingerprintTests(unittest.TestCase):
         self.assertEqual(first, repeat)
         self.assertNotEqual(first, other_purpose)
 
+    def test_keyed_mac_is_deterministic_and_purpose_separated(self):
+        with patch("core.vault.config.master_key", return_value=b"a" * 32):
+            first = vault.keyed_mac("random-ticket", "ticket")
+            repeat = vault.keyed_mac("random-ticket", "ticket")
+            other_purpose = vault.keyed_mac("random-ticket", "other")
+        self.assertEqual(first, repeat)
+        self.assertNotEqual(first, other_purpose)
+
     def test_fingerprint_changes_with_master_key(self):
         with patch("core.vault.config.master_key", return_value=b"a" * 32):
             first = vault.keyed_fingerprint("provider-secret", "media-ticket")
