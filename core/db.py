@@ -112,6 +112,7 @@ CREATE TABLE IF NOT EXISTS global_route_reservations(
   input_tokens INTEGER NOT NULL DEFAULT 0 CHECK(input_tokens >= 0),
   reserved_tokens INTEGER NOT NULL CHECK(reserved_tokens >= 0),
   actual_tokens INTEGER CHECK(actual_tokens >= 0),
+  usage_reported INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL,
   completed_at INTEGER
 );
@@ -366,6 +367,7 @@ async def init() -> None:
     _conn.executescript(SCHEMA)
     # Release 0.2+ migrations. Each runs only if the column is missing.
     _add_column("global_route_reservations", "input_tokens", "INTEGER NOT NULL DEFAULT 0")
+    _add_column("global_route_reservations", "usage_reported", "INTEGER NOT NULL DEFAULT 0")
     _add_column("openrouter_oauth_sessions", "completed_at", "INTEGER")
     _add_column("dashboard_sessions", "username", "TEXT NOT NULL DEFAULT ''")
     _add_column("dashboard_sessions", "global_name", "TEXT NOT NULL DEFAULT ''")
