@@ -1,5 +1,9 @@
 """Dashboard media setup must share the exact native provider contract with Discord /setup."""
+import hashlib
+import json
+import time
 import unittest
+from unittest.mock import AsyncMock, patch
 
 from bot import provider_api
 
@@ -69,6 +73,89 @@ class DashboardMediaProviderContractTests(unittest.TestCase):
     def test_invalid_service_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "Choose image or voice"):
             provider_api._media_registry("video")
+
+
+class MediaTestTicketTests(unittest.IsolatedAsyncioTestCase):
+    async def test_ticket_is_short_lived_and_stores_only_hashes(self):
+        with patch("bot.provider_api.db.execute", new=AsyncMock()) as execute:
+            ticket, expires_at = await provider_api._issue_media_test_ticket(
+                123, "image", "cloudflare", "model-x", "account|high-entropy-key"
+            )
+        self.assertGreaterEqual(expires_at, int(time.time()) + 170)
+        self.assertLessEqual(expires_at, int(time.time()) + 180)
+        stored = json.loads(execute.await_args.args[1][1])
+        self.assertNotIn(ticket, str(stored))
+        self.assertEqual(
+            stored["token_hash"],
+            hashlib.sha256(ticket.encode("utf-8")).hexdigest(),
+        )
+        self.assertEqual(
+            stored["credential_fingerprint"],
+            provider_api._media_test_credential_fingerprint("account|high-entropy-key"),
+        )
+
+    async def test_ticket_consumes_only_for_exact_user_service_provider_model_and_key(self):
+        ticket = "one-time-ticket-value-which-is-long-enough"
+        secret = "account|high-entropy-key"
+        record = {
+            "token_hash": hashlib.sha256(ticket.encode("utf-8")).hexdigest(),
+            "provider": "cloudflare",
+            "model": "model-x",
+            "credential_fingerprint": provider_api._media_test_credential_fingerprint(secret),
+            "expires_at": int(time.time()) + 60,
+        }
+        with patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value={"value": json.dumps(record)})), patch(
+            "bot.provider_api.db.execute", new=AsyncMock()
+        ) as execute:
+            valid = await provider_api._consume_media_test_ticket(
+                123, "image", "cloudflare", "model-x", secret, ticket
+            )
+        self.assertTrue(valid)
+        execute.assert_awaited_once_with(
+            "DELETE FROM meta WHERE key=?",
+            ("media_setup_test_ticket:image:123",),
+        )
+
+    async def test_ticket_cannot_be_reused_for_another_model_or_credential(self):
+        ticket = "one-time-ticket-value-which-is-long-enough"
+        secret = "account|high-entropy-key"
+        record = {
+            "token_hash": hashlib.sha256(ticket.encode("utf-8")).hexdigest(),
+            "provider": "cloudflare",
+            "model": "model-x",
+            "credential_fingerprint": provider_api._media_test_credential_fingerprint(secret),
+            "expires_at": int(time.time()) + 60,
+        }
+        with patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value={"value": json.dumps(record)})), patch(
+            "bot.provider_api.db.execute", new=AsyncMock()
+        ) as execute:
+            wrong_model = await provider_api._consume_media_test_ticket(
+                123, "image", "cloudflare", "model-y", secret, ticket
+            )
+            wrong_key = await provider_api._consume_media_test_ticket(
+                123, "image", "cloudflare", "model-x", "different-key", ticket
+            )
+        self.assertFalse(wrong_model)
+        self.assertFalse(wrong_key)
+        execute.assert_not_awaited()
+
+    async def test_expired_or_malformed_ticket_fails_closed(self):
+        ticket = "one-time-ticket-value-which-is-long-enough"
+        record = {
+            "token_hash": hashlib.sha256(ticket.encode("utf-8")).hexdigest(),
+            "provider": "cloudflare",
+            "model": "model-x",
+            "credential_fingerprint": provider_api._media_test_credential_fingerprint("key"),
+            "expires_at": "not-a-timestamp",
+        }
+        with patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value={"value": json.dumps(record)})), patch(
+            "bot.provider_api.db.execute", new=AsyncMock()
+        ) as execute:
+            valid = await provider_api._consume_media_test_ticket(
+                123, "image", "cloudflare", "model-x", "key", ticket
+            )
+        self.assertFalse(valid)
+        execute.assert_not_awaited()
 
 
 if __name__ == "__main__":
