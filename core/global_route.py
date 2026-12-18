@@ -104,15 +104,15 @@ async def reserve_request(
     inserted = await db.execute(
         "INSERT INTO global_route_reservations("
         "reservation_id,user_id,reserved_tokens,created_at) "
-        "SELECT ?,?,?,? + MIN(?, MAX(0, ? - "
+        "SELECT ?,?,? + MIN(?, MAX(0, ? - "
         "(SELECT COALESCE(SUM(COALESCE(actual_tokens,reserved_tokens)),0) "
         "FROM global_route_reservations WHERE created_at>=?) - ?)) "
         "WHERE (SELECT COUNT(*) FROM global_route_reservations WHERE created_at>=?) < ? "
         "AND (? - (SELECT COALESCE(SUM(COALESCE(actual_tokens,reserved_tokens)),0) "
         "FROM global_route_reservations WHERE created_at>=?) - ?) > 0",
         (
-            reservation_id, int(user_id), input_tokens, timestamp,
-            _MAX_OUTPUT_TOKENS, limits["tokens"], start, input_tokens,
+            reservation_id, int(user_id), input_tokens,
+            _MAX_OUTPUT_TOKENS, limits["tokens"], start, input_tokens, timestamp,
             start, limits["requests"], limits["tokens"], start, input_tokens,
         ),
     )
