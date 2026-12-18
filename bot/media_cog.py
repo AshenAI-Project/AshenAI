@@ -128,7 +128,10 @@ class MediaCog(commands.Cog):
 
     async def _run_with_credentials(self, provider: str, keys: list[str], operation):
         last_error = None
-        retryable = {401, 402, 403, 408, 429, 500, 502, 503, 504}
+        # Retry only definitive credential/quota/rate-limit rejections. A timeout
+        # or 5xx can happen after an image/audio job was accepted and billed;
+        # retrying another key could create a duplicate paid generation.
+        retryable = {401, 402, 403, 429}
         for index, credential in enumerate(keys):
             try:
                 return await gateway.run_media(
