@@ -2,7 +2,7 @@
 
 ## Scope
 
-Read-only inventory of the `main` tree, pull requests, branches, build configuration, deployment configuration, task documents, website asset staging and the retained OAuth Worker path. The cleanup PR changes documentation and removes two unreferenced website ZIP exports; it does not alter application logic, provider routing, production data or deployment configuration.
+Read-only inventory of the `main` tree, pull requests, branches, build configuration, deployment configuration, task documents, website asset staging and the retained OAuth Worker path. The cleanup PR consolidates documentation, removes two unreferenced website ZIP exports, tightens the website staging allowlist and adds regression tests. It does not alter provider routing, production data or deployment configuration.
 
 ## Baseline
 
