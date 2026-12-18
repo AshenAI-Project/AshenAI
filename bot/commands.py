@@ -1424,11 +1424,21 @@ class UnifiedSetupView(discord.ui.LayoutView):
                     for key, item in list(discovered_providers.items())[:4]
                     if isinstance(item, dict)
                 ]
+            verification_summary = discovery.get("verification_summary")
+            if not isinstance(verification_summary, dict):
+                verification_summary = {}
+            try:
+                reviewed_billing = max(0, int(verification_summary.get("reviewed_provider_count") or 0))
+                adapter_matches = max(0, int(verification_summary.get("adapter_available_count") or 0))
+            except (TypeError, ValueError):
+                reviewed_billing, adapter_matches = 0, 0
             discovery_line = (
                 f"**Automatic discovery:** {discovered_count} providers / "
                 f"{discovered_model_count} models indexed"
                 + (f" · {', '.join(discovered_preview)}" if discovered_preview else "")
-                + ". Discovered entries are not treated as verified free or connectable automatically."
+                + f". **Verification:** {reviewed_billing} billing reviews complete; "
+                + f"{adapter_matches} discovered entries match a native adapter. "
+                + "Community claims never grant Free access. Connecting a model tests one real request; it cannot verify your account's billing plan."
             )
             body = (
                 f"### {icons.custom('spark', '')} AshenAI, Setup\n"
@@ -1462,7 +1472,11 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 "discover-providers", self.on_discover_providers,
                 emoji=icons.emoji("spark"),
             )
-            self.add_item(discord.ui.ActionRow(search, discover))
+            dashboard = discord.ui.Button(
+                label="Open dashboard setup", style=discord.ButtonStyle.link,
+                url="https://ashenai.freesrv.com/dashboard/providers.html",
+            )
+            self.add_item(discord.ui.ActionRow(search, discover, dashboard))
             return
 
         if self.category not in self.CATEGORY_META:
