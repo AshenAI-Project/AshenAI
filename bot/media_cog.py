@@ -206,7 +206,7 @@ class MediaCog(commands.Cog):
         spec = registry.get(provider)
         return spec.models[0][0] if spec and spec.models else ""
 
-    @app_commands.command(name="mediareset", description="Remove a personal free image or voice API key")
+    @app_commands.command(name="mediareset", description="Reset personal or owner-managed image and voice API credentials")
     @app_commands.choices(service=[
         app_commands.Choice(name="Image · Cloudflare Workers AI", value="media_image_cloudflare"),
         app_commands.Choice(name="Image · Zhipu CogView-3-Flash", value="media_image_zhipu"),
@@ -230,13 +230,12 @@ class MediaCog(commands.Cog):
                 return
             parts = service.value.split("_", 3)
             service_name = parts[2]
-            provider_name = parts[3]
             owner_id = int(config.OWNER_ID)
             removed = await db.execute(
                 "DELETE FROM user_keys WHERE user_id=? AND provider=?",
                 (owner_id, service.value),
             )
-            await db.execute(
+            removed += await db.execute(
                 "DELETE FROM provider_credentials WHERE user_id=? AND provider=?",
                 (owner_id, service.value),
             )
@@ -253,6 +252,10 @@ class MediaCog(commands.Cog):
             return
         removed = await db.execute(
             "DELETE FROM user_keys WHERE user_id=? AND provider=?",
+            (uid, service.value),
+        )
+        removed += await db.execute(
+            "DELETE FROM provider_credentials WHERE user_id=? AND provider=?",
             (uid, service.value),
         )
         service_name = "voice" if service.value.startswith("media_voice_") else "image"
