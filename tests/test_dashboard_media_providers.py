@@ -186,6 +186,24 @@ class MediaSetupRateLimitTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(raised.exception.headers.get("Retry-After"), "15")
 
 
+class MediaSetupErrorSanitizationTests(unittest.TestCase):
+    def test_provider_exception_text_is_never_reflected(self):
+        from core.media import MediaError
+
+        secret_detail = "api_key=do-not-disclose stacktrace=/srv/private"
+        message = provider_api._safe_media_setup_failure(MediaError(secret_detail, 503))
+        self.assertNotIn("do-not-disclose", message)
+        self.assertNotIn("/srv/private", message)
+        self.assertIn("avoid duplicate billing", message)
+
+    def test_provider_statuses_map_to_safe_actionable_messages(self):
+        from core.media import MediaError
+
+        self.assertIn("rejected the API key", provider_api._safe_media_setup_failure(MediaError("ignored", 401)))
+        self.assertIn("billing or credit", provider_api._safe_media_setup_failure(MediaError("ignored", 402)))
+        self.assertIn("rate-limited", provider_api._safe_media_setup_failure(MediaError("ignored", 429)))
+
+
 class MediaTestTicketTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.master_key_patch = patch("core.vault.config.master_key", return_value=b"t" * 32)
