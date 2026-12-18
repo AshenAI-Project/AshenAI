@@ -214,7 +214,7 @@
 
 ## Phase 21 — Media gateway error delivery
 
-- Fixed `/imagine` and `/speak` to catch safe `GatewayError` failures from the media gateway and return the provider-safe user message ephemerally instead of leaving a deferred Discord interaction without a response.
+- Fixed `/imagine` and `/speak` to catch safe `GatewayError` failures from the media gateway and return the provider-safe user message ephemerally instead of falling through to the generic global slash-command error response.
 - Preserved shared media quota refunds when a gateway-level failure occurs.
 - Added regression tests for image and Great Sage voice gateway failures, safe user-visible responses, and quota refunds.
 - Disabled Discord mention parsing in echoed `/imagine` prompts so user-supplied `@everyone`, role and user mentions cannot trigger notifications.
