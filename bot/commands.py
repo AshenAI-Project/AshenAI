@@ -3392,21 +3392,25 @@ class AshenCog(commands.Cog):
             )
 
     @app_commands.command(
-        name="mode", description="View your current chat route and setup options"
+        name="mode", description="View starter availability and provider setup options"
     )
     async def mode_cmd(self, interaction: discord.Interaction):
-        s = await starter.status(interaction.user.id)
-        mode = (
-            "opted-in starter backend"
-            if (s["enabled"] and s["consent"])
-            else "personal provider / shared Discord free fallback"
-        )
+        status = await starter.status(interaction.user.id)
+        if not status["enabled"]:
+            starter_state = "off — the backend is not configured and enabled"
+        elif status["consent"]:
+            starter_state = "available — consent is saved"
+        else:
+            starter_state = "available — consent is not yet saved"
         embed = discord.Embed(
-            title="AshenAI mode",
+            title="AshenAI chat setup",
             color=EMBER,
             description=(
-                f"Your route status: **{mode}**.\n"
-                "The shared Discord fallback is free-only and may be unavailable when its caps are reached. "
+                f"Optional starter backend: **{starter_state}**.\n"
+                "Your configured personal provider takes priority. If no personal route is configured, "
+                "eligible Discord requests may use the operator-managed OpenRouter free-only fallback "
+                "when available and within its caps. The starter backend is separate and only used "
+                "when enabled and accepted.\n\n"
                 "Use /setup to connect any provider. Use /aimode separately to control Free/Paid model eligibility."
             ),
         )
