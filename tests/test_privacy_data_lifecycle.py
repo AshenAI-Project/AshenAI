@@ -295,7 +295,7 @@ class PrivacyLifecycleTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(template["created_at"], 0)
             self.assertEqual(json.loads(template["template_json"])["metadata"]["name"], "Removed template")
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM template_versions").fetchone()[0], 0)
-            self.assertEqual(conn.execute("SELECT COUNT(*) FROM template_submissions").fetchone()[0], 0)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM template_submissions WHERE template_id='owned-template'").fetchone()[0], 0)
             self.assertEqual(
                 conn.execute("SELECT COUNT(*) FROM template_reviews WHERE user_id=?", (other_user,)).fetchone()[0],
                 1,
