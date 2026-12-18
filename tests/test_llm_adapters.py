@@ -1,6 +1,7 @@
 """Tests for the provider-neutral LLM adapter registry."""
 import unittest
 from core.llm_adapters import ADAPTERS, NATIVE_ADAPTER_IDS, build_chat_target, capability_report, get_adapter, protocol_for
+from core.dashboard_runtime import success_diagnostic
 
 class UniversalAdapterRegistryTests(unittest.TestCase):
     def test_all_existing_native_chat_providers_are_registered(self):
@@ -45,6 +46,13 @@ class UniversalAdapterRegistryTests(unittest.TestCase):
         self.assertEqual(report["modelCapabilities"]["vision"], "unknown")
         self.assertEqual(report["modelCapabilities"]["toolCalling"], "unknown")
         self.assertFalse(capability_report("not-integrated")["adapterAvailable"])
+
+    def test_dashboard_diagnostic_uses_registry_without_claiming_billing(self):
+        result = success_diagnostic("groq", "model-x", 123, None)
+        self.assertEqual(result["protocol"], "openai_compatible_chat_completions")
+        self.assertTrue(result["capabilities"]["adapterAvailable"])
+        self.assertEqual(result["capabilities"]["modelCapabilities"]["vision"], "unknown")
+        self.assertFalse(result["billingVerified"])
 
 if __name__ == "__main__":
     unittest.main()
