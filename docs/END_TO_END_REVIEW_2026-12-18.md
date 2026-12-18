@@ -169,3 +169,8 @@ This addendum supersedes earlier point-in-time branch and PR statements above wh
 ## Media URL security follow-up — 18 December 2026
 
 The provider image download path was tightened after source review found that Zhipu and AI Horde returned image URLs that were fetched without consistent destination validation. The new helper requires HTTPS, rejects userinfo/nonstandard ports/private IPs, resolves DNS and rejects non-public addresses, enforces a proper BigModel domain boundary for Zhipu, and validates every redirect without automatic redirect following. Regression tests cover private IP literals, lookalike domains, private DNS results and redirect targets. This remains pending exact-head CI.
+
+
+### Zhipu source correction
+
+A second lookup in the current docs.bigmodel.cn documentation confirms CogView-3-Flash is a free image model. Its current API schema accepts cogview-3-flash and returns data[0].url. The earlier finding based on the older open.bigmodel.cn site was incomplete and is superseded. The current provider billing document links the new official model overview, pricing page and image API reference.
