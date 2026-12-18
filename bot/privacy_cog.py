@@ -79,7 +79,7 @@ class PrivacyCenterCog(commands.Cog):
 class PrivacyView(ui.LayoutView):
     """View for privacy center buttons."""
 
-    def __init__(self, uid: int, content: str = "### 🔒 Privacy Center"):
+    def __init__(self, uid: int, bot=None, content: str = "### 🔒 Privacy Center"):
         """Build a V2 privacy card and its export/delete/cancel action row."""
         super().__init__(timeout=300)
         self.uid = uid
@@ -379,7 +379,7 @@ class PrivacyView(ui.LayoutView):
         await interaction.response.edit_message(view=cancelled)
 
 
-async def delete_user_data(user_id: int) -> bool:
+async def delete_user_data(user_id: int, bot=None) -> bool:
     """Delete all local user-owned rows and encrypted credentials atomically.
 
     OpenRouter OAuth credentials and PKCE markers are local database records in
