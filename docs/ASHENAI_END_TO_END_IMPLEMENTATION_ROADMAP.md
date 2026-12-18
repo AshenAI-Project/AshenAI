@@ -289,7 +289,7 @@ The user has instructed: “always merge when released.” Treat this as standin
 
 - PR #61 — repository-wide static image accessibility regression contract. It requires explicit alt text, intrinsic width/height, and lazy loading for non-decorative content images.
 - A read-only audit of all 29 website HTML files found 17 static image tags; all currently meet the contract.
-- Exact-head CI: 723 Python tests passed; TypeScript typecheck/Worker tests passed; Docker build passed; CodeQL is still running at this checkpoint. The Vercel preview check is an external build-rate-limit failure, not an application test or production deployment.
+- The image-contract code/test head passed 723 Python tests, TypeScript typecheck/Worker tests and the Docker build; CodeQL was still running at that point. This later documentation-only commit requires a fresh exact-head CI run before merge. The Vercel preview check is an external build-rate-limit failure, not an application test or production deployment.
 
 ### Wispbyte release state
 
