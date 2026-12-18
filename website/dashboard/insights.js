@@ -7,11 +7,11 @@
   const empty = document.getElementById("daily-empty");
   const rows = document.getElementById("daily-rows");
   const number = value => Number(value || 0).toLocaleString();
-  const metric = (label, value, note) => {
+  const metric = (label, value, note, formatNumber = true) => {
     const card = document.createElement("div");
     card.className = "insight-stat";
     const strong = document.createElement("strong");
-    strong.textContent = number(value);
+    strong.textContent = formatNumber ? number(value) : String(value);
     const title = document.createElement("span");
     title.textContent = label;
     const detail = document.createElement("p");
@@ -38,7 +38,7 @@
       const rate = requests > 0 ? (successes / requests * 100).toFixed(1) + "%" : "—";
       summary.replaceChildren(
         metric("Requests", requests, "Current calendar month, UTC"),
-        metric("Success rate", rate, number(month.successes) + " succeeded · " + number(month.failures) + " failed"),
+        metric("Success rate", rate, number(month.successes) + " succeeded · " + number(month.failures) + " failed", false),
         metric("Input tokens", month.inputTokens, "Provider-reported only"),
         metric("Output tokens", month.outputTokens, "Provider-reported only")
       );
