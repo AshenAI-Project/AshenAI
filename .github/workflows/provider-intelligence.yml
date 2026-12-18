@@ -29,7 +29,7 @@ jobs:
         run: python scripts/refresh_provider_intelligence.py
       - name: Validate generated snapshot and policy
         run: |
-          python -m unittest tests.test_provider_intelligence -v
+          python -m unittest discover -s tests -p test_provider_intelligence.py -v
           python - <<'PY'
           import json
           from pathlib import Path
