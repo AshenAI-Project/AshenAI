@@ -152,6 +152,26 @@ class UnifiedQuizTests(unittest.TestCase):
         message.delete.assert_awaited_once()
 
 
+def _response_text(send):
+    """Read plain text or recursively collect TextDisplay content from a V2 view."""
+    call = send.await_args
+    if call is None:
+        return ""
+    if call.args and isinstance(call.args[0], str):
+        return call.args[0]
+    parts = []
+
+    def visit(item):
+        value = getattr(item, "content", None)
+        if isinstance(value, str):
+            parts.append(value)
+        for child in getattr(item, "children", ()):
+            visit(child)
+
+    visit(call.kwargs.get("view"))
+    return "\n".join(parts)
+
+
 class UnifiedStatusTests(unittest.TestCase):
     def _interaction(self, send, user_id=42):
         return SimpleNamespace(
@@ -204,13 +224,13 @@ class UnifiedStatusTests(unittest.TestCase):
                 AshenCog.status_cmd.callback(object.__new__(AshenCog), interaction)
             )
 
-        message = send.await_args.args[0]
+        message = _response_text(send)
         self.assertIn("Uptime:", message)
         self.assertIn("Requests today:", message)
-        self.assertIn("Global OpenRouter Configuration", message)
-        self.assertIn("Global request cap: 100 per day", message)
-        self.assertIn("Global token cap: 1000 per day", message)
-        self.assertIn("Global concurrent limit: 2", message)
+        self.assertIn("Global Discord Free Route", message)
+        self.assertIn("100` requests", message)
+        self.assertIn("1,000` tokens", message)
+        self.assertIn("2` concurrent", message)
 
     def test_global_status_is_alias_for_unified_status(self):
         from bot.commands import AshenCog
@@ -234,10 +254,35 @@ class UnifiedStatusTests(unittest.TestCase):
                 )
             )
 
-        message = send.await_args.args[0]
+        message = _response_text(send)
         self.assertIn("Uptime:", message)
         self.assertIn("Requests today:", message)
-        self.assertIn("Global OpenRouter Configuration", message)
+        self.assertIn("Global Discord Free Route", message)
+
+    def test_non_owner_status_does_not_disclose_global_route_limits(self):
+        from bot.commands import AshenCog
+
+        send = AsyncMock()
+        interaction = self._interaction(send, user_id=42)
+        patches = self._patches(user_id=1)
+        with (
+            patches[0],
+            patches[1],
+            patches[2],
+            patches[3],
+            patches[4],
+            patches[5],
+            patches[6],
+            patches[7],
+        ):
+            asyncio.run(
+                AshenCog.status_cmd.callback(object.__new__(AshenCog), interaction)
+            )
+
+        message = _response_text(send)
+        self.assertIn("System & Gateway Status", message)
+        self.assertNotIn("Global Discord Free Route", message)
+        self.assertNotIn("Daily caps", message)
 
     def test_global_status_remains_owner_only(self):
         from bot.commands import AshenCog
@@ -251,7 +296,7 @@ class UnifiedStatusTests(unittest.TestCase):
                 )
             )
 
-        message = send.await_args.args[0]
+        message = _response_text(send)
         self.assertIn("bot owner", message)
         self.assertNotIn("Global OpenRouter Configuration", message)
 
