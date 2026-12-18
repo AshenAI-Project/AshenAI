@@ -180,7 +180,7 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         ]
         for page in pages:
             with self.subTest(page=page.name):
-                self.assertNotIn("\\\\n", page.read_text(encoding="utf-8"))
+                self.assertNotIn("\\n", page.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
