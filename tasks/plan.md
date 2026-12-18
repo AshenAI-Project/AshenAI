@@ -149,3 +149,24 @@ See `docs/END_TO_END_REVIEW_2026-12-18.md` for evidence and limitations.
 - [x] Website checks and Pages deployment succeeded for the feature implementation checkpoint `6f208aa177b43ea5c01c6e1b982a8f9182356794`; a subsequent no-op review-page allowlist experiment was reverted and its Pages deployment was queued for verification.
 - [ ] Complete live Discord OAuth, guild permission, provider and Playground browser verification using an owner-controlled test account.
 - [ ] Production rollout after explicit owner approval; the Wispbyte runtime has not been restarted by this work.
+
+
+## Current end-to-end engineering baseline — 18 December 2026
+
+The maintained phase-by-phase plan is now [docs/ASHENAI_END_TO_END_IMPLEMENTATION_ROADMAP.md](../docs/ASHENAI_END_TO_END_IMPLEMENTATION_ROADMAP.md). It supersedes older phase ordering where historical checklist entries conflict with current code.
+
+- PR #46 remains open and unmerged. It groups privacy export/deletion, shared media limits and revocation, Paid-mode model search, automatic provider discovery, startup import mapping, documentation and regression tests.
+- The earlier exact PR revision passed 671 Python tests plus the TypeScript Worker checks, dashboard JavaScript syntax checks and Docker build. Additional privacy SQLite integration tests, media-reset coverage, provider discovery escaping, dashboard signed-out UX and website/legal copy were added afterward; those newer commits require fresh exact-head CI before they can be called validated.
+- The current discovery snapshot is refreshed on a six-hour schedule. The Discord setup action displays the cached snapshot; it does not synchronously scrape upstream providers. Discovery never auto-enables a provider or marks a model Free.
+- The public website was rechecked: homepage, commands, privacy, terms, status, dashboard overview, Insights, Marketplace and Template Studio returned HTTP 200. Authenticated dashboard and Discord acceptance remain outstanding. The Providers page signed-out discovery error state is being corrected in source.
+- Wispbyte MCP read-only deployment verification is currently blocked because the Wispbyte AI pass has expired. Do not infer the live deployed SHA from GitHub or public HTTP health.
+- No production database path/data or MASTER_KEY changes are in scope. No production migration, Wispbyte restart or Cloudflare Worker deployment is authorized by this checklist.
+
+### Immediate release gates
+
+- [ ] Fresh Python/website/TypeScript/Docker CI passes on the exact latest PR #46 head.
+- [ ] Review the SQLite-backed privacy lifecycle test and anonymized marketplace tombstones.
+- [ ] Verify mediareset removes both legacy and managed credential rows.
+- [ ] Complete authenticated Discord OAuth, BYOK, /imagine and Great Sage audio acceptance.
+- [ ] Renew Wispbyte MCP access and verify the exact deployment SHA using read-only status/deploy history.
+- [ ] Obtain explicit approval for the specific PR before merging to main.
