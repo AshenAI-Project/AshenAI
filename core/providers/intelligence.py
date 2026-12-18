@@ -28,7 +28,7 @@ MEDIA_CANDIDATES = {
          "description": "TTS API candidate; not selectable while Great Sage voice remains locked."},
         {"id": "cartesia", "name": "Cartesia", "documentation_url": "https://docs.cartesia.ai/",
          "description": "TTS API candidate; adapter and speech-quality verification required."},
-        {"id": "openai-tts", "name": "OpenAI Text-to-Speech", "documentation_url": "https://platform.openai.com/docs/guides/text-to-speech",
+        {"id": "openai-tts", "name": "OpenAI Realtime Audio", "documentation_url": "https://platform.openai.com/docs/guides/realtime",
          "description": "Realtime speech-output candidate; review the current Realtime API contract and voice consistency before adapter work."},
         {"id": "google-tts", "name": "Google Cloud Text-to-Speech", "documentation_url": "https://cloud.google.com/text-to-speech/docs",
          "description": "TTS API candidate; adapter and voice-consistency verification required."},
