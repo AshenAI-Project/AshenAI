@@ -255,6 +255,16 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         self.assertIn('class="table-responsive" role="region"', html)
         self.assertIn('<th scope="col">Provider</th>', html)
 
+    def test_server_settings_populates_question_of_the_day_text_channels(self):
+        html = (ROOT / "website" / "dashboard" / "server-settings.html").read_text(encoding="utf-8")
+        script = (ROOT / "website" / "dashboard" / "server-settings.js").read_text(encoding="utf-8")
+        self.assertIn('id="qotdChannel"', html)
+        self.assertIn('const select=document.getElementById("allowed"),qotdSelect=document.getElementById("qotdChannel")', script)
+        self.assertIn('qotdOption.value=c.id', script)
+        self.assertIn('qotdOption.textContent="# "+c.name', script)
+        self.assertIn('qotdSelect.append(qotdOption)', script)
+        self.assertIn('document.getElementById("qotdChannel").value=settings.qotdChannelId||""', script)
+
 
 if __name__ == "__main__":
     unittest.main()
