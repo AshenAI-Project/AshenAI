@@ -75,6 +75,7 @@ These are operational checks, not claims that the integrations have already been
 - [ ] Design and implement the requested user-owned Bifrost connection as a separate optional dashboard gateway, with SSRF/DNS-rebinding defenses, encrypted per-user virtual keys, Free/Paid policy enforcement and isolated tests. Do not reuse the hundreds-of-commits-behind shared-gateway branch wholesale.
 - [ ] Complete authenticated Discord OAuth, provider key, Template Studio, Marketplace, My Servers, Playground and server-install browser acceptance with owner-controlled test data.
 - [ ] Verify live image generation and Great Sage voice delivery with configured provider credentials.
+- [ ] **Production incident:** restore the Wispbyte website listener; the public root, status, commands, privacy and dashboard URLs currently return the Wispbyte “Web server isn't running” holding page. Confirm the process is running and bound to `0.0.0.0:9002` in the hosting panel, then verify all routes.
 - [ ] Verify Wispbyte deployment SHA, restart persistence and storage behavior after explicit release approval.
 - [ ] Review legacy Cloudflare Workers and observability configuration before any cleanup or production deployment.
 - [ ] Reconcile public product copy after source changes are merged and deployed; do not claim live website updates from branch-only changes.
