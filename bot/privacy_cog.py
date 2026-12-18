@@ -241,6 +241,63 @@ class PrivacyView(ui.LayoutView):
             "SELECT code, reason, created_at FROM character_reports WHERE reporter_id=?",
             (self.uid,),
         )
+        # Marketplace, dashboard-session metadata, and shared-resource usage
+        # are also user-associated. Never export session hashes, CSRF tokens,
+        # OAuth verifiers, ciphertext, or any credential material.
+        owned_template_rows = await db.fetchall(
+            "SELECT template_id, name, description, category, visibility, version, "
+            "template_json, created_at, updated_at FROM templates WHERE owner_id=?",
+            (self.uid,),
+        )
+        owned_template_ids = [str(r["template_id"]) for r in owned_template_rows]
+        if owned_template_ids:
+            marks = ",".join("?" for _ in owned_template_ids)
+            template_version_rows = await db.fetchall(
+                f"SELECT template_id, version, template_json, changelog, created_at "
+                f"FROM template_versions WHERE template_id IN ({marks})",
+                tuple(owned_template_ids),
+            )
+        else:
+            template_version_rows = []
+        template_review_rows = await db.fetchall(
+            "SELECT template_id, rating, review_text, created_at, updated_at "
+            "FROM template_reviews WHERE user_id=?", (self.uid,)
+        )
+        template_favorite_rows = await db.fetchall(
+            "SELECT template_id, created_at FROM template_favorites WHERE user_id=?",
+            (self.uid,),
+        )
+        template_report_rows = await db.fetchall(
+            "SELECT template_id, reason, details, status, created_at "
+            "FROM template_reports WHERE reporter_id=?", (self.uid,)
+        )
+        template_notification_rows = await db.fetchall(
+            "SELECT template_id, source_template_id, notification_type, message, "
+            "created_at, read_at FROM template_notifications "
+            "WHERE recipient_id=? OR actor_id=?", (self.uid, self.uid)
+        )
+        installation_rows = await db.fetchall(
+            "SELECT guild_id, template_id, snapshot_json, created_at, rolled_back_at "
+            "FROM template_installations WHERE installed_by=?", (self.uid,)
+        )
+        media_usage_rows = await db.fetchall(
+            "SELECT service, usage_date, uses FROM global_media_usage WHERE user_id=?",
+            (self.uid,),
+        )
+        route_rows = await db.fetchall(
+            "SELECT input_tokens, reserved_tokens, actual_tokens, usage_reported, "
+            "created_at, completed_at FROM global_route_reservations WHERE user_id=?",
+            (self.uid,),
+        )
+        session_rows = await db.fetchall(
+            "SELECT username, global_name, avatar_hash, created_at, expires_at "
+            "FROM dashboard_sessions WHERE discord_user_id=?", (str(self.uid),)
+        )
+        preference_rows = await db.fetchall(
+            "SELECT key, value FROM meta WHERE (key LIKE ? OR key LIKE ?) "
+            "AND lower(key) NOT LIKE '%oauth%'",
+            (f"%:{self.uid}", f"%:{self.uid}:%"),
+        )
         export_data.update(
             settings=dict(user_row) if user_row else None,
             saved_key_metadata=[dict(r) for r in key_rows],
@@ -255,6 +312,17 @@ class PrivacyView(ui.LayoutView):
             arena_rounds=[dict(r) for r in arena_rows],
             shared_characters=[dict(r) for r in shared_rows],
             character_reports=[dict(r) for r in report_rows],
+            owned_templates=[dict(r) for r in owned_template_rows],
+            template_versions=[dict(r) for r in template_version_rows],
+            template_reviews=[dict(r) for r in template_review_rows],
+            template_favorites=[dict(r) for r in template_favorite_rows],
+            template_reports=[dict(r) for r in template_report_rows],
+            template_notifications=[dict(r) for r in template_notification_rows],
+            template_installations=[dict(r) for r in installation_rows],
+            shared_media_usage=[dict(r) for r in media_usage_rows],
+            shared_route_usage=[dict(r) for r in route_rows],
+            dashboard_sessions=[dict(r) for r in session_rows],
+            preferences=[dict(r) for r in preference_rows],
         )
 
         # Send as private JSON file
