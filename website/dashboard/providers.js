@@ -83,7 +83,8 @@
   for(const item of catalogProviders){
    const providerId=item.adapter_id||item.id;
    const providerSupported=Array.isArray(pickerCatalog[providerId]);
-   const models=(item.models||[]);
+   const models=(item.models||[]).map(model=>({...model}));
+   for(const entry of (pickerCatalog[providerId]||[])){if(!models.some(model=>model.id===entry.id))models.push({id:entry.id,billing_classification:"unverified",routable:true});}
    const visibleModels=models.filter(model=>{
     const id=String(model.id||"");
     const free=!!pickerCatalog[providerId]?.find(entry=>entry.id===id)?.freeEligible;
