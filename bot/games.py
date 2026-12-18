@@ -230,26 +230,30 @@ class GamesCog(commands.Cog):
             "ORDER BY wins DESC, provider LIMIT 5",
             (gid,),
         )
-        lines = [icons.custom("star_fill", "🏆") + " **Trivia points**"]
-        if points:
-            for i, r in enumerate(points, 1):
-                lines.append(
-                    f"{i}. <@{r['user_id']}> {icons.custom('bullet', '—')} {r['points']} point(s)"
-                )
-        else:
-            lines.append("No points yet.")
-        lines += [
-            "",
-            icons.custom("compare", "⚔️") + " **Arena wins (models on this server)**",
-        ]
-        if wins:
-            for i, r in enumerate(wins, 1):
-                lines.append(
-                    f"{i}. `{r['provider']}/{r['model']}` {icons.custom('bullet', '—')} {r['wins']} win(s)"
-                )
-        else:
-            lines.append("No arena rounds yet. Start one with `/arena`.")
-        await interaction.response.send_message("\n".join(lines), ephemeral=True)
+        trivia_lines = (
+            "\\n".join(
+                f"{i}. <@{r['user_id']}> • **{r['points']}** point(s)"
+                for i, r in enumerate(points, 1)
+            )
+            if points else "No trivia points yet. Play `/trivia` to get on the board."
+        )
+        arena_lines = (
+            "\\n".join(
+                f"{i}. `{r['provider']}/{r['model']}` • **{r['wins']}** win(s)"
+                for i, r in enumerate(wins, 1)
+            )
+            if wins else "No arena wins yet. Start a match with `/arena`."
+        )
+        content = (
+            "### 🏆 Server Leaderboard\\n\\n"
+            "⭐ **Trivia Points**\\n"
+            f"{trivia_lines}\\n\\n"
+            "⚔️ **Arena Wins (This Server)**\\n"
+            f"{arena_lines}"
+        )
+        view = discord.ui.LayoutView(timeout=300)
+        view.add_item(discord.ui.Container(discord.ui.TextDisplay(content=content)))
+        await interaction.response.send_message(view=view, ephemeral=True)
 
 
 # ---------------- views and dynamic buttons ----------------

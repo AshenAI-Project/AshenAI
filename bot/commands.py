@@ -2119,10 +2119,16 @@ class AshenCog(commands.Cog):
                     )
                     if oauth_key:
                         provider, model = "openrouter", "openrouter/free"
-                await interaction.followup.send(
-                    f"Current provider: {provider_branding.provider_label(provider)}\nCurrent model: {model}",
-                    ephemeral=True,
-                )
+                provider_emoji = _provider_emoji(provider)
+                provider_mark = f"{provider_emoji} " if provider_emoji else ""
+                view = discord.ui.LayoutView(timeout=300)
+                view.add_item(discord.ui.Container(discord.ui.TextDisplay(content=(
+                    "### 🤖 Active AI Configuration\n"
+                    f"**Provider:** {provider_mark}`{provider_branding.provider_label(provider)}`\n"
+                    f"**Model:** `{_normalize_model_id(model)}`\n\n"
+                    "*Use `/setup` to change providers or `/model <name>` to switch models.*"
+                ))))
+                await interaction.followup.send(view=view, ephemeral=True)
                 return
 
             clean = name.strip()
@@ -2152,10 +2158,18 @@ class AshenCog(commands.Cog):
                 "ON CONFLICT(user_id) DO UPDATE SET model=excluded.model",
                 (interaction.user.id, clean, int(time.time())),
             )
-            await interaction.followup.send(
-                f"Model set to **{clean}** on {provider_branding.provider_label(provider) if provider else 'your provider'}.{note}",
-                ephemeral=True,
-            )
+            provider_label = provider_branding.provider_label(provider) if provider else "your provider"
+            provider_emoji = _provider_emoji(provider) if provider else None
+            provider_mark = f"{provider_emoji} " if provider_emoji else ""
+            view = discord.ui.LayoutView(timeout=300)
+            view.add_item(discord.ui.Container(discord.ui.TextDisplay(content=(
+                "### 🤖 Active AI Configuration\\n"
+                f"**Provider:** {provider_mark}`{provider_label}`\\n"
+                f"**Model:** `{_normalize_model_id(clean)}`\\n"
+                f"{note.strip()}\\n\\n"
+                "*Use `/setup` to change providers or `/model <name>` to switch models.*"
+            ))))
+            await interaction.followup.send(view=view, ephemeral=True)
         except Exception as exc:  # noqa: BLE001 - user-facing lookup failure
             log.warning(
                 "model lookup/update failed for user %s: %s",
@@ -2739,7 +2753,7 @@ class AshenCog(commands.Cog):
             success_pct = round(row["s"] / row["n"] * 100) if row["n"] else 0
             model_lines.append(
                 f"- {_provider_model_label(str(row['provider']), str(row['model']))} — "
-                f"{row['n']:,} requests • {success_pct}% • "
+                f"{row['n']:,} request{'s' if row['n'] != 1 else ''} • {success_pct}% • "
                 f"{(row['t'] or 0):,} tokens"
             )
         body = "\n".join(model_lines) if model_lines else "No successful requests yet. Use the /setup command to get started."
@@ -2981,48 +2995,40 @@ class AshenCog(commands.Cog):
         cooling = sum(int(item.get("cooling_keys", 0)) for item in providers_health.values())
         gw = f"AshenAI Nexus ready · {tracked} credentials tracked · {cooling} cooling"
         failed = int(today["f"] or 0)
-        lines = [
-            f"**Uptime:** {uptime}",
-            f"**Requests today:** {today['n']} ({failed} failed)",
-            f"**Replies in flight:** {busy}",
-            f"**Gateway:** {gw}",
-        ]
-        if my_provider:
-            lines.append(
-                "**Your provider:** "
-                + provider_branding.provider_label(my_provider)
-                + " "
-                + icons.custom("bullet", "·")
-                + " "
-                + str(my_model)
-            )
+        failed = int(today["f"] or 0)
+        provider_label = provider_branding.provider_label(my_provider) if my_provider else "Not configured"
+        provider_emoji = _provider_emoji(my_provider) if my_provider else None
+        provider_mark = f"{provider_emoji} " if provider_emoji else ""
+        gateway_status = f"AshenAI Nexus ready · {tracked} credentials tracked · {cooling} cooling"
+        hint_block = ""
         if failed:
             top_status = top_failure["error_status"] if top_failure else None
             top_provider = top_failure["provider"] if top_failure else None
             hint = _failure_hint(top_status, top_provider)
-            detail = (
-                " Top failure: HTTP "
-                f"{top_status} on "
-                f"{provider_branding.provider_label(top_provider) if top_provider else 'unknown'}."
-                if top_status
-                else ""
-            )
-            lines += ["", f"**Hint:**{detail} {hint}"]
-        if config.OWNER_ID is not None and interaction.user.id == config.OWNER_ID:
-            lines += [
-                "",
-                "**Global OpenRouter Configuration:**",
-                f"- Provider: {config.OPENROUTER_DEFAULT_PROVIDER}",
-                f"- Model: {config.OPENROUTER_DEFAULT_MODEL}",
-                f"- Free-only mode: {config.OPENROUTER_FREE_ONLY}",
-                f"- Global request cap: {config.OPENROUTER_GLOBAL_REQUEST_CAP} per day",
-                f"- Global token cap: {config.OPENROUTER_GLOBAL_TOKEN_CAP} per day",
-                f"- Global concurrent limit: {config.OPENROUTER_GLOBAL_CONCURRENT}",
-                "",
-                "-# Users without personal providers use the global free option.",
-                "-# Users with personal providers configured use their own keys.",
-            ]
-        await interaction.followup.send("\n".join(lines), ephemeral=True)
+            detail = (f" Top failure: HTTP {top_status} on "
+                      f"{provider_branding.provider_label(top_provider) if top_provider else 'unknown'}."
+                      if top_status else "")
+            hint_block = f"**Hint:**{detail} {hint}"
+        global_provider = str(config.OPENROUTER_DEFAULT_PROVIDER or "openrouter")
+        global_model = _normalize_model_id(str(config.OPENROUTER_DEFAULT_MODEL or "openrouter/free"))
+        if global_model.lower().startswith("openrouter/openrouter/") or global_model.lower() == "openrouter/openrouter":
+            global_model = "openrouter/free"
+        content = (
+            "### 📡 AshenAI • System & Gateway Status\n"
+            f"**Uptime:** {uptime} • **Replies in flight:** {busy}\n"
+            f"**Requests today:** {int(today['n'] or 0)} ({failed} failed)\n"
+            f"**Gateway:** {gateway_status}\n"
+            f"**Your provider:** {provider_mark}`{provider_label}` • `{_normalize_model_id(str(my_model or '—'))}`"
+            f"{'\n\n' + hint_block if hint_block else ''}\n\n"
+            "**Global Starter Pool**\n"
+            f"• **Provider:** `{provider_branding.provider_label(global_provider)}` (`{global_model}`)\n"
+            f"• **Free-only mode:** `{config.OPENROUTER_FREE_ONLY}`\n"
+            f"• **Daily caps:** `{config.OPENROUTER_GLOBAL_REQUEST_CAP}` requests • "
+            f"`{config.OPENROUTER_GLOBAL_TOKEN_CAP:,}` tokens • `{config.OPENROUTER_GLOBAL_CONCURRENT}` concurrent"
+        )
+        view = discord.ui.LayoutView(timeout=300)
+        view.add_item(discord.ui.Container(discord.ui.TextDisplay(content=content)))
+        await interaction.followup.send(view=view, ephemeral=True)
 
     @app_commands.command(
         name="feedback", description="Send a suggestion or bug report to the bot owner"
