@@ -190,7 +190,7 @@ def _provider_key_link(provider: str) -> discord.ui.Button | None:
 
 async def _replace_setup_card(interaction: discord.Interaction, view: discord.ui.LayoutView):
     """Replace the originating ephemeral setup card after a modal operation."""
-    if interaction.message is not None:
+    if getattr(interaction, "message", None) is not None:
         await interaction.message.edit(view=view)
     else:
         await interaction.followup.send(view=view, ephemeral=True)
@@ -614,9 +614,10 @@ def _media_provider_gallery(service: str) -> list[discord.Embed]:
 class FreeMediaCredentialModal(discord.ui.Modal):
     """Test a selected free media model before saving its credentials."""
 
-    def __init__(self, service: str, provider: str, model: str, bot, *, global_default: bool = False):
+    def __init__(self, service: str, provider: str, model: str, bot, *, global_default: bool = False, setup_context: dict | None = None):
         self.service, self.provider, self.model, self.bot = service, provider, model, bot
         self.global_default = global_default
+        self.setup_context = setup_context or {"owner_id": None, "category": service, "provider": provider, "global_default": global_default}
         label = "Shared Default" if global_default else ("Image Generation" if service == "image" else "Great Sage Voice")
         provider_name = {
             "cloudflare": "Cloudflare Workers AI",
@@ -1341,11 +1342,24 @@ class UnifiedSetupView(discord.ui.LayoutView):
                     "legacy-voice-connect", self.on_voice_connect,
                     emoji=icons.emoji("spark"),
                 )
-                self.add_item(discord.ui.Container(
-                    discord.ui.TextDisplay(content=body), discord.ui.ActionRow(connect)
+                logo_url = provider_branding.logo_url("deepgram") or BRAND_ICON_URL
+                self.add_item(discord.ui.Section(
+                    discord.ui.TextDisplay(content=body),
+                    accessory=discord.ui.Thumbnail(
+                        logo_url, description="Official Deepgram logo"
+                    ),
                 ))
+                image_url = provider_branding.image_url("deepgram")
+                if image_url:
+                    self.add_item(discord.ui.MediaGallery(
+                        discord.MediaGalleryItem(
+                            image_url, description="Official Deepgram brand image"
+                        )
+                    ))
+                self.add_item(discord.ui.ActionRow(connect))
                 self.add_item(discord.ui.ActionRow(
-                    self._button("← Back", discord.ButtonStyle.secondary, "legacy-back", self.on_back)
+                    self._button("← Back", discord.ButtonStyle.secondary,
+                                 "legacy-back", self.on_back)
                 ))
             else:
                 select = discord.ui.Select(
@@ -1363,7 +1377,14 @@ class UnifiedSetupView(discord.ui.LayoutView):
                     "legacy-search", self.on_search_providers,
                     emoji=icons.emoji("search"),
                 )
-                self.add_item(discord.ui.ActionRow(back, search))
+                actions = [back, search]
+                if self.category == "ai":
+                    actions.append(self._button(
+                        "Fallback order", discord.ButtonStyle.primary,
+                        "ai-priority", self.on_manage_priority,
+                        emoji=icons.emoji("list"),
+                    ))
+                self.add_item(discord.ui.ActionRow(*actions))
             if self.category in {"image", "voice"} and _is_configured_owner(self.owner_id):
                 shared = self._button(
                     "Shared default: ON" if self.global_default else "Make shared default",
@@ -1471,6 +1492,33 @@ class UnifiedSetupView(discord.ui.LayoutView):
             return True
         await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
         return False
+
+    async def on_manage_priority(self, interaction):
+        if not await self._owner(interaction):
+            return
+        rows = await db.fetchall(
+            "SELECT provider FROM user_keys WHERE user_id=? "
+            "UNION SELECT provider FROM provider_credentials WHERE user_id=? AND enabled=1",
+            (self.owner_id, self.owner_id),
+        )
+        configured = {str(row["provider"]) for row in rows if row["provider"]}
+        if await chat.has_oauth_marker(self.owner_id):
+            configured.add("openrouter")
+        available = [
+            key for key in gateway.PROVIDERS
+            if key in configured and models.default_free_model(key)
+        ]
+        if not available:
+            await interaction.response.send_message(
+                "Connect at least one free-tier AI provider first. Open /setup → AI Chat Providers to add providers.",
+                ephemeral=True,
+            )
+            return
+        await interaction.response.send_message(
+            "Choose your primary provider. AshenAI will try its free models first, then use the other connected providers in the order shown by your setup history.",
+            view=AIProviderPriorityView(self.owner_id, available),
+            ephemeral=True,
+        )
 
     async def on_voice_connect(self, interaction):
         if not await self._owner(interaction):
