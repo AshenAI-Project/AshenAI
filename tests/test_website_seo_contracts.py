@@ -108,6 +108,8 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         self.assertIn('id="tourToggle"', html)
         self.assertIn('aria-pressed="false"', html)
         self.assertIn("function pauseTour(paused)", html)
+        self.assertIn("pauseTour(true);go(i,false)", html)
+        self.assertIn("pauseTour(true);go(next,false)", html)
         self.assertIn("e.key==='ArrowRight'", html)
         self.assertIn("e.key==='ArrowLeft'", html)
         self.assertIn("e.key==='Home'", html)
