@@ -1,5 +1,4 @@
 """Dashboard media setup must share the exact native provider contract with Discord /setup."""
-import hashlib
 import json
 import time
 import unittest
@@ -11,9 +10,9 @@ from aiohttp import web
 from bot import provider_api
 
 
-def test_media_fingerprint(secret):
+def test_media_fingerprint(secret, purpose="media-setup-credential-v1"):
     with patch("core.vault.config.master_key", return_value=b"t" * 32):
-        return provider_api._media_test_credential_fingerprint(secret)
+        return provider_api.vault.keyed_fingerprint(secret, purpose)
 
 
 class DashboardMediaProviderContractTests(unittest.TestCase):
@@ -221,7 +220,7 @@ class MediaTestTicketTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(ticket, str(stored))
         self.assertEqual(
             stored["token_hash"],
-            hashlib.sha256(ticket.encode("utf-8")).hexdigest(),
+            test_media_fingerprint(ticket, "media-setup-ticket-v1"),
         )
         self.assertEqual(
             stored["credential_fingerprint"],
