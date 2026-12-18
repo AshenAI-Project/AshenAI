@@ -283,3 +283,11 @@ A second search against the current docs.bigmodel.cn documentation (rather than 
 - Corrected the Mistral guide: Free mode includes no API usage; connect only with an API-enabled plan or prepaid pay-as-you-go, use explicit Paid mode, and check spending limits.
 - The earlier discovery/Mistral revision ran 697 Python tests but failed one new guide-copy assertion because HTML line wrapping was not normalized. The assertion was corrected; subsequent provider-search UI changes are undergoing fresh exact-head CI. Do not treat queued checks as passed.
 - No merge, deployment or production restart was performed.
+
+## Phase 26 — Billing-aware setup model pickers
+
+- Unified Components V2 setup, the legacy provider picker and OpenRouter's pasted-key flow now share one billing-aware model catalog helper.
+- Free mode shows only explicitly verified Free allow-list models; a provider with no verified Free model shows a clear Paid-mode opt-in explanation instead of a misleading custom-model picker.
+- Paid mode exposes the provider's curated and discovered model catalog. Custom model entry remains subject to the server-side billing guard.
+- Model search now explains when no verified Free model matches instead of implying a custom paid model can be used in Free mode.
+- Added regression coverage for Free/Paid picker visibility. Exact-head CI is pending for the latest update.
