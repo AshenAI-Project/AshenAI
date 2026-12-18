@@ -188,9 +188,16 @@ def _provider_key_link(provider: str) -> discord.ui.Button | None:
     )
 
 
+async def _replace_setup_card(interaction: discord.Interaction, view: discord.ui.LayoutView):
+    """Replace the originating ephemeral setup card after a modal operation."""
+    if interaction.message is not None:
+        await interaction.message.edit(view=view)
+    else:
+        await interaction.followup.send(view=view, ephemeral=True)
+
+
 class SetupModal(discord.ui.Modal):
     def __init__(self, bot, provider: str, model: str | None = None):
-        """__init__ command."""
         super().__init__(title=f"AshenAI setup: {provider}"[:45])
         self.bot, self.provider = bot, provider
         self.api_key = discord.ui.TextInput(
@@ -210,58 +217,60 @@ class SetupModal(discord.ui.Modal):
         self.add_item(self.model)
 
     async def on_submit(self, interaction: discord.Interaction):
-        await interaction.response.defer(ephemeral=True, thinking=True)
+        await interaction.response.defer()
         uid, provider = interaction.user.id, self.provider
         key, model = self.api_key.value.strip(), self.model.value.strip()
         from core import ai_policy
         billing_mode = await ai_policy.get_mode(uid)
         if not ai_policy.model_allowed(billing_mode, provider, model):
-            await interaction.followup.send(
-                "That model is not marked as free. Your account is in **Free mode**, "
-                "so it cannot be tested or used because it may incur charges. "
-                "Choose a listed free model or explicitly run /aimode paid first.",
-                ephemeral=True,
-            )
+            await _replace_setup_card(interaction, UnifiedSetupView(
+                self.bot, uid, mode="model", category="ai", provider=provider,
+                selected_model=model,
+                notice="That model is not marked free. Free mode blocks it to prevent charges. Choose a listed free model or explicitly switch to /aimode paid.",
+            ))
             return
         try:
             existing_keys = await credentials.list_keys(uid, provider)
         except credentials.CredentialDecryptionError as exc:
-            await interaction.followup.send(str(exc), ephemeral=True)
+            await _replace_setup_card(interaction, UnifiedSetupView(
+                self.bot, uid, mode="model", category="ai", provider=provider,
+                selected_model=model, notice=str(exc),
+            ))
             return
         if any(item["key"] == key for item in existing_keys):
-            await interaction.followup.send(
-                "That exact key is already saved. Use /keys to manage your existing credentials.",
-                ephemeral=True,
-            )
+            await _replace_setup_card(interaction, UnifiedSetupView(
+                self.bot, uid, mode="model", category="ai", provider=provider,
+                selected_model=model,
+                notice="That exact key is already saved. Use /keys to manage existing credentials.",
+            ))
             return
         if len(existing_keys) >= credentials.MAX_KEYS_PER_PROVIDER:
-            await interaction.followup.send(
-                "You already have the maximum of {} keys for this provider. Use /keys to remove a retired key first.".format(
-                    credentials.MAX_KEYS_PER_PROVIDER
-                ),
-                ephemeral=True,
-            )
+            await _replace_setup_card(interaction, UnifiedSetupView(
+                self.bot, uid, mode="model", category="ai", provider=provider,
+                selected_model=model,
+                notice=f"You already have the maximum of {credentials.MAX_KEYS_PER_PROVIDER} keys for this provider. Remove a retired key with /keys first.",
+            ))
             return
-        test = [{"role": "user", "content": "Reply with the single word OK."}]
         try:
-            usage = await providers.chat.test_connection(self.bot.http_session, provider, model, key, billing_mode=billing_mode)
-        except gateway.GatewayError as e:
-            embed = _brand_embed(
-                f"{icons.custom('x_circle', '❌')} Connection test failed",
-                f"Nothing was saved.\n\n{e.user_message}",
+            usage = await providers.chat.test_connection(
+                self.bot.http_session, provider, model, key,
+                billing_mode=billing_mode,
             )
-            await interaction.followup.send(embed=embed, ephemeral=True)
+        except gateway.GatewayError as exc:
+            await _replace_setup_card(interaction, UnifiedSetupView(
+                self.bot, uid, mode="model", category="ai", provider=provider,
+                selected_model=model,
+                notice=f"Connection test failed. Nothing was saved. {exc.user_message}",
+            ))
             return
         try:
             await credentials.add_key(uid, provider, key)
         except ValueError as exc:
-            await interaction.followup.send(
-                _brand_embed(
-                    f"{icons.custom('x_circle', '❌')} Key not saved",
-                    f"{exc} Your existing credentials were left unchanged.",
-                ),
-                ephemeral=True,
-            )
+            await _replace_setup_card(interaction, UnifiedSetupView(
+                self.bot, uid, mode="model", category="ai", provider=provider,
+                selected_model=model,
+                notice=f"Key not saved. Your existing credentials were left unchanged. {exc}",
+            ))
             return
         now = int(time.time())
         await db.execute(
@@ -269,8 +278,6 @@ class SetupModal(discord.ui.Modal):
             "ON CONFLICT(user_id) DO UPDATE SET provider=excluded.provider, model=excluded.model",
             (uid, provider, model, now),
         )
-        # The most recently connected provider becomes primary; previous
-        # configured providers remain ordered fallbacks for this user.
         order_key = f"ai_provider_order:{uid}"
         order_row = await db.fetchone("SELECT value FROM meta WHERE key=?", (order_key,))
         try:
@@ -290,26 +297,23 @@ class SetupModal(discord.ui.Modal):
         )
         await chat.record_usage(uid, provider, model, usage, "success")
         await insights.record_event(uid, "setup_completed")
-        embed = _brand_embed(
-            f"{icons.custom('check_circle', '✅')} Provider connected",
-            (
-                f"Your key was tested and saved encrypted. You're set to "
-                f"**{provider_branding.provider_label(provider)} / {model}**.\n\n"
-                "The test used a few tokens on your provider account. Use /keys to manage, reorder or remove saved credentials."
-            ),
-        )
-        await interaction.followup.send(embed=embed, ephemeral=True)
+        await _replace_setup_card(interaction, UnifiedSetupView(
+            self.bot, uid, mode="done", category="ai", provider=provider,
+            selected_model=model,
+        ))
 
     async def on_error(self, interaction: discord.Interaction, error: Exception):
         log.error("setup modal failed: %s", type(error).__name__)
-        embed = _brand_embed(
-            f"{icons.custom('x_circle', '❌')} Setup failed",
-            "Something went wrong. Nothing was saved. Please try the setup flow again.",
-        )
-        if interaction.response.is_done():
-            await interaction.followup.send(embed=embed, ephemeral=True)
-        else:
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+        try:
+            await _replace_setup_card(interaction, UnifiedSetupView(
+                self.bot, interaction.user.id, mode="model",
+                category="ai", provider=self.provider,
+                notice="Setup failed. Nothing was saved. Please check your details and try again.",
+            ))
+        except discord.HTTPException:
+            log.exception("could not restore setup card after modal error")
+
+
 
 
 class CredentialSelect(discord.ui.Select):
