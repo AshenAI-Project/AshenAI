@@ -433,6 +433,12 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
     This avoids mixing two model responses into one answer.
     """
     retryable = (401, 402, 403, 408, 429, 500, 502, 503, 504)
+    # Billing permission belongs to the user's selected setup, not to each
+    # fallback entry. A stale or malformed fallback record must never upgrade
+    # a Free conversation to Paid mode.
+    chain_billing_mode = (
+        "paid" if routes and routes[0].get("billing_mode") == "paid" else "free"
+    )
     last_error = None
     for route in routes:
         provider = str(route.get("provider") or "")
@@ -442,7 +448,7 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
             keys = [keys]
         if not provider or not model or not keys:
             continue
-        billing_mode = "paid" if route.get("billing_mode") == "paid" else "free"
+        billing_mode = chain_billing_mode
         if billing_mode == "free" and provider != "starter" and not models.is_free_model(provider, model):
             safe_model = models.default_free_model(provider)
             if not safe_model:
