@@ -168,8 +168,7 @@
    const meta=document.createElement("p");meta.className="form-hint";meta.textContent=item.providerName+" · "+(item.entry.freeEligible?"AshenAI Free allow-listed":"Not Free allow-listed");card.append(meta);
    const capability=document.createElement("p");capability.className="form-hint";capability.textContent=item.reason+(item.model.context?" · Context "+item.model.context:" · Context unknown")+(item.model.max_output?" · Max output "+item.model.max_output:"");card.append(capability);
    const action=document.createElement("button");action.type="button";action.className="btn btn-secondary btn-sm";action.textContent="Select model";action.addEventListener("click",()=>{
-    const catalogButton=document.querySelector(".provider-catalog-model-card .btn");
-    selectCatalogModel(item.providerId,item.model,catalogButton||{closest:()=>null});
+    selectCatalogModel(item.providerId,item.model,{closest:()=>null});
    });card.append(action);
    recommendationResults.append(card);
   }
