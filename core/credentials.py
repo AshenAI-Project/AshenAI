@@ -93,12 +93,18 @@ async def add_key(user_id: int, provider: str, api_key: str) -> str:
     ciphertext, nonce = vault.encrypt(api_key, user_id, provider)
     credential_id = secrets.token_urlsafe(12)
     now = int(time.time())
+    maximum = await db.fetchone(
+        "SELECT COALESCE(MAX(priority),0) AS value FROM provider_credentials "
+        "WHERE user_id=? AND provider=? AND enabled=1",
+        (user_id, provider),
+    )
+    priority = int(maximum["value"] or 0) + 1
     await db.execute(
         """INSERT INTO provider_credentials(
                credential_id,user_id,provider,ciphertext,nonce,key_version,
                created_at,priority,enabled
            ) VALUES(?,?,?,?,?,?,?,?,1)""",
-        (credential_id,user_id,provider,ciphertext,nonce,vault.KEY_VERSION,now,len(fingerprints)),
+        (credential_id,user_id,provider,ciphertext,nonce,vault.KEY_VERSION,now,priority),
     )
     return credential_id
 
