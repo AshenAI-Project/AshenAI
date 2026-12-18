@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import aiohttp
+import asyncio
+import time
 
 from core import gateway
 from core.gateway import OPENAI_COMPAT, ANTHROPIC_URL, GatewayError
@@ -11,6 +13,49 @@ class DashboardProviderError(ValueError):
     def __init__(self, message: str, status: int | None = None):
         super().__init__(message)
         self.status = status
+
+
+def failure_diagnostic(provider: str, model: str, status: int | None) -> dict:
+    """Safe failure classification; never includes provider bodies or secrets."""
+    if status in (401, 403):
+        category, action = "authentication_rejected", "Check that this key is active and belongs to the selected provider."
+    elif status == 402:
+        category, action = "billing_or_credits_required", "Check the provider account's billing and credit balance. AshenAI cannot determine your account plan."
+    elif status == 404:
+        category, action = "model_or_endpoint_not_found", "Check the model ID and provider endpoint."
+    elif status == 429:
+        category, action = "rate_limited_or_quota_exhausted", "Wait for the quota window or check the provider's rate limits."
+    elif status == 408:
+        category, action = "provider_timeout", "Retry later or choose another model."
+    elif status is not None and status >= 500:
+        category, action = "provider_unavailable", "The provider returned a server error. Retry later."
+    elif status == 400:
+        category, action = "request_or_model_rejected", "Check the model ID and supported request parameters."
+    else:
+        category, action = "connection_failed", "Check network access, provider status and endpoint compatibility."
+    return {
+        "provider": provider, "model": model,
+        "connectionStatus": "rejected" if status in (401, 403) else "not_confirmed",
+        "inferenceStatus": "failed", "category": category,
+        "httpStatus": status, "nextAction": action, "billingVerified": False,
+    }
+
+
+def success_diagnostic(provider: str, model: str, elapsed_ms: int, usage: dict | None) -> dict:
+    """Report only what the successful single-model smoke test actually proved."""
+    protocol = (
+        "anthropic_messages" if provider == "anthropic"
+        else "cloudflare_openai_compatible_chat" if provider == "cloudflare"
+        else "openai_compatible_chat_completions"
+    )
+    return {
+        "provider": provider, "model": model,
+        "connectionStatus": "accepted", "authenticationStatus": "accepted",
+        "inferenceStatus": "passed", "latencyMs": max(0, int(elapsed_ms)),
+        "protocol": protocol, "streaming": True,
+        "usageReported": bool(usage), "billingVerified": False,
+        "note": "This confirms one successful request for this model only. It does not verify account billing, free-tier eligibility, model catalog completeness, or future availability.",
+    }
 
 
 def _request_target(provider: str, model: str, api_key: str):
@@ -44,16 +89,20 @@ async def test_personal_key(
         raise DashboardProviderError("Enter a valid provider API key.")
     if not isinstance(model, str) or not model.strip() or len(model) > 160:
         raise DashboardProviderError("Enter a model name.")
+    started = time.monotonic()
     try:
-        answer, _usage = await gateway.complete(
+        answer, usage = await gateway.complete(
             session, provider, model.strip(), api_key,
             [{"role": "user", "content": "Reply with the single word OK."}],
             billing_mode=billing_mode,
         )
     except GatewayError as exc:
         raise DashboardProviderError(exc.user_message, status=exc.status) from exc
+    except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
+        raise DashboardProviderError("The provider connection timed out or could not be reached.") from exc
     if not answer.strip():
         raise DashboardProviderError("The provider returned an empty response.")
+    return success_diagnostic(provider, model.strip(), int((time.monotonic() - started) * 1000), usage)
 
 
 async def complete_personal(
