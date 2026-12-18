@@ -1337,6 +1337,12 @@ async def save_media_provider_setup(request: web.Request) -> web.Response:
             log.error("dashboard media credential save failed service=%s provider=%s type=%s",
                       service, provider, type(exc).__name__)
             raise web.HTTPInternalServerError(text="The provider test passed, but encrypted storage failed. The previous configuration was not intentionally replaced.")
+    else:
+        # Explicitly selecting anonymous AI Horde must not silently reuse an older key.
+        await db.execute(
+            "DELETE FROM user_keys WHERE user_id=? AND provider=?",
+            (user_id, storage_provider),
+        )
     now = int(time.time())
     for kind, value in (
         ("provider", provider), ("model", model),
