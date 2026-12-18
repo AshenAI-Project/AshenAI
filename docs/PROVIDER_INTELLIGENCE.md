@@ -167,3 +167,15 @@ The dashboard's connection list now shows observed health separately for each sa
 A key with no recorded request is labeled **not tested**. A key with recent authentication, billing, quota or availability failures may show **cooling down** with the remaining cooldown estimate. A provider aggregate remains available for the existing connection-health and fallback-insight panels, but it must not be interpreted as the health of every key belonging to that provider.
 
 Health is recorded by the native gateway when a key is used by normal streaming or dashboard inference, including explicit per-key tests. Observations remain process-memory-only and reset on restart. Disabled saved keys can still be shown as not tested or with their previous in-process observations; they are excluded from normal credential selection. The health display does not automatically reorder, enable, disable, delete or switch credentials, and does not alter Free/Paid mode or provider/model selection. Users retain explicit control through Make primary and Enable/Disable.
+## Intelligent backup-key selection
+
+When a request uses a provider with multiple enabled saved credentials, AshenAI attempts credentials in the user's saved priority order. The explicitly promoted **primary** key is tried first; legacy `/setup` credentials remain supported as the final compatibility fallback because they have no independently configurable priority.
+
+- A credential currently in its gateway cooldown is skipped so an eligible backup can be tried without waiting for the cooldown to expire.
+- Retryable authentication, billing/credit, quota, timeout and upstream availability failures can move the request to the next saved key for the same provider and model.
+- The retry path does not change the selected model or billing mode. Free-mode allow-list checks still happen before inference; a backup key cannot authorize a Paid model.
+- Streaming Discord responses are never restarted after a non-empty response delta has been emitted. This prevents duplicate or mixed answers.
+- Dashboard Playground/template generation buffers the complete answer before returning it, and uses the same provider/model across that provider's saved keys. A failed key is recorded in its own health history; a successful key clears its error state.
+- Credentials remain server-side and scoped to the signed-in user. No global Discord key is used for dashboard BYOK, and no key material or fingerprints are returned to the browser.
+
+This is credential resilience, not provider/model selection intelligence: key rotation does not silently change the selected provider, model, or Free/Paid mode. Provider-level alternatives remain a separate route decision and must continue to respect the current billing policy.
