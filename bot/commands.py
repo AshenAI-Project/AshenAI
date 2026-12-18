@@ -1313,7 +1313,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
             discovered_preview = []
             if isinstance(discovered_providers, dict):
                 discovered_preview = [
-                    discord.utils.escape_markdown(str(item.get("name") or key))
+                    discord.utils.escape_markdown(discord.utils.escape_mentions(str(item.get("name") or key)))
                     for key, item in list(discovered_providers.items())[:4]
                     if isinstance(item, dict)
                 ]
@@ -1351,7 +1351,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 emoji=icons.emoji("search"),
             )
             discover = self._button(
-                "Auto-discover providers", discord.ButtonStyle.primary,
+                "View discovered providers", discord.ButtonStyle.primary,
                 "discover-providers", self.on_discover_providers,
                 emoji=icons.emoji("spark"),
             )
@@ -1712,7 +1712,9 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 model_count = max(0, int(item.get("model_count") or 0))
             except (TypeError, ValueError):
                 model_count = 0
-            billing = str(item.get("billing_classification") or "unverified")
+            billing = discord.utils.escape_markdown(
+                discord.utils.escape_mentions(str(item.get("billing_classification") or "unverified"))
+            )[:40]
             line = f"• **{name}** — {model_count} discovered models · billing: {billing}"
             if item.get("adapter_status") == "native" and adapter in gateway.PROVIDERS:
                 native.append(line + " · supported adapter")
@@ -1723,7 +1725,9 @@ class UnifiedSetupView(discord.ui.LayoutView):
             sections.append("**Connectable through existing adapters**\n" + "\n".join(native[:12]))
         if pending:
             sections.append("**Discovered; integration pending**\n" + "\n".join(pending[:12]))
-        generated = snapshot.get("generated_at") or "not recorded"
+        generated = discord.utils.escape_markdown(
+            discord.utils.escape_mentions(str(snapshot.get("generated_at") or "not recorded"))
+        )[:80]
         embed = _brand_embed(
             "AshenAI · Automatic Provider Discovery",
             ("\n\n".join(sections) or "No providers were returned by the discovery snapshot.")[:4000],
@@ -1731,9 +1735,17 @@ class UnifiedSetupView(discord.ui.LayoutView):
         summary = snapshot.get("summary")
         if not isinstance(summary, dict):
             summary = {}
+        try:
+            provider_count = max(0, int(summary.get("provider_count", len(discovered)) or 0))
+        except (TypeError, ValueError):
+            provider_count = len(discovered)
+        try:
+            model_count = max(0, int(summary.get("model_count", 0) or 0))
+        except (TypeError, ValueError):
+            model_count = 0
         embed.add_field(
             name="Discovery snapshot",
-            value=f"{summary.get('provider_count', len(discovered))} providers · {summary.get('model_count', 0)} models\nUpdated: {str(generated)[:80]}",
+            value=f"{provider_count} providers · {model_count} models\nUpdated: {generated}",
             inline=False,
         )
         embed.set_footer(text="Discovery is automatic; billing and connection support require verification.")
