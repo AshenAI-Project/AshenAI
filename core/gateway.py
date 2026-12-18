@@ -407,12 +407,14 @@ def health_snapshot() -> dict:
 def health_for_credentials(credentials: list[tuple]) -> dict:
     """Return per-key and aggregate observations for supplied user credentials.
 
+    Health state reflects the latest condition, not lifetime failure counters:
+    a later success clears degraded/cooldown state without erasing history.
     Input entries are (provider, api_key, credential_id); the two-item legacy
-    form remains accepted for existing callers. Secret material and fingerprints
-    are never included in the returned data.
+    form remains accepted. Secret material and fingerprints are never returned.
     """
     now = time.time()
     providers: dict[str, dict] = {}
+    provider_states: dict[str, list[str]] = {}
     per_key: list[dict] = []
     for item in credentials:
         if not isinstance(item, (tuple, list)) or len(item) not in (2, 3):
@@ -447,12 +449,13 @@ def health_for_credentials(credentials: list[tuple]) -> dict:
             remaining = max(0, int(entry.get("cooldown_until", 0) - now))
             item_summary["cooldownRemainingSeconds"] = remaining
             item_summary["coolingDown"] = remaining > 0
-            if item_summary["requests"]:
-                item_summary["state"] = "degraded" if item_summary["failures"] else "healthy"
             if item_summary["coolingDown"]:
                 item_summary["state"] = "cooling_down"
-        if item_summary["requests"]:
-            aggregate["state"] = "degraded" if aggregate["failures"] else "healthy"
+            elif item_summary["consecutiveFailures"] > 0 and item_summary["lastStatus"] is not None:
+                item_summary["state"] = "degraded"
+            elif item_summary["successes"] > 0:
+                item_summary["state"] = "healthy"
+        provider_states.setdefault(provider, []).append(item_summary["state"])
         aggregate["coolingDown"] = aggregate["coolingDown"] or item_summary["coolingDown"]
         if item_summary["lastSuccessAt"] is not None:
             aggregate["lastSuccessAt"] = max(aggregate["lastSuccessAt"] or 0, item_summary["lastSuccessAt"])
@@ -462,12 +465,19 @@ def health_for_credentials(credentials: list[tuple]) -> dict:
             aggregate["lastStatus"] = item_summary["lastStatus"]
         if credential_id is not None:
             per_key.append(item_summary)
-    for item in providers.values():
+    for provider, item in providers.items():
         item["successRatePercent"] = round(item["successes"] * 100 / item["requests"], 1) if item["requests"] else None
-        if item["requests"]:
-            item["state"] = "degraded" if item["failures"] else "healthy"
-        if item["coolingDown"]:
+        states = provider_states.get(provider, [])
+        # A usable healthy credential makes the provider a healthy alternative,
+        # even if another saved credential for that provider is cooling down.
+        if "healthy" in states:
+            item["state"] = "healthy"
+        elif "degraded" in states:
+            item["state"] = "degraded"
+        elif "cooling_down" in states:
             item["state"] = "cooling_down"
+        else:
+            item["state"] = "not_tested"
     for item in per_key:
         item["successRatePercent"] = round(item["successes"] * 100 / item["requests"], 1) if item["requests"] else None
     return {
