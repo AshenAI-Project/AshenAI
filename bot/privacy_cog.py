@@ -283,10 +283,15 @@ class PrivacyView(ui.LayoutView):
         )
 
     async def cancel(self, interaction: discord.Interaction, button: ui.Button):
-        await interaction.response.edit_message(
-            content=icons.custom("x_circle", "❌") + " Privacy center cancelled.",
-            view=None,
+        # Components V2 messages cannot be converted back to legacy message content.
+        # Keep the V2 flag and replace the card with a small terminal state instead.
+        cancelled = discord.ui.LayoutView(timeout=60)
+        cancelled.add_item(
+            discord.ui.Container(
+                discord.ui.TextDisplay(content="### Privacy Center\nPrivacy center cancelled.")
+            )
         )
+        await interaction.response.edit_message(view=cancelled)
 
 
 async def delete_user_data(user_id: int, bot=None) -> bool | None:
