@@ -20,7 +20,7 @@ class PublicProductCopyTests(unittest.TestCase):
         self.assertIn("starter backend is currently disabled", home)
 
     def test_privacy_and_terms_distinguish_global_fallback_from_starter(self):
-        privacy = self.read("website/privacy.html")
+        privacy = (ROOT / "website/privacy.html").read_text(encoding="utf-8").lower()
         terms = self.read("website/terms.html")
         self.assertIn("discord-only", privacy)
         self.assertIn("dashboard inference never uses it", privacy)
@@ -73,11 +73,11 @@ class DashboardProviderIconRegistryTests(unittest.TestCase):
         self.assertIn("/mediareset", privacy)
 
     def test_status_page_does_not_imply_media_is_live_monitored(self):
-        status = self.read("website/status.html")
+        status = (ROOT / "website/status.html").read_text(encoding="utf-8").lower()
         self.assertIn("image generation and great sage voice delivery are not probed", status)
 
     def test_provider_discovery_signed_out_state_is_not_an_outage_message(self):
-        source = self.read("website/dashboard/providers.js")
+        source = (ROOT / "website/dashboard/providers.js").read_text(encoding="utf-8").lower()
         self.assertIn("sign in with discord to see your personalized selectable models", source)
         self.assertNotIn("provider/model discovery is temporarily unavailable: "+'"login required"', source)
 
