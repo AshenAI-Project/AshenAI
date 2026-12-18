@@ -267,6 +267,16 @@ class OpenRouterOAuthEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("UPDATE users", execute.await_args_list[0].args[0])
         self.assertIn("DELETE FROM openrouter_oauth_sessions", execute.await_args_list[1].args[0])
 
+    async def test_key_endpoint_rejects_unsupported_methods(self):
+        request = SimpleNamespace(
+            headers={"Authorization": "Bearer internal"},
+            query={"userId": "42"},
+            method="POST",
+        )
+        with patch.object(openrouter_oauth, "_authorized", return_value=True):
+            with self.assertRaises(web.HTTPMethodNotAllowed):
+                await openrouter_oauth.key(request)
+
     async def test_key_endpoint_requires_internal_bearer_auth(self):
         request = SimpleNamespace(
             headers={"Authorization": "Bearer wrong"},
