@@ -179,17 +179,22 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
             clock.now.return_value = fixed
             reserved_day = await cog._reserve_global_use(42, "image")
         self.assertEqual(reserved_day, "2026-12-17")
-        self.assertEqual(execute.await_args.args[1], (42, "image", "2026-12-17"))
+        self.assertEqual(execute.await_args_list[0].args[1], ("image", "2026-12-17", cog.GLOBAL_DAILY_LIMITS["image"]))
+        self.assertEqual(execute.await_args_list[1].args[1], (42, "image", "2026-12-17", cog.USER_DAILY_LIMIT))
 
     async def test_shared_quota_refund_targets_original_utc_day(self):
         cog = self.make_cog()
         with patch("bot.media_cog.db.execute", new=AsyncMock(return_value=1)) as execute:
             await cog._refund_global_use(42, "image", "2026-12-17")
         self.assertEqual(
-            execute.await_args.args[1],
+            execute.await_args_list[0].args[1],
             (42, "image", "2026-12-17"),
         )
-        self.assertIn("usage_date=?", execute.await_args.args[0])
+        self.assertEqual(
+            execute.await_args_list[1].args[1],
+            ("image", "2026-12-17"),
+        )
+        self.assertIn("usage_date=?", execute.await_args_list[0].args[0])
 
     async def test_shared_voice_uses_daily_reservation_when_personal_key_is_absent(self):
         cog = self.make_cog()
