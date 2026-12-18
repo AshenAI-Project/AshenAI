@@ -145,7 +145,7 @@ async def _complete_with_personal_keys(
     user_message: str,
     billing_mode: str = "free",
 ) -> tuple[str, dict | None, str, str]:
-    """Fail over across this user's saved providers; never use a global key."""
+    """Complete with this user's saved keys and record a redacted attempt trail."""
     from core import models
     order_key = f"ai_provider_order:{user_id}"
     order_row = await db.fetchone("SELECT value FROM meta WHERE key=?", (order_key,))
@@ -164,7 +164,20 @@ async def _complete_with_personal_keys(
             candidates.append(item)
     retryable = {401, 402, 403, 408, 429, 500, 502, 503, 504}
     backup_keys_enabled = await get_backup_keys_enabled(user_id)
+    attempts: list[dict] = []
     last_error = None
+
+    async def persist(outcome: str, used_provider: str | None = None, used_model: str | None = None):
+        await _record_provider_attempt_history(user_id, {
+            "timestamp": int(time.time()),
+            "requestedProvider": provider,
+            "requestedModel": model,
+            "usedProvider": used_provider,
+            "usedModel": used_model,
+            "outcome": outcome,
+            "attempts": attempts,
+        })
+
     for route_provider in candidates:
         route_model = model if route_provider == provider else ai_policy.fallback_model(billing_mode, route_provider)
         if not route_model or not ai_policy.model_allowed(billing_mode, route_provider, route_model):
@@ -173,12 +186,20 @@ async def _complete_with_personal_keys(
         if not backup_keys_enabled:
             entries = entries[:1]
         for entry in entries:
+            started = time.monotonic()
             try:
                 result = await dashboard_runtime.complete_personal(
                     client, route_provider, route_model, entry["key"],
                     system_prompt, user_message, billing_mode=billing_mode,
                 )
             except dashboard_runtime.DashboardProviderError as exc:
+                status_code = getattr(exc, "status", None)
+                attempts.append({
+                    "provider": route_provider, "model": route_model,
+                    "credentialId": entry["id"], "status": status_code,
+                    "latencyMs": int((time.monotonic() - started) * 1000),
+                    "outcome": "failed",
+                })
                 last_error = exc
                 if entry["id"] == "legacy":
                     await db.execute(
@@ -190,10 +211,17 @@ async def _complete_with_personal_keys(
                         "UPDATE provider_credentials SET last_error=? WHERE user_id=? AND provider=? AND credential_id=?",
                         (str(exc)[:240], user_id, route_provider, entry["id"]),
                     )
-                if getattr(exc, "status", None) not in retryable:
+                if status_code not in retryable:
+                    await persist("failed")
                     raise
                 continue
             now = int(time.time())
+            attempts.append({
+                "provider": route_provider, "model": route_model,
+                "credentialId": entry["id"], "status": None,
+                "latencyMs": int((time.monotonic() - started) * 1000),
+                "outcome": "success",
+            })
             if entry["id"] == "legacy":
                 await db.execute(
                     "UPDATE user_keys SET last_used=?,last_error=NULL WHERE user_id=? AND provider=?",
@@ -204,12 +232,12 @@ async def _complete_with_personal_keys(
                     "UPDATE provider_credentials SET last_used=?,last_error=NULL WHERE user_id=? AND provider=? AND credential_id=?",
                     (now, user_id, route_provider, entry["id"]),
                 )
+            await persist("success", route_provider, route_model)
             return result[0], result[1], route_provider, route_model
+    await persist("failed")
     if last_error:
         raise last_error
     raise web.HTTPBadRequest(text="No configured personal provider has an eligible model and usable key for your current billing mode.")
-
-
 
 
 async def get_model_catalog(request: web.Request) -> web.Response:
