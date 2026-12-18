@@ -2926,7 +2926,7 @@ class AshenCog(commands.Cog):
         name="set_global_request_limit",
         description="Set global daily request limit (owner only)",
     )
-    @app_commands.describe(limit="New global daily request limit")
+    @app_commands.describe(limit="New daily shared-route request cap (1–10,000,000)")
     async def set_global_request_limit_cmd(
         self, interaction: discord.Interaction, limit: int
     ):
@@ -2950,7 +2950,7 @@ class AshenCog(commands.Cog):
         name="set_global_token_limit",
         description="Set global daily token budget (owner only)",
     )
-    @app_commands.describe(limit="New global daily token budget")
+    @app_commands.describe(limit="New daily shared-route token cap (1–10,000,000)")
     async def set_global_token_limit_cmd(
         self, interaction: discord.Interaction, limit: int
     ):
@@ -2972,8 +2972,9 @@ class AshenCog(commands.Cog):
 
     @app_commands.command(
         name="toggle_free_mode",
-        description="Enable/disable free-only mode (owner only)",
+        description="Legacy compatibility: confirm the global route remains free-only",
     )
+    @app_commands.describe(enabled="This value is ignored; the shared Discord route is permanently free-only")
     async def toggle_free_mode_cmd(
         self, interaction: discord.Interaction, enabled: bool
     ):
