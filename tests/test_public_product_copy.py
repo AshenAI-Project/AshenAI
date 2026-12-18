@@ -25,7 +25,7 @@ class PublicProductCopyTests(unittest.TestCase):
         self.assertIn("discord-only", privacy)
         self.assertIn("dashboard inference never uses it", privacy)
         self.assertIn("disabled by default", privacy)
-        self.assertIn("discord-only", terms)
+        self.assertIn("eligible discord requests", terms)
         self.assertIn("disabled by default", terms)
 
     def test_public_command_reference_documents_aimode_and_disabled_starter(self):
