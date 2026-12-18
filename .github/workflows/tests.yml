@@ -72,3 +72,6 @@ jobs:
 
       - name: Run the Worker test harness
         run: npm test
+
+      - name: Syntax-check dashboard JavaScript
+        run: find website/dashboard -name '*.js' -print0 | xargs -0 -n1 node --check
