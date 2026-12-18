@@ -72,10 +72,10 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         self.assertIn("organization level", groq)
         self.assertIn("cannot inspect your provider billing tier", groq)
 
-    def test_zhipu_media_copy_does_not_claim_permanent_free_generation(self):
+    def test_zhipu_media_copy_matches_current_free_model_listing(self):
         source = (ROOT / "core" / "media.py").read_text(encoding="utf-8").lower()
-        self.assertNotIn("explicitly free cogview", source)
-        self.assertNotIn("zhipu free image generation", source)
+        self.assertIn("documented free cogview-3-flash", source)
+        self.assertNotIn("zhipu free image generation failed", source)
 
 
 
