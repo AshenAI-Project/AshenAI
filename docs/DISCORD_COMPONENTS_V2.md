@@ -4,8 +4,9 @@ This guide records AshenAI's message-layout conventions and the regression check
 
 ## Source of truth
 
-- [Discord: Using Message Components](https://github.com/discord/discord-api-docs/blob/main/developers/components/using-message-components.mdx)
-- [discord.py Components V2 guide](https://fallendeity.github.io/discord.py-masterclass/components-v2/)
+- [Discord Component Reference](https://docs.discord.com/developers/components/reference)
+
+- [Discord: Using Message Components](https://docs.discord.com/developers/components/using-message-components)
 
 Discord Components V2 messages use the IS_COMPONENTS_V2 flag. Once that flag is set, the message cannot be converted back to a legacy content/embed message. Components V2 replaces ordinary message content and embeds with components such as TextDisplay, Container, Section, MediaGallery, and File.
 
@@ -32,8 +33,9 @@ The privacy panel follows this rule: its Cancel action replaces the privacy card
 Keep the Discord component limits in mind when composing cards:
 
 - A message can contain at most 40 components.
-- Each TextDisplay component has a 4,000-character content limit; keep the combined card concise.
-- A Container can hold up to 10 child components.
+- The combined content across all TextDisplay components in one message or modal may total up to 4,000 characters.
+- An Action Row can contain up to five buttons/overflow menus, or one select component.
+- Interactive custom_id values must be unique within the message and contain 1–100 characters.
 - Interactive component custom_id values must be unique within the message and fit Discord's documented length limit.
 
 Prefer short, scannable cards over deeply nested or oversized layouts. Keep a fallback/empty state for missing provider credentials, no usage history, no saved notes, and empty leaderboards.
