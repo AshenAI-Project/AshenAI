@@ -48,8 +48,9 @@ async def list_keys(user_id: int, provider: str) -> list[dict]:
             "priority": int(row["priority"] or 0),
         })
 
-    # A key changed by the older /setup flow remains usable and takes precedence
-    # if it is not already represented in the multi-key table.
+    # Legacy /setup credentials remain usable, but they have no explicit
+    # priority field. Keep them after managed credentials so a user's
+    # Make primary choice is never overridden by the legacy compatibility row.
     legacy = await db.fetchone(
         "SELECT ciphertext, nonce, created_at, last_used, last_error FROM user_keys WHERE user_id=? AND provider=?",
         (user_id, provider),
@@ -57,7 +58,7 @@ async def list_keys(user_id: int, provider: str) -> list[dict]:
     if legacy and bytes(legacy["ciphertext"]) not in seen:
         try:
             key = vault.decrypt(legacy["ciphertext"], legacy["nonce"], user_id, provider)
-            result.insert(0, {
+            result.append({
                 "id": "legacy",
                 "key": key,
                 "created_at": int(legacy["created_at"] or 0),
