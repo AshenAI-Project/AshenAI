@@ -30,7 +30,7 @@
     article{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:16px 18px;min-width:0}
     article h3{font:650 1rem/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--acc);margin:0 0 7px;overflow-wrap:anywhere}
     article p{font-size:.92rem;color:var(--muted);margin:0}
-    .command-search{display:grid;gap:8px;max-width:620px;margin:0 0 28px}
+    .command-search{display:grid;gap:8px;max-width:620px;margin:0 0 28px}\n    .command-search[hidden]{display:none}
     .command-search label{font-weight:700;font-size:.95rem}
     .command-search input{width:100%;min-height:48px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);font:inherit}
     .command-search input::placeholder{color:var(--muted)}
@@ -47,7 +47,7 @@
   <p class="intro">A reference to the commands currently implemented in the bot. The exact options shown by Discord can vary with your permissions, server context, and bot-owner access.</p>
   <p class="notice"><strong>Privacy:</strong> Commands marked as personal are designed to reply privately where supported. Messages sent into a public channel remain visible to members who can view that channel. Server-management commands require the appropriate Discord permissions; owner controls are restricted to the bot owner.</p>
 
-  <div class="command-search" role="search">
+  <div class="command-search" role="search" hidden>
     <label for="commandSearch">Find a command or feature</label>
     <input id="commandSearch" type="search" autocomplete="off" placeholder="Try /setup, /imagine, /privacy…" aria-describedby="commandCount">
     <p id="commandCount" class="search-meta" role="status" aria-live="polite">Loading command groups…</p>
