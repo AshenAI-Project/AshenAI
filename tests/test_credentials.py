@@ -64,6 +64,27 @@ class CredentialManagementTests(unittest.IsolatedAsyncioTestCase):
             "primary-secret", "backup-secret", "legacy-secret",
         ])
 
+    async def test_set_primary_is_scoped_and_only_promotes_enabled_managed_keys(self):
+        with (
+            patch.object(credentials.db, "fetchone", new=AsyncMock(side_effect=[
+                {"1": 1},
+                {"value": 5},
+            ])) as fetch,
+            patch.object(credentials.db, "execute", new=AsyncMock(return_value=1)) as execute,
+        ):
+            changed = await credentials.set_primary(42, "openai", "cred-2")
+        self.assertTrue(changed)
+        self.assertEqual(fetch.await_count, 2)
+        self.assertEqual(execute.await_args.args[1], (6, 42, "openai", "cred-2"))
+
+    async def test_set_primary_rejects_legacy_or_unowned_credentials(self):
+        with patch.object(credentials.db, "fetchone", new=AsyncMock(return_value=None)) as fetch, \
+             patch.object(credentials.db, "execute", new=AsyncMock()) as execute:
+            self.assertFalse(await credentials.set_primary(42, "openai", "legacy"))
+            self.assertFalse(await credentials.set_primary(42, "openai", "not-owned"))
+        fetch.assert_awaited_once()
+        execute.assert_not_awaited()
+
     async def test_legacy_credential_is_not_silently_reconfigured(self):
         with patch.object(credentials.db, "execute", new=AsyncMock()) as execute:
             self.assertFalse(await credentials.configure_key(
