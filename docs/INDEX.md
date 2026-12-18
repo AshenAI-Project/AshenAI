@@ -4,6 +4,7 @@
 
 - [Repository and system map](PROJECT_MAP.md) — product boundaries, code areas, user workflows, validation and operations.
 - [End-to-end implementation roadmap](ASHENAI_END_TO_END_IMPLEMENTATION_ROADMAP.md) — phased plan, priorities, acceptance gates and architecture recommendations.
+- [Provider billing verification](PROVIDER_BILLING_VERIFICATION_2026-12-18.md) — official current billing, Free Tier, trial and media API source checks.
 - [README](../README.md) — product overview, Discord commands and quick start.
 - [Engineering changelog — 18 December 2026](ENGINEERING_CHANGELOG_2026-12-18.md) — provider recovery, Usage Insights, privacy and verification.
 
