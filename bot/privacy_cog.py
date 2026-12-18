@@ -193,6 +193,11 @@ class PrivacyView(ui.LayoutView):
             "FROM user_keys WHERE user_id=?",
             (self.uid,),
         )
+        managed_key_rows = await db.fetchall(
+            "SELECT provider, key_version, created_at, last_used, last_error, "
+            "priority, enabled FROM provider_credentials WHERE user_id=?",
+            (self.uid,),
+        )
         favorite_rows = await db.fetchall(
             "SELECT provider, model FROM favorite_models WHERE user_id=?",
             (self.uid,),
@@ -271,6 +276,10 @@ class PrivacyView(ui.LayoutView):
             "SELECT template_id, reason, details, status, created_at "
             "FROM template_reports WHERE reporter_id=?", (self.uid,)
         )
+        template_submission_rows = await db.fetchall(
+            "SELECT template_id, status, review_note, submitted_at, reviewed_at "
+            "FROM template_submissions WHERE submitted_by=?", (self.uid,)
+        )
         template_notification_rows = await db.fetchall(
             "SELECT template_id, source_template_id, notification_type, message, "
             "created_at, read_at FROM template_notifications "
@@ -300,7 +309,7 @@ class PrivacyView(ui.LayoutView):
         )
         export_data.update(
             settings=dict(user_row) if user_row else None,
-            saved_key_metadata=[dict(r) for r in key_rows],
+            saved_key_metadata=[dict(r) for r in key_rows],\n            managed_key_metadata=[dict(r) for r in managed_key_rows],
             favorite_models=[dict(r) for r in favorite_rows],
             ratings=[dict(r) for r in rating_rows],
             feedback=[dict(r) for r in feedback_rows],
@@ -316,7 +325,7 @@ class PrivacyView(ui.LayoutView):
             template_versions=[dict(r) for r in template_version_rows],
             template_reviews=[dict(r) for r in template_review_rows],
             template_favorites=[dict(r) for r in template_favorite_rows],
-            template_reports=[dict(r) for r in template_report_rows],
+            template_reports=[dict(r) for r in template_report_rows],\n            template_submissions=[dict(r) for r in template_submission_rows],
             template_notifications=[dict(r) for r in template_notification_rows],
             template_installations=[dict(r) for r in installation_rows],
             shared_media_usage=[dict(r) for r in media_usage_rows],
