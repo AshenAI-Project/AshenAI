@@ -139,3 +139,54 @@ async def remove_provider(user_id: int, provider: str) -> int:
         (user_id, provider),
     )
     return removed
+
+
+
+async def get_key(user_id: int, provider: str, credential_id: str) -> dict | None:
+    """Decrypt one credential owned by this user, including disabled entries."""
+    if credential_id == "legacy":
+        row = await db.fetchone(
+            "SELECT ciphertext, nonce, created_at, last_used, last_error FROM user_keys WHERE user_id=? AND provider=?",
+            (user_id, provider),
+        )
+        if not row:
+            return None
+        encrypted = row
+    else:
+        row = await db.fetchone(
+            """SELECT ciphertext, nonce, created_at, last_used, last_error, priority, enabled
+               FROM provider_credentials
+               WHERE user_id=? AND provider=? AND credential_id=?""",
+            (user_id, provider, credential_id),
+        )
+        if not row:
+            return None
+        encrypted = row
+    try:
+        key = vault.decrypt(encrypted["ciphertext"], encrypted["nonce"], user_id, provider)
+    except Exception as exc:
+        raise CredentialDecryptionError(
+            "A saved provider credential could not be decrypted; reconnect it before use."
+        ) from exc
+    return {
+        "id": credential_id,
+        "key": key,
+        "created_at": int(encrypted["created_at"] or 0),
+        "last_used": encrypted["last_used"],
+        "last_error": encrypted["last_error"],
+        "priority": int(encrypted["priority"] or 0) if "priority" in encrypted.keys() else 0,
+        "enabled": bool(encrypted["enabled"]) if "enabled" in encrypted.keys() else True,
+    }
+
+
+async def configure_key(
+    user_id: int, provider: str, credential_id: str, *, enabled: bool, priority: int
+) -> bool:
+    """Update only non-secret routing metadata for one owned saved credential."""
+    if credential_id == "legacy":
+        return False
+    return bool(await db.execute(
+        """UPDATE provider_credentials SET enabled=?, priority=?
+           WHERE user_id=? AND provider=? AND credential_id=?""",
+        (1 if enabled else 0, int(priority), user_id, provider, credential_id),
+    ))
