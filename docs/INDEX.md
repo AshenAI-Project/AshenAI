@@ -12,6 +12,7 @@
 ## AI providers and dashboard
 
 - [Provider intelligence](PROVIDER_INTELLIGENCE.md) — provider health, credentials, model discovery, usage limits, quota signals and manual fallback.
+- [Service-aware provider discovery](PROVIDER_SERVICE_DISCOVERY.md) — separate chat, image and Great Sage voice catalogs, connection states and safety rules.
 - [Free-tier provider and failover policy](AI_PROVIDER_FREE_TIER_AND_FAILOVER.md) — free eligibility, paid-mode boundary and routing constraints.
 - [Dashboard Usage Insights](DASHBOARD_USAGE_INSIGHTS.md) — analytics data scope, retention, privacy and UI behavior.
 - [Provider model/logo asset notes](provider-model-logo-assets.md) — source and usage notes for provider marks.
