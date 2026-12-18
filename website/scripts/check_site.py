@@ -114,8 +114,18 @@ def main() -> int:
         robots_text = robots.read_text(encoding="utf-8")
         if "https://ashenai.freesrv.com/sitemap.xml" not in robots_text:
             errors.append("robots.txt: sitemap directive is missing")
-        if "Disallow: /dashboard/" not in robots_text:
-            errors.append("robots.txt: authenticated dashboard exclusion is missing")
+        # Dashboard HTML must be crawlable so search engines can read its
+        # noindex directives. Keep API/auth/health endpoints disallowed.
+        if "Disallow: /dashboard/" in robots_text:
+            errors.append("robots.txt: dashboard must be crawlable so noindex directives can be read")
+        for private_path in ("/api/", "/auth/", "/healthz", "/readyz"):
+            if f"Disallow: {private_path}" not in robots_text:
+                errors.append(f"robots.txt: private endpoint exclusion is missing for {private_path}")
+
+        for dashboard_page in sorted((ROOT / "dashboard").glob("*.html")):
+            page_text = dashboard_page.read_text(encoding="utf-8").lower()
+            if 'name="robots"' not in page_text or "noindex" not in page_text:
+                errors.append(f"{dashboard_page.relative_to(ROOT)}: noindex directive is missing")
 
     if errors:
         print(f"FAILED: {len(errors)} broken reference(s) across {len(html_files)} HTML files")
