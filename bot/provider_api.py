@@ -1274,7 +1274,7 @@ async def _issue_media_test_ticket(user_id: int, service: str, provider: str, mo
     token = secrets.token_urlsafe(32)
     expires_at = int(time.time()) + 180
     record = {
-        "token_hash": vault.keyed_fingerprint(token, "media-setup-ticket-v1"),
+        "token_hash": vault.keyed_mac(token, "media-setup-ticket-v1"),
         "provider": provider,
         "model": model,
         "credential_fingerprint": _media_test_credential_fingerprint(secret),
@@ -1303,24 +1303,26 @@ async def _consume_media_test_ticket(
         record = {}
     if not isinstance(record, dict):
         return False
-    expected_token = str(record.get("token_hash") or "")
-    expected_credential = str(record.get("credential_fingerprint") or "")
-    supplied_token = vault.keyed_fingerprint(token, "media-setup-ticket-v1")
-    supplied_credential = _media_test_credential_fingerprint(secret)
+    expected_token = record.get("token_hash")
+    expected_credential = record.get("credential_fingerprint")
+    if (
+        not isinstance(expected_token, str)
+        or not isinstance(expected_credential, str)
+        or record.get("provider") != provider
+        or record.get("model") != model
+    ):
+        return False
     try:
         expires_at = int(record.get("expires_at") or 0)
     except (TypeError, ValueError, OverflowError):
         return False
-    valid = (
-        expires_at >= int(time.time())
-        and record.get("provider") == provider
-        and record.get("model") == model
-        and isinstance(record.get("token_hash"), str)
-        and secrets.compare_digest(expected_token, supplied_token)
-        and isinstance(record.get("credential_fingerprint"), str)
-        and secrets.compare_digest(expected_credential, supplied_credential)
-    )
-    if not valid:
+    if expires_at < int(time.time()):
+        return False
+    supplied_token = vault.keyed_mac(token, "media-setup-ticket-v1")
+    if not secrets.compare_digest(expected_token, supplied_token):
+        return False
+    supplied_credential = _media_test_credential_fingerprint(secret)
+    if not secrets.compare_digest(expected_credential, supplied_credential):
         return False
     # Compare-and-delete prevents two concurrent save requests from consuming
     # the same successful test ticket.
