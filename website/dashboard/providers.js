@@ -303,13 +303,19 @@
   if(catalogResults)catalogResults.textContent=visibleProviders+" provider"+(visibleProviders===1?"":"s")+" · "+totalMatches.toLocaleString()+" matching model"+(totalMatches===1?"":"s")+(totalMatches>shown?" · showing up to 30 per provider":"");
   if(selectionStatus&&!selectionStatus.textContent)selectionStatus.textContent=totalMatches+" model entries match the current filters.";
  }
+ const chatCatalogSearch=document.getElementById("provider-catalog-search");
  serviceCatalogSearch?.addEventListener("input",()=>{
-  const chatSearch=document.getElementById("provider-catalog-search");
-  if(chatSearch&&chatSearch.value!==serviceCatalogSearch.value){
-   chatSearch.value=serviceCatalogSearch.value;
-   chatSearch.dispatchEvent(new Event("input",{bubbles:true}));
+  if(chatCatalogSearch&&chatCatalogSearch.value!==serviceCatalogSearch.value){
+   chatCatalogSearch.value=serviceCatalogSearch.value;
+   chatCatalogSearch.dispatchEvent(new Event("input",{bubbles:true}));
   }
   renderServiceProviderCatalog(currentServiceCatalog);
+ });
+ chatCatalogSearch?.addEventListener("input",()=>{
+  if(serviceCatalogSearch&&serviceCatalogSearch.value!==chatCatalogSearch.value){
+   serviceCatalogSearch.value=chatCatalogSearch.value;
+   renderServiceProviderCatalog(currentServiceCatalog);
+  }
  });
  async function loadProviderCatalog(){
   if(!catalogList)return;
