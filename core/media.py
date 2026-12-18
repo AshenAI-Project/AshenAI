@@ -307,13 +307,20 @@ def normalize_speech_text(text: str) -> str:
         re.sub(r"\s+", " ", paragraph).strip()
         for paragraph in text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     ]
-    normalized = ". ".join(part for part in paragraphs if part)
+    segments = []
+    for paragraph in paragraphs:
+        if not paragraph:
+            continue
+        if segments and not re.search(r"[.!?…][\"')\]]?$", segments[-1]):
+            segments[-1] = segments[-1].rstrip() + "."
+        segments.append(paragraph)
+    normalized = " ".join(segments)
     normalized = re.sub(r"\s+([,.;:!?])", r"\1", normalized)
     normalized = re.sub(r"([,;:]){2,}", r"\1", normalized)
     if not normalized:
         raise MediaError("Enter text for Great Sage to speak.")
     if not re.search(r"[.!?…][\"')\]]?$", normalized):
-        normalized += "."
+        normalized = normalized.rstrip(",;: ") + "."
     return normalized
 
 
