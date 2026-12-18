@@ -74,6 +74,7 @@ class ServerProviderRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(setup["provider"], "openrouter")
         self.assertEqual(setup["model"], "openrouter/free")
         self.assertEqual(setup["key"], "global-free-key")
+        self.assertEqual(setup["request_source"], "global_free")
 
 
 if __name__ == "__main__":
