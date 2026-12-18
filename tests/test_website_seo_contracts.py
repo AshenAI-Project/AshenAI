@@ -175,6 +175,16 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         self.assertIn('id="commandEmpty"', html)
 
 
+    def test_provider_catalog_has_accessible_search_and_clear_filters(self):
+        html = (ROOT / "website" / "dashboard" / "providers.html").read_text(encoding="utf-8")
+        script = (ROOT / "website" / "dashboard" / "providers.js").read_text(encoding="utf-8")
+        self.assertIn('aria-label="Search provider names, descriptions and model IDs"', html)
+        self.assertIn('id="provider-catalog-results" class="form-hint" role="status" aria-live="polite"', html)
+        self.assertIn('id="reset-provider-catalog-filters"', html)
+        self.assertIn('totalMatches.toLocaleString()', script)
+        self.assertIn('resetCatalogFilters?.addEventListener("click"', script)
+        self.assertIn('catalogSearch?.focus()', script)
+
     def test_template_studio_preset_controls_expose_selection_to_assistive_technology(self):
         html = (ROOT / "website" / "dashboard" / "template-studio.html").read_text(encoding="utf-8")
         self.assertIn('role="group" aria-label="Starter template layouts"', html)
