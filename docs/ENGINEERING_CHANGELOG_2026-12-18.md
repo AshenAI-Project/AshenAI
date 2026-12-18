@@ -161,3 +161,11 @@
 - The refreshed access and refresh tokens remain encrypted at rest, and a deleted/expired session is rejected before refresh.
 - Added tests for concurrent refresh single-flight and expired/deleted sessions. Tests workflow passed on commit `31dc14d64d1960c2613e59a526ae6d10709ad376` (unit tests and TypeScript tests).
 - Docker build-and-push for that exact commit was still in progress at the time of this changelog update. No deployment was performed.
+
+## Phase 30 — OpenRouter OAuth protocol test modernization
+
+- Replaced the old `tests/test_oauth_protocol.py` placeholder suite, whose assertions were mostly unconditional `assertTrue(True)`, with executable tests against the current `bot.openrouter_oauth` implementation.
+- Coverage now verifies internal Bearer authentication, strict Discord user-ID parsing, HTTPS callback enforcement, safe callback-page escaping/security headers, user-bound hashed OAuth state, PKCE S256 parameters, one-time state consumption, replay rejection, and encrypted key persistence.
+- The tests verify the OpenRouter API key is encrypted with the correct user/provider scope and is not present in the persistence payload as plaintext.
+- CI passed on commit `2c40a57e1facdbbebb895707f646a8508a520ce6` (unit tests and TypeScript tests). Docker build-and-push for that exact commit was still in progress at the time of this update.
+- No Worker secrets were configured or changed, and no production deployment was performed. The live OAuth cycle remains a release gate.
