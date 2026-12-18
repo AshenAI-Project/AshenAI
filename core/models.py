@@ -103,6 +103,14 @@ FREE_MODELS: dict[str, list[str]] = {
         "gemini-3.5-flash-lite",
         "gemini-3.8-flash",
     ],
+    # Cloudflare Workers AI has a 10,000-Neuron daily no-charge allocation.
+    # On Workers Free, usage beyond this allocation fails; on Workers Paid,
+    # excess usage is billed. The user must choose a billing-safe Cloudflare plan.
+    "cloudflare": [
+        "@cf/meta/llama-3.2-1b-instruct",
+        "@cf/meta/llama-3.2-3b-instruct",
+        "@cf/meta/llama-3.1-8b-instruct-fp8-fast",
+    ],
 }
 
 
@@ -136,6 +144,9 @@ MODEL_DESCRIPTIONS = {
     },
     "cloudflare": {
         "@cf/zai-org/glm-4.7-flash": "Cloudflare Workers AI model · account billing plan applies",
+        "@cf/meta/llama-3.2-1b-instruct": "Small model · Cloudflare 10,000-Neuron daily free allocation",
+        "@cf/meta/llama-3.2-3b-instruct": "Lightweight chat model · Cloudflare daily free allocation",
+        "@cf/meta/llama-3.1-8b-instruct-fp8-fast": "Balanced open model · Cloudflare daily free allocation",
     },
     "cohere": {
         "command-r7b-12-2024": "Trial eligibility cannot be verified · Paid mode required",
