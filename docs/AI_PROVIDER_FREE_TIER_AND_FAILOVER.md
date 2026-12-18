@@ -54,7 +54,7 @@ Provider IDs are grounded in `core/gateway.py` and `core/models.py`. The native 
 | xAI | Yes | None | Grok API through OpenAI-compatible chat endpoint; Paid mode only. |
 | Fireworks AI | Yes | None | OpenAI-compatible hosted model inference; Paid mode only. |
 | DeepInfra | Yes | None | OpenAI-compatible API at `/v1/openai`; Paid mode only. |
-| SambaNova | Yes | None | OpenAI-compatible inference API; Paid mode only. |
+| SambaNova | Yes | `gpt-oss-120b`, `gemma-4-31B-it` | OpenAI-compatible inference API; Free mode only for these explicitly allow-listed models. `DeepSeek-R1` remains Paid mode only. |
 | NVIDIA NIM | Yes | None | OpenAI-compatible hosted NIM endpoint; Paid mode only. |
 | Hugging Face Inference Providers | Yes | None | Router supports OpenAI-compatible chat completions; provider billing applies, Paid mode only. |
 
