@@ -99,7 +99,7 @@
     <article><h3>/help</h3><p>Open the interactive command and feature guide in Discord.</p></article>
     <article><h3>/explain-error · /review · /regex · /sql</h3><p>Get help understanding an error, reviewing code, explaining a regex, or drafting a SQL query.</p></article>
     <article><h3>/ownerstats · /global_status</h3><p>Bot-owner-only health and global service information.</p></article>
-    <article><h3>/set_global_request_limit · /set_global_token_limit · /toggle_free_mode</h3><p>Bot-owner-only controls for persistent daily request and reported-token caps on the Discord shared free route. The operator route is permanently free-only; /toggle_free_mode cannot disable that safety policy. Personal BYOK and dashboard requests are excluded from shared-route caps.</p></article>
+    <article><h3>/set_global_request_limit · /set_global_token_limit · /toggle_free_mode</h3><p>Bot-owner-only controls for persistent daily request and token-budget caps on the Discord shared free route. Shared requests reserve input tokens and cap output to the remaining budget. The operator route is permanently free-only; /toggle_free_mode cannot disable that safety policy. Personal BYOK and dashboard requests are excluded from shared-route caps.</p></article>
   </div></section>
   <p class="notice">This reference is maintained against the bot's current command source. Discord may take a short time to show newly synchronized commands. Some actions are available only in servers or to users with the required permissions.</p>
 </main>
