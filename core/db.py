@@ -106,6 +106,16 @@ CREATE TABLE IF NOT EXISTS events(
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_events ON events(name, created_at);
+CREATE TABLE IF NOT EXISTS global_route_reservations(
+  reservation_id TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  reserved_tokens INTEGER NOT NULL CHECK(reserved_tokens >= 0),
+  actual_tokens INTEGER CHECK(actual_tokens >= 0),
+  created_at INTEGER NOT NULL,
+  completed_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_global_route_reservations_created
+  ON global_route_reservations(created_at);
 CREATE TABLE IF NOT EXISTS characters(
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   owner_id INTEGER NOT NULL,
