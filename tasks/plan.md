@@ -72,6 +72,7 @@ These are operational checks, not claims that the integrations have already been
 - [x] Document `/aimode` Free/Paid behavior and the no-paid-fallback rule in the public command reference.
 - [ ] Run the complete GitHub Actions test suite and Docker build for this branch; resolve all regressions.
 - [ ] Reconcile PR #43's historical base metadata/diff discrepancy before any merge.
+- [ ] Design and implement the requested user-owned Bifrost connection as a separate optional dashboard gateway, with SSRF/DNS-rebinding defenses, encrypted per-user virtual keys, Free/Paid policy enforcement and isolated tests. Do not reuse the hundreds-of-commits-behind shared-gateway branch wholesale.
 - [ ] Complete authenticated Discord OAuth, provider key, Template Studio, Marketplace, My Servers, Playground and server-install browser acceptance with owner-controlled test data.
 - [ ] Verify live image generation and Great Sage voice delivery with configured provider credentials.
 - [ ] Verify Wispbyte deployment SHA, restart persistence and storage behavior after explicit release approval.
