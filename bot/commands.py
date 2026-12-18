@@ -223,6 +223,25 @@ class SetupModal(discord.ui.Modal):
                 ephemeral=True,
             )
             return
+        try:
+            existing_keys = await credentials.list_keys(uid, provider)
+        except credentials.CredentialDecryptionError as exc:
+            await interaction.followup.send(str(exc), ephemeral=True)
+            return
+        if any(item["key"] == key for item in existing_keys):
+            await interaction.followup.send(
+                "That exact key is already saved. Use /keys to manage your existing credentials.",
+                ephemeral=True,
+            )
+            return
+        if len(existing_keys) >= credentials.MAX_KEYS_PER_PROVIDER:
+            await interaction.followup.send(
+                "You already have the maximum of {} keys for this provider. Use /keys to remove a retired key first.".format(
+                    credentials.MAX_KEYS_PER_PROVIDER
+                ),
+                ephemeral=True,
+            )
+            return
         test = [{"role": "user", "content": "Reply with the single word OK."}]
         try:
             usage = await providers.chat.test_connection(self.bot.http_session, provider, model, key, billing_mode=billing_mode)
@@ -276,7 +295,7 @@ class SetupModal(discord.ui.Modal):
             (
                 f"Your key was tested and saved encrypted. You're set to "
                 f"**{provider_branding.provider_label(provider)} / {model}**.\n\n"
-                "The test used a few tokens on your provider account. Try the chat command now."
+                "The test used a few tokens on your provider account. Use /keys to manage, reorder or remove saved credentials."
             ),
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
@@ -455,7 +474,7 @@ class ManageKeysView(discord.ui.View):
             embed=refreshed.build_embed(), view=refreshed
         )
 
-    @discord.ui.button(label="Add backup key", style=discord.ButtonStyle.primary)
+    @discord.ui.button(label="Add another key", style=discord.ButtonStyle.primary)
     async def add_backup(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.send_modal(
             SetupModal(self.bot, self.provider, self.model)
