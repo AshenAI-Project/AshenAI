@@ -1224,6 +1224,26 @@ async def _reserve_media_setup_test_slot(user_id: int, service: str, cooldown_se
             headers={"Retry-After": str(max(1, int(cooldown_seconds)))},
         )
 
+    now_utc = datetime.datetime.now(datetime.timezone.utc)
+    day = now_utc.date().isoformat()
+    daily_count = await db.execute(
+        "INSERT INTO global_media_usage(user_id, service, usage_date, uses) VALUES(?, ?, ?, 1) "
+        "ON CONFLICT(user_id, service, usage_date) DO UPDATE SET uses=uses+1 "
+        "WHERE global_media_usage.uses < ?",
+        (int(user_id), service, day, 10),
+    )
+    if daily_count != 1:
+        next_midnight = datetime.datetime.combine(
+            now_utc.date() + datetime.timedelta(days=1),
+            datetime.time.min,
+            tzinfo=datetime.timezone.utc,
+        )
+        retry_after = max(1, int((next_midnight - now_utc).total_seconds()))
+        raise web.HTTPTooManyRequests(
+            text="You've reached the daily media setup test limit. It resets at 00:00 UTC.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
 
 def _media_test_ticket_key(service: str, user_id: int) -> str:
     return f"media_setup_test_ticket:{service}:{int(user_id)}"
