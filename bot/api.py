@@ -147,6 +147,8 @@ def create_app(bot: object) -> web.Application:
         web.get("/api/v1/dashboard/provider-health", provider_api.get_provider_health),
         web.get("/api/v1/dashboard/provider-attempt-history", provider_api.get_provider_attempt_history),
         web.get("/api/v1/dashboard/provider-usage", provider_api.get_provider_usage_analytics),
+        web.get("/api/v1/dashboard/usage-limits", provider_api.get_usage_limits),
+        web.put("/api/v1/dashboard/usage-limits", provider_api.save_usage_limits),
         web.get("/api/v1/dashboard/backup-key-settings", provider_api.get_backup_key_settings),
         web.put("/api/v1/dashboard/backup-key-settings", provider_api.save_backup_key_settings),
         web.post("/api/v1/dashboard/provider-fallback-recommendations", provider_api.recommend_provider_fallback),
