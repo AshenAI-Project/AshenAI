@@ -22,6 +22,7 @@ from core import (
     db,
     emoji_upload,
     gateway,
+    global_route,
     history,
     icons,
     insights,
@@ -2915,10 +2916,14 @@ class AshenCog(commands.Cog):
                 "This command is for the bot owner.", ephemeral=True
             )
             return
+        try:
+            value = await global_route.set_limit("requests", limit)
+        except ValueError as exc:
+            await interaction.response.send_message(str(exc), ephemeral=True)
+            return
         await interaction.response.send_message(
-            f"Global request limit is currently {config.OPENROUTER_GLOBAL_REQUEST_CAP} per day. "
-            "To change it, modify the OPENROUTER_GLOBAL_REQUEST_CAP value in the .env file "
-            "and restart the bot.",
+            f"Shared Discord free-route request cap set to **{value:,} requests per UTC day**. "
+            "The change is active immediately and persists across restarts.",
             ephemeral=True,
         )
 
@@ -2935,10 +2940,14 @@ class AshenCog(commands.Cog):
                 "This command is for the bot owner.", ephemeral=True
             )
             return
+        try:
+            value = await global_route.set_limit("tokens", limit)
+        except ValueError as exc:
+            await interaction.response.send_message(str(exc), ephemeral=True)
+            return
         await interaction.response.send_message(
-            f"Global token budget is currently {config.OPENROUTER_GLOBAL_TOKEN_CAP} per day. "
-            "To change it, modify the OPENROUTER_GLOBAL_TOKEN_CAP value in the .env file "
-            "and restart the bot.",
+            f"Shared Discord free-route token budget set to **{value:,} tokens per UTC day**. "
+            "The change is active immediately and persists across restarts.",
             ephemeral=True,
         )
 
@@ -2955,9 +2964,9 @@ class AshenCog(commands.Cog):
             )
             return
         await interaction.response.send_message(
-            f"Free-only mode is currently {config.OPENROUTER_FREE_ONLY}. "
-            "To toggle it, modify the OPENROUTER_FREE_ONLY value in the .env file "
-            "and restart the bot.",
+            "The operator-owned Discord route is permanently **free-only**. "
+            "This setting cannot be disabled, and the requested change was not applied. "
+            "Users who want paid models must explicitly enable Paid mode and use their own provider key.",
             ephemeral=True,
         )
 
@@ -3046,15 +3055,17 @@ class AshenCog(commands.Cog):
             )
             if global_model.lower().startswith("openrouter/openrouter/") or global_model.lower() == "openrouter/openrouter":
                 global_model = "openrouter/free"
+            route_usage = await global_route.usage_snapshot()
             content += (
                 "\n\n**Owner-only: Global Discord Free Route**\n"
                 f"• **Provider:** `{provider_branding.provider_label(global_provider)}` "
                 f"(`{global_model}`)\n"
-                f"• **Free-only mode:** `{config.OPENROUTER_FREE_ONLY}`\n"
-                f"• **Daily caps:** `{config.OPENROUTER_GLOBAL_REQUEST_CAP}` requests • "
-                f"`{config.OPENROUTER_GLOBAL_TOKEN_CAP:,}` tokens • "
-                f"`{config.OPENROUTER_GLOBAL_CONCURRENT}` concurrent\n"
-                "-# This shared route is for Discord only; dashboard inference uses each user's own keys."
+                "• **Free-only mode:** `permanently enabled`\n"
+                f"• **Requests today:** `{route_usage['requests']:,}/{route_usage['request_limit']:,}`\n"
+                f"• **Reported tokens today:** `{route_usage['tokens']:,}/{route_usage['token_limit']:,}`\n"
+                f"• **Concurrency:** `{route_usage['concurrent_limit']}`\n"
+                "-# Failed shared-route attempts consume a request. Token usage is based on provider-reported usage. "
+                "This shared route is Discord-only; dashboard inference uses each user's own keys."
             )
 
         view = discord.ui.LayoutView(timeout=300)
