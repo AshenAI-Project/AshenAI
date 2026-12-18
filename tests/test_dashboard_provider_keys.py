@@ -54,7 +54,7 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
             patch("bot.provider_api.credentials.list_keys", new=AsyncMock(return_value=entries)),
             patch("bot.provider_api.db.fetchall", new=AsyncMock(return_value=[])),
             patch("bot.provider_api.db.fetchone", new=AsyncMock(side_effect=[
-                None, {"value": "false"},
+                None, {"value": "false"}, None,
             ])),
             patch("bot.provider_api.db.execute", new=AsyncMock()),
             patch("bot.provider_api.dashboard_runtime.complete_personal", new=AsyncMock(side_effect=complete)),
@@ -65,6 +65,42 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
                 )
 
         self.assertEqual(attempts, ["personal-primary"])
+
+    async def test_provider_attempt_history_is_redacted_and_bounded(self):
+        stored = {"value": "[]"}
+        async def fetchone(_query, args):
+            return stored if args[0] == "dashboard_provider_attempt_history:321" else None
+        async def execute(_query, args):
+            stored["value"] = args[1]
+            return 1
+
+        event = {
+            "timestamp": 123,
+            "requestedProvider": "openai",
+            "requestedModel": "gpt-4o-mini",
+            "usedProvider": "openai",
+            "usedModel": "gpt-4o-mini",
+            "outcome": "success",
+            "prompt": "must never be persisted",
+            "apiKey": "must-never-be-persisted",
+            "attempts": [{
+                "provider": "openai", "model": "gpt-4o-mini",
+                "credentialId": "cred-123", "status": None,
+                "latencyMs": 45, "outcome": "success",
+                "apiKey": "must-never-be-persisted",
+            }],
+        }
+        with (
+            patch("bot.provider_api.db.fetchone", new=AsyncMock(side_effect=fetchone)),
+            patch("bot.provider_api.db.execute", new=AsyncMock(side_effect=execute)),
+        ):
+            await provider_api._record_provider_attempt_history(321, event)
+            row = await fetchone("", ("dashboard_provider_attempt_history:321",))
+        serialized = row["value"]
+        self.assertNotIn("must-never-be-persisted", serialized)
+        self.assertNotIn("prompt", serialized)
+        self.assertIn("cred-123", serialized)
+        self.assertIn('"latencyMs":45', serialized)
 
     async def test_backup_key_preference_defaults_to_enabled(self):
         with patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value=None)):
