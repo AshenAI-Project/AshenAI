@@ -51,7 +51,7 @@
  function recordRecent(providerId,modelId){
   const item={provider:providerId,model:modelId};
   modelPreferences.recent=[item,...(modelPreferences.recent||[]).filter(entry=>modelKey(entry)!==modelKey(item))].slice(0,10);
-  persistModelPreferences().catch(error=>{selectionStatus.textContent="Model selected, but recent history could not be saved: "+error.message;});
+  persistModelPreferences().then(()=>renderProviderCatalog()).catch(error=>{selectionStatus.textContent="Model selected, but recent history could not be saved: "+error.message;});
  }
  function renderComparison(){
   if(!comparisonItems)return;
