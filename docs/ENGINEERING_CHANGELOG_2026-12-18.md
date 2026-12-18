@@ -301,3 +301,7 @@ A second search against the current docs.bigmodel.cn documentation (rather than 
 
 - The `/deletedata` confirmation now defers its Discord component response before running OAuth revocation and multi-table cleanup, then edits the original ephemeral confirmation. This prevents the interaction token from expiring during a longer deletion operation.
 - No deletion behavior, production data, or database schema was changed by this UX fix.
+## Phase 28 — transparent marketplace deletion disclosure
+
+- Updated the public privacy notice to explain that deleted templates are removed from public marketplace listings, guild rollback snapshots are scrubbed, and other users' community records may remain anonymized to avoid orphaned references.
+- Added a copy regression test for the new deletion disclosure.
