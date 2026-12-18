@@ -290,7 +290,7 @@ class PrivacyLifecycleTests(unittest.IsolatedAsyncioTestCase):
             ).fetchone()
             self.assertEqual(template["owner_id"], 0)
             self.assertEqual(template["name"], "Removed template")
-            self.assertEqual(template["visibility"], "published")
+            self.assertEqual(template["visibility"], "private")
             self.assertEqual(template["version"], 1)
             self.assertEqual(template["created_at"], 0)
             self.assertEqual(json.loads(template["template_json"])["metadata"]["name"], "Removed template")
@@ -314,7 +314,12 @@ class PrivacyLifecycleTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(notification["actor_id"], 0)
             self.assertNotIn("Xykeel", notification["message"])
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM template_notifications WHERE recipient_id=?", (user_id,)).fetchone()[0], 0)
-            self.assertEqual(conn.execute("SELECT installed_by FROM template_installations").fetchone()[0], 0)
+            installation = conn.execute(
+                "SELECT installed_by, snapshot_json FROM template_installations"
+            ).fetchone()
+            self.assertEqual(installation["installed_by"], 0)
+            self.assertEqual(json.loads(installation["snapshot_json"])["metadata"]["name"], "Removed template")
+            self.assertNotIn("private", installation["snapshot_json"])
 
             character = conn.execute(
                 "SELECT owner_id, name, prompt, status FROM shared_characters WHERE code='character-code'"
