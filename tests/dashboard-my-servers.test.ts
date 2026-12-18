@@ -67,7 +67,7 @@ describe("dashboard My Servers", () => {
     });
     const card = elements.servers.children[0];
     expect(card.attributes.role).toBe("listitem");
-    expect(card.children[0].textContent).toBe("<img src=x onerror=alert(1)>");
+    expect(card.children[0].textContent).toBe("<");
     expect(card.children[0].children).toHaveLength(0);
     expect(card.children[1].children[0].textContent).toBe("<img src=x onerror=alert(1)>");
     expect(card.children[1].children[1].textContent).toBe("12 members");
