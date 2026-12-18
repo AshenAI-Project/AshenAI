@@ -321,6 +321,28 @@
   }catch(e){healthStatus.textContent="Connection health unavailable: "+e.message;}
  }
  healthRefresh?.addEventListener("click",()=>loadProviderHealth());
+ const fallbackButton=document.getElementById("find-provider-alternatives"),fallbackStatus=document.getElementById("provider-fallback-status"),fallbackList=document.getElementById("provider-fallback-list"),failedProviderSelect=document.getElementById("failed-provider");
+ async function loadFallbackRecommendations(){
+  if(!csrf||!fallbackButton)return;
+  fallbackButton.disabled=true;fallbackStatus.textContent="Checking your saved connections and current billing policy…";fallbackList.replaceChildren();
+  try{
+   const result=await request("/api/v1/dashboard/provider-fallback-recommendations",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({failedProvider:failedProviderSelect.value||null})});
+   const items=result.recommendations||[];
+   if(!items.length){fallbackStatus.textContent="No eligible saved alternative was found for "+result.mode+" mode. No provider was changed.";return;}
+   for(const item of items){
+    const card=document.createElement("div");card.className="provider-fallback-card";
+    const title=document.createElement("strong");title.textContent=item.provider+" · "+item.model;
+    const state=document.createElement("span");state.className="provider-health-state";state.textContent=item.observedState.replaceAll("_"," ");
+    const reason=document.createElement("p");reason.className="form-hint";reason.textContent=item.reason;
+    const use=document.createElement("button");use.type="button";use.className="btn btn-secondary btn-sm";use.textContent="Review this provider";
+    use.addEventListener("click",()=>{provider.value=item.provider;document.getElementById("model").value=item.model;updateProviderMode();document.getElementById("catalog-selection-status").textContent="Alternative selected for review. Save/test it yourself; no routing or billing settings were changed.";window.scrollTo({top:0,behavior:"smooth"});});
+    card.append(title,state,reason,use);fallbackList.append(card);
+   }
+   fallbackStatus.textContent="Suggestions use only your saved connections and "+result.mode+" policy. Choose Review to populate the form; nothing is switched automatically.";
+  }catch(e){fallbackStatus.textContent="Could not generate alternatives: "+e.message;}
+  finally{fallbackButton.disabled=false;}
+ }
+ fallbackButton?.addEventListener("click",loadFallbackRecommendations);
  async function removeKey(name){if(!confirm("Remove the saved "+name+" connection?"))return;try{await request("/api/v1/dashboard/keys/"+encodeURIComponent(name),{method:"DELETE",headers:{"X-CSRF-Token":csrf}});listStatus.textContent="Connection removed.";await load();}catch(e){listStatus.textContent=e.message;}}
  load();
  loadProviderCatalog();
