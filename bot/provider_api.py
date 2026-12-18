@@ -1216,7 +1216,7 @@ async def _reserve_media_setup_test_slot(user_id: int, service: str, cooldown_se
         "INSERT INTO meta(key,value) VALUES(?,?) "
         "ON CONFLICT(key) DO UPDATE SET value=excluded.value "
         "WHERE CAST(meta.value AS INTEGER) <= ?",
-        (key, str(now), str(now - max(1, int(cooldown_seconds)))),
+        (key, str(now), now - max(1, int(cooldown_seconds))),
     )
     if changed != 1:
         raise web.HTTPTooManyRequests(
