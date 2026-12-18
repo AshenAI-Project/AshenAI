@@ -180,7 +180,7 @@ class SetupComponentsV2Tests(unittest.TestCase):
         self.assertEqual(select.placeholder, "Choose a setup category...")
         self.assertEqual([o.value for o in select.options], ["ai", "image", "voice"])
         self.assertEqual([o.label for o in select.options], ["AI Chat Providers", "Image Generation", "Great Sage Voice"])
-        self.assertEqual([button.label for button in actions.children], ["Search providers", "View discovered providers"])
+        self.assertEqual([button.label for button in actions.children], ["Search providers", "View discovered providers", "Open dashboard setup"])
         self.assertIn("Encrypted & Private", container.children[0].content)
         self.assertTrue(select.custom_id)
         self.assertTrue(actions.children[0].custom_id)
