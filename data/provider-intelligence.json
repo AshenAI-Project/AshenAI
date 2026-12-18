@@ -1,20 +1,25 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-18T02:41:25.136055+00:00",
+  "generated_at": "2026-12-18T02:44:22.552677+00:00",
   "changes": {
     "baseline_available": true,
-    "previous_generated_at": "2026-12-18T02:38:51.551488+00:00",
+    "previous_generated_at": "2026-12-18T02:41:25.136055+00:00",
     "added_providers": [],
     "removed_providers": [],
     "added_models": [],
     "removed_models": [],
-    "changed_providers": [],
+    "changed_providers": [
+      "chutes-ai",
+      "llm7-io",
+      "siliconflow",
+      "z-ai-zhipu-ai"
+    ],
     "summary": {
       "added_providers": 0,
       "removed_providers": 0,
       "added_models": 0,
       "removed_models": 0,
-      "changed_providers": 0
+      "changed_providers": 4
     }
   },
   "policy": {
@@ -40,7 +45,7 @@
   "summary": {
     "provider_count": 27,
     "model_count": 81,
-    "native_adapter_count": 8,
+    "native_adapter_count": 12,
     "unverified_provider_count": 27
   },
   "providers": {
@@ -360,8 +365,8 @@
       "description": "Community-powered AI — DeepSeek-R1 and Llama 3.1 70B, no card.",
       "models": [],
       "model_count": 0,
-      "adapter_id": null,
-      "adapter_status": "not_implemented",
+      "adapter_id": "chutes",
+      "adapter_status": "native",
       "billing_classification": "unverified",
       "free_tier_claim": "claimed_by_upstream_not_verified",
       "evidence": [],
@@ -378,8 +383,8 @@
         "observed_at": "2026-12-17"
       },
       "verification": {
-        "adapter_available": false,
-        "integration_status": "not_integrated",
+        "adapter_available": true,
+        "integration_status": "adapter_available_billing_unverified",
         "billing_classification": "unverified",
         "billing_verified": false,
         "free_eligible_candidate": false,
@@ -388,7 +393,7 @@
         "billing_evidence": null,
         "reviewed_at": null,
         "verification_checks": {
-          "native_adapter": false,
+          "native_adapter": true,
           "reviewed": false,
           "official_docs": false,
           "billing_evidence": false,
@@ -2120,8 +2125,8 @@
         }
       ],
       "model_count": 1,
-      "adapter_id": null,
-      "adapter_status": "not_implemented",
+      "adapter_id": "llm7",
+      "adapter_status": "native",
       "billing_classification": "unverified",
       "free_tier_claim": "claimed_by_upstream_not_verified",
       "evidence": [
@@ -2146,8 +2151,8 @@
         "observed_at": "2026-12-17"
       },
       "verification": {
-        "adapter_available": false,
-        "integration_status": "not_integrated",
+        "adapter_available": true,
+        "integration_status": "adapter_available_billing_unverified",
         "billing_classification": "unverified",
         "billing_verified": false,
         "free_eligible_candidate": false,
@@ -2156,7 +2161,7 @@
         "billing_evidence": null,
         "reviewed_at": null,
         "verification_checks": {
-          "native_adapter": false,
+          "native_adapter": true,
           "reviewed": false,
           "official_docs": false,
           "billing_evidence": false,
@@ -3077,8 +3082,8 @@
         }
       ],
       "model_count": 1,
-      "adapter_id": null,
-      "adapter_status": "not_implemented",
+      "adapter_id": "siliconflow",
+      "adapter_status": "native",
       "billing_classification": "unverified",
       "free_tier_claim": "claimed_by_upstream_not_verified",
       "evidence": [
@@ -3109,8 +3114,8 @@
         "observed_at": "2026-12-17"
       },
       "verification": {
-        "adapter_available": false,
-        "integration_status": "not_integrated",
+        "adapter_available": true,
+        "integration_status": "adapter_available_billing_unverified",
         "billing_classification": "unverified",
         "billing_verified": false,
         "free_eligible_candidate": false,
@@ -3119,7 +3124,7 @@
         "billing_evidence": null,
         "reviewed_at": null,
         "verification_checks": {
-          "native_adapter": false,
+          "native_adapter": true,
           "reviewed": false,
           "official_docs": false,
           "billing_evidence": false,
@@ -3257,8 +3262,8 @@
         }
       ],
       "model_count": 3,
-      "adapter_id": null,
-      "adapter_status": "not_implemented",
+      "adapter_id": "zai",
+      "adapter_status": "native",
       "billing_classification": "unverified",
       "free_tier_claim": "claimed_by_upstream_not_verified",
       "evidence": [
@@ -3337,8 +3342,8 @@
         "observed_at": "2026-12-17"
       },
       "verification": {
-        "adapter_available": false,
-        "integration_status": "not_integrated",
+        "adapter_available": true,
+        "integration_status": "adapter_available_billing_unverified",
         "billing_classification": "unverified",
         "billing_verified": false,
         "free_eligible_candidate": false,
@@ -3347,7 +3352,7 @@
         "billing_evidence": null,
         "reviewed_at": null,
         "verification_checks": {
-          "native_adapter": false,
+          "native_adapter": true,
           "reviewed": false,
           "official_docs": false,
           "billing_evidence": false,
@@ -3360,7 +3365,7 @@
   },
   "verification_summary": {
     "reviewed_provider_count": 0,
-    "adapter_available_count": 8,
+    "adapter_available_count": 12,
     "free_eligible_candidate_count": 0,
     "automatic_free_enrollment": false
   }
