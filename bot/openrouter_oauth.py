@@ -143,6 +143,32 @@ async def callback(request: web.Request) -> web.Response:
     if consumed != 1:
         return _page("error", "This authorization link has already been used.")
     user_id = int(row["user_id"])
+    legacy_key = await db.fetchone(
+        "SELECT 1 FROM user_keys WHERE user_id=? AND provider='openrouter'",
+        (user_id,),
+    )
+    oauth_marker = await db.fetchone(
+        "SELECT 1 FROM meta WHERE key=?",
+        (f"openrouter_oauth:{user_id}",),
+    )
+    if legacy_key and not oauth_marker:
+        return _page(
+            "error",
+            "An older OpenRouter key is already saved. Remove or migrate it in /keys before connecting OAuth; the existing key was left unchanged.",
+        )
+    if not legacy_key:
+        try:
+            existing_keys = await credentials.list_keys(user_id, "openrouter")
+        except credentials.CredentialDecryptionError:
+            return _page(
+                "error",
+                "A saved OpenRouter key could not be decrypted. Resolve it in /keys before connecting OAuth.",
+            )
+        if len(existing_keys) >= credentials.MAX_KEYS_PER_PROVIDER:
+            return _page(
+                "error",
+                f"You already have {credentials.MAX_KEYS_PER_PROVIDER} saved OpenRouter keys. Remove one in /keys before connecting OAuth.",
+            )
     timeout = aiohttp.ClientTimeout(total=30)
     try:
         async with aiohttp.ClientSession(timeout=timeout) as client:
