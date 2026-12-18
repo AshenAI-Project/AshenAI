@@ -12,6 +12,16 @@ Updated: 2026-12-18
 6. **Credential isolation.** Discord and Dashboard requests use the signed-in user's saved key(s) for personal BYOK. The operator's global OpenRouter key remains a Discord-only owner fallback; dashboard inference must never use it.
 7. **No default external gateway dependency.** AshenAI's native in-process Python gateway remains the control plane. Bifrost and LiteLLM are not mandatory runtime sidecars; this keeps the bot compatible with the constrained Wispbyte host.
 
+## Shared Discord free route vs optional starter backend
+
+These are separate systems and must not be described as one daily starter allowance:
+
+- **Operator-global OpenRouter fallback:** a Discord-only route using the operator's OpenRouter key and the fixed `openrouter/free` model. It is subject to persistent daily request/token caps and a concurrency gate. It may be unavailable after its limits are reached. It is not used by dashboard inference.
+- **Optional starter backend:** a separate OpenAI-compatible backend controlled by `STARTER_ENABLED`, `STARTER_URL`, and `STARTER_KEY`. It is disabled by default and is not currently offered. Do not present it as an available free trial unless the owner explicitly configures it, confirms provider terms, and enables it.
+- **Personal BYOK:** uses the requesting user's own provider credentials. Dashboard inference is personal-key-only.
+
+The `/starter` command reports whether the optional starter backend is available. `/mode` summarizes the chat route and setup choices. `/aimode` controls Free/Paid eligibility for personal provider models; it does not enable the starter backend or alter the operator-global route.
+
 ## User experience
 
 ### Discord
