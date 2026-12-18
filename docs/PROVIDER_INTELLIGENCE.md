@@ -12,6 +12,16 @@ GitHub Actions runs `.github/workflows/provider-intelligence.yml` every six hour
 
 The updater writes `data/provider-intelligence.json`. It validates the upstream envelope, de-duplicates model IDs, preserves source links and refuses to replace the snapshot with an empty or malformed catalog. The generated file is committed to `main` only when it changes.
 
+## Evidence-gated verification
+
+`core/provider_verification.py` evaluates every discovered provider against the reviewed registry in `data/provider-verification.json`. The registry is intentionally empty until official provider billing documentation has been reviewed and recorded. Each provider is labeled with its adapter availability, billing verification state, evidence URLs and review date.
+
+A billing classification is trusted only when a reviewer explicitly marks the entry reviewed and supplies HTTPS official documentation, a billing evidence URL and a review date. A `permanent_free` candidate additionally requires explicit confirmation that no payment method is required and paid overage is not possible. Conditional free tiers, renewable credits, trials and Paid plans are separate classifications.
+
+This is an evidence/review gate, not an automatic live billing probe. Provider API calls that consume quota or require personal credentials are never made by the scheduled refresh. The verification engine does not read credentials. Even a verified permanent-Free candidate is **not** routable until separately and deliberately added to `core.models.FREE_MODELS` with regression tests.
+
+The dashboard displays the integration and billing verification states. New providers without a native adapter remain discovery-only.
+
 ## What updates automatically
 
 - Newly listed providers and model IDs become visible in the discovery snapshot.
@@ -26,6 +36,7 @@ The updater writes `data/provider-intelligence.json`. It validates the upstream 
 - An upstream free-tier claim does not make a model Free in AshenAI.
 - Imported models are marked `billing_classification: unverified` and `routable: false`.
 - The updater never modifies `core.models.FREE_MODELS`, provider credentials, user billing mode or routing priority.
+- Verification annotations come only from the explicit reviewed registry; community claims cannot set a verified billing class.
 - A newly discovered provider does not become connectable until a native adapter, credential handling, error handling, provider icon and regression tests are implemented.
 - Health status in a community catalog is an observation from that source, not AshenAI's own availability guarantee.
 
@@ -36,6 +47,7 @@ Free-mode eligibility remains controlled by the explicit `FREE_MODELS` allow-lis
 ```bash
 python scripts/refresh_provider_intelligence.py
 python -m unittest discover -s tests -p 'test_provider_intelligence.py' -v
+python -m unittest discover -s tests -p 'test_provider_verification.py' -v
 ```
 
 The runtime reader in `core/provider_intelligence.py` is read-only and has a safe empty fallback if the generated snapshot is missing or invalid. The Discord bot does not need to poll upstream sources at startup, keeping runtime traffic and memory overhead low on constrained hosting.
