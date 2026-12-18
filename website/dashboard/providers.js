@@ -13,6 +13,7 @@
  function renderServiceProviderCatalog(services){
   if(!serviceCatalogList)return;
   serviceCatalogList.replaceChildren();
+  if(serviceCatalogStatus)serviceCatalogStatus.textContent="Separate service catalogs loaded. Discovery candidates are informational and cannot be connected until a native adapter is implemented and tested.";
   const labels={chat:"AI Chat",image:"Imagine · Image Generation",voice:"Great Sage Voice"};
   for(const service of ["chat","image","voice"]){
    const data=services?.[service]||{},providers=Array.isArray(data.providers)?data.providers:[];
