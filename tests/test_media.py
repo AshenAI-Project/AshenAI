@@ -339,6 +339,14 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
             "Hello there. I am AshenAI.",
         )
         self.assertEqual(normalize_speech_text("Hello!"), "Hello!")
+        self.assertEqual(
+            normalize_speech_text("First sentence.\nSecond sentence"),
+            "First sentence. Second sentence.",
+        )
+        self.assertEqual(
+            normalize_speech_text("First clause,\nsecond clause"),
+            "First clause, second clause.",
+        )
         with self.assertRaisesRegex(MediaError, "Enter text"):
             normalize_speech_text("   ")
 
