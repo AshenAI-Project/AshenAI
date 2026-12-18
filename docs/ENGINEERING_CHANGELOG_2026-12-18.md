@@ -188,3 +188,11 @@
 - Confirmed the active dashboard OAuth start handler calls the local `127.0.0.1` gateway in the same AshenAI process. The Cloudflare OAuth Workers and D1 database are retained legacy infrastructure, not dependencies of the current same-host route; their secret-pairing checks are therefore not current production release gates.
 - Tests passed on commit `4aafa3df5f1d0bf864800c95545da880b04520ac` (640 Python tests plus TypeScript tests). Docker build-and-push passed on the same commit.
 - The live OAuth end-to-end cycle still needs an owner-controlled test account. No Worker changes, D1 writes, Wispbyte restart, or deployment were performed.
+
+## Phase 33 — Shared Discord route concurrency regression
+
+- Added a gateway-level concurrency test that runs eight simulated operator-global free-route requests through a semaphore configured for two active requests.
+- The test verifies that upstream calls never exceed the configured concurrency ceiling and that every successful reservation is settled after the stream completes.
+- Strengthened server-scoped routing coverage to assert that an explicitly enabled server global-free fallback is attributed as `global_free`, preserving the operator budget boundary.
+- The existing atomic daily request/token reservation, personal OpenRouter BYOK exclusion, output ceiling, usage settlement and cap rejection tests remain in place.
+- CI validation is pending for the latest test commits. No provider calls or production changes were made.
