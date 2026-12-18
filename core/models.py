@@ -82,7 +82,7 @@ MODELS: dict[str, list[str]] = {
     "xai": ["grok-4.6"],
     "fireworks": ["accounts/fireworks/models/llama-v3p3-70b-instruct"],
     "deepinfra": ["deepseek-ai/DeepSeek-V4-Flash-0731"],
-    "sambanova": ["DeepSeek-R1"],
+    "sambanova": ["gpt-oss-120b", "gemma-4-31B-it", "DeepSeek-R1"],
     "nvidia": ["openai/gpt-oss-20b", "nvidia/nemotron-3.5-lightning-30b-a3b"],
     "huggingface": ["deepseek-ai/DeepSeek-V4.1-Flash", "meta-llama/Meta-Llama-3.3-70B-Instruct"],
     "anthropic": [
@@ -154,6 +154,10 @@ MODEL_DESCRIPTIONS = {
         "@cf/meta/llama-3.2-1b-instruct": "Small model · Cloudflare 10,000-Neuron daily free allocation",
         "@cf/meta/llama-3.2-3b-instruct": "Lightweight chat model · Cloudflare daily free allocation",
         "@cf/meta/llama-3.1-8b-instruct-fp8-fast": "Balanced open model · Cloudflare daily free allocation",
+    },
+    "sambanova": {
+        "gpt-oss-120b": "High-capability open model · cardless free tier, 20 requests/day",
+        "gemma-4-31B-it": "Open multimodal model · cardless free tier, 20 requests/day",
     },
     "cohere": {
         "command-r7b-12-2024": "Trial eligibility cannot be verified · Paid mode required",
