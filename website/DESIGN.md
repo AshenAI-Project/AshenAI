@@ -1,8 +1,8 @@
 # AshenAI website design system
 
 **Reference:** https://ashenai.freesrv.com/  
-**Captured:** 18 December 2026  
-**Scope:** Homepage, shared public shell and dashboard stylesheet.  
+**Captured:** 18 December 2026; refreshed during website UX work  
+**Scope:** Homepage, public shell, dashboard shell, provider setup, Template Studio, marketplace, insights and server settings.  
 **Evidence:** Firecrawl branding extraction, current raw HTML/CSS and page metadata. The screenshot endpoint returned a signed URL but could not be downloaded into the visual-inspection runtime; pixel-level layout claims are therefore intentionally omitted.
 
 ## Brand identity
@@ -83,12 +83,21 @@ The homepage and dashboard define matching color roles, so future changes should
 5. Keep icons as accessible decorative elements with labels supplied by the surrounding control. Provider marks must use verified brand assets; unknown providers should use the neutral fallback.
 6. Use a shared empty/loading/error pattern for API-backed dashboard pages, especially signed-out and quota-limited states.
 
+## Website UX refresh — 18 December 2026
+
+- Dashboard pages now have a dedicated, collapsible global-site navigation menu on narrow screens. The separate workspace navigation remains horizontally scrollable so users can reach dashboard sections without squeezing the global links into the same row.
+- The dashboard menu exposes its expanded state, closes after navigation, closes on Escape, restores focus to its trigger on Escape, and closes when the user clicks outside it.
+- The public mobile menu now also closes on Escape and outside click, and returns focus to its trigger when dismissed with Escape.
+- Mobile dashboard navigation uses horizontal scroll snapping and explicit keyboard focus styling.
+- The new changes preserve the existing orange/dark/light palette and do not introduce a new UI framework or external runtime dependency.
+
 ## Recommended polish backlog
 
 - [ ] Capture and visually inspect full-page desktop and mobile screenshots for homepage, providers, insights, templates and server settings.
 - [ ] Add screenshot regression baselines for the public shell and dashboard shell.
 - [ ] Add a prefers-reduced-motion rule to public pages that still use smooth scrolling or intro transitions.
-- [ ] Audit keyboard order and focus restoration in the mobile navigation and modals.
+- [x] Audit keyboard dismissal and focus restoration in the public and dashboard mobile navigation.
+- [ ] Audit keyboard order and focus restoration in dashboard modals and complex editors.
 - [ ] Consolidate repeated public CSS after per-page regression coverage exists.
 - [ ] Add image dimensions/alt text and lazy loading checks for non-critical imagery.
 - [ ] Keep dashboard routes noindex and ensure robots.txt lets crawlers read those noindex directives.
