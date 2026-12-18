@@ -34,6 +34,7 @@ function mountInsights(payload: unknown) {
     "insights-status",
     "month-summary",
     "daily-chart",
+    "daily-summary",
     "daily-empty",
     "daily-rows",
   ];
@@ -84,6 +85,7 @@ describe("dashboard Usage Insights", () => {
     });
     expect(api).toHaveBeenCalledWith("/api/v1/dashboard/provider-usage");
     expect(elements["insights-status"].textContent).toContain("Updated from stored dashboard analytics");
+    expect(elements["daily-summary"].textContent).toContain("busiest day: 2026-12-18 (4)");
   });
 
   it("renders an em dash when there are no requests in the month", async () => {
@@ -105,6 +107,22 @@ describe("dashboard Usage Insights", () => {
       expect(
         elements["month-summary"].children[1].children[0].textContent,
       ).toBe("—");
+    });
+    expect(elements["daily-summary"].textContent).toContain("No daily usage records");
+  });
+  it("normalizes invalid daily counts before building the trend", async () => {
+    const { elements } = mountInsights({
+      periods: { currentMonth: { requests: 1, successes: 1, failures: 0 } },
+      daily: [
+        { date: "2026-12-17", requests: Number.POSITIVE_INFINITY, successes: -2 },
+        { date: "2026-12-18", requests: 2, successes: 2, inputTokens: 5 },
+      ],
+      timezone: "UTC",
+    });
+    await vi.waitFor(() => {
+      expect(elements["daily-summary"].textContent).toContain("2 requests across 2 available days");
+      expect(elements["daily-summary"].textContent).toContain("busiest day: 2026-12-18 (2)");
+      expect(elements["daily-chart"].children[1].children[2].textContent).toBe("0");
     });
   });
 });
