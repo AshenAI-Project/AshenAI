@@ -567,6 +567,9 @@ class DeleteConfirmView(ui.View):
 
     @ui.button(label="yes", style=discord.ButtonStyle.danger)
     async def confirm(self, interaction: discord.Interaction, button: ui.Button):
+        # Defer the component update before the multi-table cleanup and OAuth
+        # revocation so Discord does not expire the interaction mid-deletion.
+        await interaction.response.defer(ephemeral=True)
         # Delete local data and remove the local OpenRouter OAuth credential.
         oauth_deleted = await delete_user_data(self.uid, self.bot)
         if oauth_deleted is True:
@@ -583,7 +586,7 @@ class DeleteConfirmView(ui.View):
             message = (
                 " Your local bot data was deleted. No OpenRouter OAuth credential was present."
             )
-        await interaction.response.edit_message(
+        await interaction.edit_original_response(
             content=icons.custom("check_circle", "✅") + message,
             view=None,
         )
