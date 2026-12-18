@@ -1,9 +1,11 @@
-"""Persistent limits for the operator-owned Discord-only OpenRouter free route.
+"""Persistent request and token reservations for the operator-owned Discord free route.
 
 Personal BYOK and dashboard traffic never reserve this shared allowance.
 """
 from __future__ import annotations
 
+import math
+import uuid
 from datetime import datetime, timezone
 
 from core import config, db
@@ -11,6 +13,7 @@ from core import config, db
 _REQUEST_KEY = "global_route_request_cap"
 _TOKEN_KEY = "global_route_token_cap"
 _EVENT_NAME = "global_route_request"
+_MAX_OUTPUT_TOKENS = 2048
 
 
 def utc_day_start(now: int | None = None) -> int:
@@ -50,60 +53,127 @@ async def set_limit(kind: str, value: int) -> int:
     return value
 
 
+def _input_token_reserve(messages: list) -> int:
+    """Conservative character-based input estimate plus per-message overhead."""
+    characters = sum(len(str(item.get("content", ""))) for item in messages if isinstance(item, dict))
+    return max(1, math.ceil(characters / 2) + 4 * len(messages))
+
+
 async def usage_snapshot(now: int | None = None) -> dict[str, int]:
     start = utc_day_start(now)
     limits = await get_limits()
     requests = await db.fetchone(
-        "SELECT COUNT(*) AS n FROM events WHERE name=? AND created_at>=?",
-        (_EVENT_NAME, start),
+        "SELECT COUNT(*) AS n FROM global_route_reservations WHERE created_at>=?",
+        (start,),
     )
     tokens = await db.fetchone(
-        "SELECT COALESCE(SUM(COALESCE(input_tokens,0)+COALESCE(output_tokens,0)),0) AS n "
-        "FROM usage WHERE request_source='global_free' AND created_at>=?",
+        "SELECT COALESCE(SUM(COALESCE(actual_tokens,reserved_tokens)),0) AS n, "
+        "COALESCE(SUM(CASE WHEN actual_tokens IS NOT NULL THEN actual_tokens ELSE 0 END),0) AS reported, "
+        "COALESCE(SUM(CASE WHEN actual_tokens IS NULL THEN reserved_tokens ELSE 0 END),0) AS reserved "
+        "FROM global_route_reservations WHERE created_at>=?",
         (start,),
     )
     return {
         "requests": int(requests["n"] or 0),
         "tokens": int(tokens["n"] or 0),
+        "reported_tokens": int(tokens["reported"] or 0),
+        "reserved_tokens": int(tokens["reserved"] or 0),
         "request_limit": limits["requests"],
         "token_limit": limits["tokens"],
         "concurrent_limit": limits["concurrent"],
     }
 
 
-async def reserve_request(user_id: int, now: int | None = None) -> tuple[bool, str | None]:
-    """Reserve one shared request atomically; failed attempts consume a request."""
+async def reserve_request(
+    user_id: int, messages: list, now: int | None = None
+) -> tuple[bool, str | None, str | None, int]:
+    """Atomically reserve one request and its input/output token budget.
+
+    The shared route caps output at 2,048 tokens (or the smaller remaining
+    budget). Unknown usage is charged at the reservation estimate, avoiding
+    unmetered requests when an upstream omits usage metadata.
+    """
     timestamp = int(now if now is not None else datetime.now(timezone.utc).timestamp())
     start = utc_day_start(timestamp)
     limits = await get_limits()
-    token_row = await db.fetchone(
-        "SELECT COALESCE(SUM(COALESCE(input_tokens,0)+COALESCE(output_tokens,0)),0) AS n "
-        "FROM usage WHERE request_source='global_free' AND created_at>=?",
-        (start,),
+    input_tokens = _input_token_reserve(messages)
+    reservation_id = uuid.uuid4().hex
+
+    # Both request and token capacity are checked in the same INSERT statement.
+    # The sum includes actual completed usage and still-open reservations.
+    inserted = await db.execute(
+        "INSERT INTO global_route_reservations("
+        "reservation_id,user_id,reserved_tokens,created_at) "
+        "SELECT ?,?,?,? WHERE "
+        "(SELECT COUNT(*) FROM global_route_reservations WHERE created_at>=?) < ? "
+        "AND "
+        "(SELECT COALESCE(SUM(COALESCE(actual_tokens,reserved_tokens)),0) "
+        "FROM global_route_reservations WHERE created_at>=?) + "
+        "MIN(?, MAX(0, ? - (SELECT COALESCE(SUM(COALESCE(actual_tokens,reserved_tokens)),0) "
+        "FROM global_route_reservations WHERE created_at>=?) - ?)) + ? <= ?",
+        (
+            reservation_id, int(user_id), input_tokens, timestamp,
+            start, limits["requests"],
+            start, _MAX_OUTPUT_TOKENS, limits["tokens"], start, input_tokens,
+            input_tokens, limits["tokens"],
+        ),
     )
-    used_tokens = int(token_row["n"] or 0)
-    if used_tokens >= limits["tokens"]:
+    if not inserted:
+        snapshot = await usage_snapshot(timestamp)
+        if snapshot["requests"] >= snapshot["request_limit"]:
+            return False, (
+                "The shared Discord free-route request limit has been reached for today. "
+                "Try again after the 00:00 UTC reset or connect your own provider key with /setup."
+            ), None, 0
         return False, (
             "The shared Discord free-route token budget has been reached for today. "
             "Try again after the 00:00 UTC reset or connect your own provider key with /setup."
-        )
+        ), None, 0
 
-    # One INSERT ... SELECT performs the cap check and reservation as a single
-    # SQLite write statement, so simultaneous requests cannot exceed the cap.
-    inserted = await db.execute(
-        "INSERT INTO events(user_id,name,created_at) "
-        "SELECT ?,?,? WHERE "
-        "(SELECT COUNT(*) FROM events WHERE name=? AND created_at>=?) < ?",
-        (int(user_id), _EVENT_NAME, timestamp, _EVENT_NAME, start, limits["requests"]),
+    # The same remaining-budget expression determines the actual output cap.
+    used = await db.fetchone(
+        "SELECT COALESCE(SUM(COALESCE(actual_tokens,reserved_tokens)),0) AS n "
+        "FROM global_route_reservations WHERE created_at>=? AND reservation_id<>?",
+        (start, reservation_id),
     )
-    if not inserted:
-        return False, (
-            "The shared Discord free-route request limit has been reached for today. "
-            "Try again after the 00:00 UTC reset or connect your own provider key with /setup."
+    remaining = max(0, limits["tokens"] - int(used["n"] or 0) - input_tokens)
+    max_output_tokens = min(_MAX_OUTPUT_TOKENS, remaining)
+    if max_output_tokens <= 0:
+        await db.execute(
+            "DELETE FROM global_route_reservations WHERE reservation_id=?",
+            (reservation_id,),
         )
-    # Keep this lightweight event ledger bounded.
+        return False, (
+            "The shared Discord free-route token budget has no remaining output capacity today. "
+            "Try again after the 00:00 UTC reset or connect your own provider key with /setup."
+        ), None, 0
+    # Keep the persisted reservation equal to the input estimate plus the
+    # bounded output allowance actually sent to OpenRouter.
     await db.execute(
-        "DELETE FROM events WHERE name=? AND created_at<?",
-        (_EVENT_NAME, start - 7 * 86400),
+        "UPDATE global_route_reservations SET reserved_tokens=? WHERE reservation_id=?",
+        (input_tokens + max_output_tokens, reservation_id),
     )
-    return True, None
+    return True, None, reservation_id, max_output_tokens
+
+
+async def complete_request(reservation_id: str, usage: tuple | None) -> None:
+    """Replace the estimate with actual provider usage; unknown usage stays reserved."""
+    row = await db.fetchone(
+        "SELECT reserved_tokens FROM global_route_reservations WHERE reservation_id=?",
+        (reservation_id,),
+    )
+    if not row:
+        return
+    actual = None
+    if usage and len(usage) == 2 and all(value is not None for value in usage):
+        try:
+            actual = max(0, int(usage[0])) + max(0, int(usage[1]))
+        except (TypeError, ValueError, OverflowError):
+            actual = None
+    if actual is None:
+        actual = int(row["reserved_tokens"] or 0)
+    await db.execute(
+        "UPDATE global_route_reservations SET actual_tokens=?, completed_at=? "
+        "WHERE reservation_id=?",
+        (actual, int(datetime.now(timezone.utc).timestamp()), reservation_id),
+    )
