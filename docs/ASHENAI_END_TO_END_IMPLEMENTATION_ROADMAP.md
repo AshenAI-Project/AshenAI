@@ -248,3 +248,8 @@ Each engineering pass should: re-read current main/PRs/tree/docs/site; select th
 - CodeQL v4 scans Python and JavaScript/TypeScript with the security-extended query suite on main pushes, pull requests, weekly schedule and manual dispatch.
 - Acceptance remains pending the first CodeQL workflow result and review of any findings. A configured scan is not a clean scan.
 - Daybreak's separate security workspace currently denies access, so its scanner cannot be used until access is restored.
+## Phase 33 — atomic privacy deletion
+
+- `/deletedata` now executes its local cleanup as one SQLite transaction, including credential removal, owned-template tombstoning, installation snapshot scrubbing, and anonymization of community references.
+- Any local SQL failure rolls back the full local cleanup. The Discord confirmation reports incomplete deletion rather than a false success; remote OAuth revocation may have already succeeded and is disclosed as uncertain.
+- In-memory SQLite tests verify successful lifecycle behavior and rollback on an injected SQL failure.
