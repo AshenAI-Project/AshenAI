@@ -228,7 +228,7 @@ class OAuthDisconnectIsolationTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_disconnect_clears_provider_only_when_no_openrouter_keys_remain(self):
         with (
-            patch.object(chat.db, "fetchone", new=AsyncMock(return_value={"1": 1})),
+            patch.object(chat.db, "fetchone", new=AsyncMock(side_effect=[{"1": 1}, None])),
             patch.object(chat.db, "execute", new=AsyncMock(return_value=1)) as execute,
             patch.object(chat.credentials, "list_keys", new=AsyncMock(return_value=[])),
         ):
