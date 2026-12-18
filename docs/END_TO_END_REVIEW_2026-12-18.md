@@ -130,3 +130,13 @@ A second source-level pass checked the dashboard provider picker against the exa
 - Corrected the dashboard provider setup notice: AshenAI's current dashboard uses its native in-process provider adapters and personal credentials. User-owned Bifrost virtual-key integration is not available in this build. The product request remains a separate planned feature with SSRF/DNS-rebinding and per-user secret-isolation requirements.
 
 These are source and documentation changes on the working branch only. They do not update the live Wispbyte website or production bot.
+
+
+## Follow-up reconciliation — 2026-12-18
+
+This addendum supersedes the earlier open-PR statements above where they conflict; the original observations remain a historical record of the earlier scrape.
+
+- PRs #43, #44, and #45 are now merged into `main`; there are no open PRs or issues at the time of the follow-up repository audit.
+- A later read-only live-site check returned HTTP 200 for the homepage, status page, dashboard Insights page, and dashboard Providers page. Insights now renders its analytics interface rather than the retired placeholder.
+- The exact commit running on Wispbyte was not independently confirmed. Public HTTP success and a ready status page are not proof of the deployed Git SHA.
+- No production restart, database mutation, key rotation, or deployment was performed during the follow-up audit.
