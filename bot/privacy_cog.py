@@ -381,31 +381,13 @@ class PrivacyView(ui.LayoutView):
         await interaction.response.edit_message(view=cancelled)
 
 
-async def delete_user_data(user_id: int, bot=None) -> bool | None:
-    """Delete local user-owned rows atomically, including encrypted credentials.
+async def delete_user_data(user_id: int) -> bool:
+    """Delete all local user-owned rows and encrypted credentials atomically.
 
-    Remote OpenRouter revocation is attempted first. The local SQLite cleanup is
-    one transaction: a schema or storage error rolls back every local deletion
-    rather than leaving a partially erased account.
+    OpenRouter OAuth credentials and PKCE markers are local database records in
+    this deployment. They are removed inside the same SQLite transaction as
+    every other user-owned record; no separate pre-transaction mutation occurs.
     """
-    oauth_deleted = None
-    if bot is not None:
-        from bot import chat
-
-        try:
-            oauth_deleted = await chat.delete_oauth_key(
-                user_id, getattr(bot, "http_session", None)
-            )
-            # Absence of an OAuth key is not a failed privacy deletion.
-            if not oauth_deleted:
-                oauth_deleted = True
-        except chat.UserError:
-            oauth_deleted = False
-            log.warning(
-                "privacy deletion could not confirm local OAuth removal user=%s",
-                user_id,
-            )
-
     removed_template_json = json.dumps({
         "schemaVersion": 1,
         "metadata": {
@@ -517,18 +499,10 @@ async def delete_user_data(user_id: int, bot=None) -> bool | None:
         "DELETE FROM meta WHERE key LIKE ? OR key LIKE ?",
         (f"%:{user_id}", f"%:{user_id}:%"),
     ))
-    if oauth_deleted is True:
-        for key in (
-            f"openrouter_oauth:{user_id}",
-            f"openrouter_pkce_verifier:{user_id}",
-            f"openrouter_pkce_challenge:{user_id}",
-            f"openrouter_auth:{user_id}",
-            f"openrouter_oauth_auto:{user_id}",
-        ):
-            statements.append(("DELETE FROM meta WHERE key=?", (key,)))
-
+    # The namespace cleanup above removes all user-scoped OAuth/PKCE markers
+    # together with the user's other settings.
     await db.execute_transaction(statements)
-    return oauth_deleted
+    return True
 
 class DeleteConfirmView(ui.View):
     """Confirmation view for deleting all data."""
@@ -554,7 +528,7 @@ class DeleteConfirmView(ui.View):
         await interaction.response.defer(ephemeral=True)
         # Delete local data and remove the local OpenRouter OAuth credential.
         try:
-            oauth_deleted = await delete_user_data(self.uid, self.bot)
+            oauth_deleted = await delete_user_data(self.uid)
         except Exception:
             # The local transaction rolls back as a unit. The remote OAuth key
             # may already have been revoked, so report partial uncertainty and
@@ -563,8 +537,8 @@ class DeleteConfirmView(ui.View):
             await interaction.edit_original_response(
                 content=(
                     icons.custom("x_circle", "❌")
-                    + " Data deletion could not be completed. Local records were rolled back; "
-                    "the OpenRouter credential may already have been revoked. Please retry "
+                    + " Data deletion could not be completed. The local database transaction was "
+                    "rolled back, so your local records remain intact. Please retry "
                     "from /privacy or contact the server operator."
                 ),
                 view=None,
@@ -572,11 +546,11 @@ class DeleteConfirmView(ui.View):
             return
         if oauth_deleted is True:
             message = (
-                " Your local bot data and OpenRouter OAuth credential have been deleted."
+                " Your local bot data and any stored OpenRouter OAuth credentials have been deleted."
             )
         elif oauth_deleted is False:
             message = (
-                " Your local bot data was deleted, but the OpenRouter OAuth credential could not "
+                " Your local bot data was deleted, but an OpenRouter OAuth credential could not "
                 "be confirmed removed. Use /setup → OpenRouter "
                 "→ Disconnect OAuth to retry."
             )
