@@ -19,6 +19,7 @@ Read-only inventory of the `main` tree, pull requests, branches, build configura
 - Consolidated the current roadmap and clearly separated live acceptance from source/CI verification.
 - Updated the project map to identify the old Cloudflare Worker and standalone OAuth code as legacy rather than active Wispbyte runtime.
 - Removed `website/ashenai-website.zip` and `website/AshenAI_Website.zip`. They are not copied by `core/site_runtime.py`, are excluded from the Docker context, and are not needed by the current source.
+- Found and fixed a public-staging allowlist issue: `website/revision/` contained an old prototype page and a README disclosing sample data/unfinished links, while `landing-v2-source.html` was a reference page. The staging allowlist now excludes the whole revision directory and both root reference HTML files; regression tests assert none are copied.
 - Retained `website/ashenai-assets.zip`: `main.py`, `.github/workflows/tests.yml` and `Dockerfile` use it to extract Discord emoji assets.
 
 ## Intentionally retained
