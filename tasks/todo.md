@@ -110,7 +110,7 @@ Each task: acceptance criteria, tests, and verification to be written before imp
 
 ### Task 12: Single-voice text-to-speech — DONE
 
-- [x] Deepgram Aura-2 Zeus fixed voice; no voice-selection catalog.
+- [x] Deepgram Flux Cliff (flux-cliff-en) fixed voice; no voice-selection catalog.
 - [x] Operator configuration through `DEEPGRAM_API_KEY`.
 - [x] Per-user command cooldown, bounded text, provider timeout and Discord MP3 delivery.
 - [x] MP3 signature validation and attachment size validation.
