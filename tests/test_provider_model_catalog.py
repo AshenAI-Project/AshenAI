@@ -51,7 +51,7 @@ class ModelPreferenceTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_get_preferences_returns_empty_for_missing_row(self):
         request = object()
-        with patch("bot.provider_api.current_session", new=AsyncMock(return_value={"discord_user_id": 456})), \\
+        with patch("bot.provider_api.current_session", new=AsyncMock(return_value={"discord_user_id": 456})), \
              patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value=None)):
             response = await provider_api.get_model_preferences(request)
         self.assertEqual(json.loads(response.text), {"favorites": [], "recent": []})
@@ -71,7 +71,7 @@ class ModelPreferenceTests(unittest.IsolatedAsyncioTestCase):
         execute = AsyncMock()
         with patch("bot.provider_api.current_session", new=AsyncMock(return_value={
             "discord_user_id": 789, "csrf_token": "csrf-token"
-        })), patch("bot.provider_api.db.execute", new=execute), \\
+        })), patch("bot.provider_api.db.execute", new=execute), \
              patch("core.models.catalog", return_value=["gpt-test"]):
             response = await provider_api.save_model_preferences(Request())
         payload = json.loads(response.text)
