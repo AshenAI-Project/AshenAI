@@ -155,6 +155,8 @@ def create_app(bot: object) -> web.Application:
         web.post("/api/v1/dashboard/providers/models", provider_api.discover_models),
         web.delete("/api/v1/dashboard/keys/{provider}", provider_api.delete_key),
         web.delete("/api/v1/dashboard/keys/{provider}/{credential_id}", provider_api.delete_credential),
+        web.put("/api/v1/dashboard/keys/{provider}/{credential_id}", provider_api.configure_credential),
+        web.post("/api/v1/dashboard/keys/{provider}/{credential_id}/test", provider_api.test_saved_credential),
         web.post("/api/v1/dashboard/playground", provider_api.playground),
         web.post("/api/v1/dashboard/templates/suggest", provider_api.suggest_template),
         web.get("/api/v1/dashboard/settings", dashboard_auth.dashboard_settings),
