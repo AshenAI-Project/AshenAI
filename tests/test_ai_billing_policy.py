@@ -77,5 +77,38 @@ class GatewayBillingGuardTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(events[0], ("delta", "paid route"))
 
 
+class SetupModalBillingGuardTests(unittest.IsolatedAsyncioTestCase):
+    async def test_free_mode_rejects_paid_model_before_testing_or_saving(self):
+        from types import SimpleNamespace
+        from bot.commands import SetupModal
+
+        modal = SimpleNamespace(
+            bot=SimpleNamespace(http_session=object()),
+            provider="openai",
+            api_key=SimpleNamespace(value="test-api-key"),
+            model=SimpleNamespace(value="gpt-4o"),
+        )
+        interaction = SimpleNamespace(
+            user=SimpleNamespace(id=42),
+            response=SimpleNamespace(defer=__import__("unittest").mock.AsyncMock()),
+            followup=SimpleNamespace(send=__import__("unittest").mock.AsyncMock()),
+        )
+        with (
+            patch("core.ai_policy.get_mode", return_value="free"),
+            patch("core.ai_policy.model_allowed", return_value=False),
+            patch("bot.commands.providers.chat.test_connection", new_callable=__import__("unittest").mock.AsyncMock) as test_connection,
+            patch("bot.commands.vault.encrypt") as encrypt,
+            patch("bot.commands.db.execute", new_callable=__import__("unittest").mock.AsyncMock) as save,
+        ):
+            await SetupModal.on_submit(modal, interaction)
+
+        test_connection.assert_not_awaited()
+        encrypt.assert_not_called()
+        save.assert_not_awaited()
+        interaction.followup.send.assert_awaited_once()
+        self.assertTrue(interaction.followup.send.await_args.kwargs["ephemeral"])
+        self.assertIn("/aimode paid", interaction.followup.send.await_args.args[0])
+
+
 if __name__ == "__main__":
     unittest.main()
