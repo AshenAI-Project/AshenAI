@@ -184,6 +184,13 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         self.assertIn('class="studio-actions"', html)
         self.assertLess(html.index('</section><div class="studio-actions"'), html.index('<aside>'))
         self.assertIn('env(safe-area-inset-bottom)', html)
+        self.assertIn('id="preview-server-name"', html)
+        self.assertIn('id="preview-channels"', html)
+        self.assertIn('id="preview-roles"', html)
+        self.assertIn("function renderLivePreview()", html)
+        self.assertIn("label.textContent", html)
+        self.assertIn("meta.textContent", html)
+        self.assertIn("chip.textContent=role", html)
 
     def test_template_marketplace_filters_have_accessible_names(self):
         html = (ROOT / "website" / "dashboard" / "templates.html").read_text(encoding="utf-8")
