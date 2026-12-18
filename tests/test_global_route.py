@@ -84,6 +84,7 @@ class GlobalRouteBudgetTests(unittest.IsolatedAsyncioTestCase):
         snapshot = await global_route.usage_snapshot(now)
         self.assertEqual(snapshot["tokens"], 9)
         self.assertEqual(snapshot["reported_tokens"], 0)
+        self.assertEqual(snapshot["estimated_tokens"], 9)
 
     async def test_limits_persist_and_reject_invalid_values(self):
         self.assertEqual(await global_route.set_limit("requests", 25), 25)
