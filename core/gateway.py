@@ -277,7 +277,7 @@ async def _stream_chat_impl(
                             safe_body[:300],
                         )
                         last_status = resp.status
-                        last_quota = _quota_response_metadata(resp.headers)
+                        last_quota = _quota_response_metadata(getattr(resp, "headers", {}))
                         if resp.status in (402, 429, 503):
                             break  # try the next eligible candidate for the same credential
                         raise GatewayError(
@@ -343,7 +343,7 @@ async def _stream_anthropic(session, model, api_key, messages, timeout):
             )
             raise GatewayError(
                 _explain(resp.status, "anthropic", safe_body), resp.status,
-                _quota_response_metadata(resp.headers),
+                _quota_response_metadata(getattr(resp, "headers", {})),
             )
         async for line in _lines(resp):
             for kind, val in parser.feed(line):
