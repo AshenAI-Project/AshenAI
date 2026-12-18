@@ -302,3 +302,22 @@ A read-only Wispbyte deployment-history check after the merges showed the newest
 - Verify the newest Wispbyte deployed SHA and status through read-only deploy history while the AI pass is active.
 - Backup/restore and restart-persistence checks must use an isolated copy. Do not modify production database path/data or `MASTER_KEY`.
 - Wispbyte remains the only production host. Do not deploy to Vercel, Cloudflare Pages/Workers, Render or another host.
+
+## Engineering checkpoint — 19 December 2026 (latest)
+
+This checkpoint supersedes older open/merged PR and deployment snapshots in this document.
+
+### Merged changes
+- PR #58: Usage Insights daily summary, metric normalization, accessible quota indicators and responsive provider-status table.
+- PR #60: Question of the Day channel selector is populated from permission-checked server text channels and restores the saved selection.
+- PR #59: My Servers uses safe DOM rendering, trusted HTTPS Discord CDN icons, defensive member counts, encoded guild links and sanitized error states.
+- PR #61: repository-wide static image accessibility contracts (alt text, intrinsic dimensions and lazy loading for non-decorative content images).
+- PR #62: Great Sage TTS uses the fixed Deepgram Flux Cliff voice at 0.75 speed, retains expressivity default 0 and explicitly enables loudness normalization.
+- PR #62 validation: 722 Python tests passed; TypeScript tests/typecheck, Docker image build and CodeQL all passed before squash merge.
+
+### Release and live acceptance
+- Main now contains PR #61 and #62. Wispbyte read-only deployment history shows the newest main SHA queued; do not claim it is live until a later read-only check confirms a successful deployed SHA.
+- No manual Wispbyte deploy or restart was invoked. Wispbyte remains the only production host.
+- Real Great Sage playback, audible clarity, image generation, authenticated Discord OAuth/dashboard mutation journeys and restart persistence remain live acceptance gates. Offline tests cannot prove sound quality or image-provider availability.
+- Use only owner-controlled test accounts and isolated copies for destructive tests. Do not modify the production database path/data or MASTER_KEY; never read or share console output.
+- Standing user instruction: merge release-ready PRs after exact-head tests, security checks, Docker build and review. A merge to main triggers Wispbyte's configured automatic deployment/restart; do not separately invoke manual deploy/restart actions without explicit approval.
