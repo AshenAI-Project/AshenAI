@@ -178,3 +178,13 @@
 - Confirmed the old `ashenai-website` Pages repository is not the production source of truth: current backend deployment documentation explicitly identifies `AshenAI/website/` as the bundled source and the legacy Pages project as reference-only. No stale Pages repository sync or Pages deployment was performed.
 - Tests passed on commit `11b0cf92ca24aa98fee96cade91048563f3fecdf` (637 Python tests plus TypeScript tests). Docker build-and-push also passed on that exact commit.
 - Public checks do not validate signed-in Discord OAuth, provider key mutations, guild changes, image/TTS generation or restart persistence. No Wispbyte restart or production deployment was performed.
+
+## Phase 32 — OAuth gateway routing and legacy Cloudflare inventory
+
+- Fixed a same-host dashboard OAuth routing hazard. `main.py` sets the authoritative `OPENROUTER_OAUTH_GATEWAY_URL`, but the dashboard start handler previously reconstructed the port with `PORT` taking precedence over `API_PORT`. It now uses the configured loopback URL, validates that it targets localhost/127.0.0.1 only, and falls back to `API_PORT` before `PORT`.
+- Added regression tests for explicit gateway URL precedence, platform/API port conflicts, and rejection of non-loopback URLs so the internal Bearer secret cannot be forwarded to an arbitrary host.
+- Read-only Cloudflare inventory found `ashenai` and `ashenai-oauth-gateway` Worker bindings with the expected secret *names* and shared D1/KV bindings. Secret values are not readable through this API, so their value pairing with Wispbyte secrets was not verified.
+- Read-only D1 inspection confirmed the legacy `ashenai-oauth-credentials` database contains the `users`, `user_keys` and `oauth_tickets` tables, expected columns, and the OAuth expiry index. No D1 writes were made.
+- Confirmed the active dashboard OAuth start handler calls the local `127.0.0.1` gateway in the same AshenAI process. The Cloudflare OAuth Workers and D1 database are retained legacy infrastructure, not dependencies of the current same-host route; their secret-pairing checks are therefore not current production release gates.
+- Tests passed on commit `4aafa3df5f1d0bf864800c95545da880b04520ac` (640 Python tests plus TypeScript tests). Docker build-and-push passed on the same commit.
+- The live OAuth end-to-end cycle still needs an owner-controlled test account. No Worker changes, D1 writes, Wispbyte restart, or deployment were performed.
