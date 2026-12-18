@@ -98,7 +98,7 @@ def _chat_catalog(snapshot: dict) -> dict:
             "name": str(item.get("name") or key)[:100],
             "description": str(item.get("description") or "")[:400],
             "website": _safe_https(item.get("website")),
-            "adapterId": adapter_id if isinstance(adapter_id, str) else None,
+            "adapterId": adapter_id[:80] if isinstance(adapter_id, str) else None,
             "adapterStatus": "native" if native else "adapter_needed",
             "connectionStatus": "connectable" if native else "discovery_only",
             "billingClassification": str(item.get("billing_classification") or "unverified")[:40],
@@ -109,7 +109,10 @@ def _chat_catalog(snapshot: dict) -> dict:
     rows.sort(key=lambda row: row["name"].casefold())
     return {
         "status": str(snapshot.get("refresh_status") or "unknown"),
-        "generatedAt": snapshot.get("generated_at"),
+        "generatedAt": (
+            snapshot.get("generated_at")[:80]
+            if isinstance(snapshot.get("generated_at"), str) else None
+        ),
         "providerCount": len(rows),
         "modelCount": sum(row["modelCount"] for row in rows),
         "providers": rows,
