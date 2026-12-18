@@ -23,7 +23,7 @@ class PrivacyLifecycleTests(unittest.IsolatedAsyncioTestCase):
             await DeleteConfirmView.confirm(view, interaction, button)
 
         interaction.response.defer.assert_awaited_once_with(ephemeral=True)
-        delete.assert_awaited_once_with(424242, None)
+        delete.assert_awaited_once_with(424242)
         interaction.edit_original_response.assert_awaited_once()
         self.assertIsNone(interaction.edit_original_response.await_args.kwargs["view"])
 
@@ -75,7 +75,7 @@ class PrivacyLifecycleTests(unittest.IsolatedAsyncioTestCase):
         ) as execute_transaction:
             result = await delete_user_data(424242)
 
-        self.assertIsNone(result)
+        self.assertTrue(result)
         statements = [sql for sql, _params in execute_transaction.await_args.args[0]]
         self.assertTrue(any("DELETE FROM dashboard_sessions" in sql for sql in statements))
         self.assertTrue(any("DELETE FROM openrouter_oauth_sessions" in sql for sql in statements))
