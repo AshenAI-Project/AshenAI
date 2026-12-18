@@ -39,23 +39,53 @@ class MediaCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
+    # Hard ceilings protect the operator's shared provider keys across all
+    # users. User-level caps remain in place as a second independent guard.
+    GLOBAL_DAILY_LIMITS = {"image": 100, "voice": 300}
+    USER_DAILY_LIMIT = 10
+
     async def _reserve_global_use(self, user_id: int, service: str) -> str | None:
         day = datetime.now(timezone.utc).date().isoformat()
-        changed = await db.execute(
+        global_limit = self.GLOBAL_DAILY_LIMITS.get(service, 0)
+        if global_limit <= 0:
+            return None
+        # user_id=0 is the aggregate counter; Discord user IDs are positive.
+        aggregate = await db.execute(
+            "INSERT INTO global_media_usage(user_id, service, usage_date, uses) VALUES(0, ?, ?, 1) "
+            "ON CONFLICT(user_id, service, usage_date) DO UPDATE SET uses=uses+1 "
+            "WHERE global_media_usage.uses < ?",
+            (service, day, global_limit),
+        )
+        if aggregate != 1:
+            return None
+        personal = await db.execute(
             "INSERT INTO global_media_usage(user_id, service, usage_date, uses) VALUES(?, ?, ?, 1) "
             "ON CONFLICT(user_id, service, usage_date) DO UPDATE SET uses=uses+1 "
-            "WHERE global_media_usage.uses < 10", (user_id, service, day))
-        return day if changed == 1 else None
+            "WHERE global_media_usage.uses < ?",
+            (user_id, service, day, self.USER_DAILY_LIMIT),
+        )
+        if personal != 1:
+            await db.execute(
+                "UPDATE global_media_usage SET uses=MAX(0, uses-1) "
+                "WHERE user_id=0 AND service=? AND usage_date=?",
+                (service, day),
+            )
+            return None
+        return day
 
     async def _refund_global_use(
         self, user_id: int, service: str, usage_date: str
     ) -> None:
-        # Refund the exact UTC day originally reserved. A generation that
-        # crosses midnight must not decrement the user's new-day allowance.
+        # Refund both counters for the UTC day originally reserved.
         await db.execute(
             "UPDATE global_media_usage SET uses=MAX(0, uses-1) "
             "WHERE user_id=? AND service=? AND usage_date=?",
             (user_id, service, usage_date),
+        )
+        await db.execute(
+            "UPDATE global_media_usage SET uses=MAX(0, uses-1) "
+            "WHERE user_id=0 AND service=? AND usage_date=?",
+            (service, usage_date),
         )
 
     @staticmethod
@@ -184,9 +214,39 @@ class MediaCog(commands.Cog):
         app_commands.Choice(name="Voice · Deepgram Flux Cliff (Great Sage)", value="media_voice_deepgram"),
         app_commands.Choice(name="Legacy voice key · Cloudflare (remove only)", value="media_voice_cloudflare"),
         app_commands.Choice(name="Legacy voice key · Google (remove only)", value="media_voice_google"),
+        app_commands.Choice(name="OWNER · Revoke shared Cloudflare image key", value="global_media_image_cloudflare"),
+        app_commands.Choice(name="OWNER · Revoke shared Zhipu image key", value="global_media_image_zhipu"),
+        app_commands.Choice(name="OWNER · Revoke shared AI Horde image key", value="global_media_image_aihorde"),
+        app_commands.Choice(name="OWNER · Revoke shared Deepgram voice key", value="global_media_voice_deepgram"),
     ])
     async def mediareset_cmd(self, interaction: discord.Interaction, service: app_commands.Choice[str]):
         uid = interaction.user.id
+        if service.value.startswith("global_media_"):
+            if not config.OWNER_ID or uid != int(config.OWNER_ID):
+                await interaction.response.send_message(
+                    "Only the configured AshenAI owner can revoke shared media credentials.",
+                    ephemeral=True,
+                )
+                return
+            parts = service.value.split("_", 3)
+            service_name = parts[2]
+            provider_name = parts[3]
+            owner_id = int(config.OWNER_ID)
+            removed = await db.execute(
+                "DELETE FROM user_keys WHERE user_id=? AND provider=?",
+                (owner_id, service.value),
+            )
+            await db.execute(
+                "DELETE FROM meta WHERE key IN (?, ?)",
+                (f"media_global_provider:{service_name}", f"media_global_model:{service_name}"),
+            )
+            await interaction.response.send_message(
+                f"Shared {service_name} default revoked. The shared credential and global selection were removed."
+                if removed else
+                f"Shared {service_name} selection was cleared; no stored shared key was found.",
+                ephemeral=True,
+            )
+            return
         removed = await db.execute(
             "DELETE FROM user_keys WHERE user_id=? AND provider=?",
             (uid, service.value),
@@ -256,7 +316,7 @@ class MediaCog(commands.Cog):
                 raise
             ext = media.image_extension(data)
             await interaction.followup.send(
-                content=f"**Image generated · ${provider.title()}** · {interaction.user.mention}\\n{prompt[:900]}",
+                content=f"**Image generated · {provider.title()}** · {interaction.user.mention}\n{prompt[:900]}",
                 file=discord.File(io.BytesIO(data), filename=f"ashenai-image.{ext}"),
                 allowed_mentions=discord.AllowedMentions.none(),
             )
