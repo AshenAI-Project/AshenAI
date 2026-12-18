@@ -36,7 +36,7 @@
  function renderProviderCatalog(){
   if(!catalogList)return;
   const q=(catalogSearch?.value||"").trim().toLowerCase();
-  const filtered=catalogProviders.filter(p=>[p.name,p.description,...(p.models||[]).map(m=>m.id)].join(" ").toLowerCase().includes(q));
+  const filtered=catalogProviders.filter(p=>[p.name,p.description,...(p.models||[]).flatMap(m=>[m.id,m.context,m.max_output,m.modality,m.rate_limit,m.billing_classification])].join(" ").toLowerCase().includes(q));
   catalogList.replaceChildren();
   if(!filtered.length){const empty=document.createElement("p");empty.className="form-hint";empty.textContent="No matching providers or models.";catalogList.append(empty);return;}
   for(const item of filtered){
@@ -50,7 +50,24 @@
    const verification=item.verification||{};const billing=verification.billing_classification||"unverified";const integration=verification.integration_status|| (item.adapter_status==="native"?"adapter_available_billing_unverified":"not_integrated");const meta=document.createElement("p");meta.className="form-hint";meta.textContent=(item.category||"Provider")+" · "+(item.model_count||0)+" discovered models · Integration: "+integration.replaceAll("_"," ")+" · Billing: "+billing.replaceAll("_"," ");row.append(meta);
    if(item.description){const desc=document.createElement("p");desc.className="form-hint";desc.textContent=item.description;row.append(desc);}
    const models=(item.models||[]).slice(0,8);
-   if(models.length){const modelList=document.createElement("div");modelList.className="provider-catalog-models";for(const model of models){const chip=document.createElement("span");chip.className="provider-catalog-model";chip.textContent=model.id;modelList.append(chip);}row.append(modelList);}
+   if(models.length){
+    const modelList=document.createElement("div");modelList.className="provider-catalog-model-list";
+    for(const model of models){
+     const card=document.createElement("div");card.className="provider-catalog-model-card";
+     const name=document.createElement("strong");name.className="provider-catalog-model";name.textContent=model.id||"Unnamed model";card.append(name);
+     const details=[];
+     if(model.context)details.push("Context "+model.context);
+     if(model.max_output)details.push("Max output "+model.max_output);
+     if(model.modality)details.push("Modalities "+model.modality);
+     if(model.rate_limit)details.push("Reported limits "+model.rate_limit);
+     if(details.length){const detail=document.createElement("p");detail.className="form-hint";detail.textContent=details.join(" · ");card.append(detail);}
+     const modelBilling=model.billing_classification||billing||"unverified";
+     const trust=document.createElement("p");trust.className="form-hint";
+     trust.textContent="Catalog status: listed · Billing: "+String(modelBilling).replaceAll("_"," ")+" · "+(model.routable===false?"Not routable from discovery data":"Routing still requires AshenAI policy approval");
+     card.append(trust);modelList.append(card);
+    }
+    row.append(modelList);
+   }
    if(item.model_count>models.length){const more=document.createElement("p");more.className="form-hint";more.textContent="+"+(item.model_count-models.length)+" more models in the discovery feed";row.append(more);}
    const links=document.createElement("div");links.className="form-hint";
    if(item.website){const a=document.createElement("a");a.href=item.website;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Provider website";links.append(a);}
