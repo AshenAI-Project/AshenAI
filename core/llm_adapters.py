@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Mapping
+import re
+from urllib.parse import quote
 
 @dataclass(frozen=True, slots=True)
 class AdapterSpec:
@@ -75,9 +77,10 @@ def build_chat_target(provider_id: str, model: str, api_key: str) -> tuple[str, 
         account_id, token = account_id.strip(), token.strip()
         if not separator or not account_id or not token:
             raise ValueError("Cloudflare setup requires ACCOUNT_ID|API_TOKEN.")
-        if not all(char.isalnum() or char in "-_" for char in account_id):
-            raise ValueError("Cloudflare account ID format is invalid.")
-        url = "https://api.cloudflare.com/client/v4/accounts/" + account_id + "/ai/v1" + spec.chat_path
+        if not re.fullmatch(r"[0-9a-fA-F]{32}", account_id):
+            raise ValueError("Cloudflare account ID must be 32 hexadecimal characters.")
+        account_path = quote(account_id, safe="")
+        url = "https://api.cloudflare.com/client/v4/accounts/" + account_path + "/ai/v1" + spec.chat_path
         headers["Authorization"] = "Bearer " + token
         return url, model, headers
     if spec.protocol == "anthropic_messages":
