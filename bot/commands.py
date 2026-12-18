@@ -977,15 +977,40 @@ class MediaProviderSearchModal(discord.ui.Modal):
         registry = providers.catalog.IMAGE_PROVIDERS if self.service == "image" else providers.catalog.VOICE_PROVIDERS
         query = self.query.value.strip().lower()
         matches = [key for key, spec in registry.items() if query in key.lower() or query in spec.name.lower() or query in spec.description.lower()]
-        if not matches:
-            await interaction.response.send_message("No matching providers found in this category.", ephemeral=True)
+        candidates = [
+            item for item in providers.intelligence.MEDIA_CANDIDATES[self.service]
+            if query in item["id"].lower() or query in item["name"].lower() or query in item["description"].lower()
+        ]
+        candidate_lines = [
+            f"• **{discord.utils.escape_markdown(item['name'])}** — research candidate; adapter needed · [API docs]({item['documentation_url']})"
+            for item in candidates[:8]
+        ]
+        notice = (
+            "Matching research candidates: " + ", ".join(item["name"] for item in candidates[:5])
+            + ". These are not connectable until a native adapter and exact-model tests are implemented."
+            if candidates else None
+        )
+        if matches:
+            await interaction.response.send_message(
+                view=UnifiedSetupView(
+                    self.bot, self.owner_id, providers_list=matches,
+                    mode="provider", category=self.service,
+                    global_default=self.global_default, notice=notice,
+                ),
+                ephemeral=True,
+            )
+            return
+        if candidate_lines:
+            embed = _brand_embed(
+                "AshenAI · Research candidates",
+                "\n".join(candidate_lines)
+                + "\n\nThese entries are informational only. No API key will be requested and they cannot be connected yet.",
+            )
+            embed.set_footer(text="Adapter needed · billing and current model availability unverified")
+            await interaction.response.send_message(embed=embed, ephemeral=True)
             return
         await interaction.response.send_message(
-            view=UnifiedSetupView(
-                self.bot, self.owner_id, providers_list=matches,
-                mode="category", category=self.service,
-                global_default=self.global_default,
-            ),
+            "No matching native providers or documented research candidates found in this category.",
             ephemeral=True,
         )
 
