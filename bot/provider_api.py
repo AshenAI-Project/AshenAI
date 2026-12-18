@@ -1208,6 +1208,23 @@ async def _run_media_setup_test(service: str, provider: str, model: str, secret:
             await providers.voice.test_connection(client, provider, model, secret)
 
 
+async def _reserve_media_setup_test_slot(user_id: int, service: str, cooldown_seconds: int = 15) -> None:
+    """Atomically limit billable dashboard test requests per user and service."""
+    now = int(time.time())
+    key = f"media_setup_test_rate:{service}:{int(user_id)}"
+    changed = await db.execute(
+        "INSERT INTO meta(key,value) VALUES(?,?) "
+        "ON CONFLICT(key) DO UPDATE SET value=excluded.value "
+        "WHERE CAST(meta.value AS INTEGER) <= ?",
+        (key, str(now), str(now - max(1, int(cooldown_seconds)))),
+    )
+    if changed != 1:
+        raise web.HTTPTooManyRequests(
+            text="A media setup test was run recently. Wait a few seconds before testing again.",
+            headers={"Retry-After": str(max(1, int(cooldown_seconds)))},
+        )
+
+
 def _media_test_ticket_key(service: str, user_id: int) -> str:
     return f"media_setup_test_ticket:{service}:{int(user_id)}"
 
@@ -1350,6 +1367,7 @@ async def test_media_provider_setup(request: web.Request) -> web.Response:
         provider, model, secret = _validate_media_setup(service, payload)
     except ValueError as exc:
         raise web.HTTPBadRequest(text=str(exc))
+    await _reserve_media_setup_test_slot(int(session["discord_user_id"]), service)
     try:
         await _run_media_setup_test(service, provider, model, secret)
     except Exception as exc:
@@ -1394,7 +1412,10 @@ async def save_media_provider_setup(request: web.Request) -> web.Response:
     )
     try:
         if not test_already_passed:
+            await _reserve_media_setup_test_slot(user_id, service)
             await _run_media_setup_test(service, provider, model, secret)
+    except web.HTTPTooManyRequests:
+        raise
     except Exception as exc:
         from core.media import MediaError
         if isinstance(exc, MediaError):
