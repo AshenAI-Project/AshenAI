@@ -65,3 +65,6 @@ The in-process gateway includes direct Chat Completions adapters for:
 | LLM7.io | `https://api.llm7.io/v1` | Model tiers/pricing vary; Paid mode until separately reviewed |
 
 These adapters reuse AshenAI's native streaming parser, timeout handling, per-user credential storage, redacted errors and circuit health tracking. They add no dependency or external gateway. The endpoint and protocol are documented by the respective providers; model availability, account billing and key validity are tested only when a user explicitly connects their own credential.
+
+
+The four newly added PNG assets are compact AshenAI monogram fallback marks (CH, SF, ZA and L7), not official provider artwork. They keep Discord's provider picker complete while official logo licensing and source verification are handled separately.
