@@ -3,9 +3,9 @@ import asyncio
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
-from core import config, db, global_route
+from core import config, db, gateway, global_route
 
 
 class GlobalRouteBudgetTests(unittest.IsolatedAsyncioTestCase):
@@ -69,6 +69,56 @@ class GlobalRouteBudgetTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await global_route.get_limits())["requests"], 25)
         with self.assertRaises(ValueError):
             await global_route.set_limit("tokens", 0)
+
+
+class GlobalRouteGatewayGuardTests(unittest.IsolatedAsyncioTestCase):
+    async def test_global_route_is_reserved_before_provider_request(self):
+        calls = []
+
+        async def fake_stream(*args, **kwargs):
+            calls.append((args, kwargs))
+            yield ("delta", "should not be sent")
+
+        with (
+            patch.object(global_route, "reserve_request", new=AsyncMock(return_value=(False, "cap reached"))),
+            patch.object(gateway, "stream_chat", new=fake_stream),
+        ):
+            with self.assertRaises(gateway.GatewayError) as caught:
+                _ = [event async for event in gateway.stream_chat_chain(
+                    None,
+                    [{
+                        "provider": "openrouter", "model": "openrouter/free",
+                        "keys": ["operator-key"], "billing_mode": "free",
+                        "request_source": "global_free", "user_id": 42,
+                    }],
+                    [{"role": "user", "content": "hello"}],
+                    {},
+                )]
+        self.assertEqual(caught.exception.status, 429)
+        self.assertEqual(calls, [])
+
+    async def test_personal_byok_route_does_not_reserve_global_budget(self):
+        async def fake_stream(*args, **kwargs):
+            yield ("delta", "personal")
+            yield ("usage", (2, 3))
+
+        reserve = AsyncMock()
+        with (
+            patch.object(global_route, "reserve_request", new=reserve),
+            patch.object(gateway, "stream_chat", new=fake_stream),
+        ):
+            events = [event async for event in gateway.stream_chat_chain(
+                None,
+                [{
+                    "provider": "openrouter", "model": "openrouter/free",
+                    "keys": ["personal-key"], "billing_mode": "free",
+                    "request_source": "personal_openrouter", "user_id": 42,
+                }],
+                [{"role": "user", "content": "hello"}],
+                {},
+            )]
+        reserve.assert_not_awaited()
+        self.assertEqual(events[0], ("delta", "personal"))
 
 
 if __name__ == "__main__":
