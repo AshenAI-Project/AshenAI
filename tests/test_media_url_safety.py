@@ -57,26 +57,32 @@ class SafeImageUrlTests(unittest.TestCase):
 
 class SafeImageUrlAsyncTests(unittest.IsolatedAsyncioTestCase):
     async def test_rejects_dns_that_resolves_to_private_address(self):
-        fake_loop = SimpleNamespace(
-            getaddrinfo=AsyncMock(return_value=[
+        async def fake_getaddrinfo(*args, **kwargs):
+            return [
                 (2, 1, 6, "", ("8.8.8.8", 443)),
                 (2, 1, 6, "", ("127.0.0.1", 443)),
-            ])
-        )
+            ]
+
+        async def fake_wait_for(awaitable, timeout):
+            return await awaitable
+
+        fake_loop = SimpleNamespace(getaddrinfo=fake_getaddrinfo)
         with patch("core.media.asyncio.get_running_loop", return_value=fake_loop), patch(
-            "core.media.asyncio.wait_for", side_effect=lambda awaitable, timeout: awaitable
+            "core.media.asyncio.wait_for", new=fake_wait_for
         ):
             with self.assertRaises(MediaError):
                 await _validate_public_https_url("https://images.example/image.png")
 
     async def test_accepts_public_dns_destination(self):
-        fake_loop = SimpleNamespace(
-            getaddrinfo=AsyncMock(return_value=[
-                (2, 1, 6, "", ("1.1.1.1", 443)),
-            ])
-        )
+        async def fake_getaddrinfo(*args, **kwargs):
+            return [(2, 1, 6, "", ("1.1.1.1", 443))]
+
+        async def fake_wait_for(awaitable, timeout):
+            return await awaitable
+
+        fake_loop = SimpleNamespace(getaddrinfo=fake_getaddrinfo)
         with patch("core.media.asyncio.get_running_loop", return_value=fake_loop), patch(
-            "core.media.asyncio.wait_for", side_effect=lambda awaitable, timeout: awaitable
+            "core.media.asyncio.wait_for", new=fake_wait_for
         ):
             parsed = await _validate_public_https_url("https://images.example/image.png")
         self.assertEqual(parsed.hostname, "images.example")
