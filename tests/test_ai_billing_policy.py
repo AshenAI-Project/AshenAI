@@ -110,7 +110,7 @@ class SetupModalBillingGuardTests(unittest.IsolatedAsyncioTestCase):
         add_key.assert_awaited_once_with(42, "openai", "new-secret-key")
         record_usage.assert_awaited_once()
         self.assertTrue(interaction.followup.send.await_args.kwargs["ephemeral"])
-        self.assertIn("saved encrypted", interaction.followup.send.await_args.args[0].description)
+        self.assertIn("saved encrypted", interaction.followup.send.await_args.kwargs["embed"].description)
 
     async def test_free_mode_rejects_paid_model_before_testing_or_saving(self):
         from types import SimpleNamespace
