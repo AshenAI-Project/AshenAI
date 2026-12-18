@@ -96,6 +96,13 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         self.assertIn("if (restoreFocus) toggle.focus()", shell)
         self.assertIn('aria-expanded', shell)
 
+    def test_homepage_navigation_preserves_in_page_discovery_links(self):
+        shell = (ROOT / "website" / "site-shell.js").read_text(encoding="utf-8")
+        for href in ('["How it works", "#how"', '["Features", "#features"', '["Privacy", "#privacy"', '["FAQ", "#faq"'):
+            with self.subTest(href=href):
+                self.assertIn(href, shell)
+        self.assertIn("const visibleRoutes = path === \"\" || path === \"/\" ? homeRoutes : routes;", shell)
+
 
 
 if __name__ == "__main__":
