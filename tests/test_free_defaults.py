@@ -60,6 +60,7 @@ class FreeModelCatalogTests(unittest.TestCase):
         self.assertEqual(models.default_free_model("gemini"), "gemini-3.5-flash-lite")
         self.assertEqual(models.default_free_model("groq"), "openai/gpt-oss-120b")
         self.assertEqual(models.default_free_model("cloudflare"), "@cf/meta/llama-3.2-1b-instruct")
+        self.assertEqual(models.default_free_model("sambanova"), "gpt-oss-120b")
         self.assertIsNone(models.default_free_model("cerebras"))
         self.assertIsNone(models.default_free_model("mistral"))
 
@@ -81,6 +82,9 @@ class FreeModelCatalogTests(unittest.TestCase):
         self.assertTrue(models.is_free_model("gemini", "gemini-3.5-flash-lite"))
         self.assertTrue(models.is_free_model("cloudflare", "@cf/meta/llama-3.2-1b-instruct"))
         self.assertTrue(models.is_free_model("cloudflare", "@cf/meta/llama-3.2-3b-instruct"))
+        self.assertTrue(models.is_free_model("sambanova", "gpt-oss-120b"))
+        self.assertTrue(models.is_free_model("sambanova", "gemma-4-31B-it"))
+        self.assertFalse(models.is_free_model("sambanova", "DeepSeek-R1"))
         self.assertFalse(models.is_free_model("cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"))
         self.assertFalse(models.is_free_model("openrouter", "openai/gpt-4o"))
         self.assertFalse(models.is_free_model("openai", "gpt-4o-mini"))
