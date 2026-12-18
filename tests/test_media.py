@@ -274,7 +274,7 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
     async def test_image_provider_returns_valid_png(self):
         png = b"\x89PNG\r\n\x1a\n" + b"image-data"
         session = FakeSession(FakeResponse(png))
-        result = await generate_image(session, "a small orange dragon", "account", "token")
+        result = await generate_image(session, "a small orange dragon", "a" * 32, "token")
         self.assertEqual(result, png)
         self.assertIn("/ai/run/@cf/black-forest-labs/flux-1-schnell", session.calls[0][0])
         self.assertEqual(session.calls[0][1]["json"]["steps"], 4)
@@ -282,11 +282,11 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
     async def test_image_provider_json_error_and_invalid_payload_are_safe(self):
         error = FakeSession(FakeResponse(b'{"success":false}', content_type="application/json"))
         with self.assertRaisesRegex(MediaError, "could not generate"):
-            await generate_image(error, "prompt", "account", "token")
+            await generate_image(error, "prompt", "a" * 32, "token")
 
         invalid = FakeSession(FakeResponse(b'{"result":{"image":"not-base64"}}', content_type="application/json"))
         with self.assertRaises(MediaError):
-            await generate_image(invalid, "prompt", "account", "token")
+            await generate_image(invalid, "prompt", "a" * 32, "token")
 
     async def test_cloudflare_image_url_uses_only_fixed_model_and_valid_account_id(self):
         png = b"\x89PNG\r\n\x1a\n" + b"x" * 64
@@ -361,11 +361,11 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
     async def test_image_provider_http_and_timeout_failures_are_normalized(self):
         http_error = FakeSession(FakeResponse(b"unavailable", status=503))
         with self.assertRaisesRegex(MediaError, "HTTP 503"):
-            await generate_image(http_error, "prompt", "account", "token")
+            await generate_image(http_error, "prompt", "a" * 32, "token")
 
         timeout = FakeSession(error=asyncio.TimeoutError())
         with self.assertRaisesRegex(MediaError, "temporarily unavailable"):
-            await generate_image(timeout, "prompt", "account", "token")
+            await generate_image(timeout, "prompt", "a" * 32, "token")
 
     def test_great_sage_speech_normalization_adds_clear_pauses(self):
         self.assertEqual(
@@ -404,7 +404,7 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
         image_response = FakeResponse(png)
         image_response.content = FakeContent(png, chunk_size=137)
         image_result = await generate_image(
-            FakeSession(image_response), "prompt", "account", "token"
+            FakeSession(image_response), "prompt", "a" * 32, "token"
         )
         self.assertEqual(image_result, png)
 
@@ -423,7 +423,7 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
         image_response = FakeResponse(oversized_png)
         image_session = FakeSession(image_response)
         with self.assertRaisesRegex(MediaError, "too large"):
-            await generate_image(image_session, "prompt", "account", "token")
+            await generate_image(image_session, "prompt", "a" * 32, "token")
         self.assertEqual(image_response.content.requested, [])
 
         oversized_mp3 = fake_mp3() + b"x" * MAX_AUDIO_BYTES
