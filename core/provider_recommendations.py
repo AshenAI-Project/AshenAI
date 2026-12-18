@@ -26,9 +26,11 @@ def recommend_alternatives(
         state = observed.get("state", "not_tested")
         if state not in ("healthy", "degraded", "cooling_down", "not_tested"):
             state = "not_tested"
+        # A provider in active gateway cooldown is not an actionable alternative.
+        # Keep it visible in health diagnostics, but do not recommend it.
         if state == "cooling_down":
-            rank = 3
-        elif state == "degraded":
+            continue
+        if state == "degraded":
             rank = 2
         elif state == "not_tested":
             rank = 1
@@ -38,7 +40,6 @@ def recommend_alternatives(
             "healthy": "Previously successful requests observed for this saved connection; this is not a live availability check.",
             "not_tested": "Saved connection has no runtime observations yet; availability is unknown.",
             "degraded": "Failures have been observed for this saved connection; review its health before switching.",
-            "cooling_down": "This connection is currently in gateway cooldown; it is not recommended until the cooldown clears.",
         }[state]
         candidates.append({
             "provider": provider,
