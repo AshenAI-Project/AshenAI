@@ -244,6 +244,17 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         self.assertIn("const totalRequests = normalizedDays.reduce", script)
         self.assertIn("empty.hidden = totalRequests > 0", script)
 
+    def test_dashboard_overview_quota_bars_expose_accessible_progress_values(self):
+        html = (ROOT / "website" / "dashboard" / "index.html").read_text(encoding="utf-8")
+        script = (ROOT / "website" / "dashboard" / "api.js").read_text(encoding="utf-8")
+        self.assertIn('role="progressbar" aria-label="Today’s request quota used"', html)
+        self.assertIn('role="progressbar" aria-label="Today’s token quota used"', html)
+        self.assertIn('aria-valuenow', script)
+        self.assertIn('daily requests used', script)
+        self.assertIn('daily tokens used', script)
+        self.assertIn('class="table-responsive" role="region"', html)
+        self.assertIn('<th scope="col">Provider</th>', html)
+
 
 if __name__ == "__main__":
     unittest.main()
