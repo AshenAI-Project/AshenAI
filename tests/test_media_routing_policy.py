@@ -75,6 +75,72 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
         interaction.followup.send.assert_awaited_once()
         self.assertTrue(interaction.followup.send.await_args.kwargs["ephemeral"])
 
+    async def test_personal_provider_auth_failure_does_not_fall_back_to_shared_key(self):
+        cog = self.make_cog()
+        interaction = self.make_interaction()
+        with (
+            patch.object(cog, "_selected_provider", new=AsyncMock(return_value="zhipu")),
+            patch.object(cog, "_selected_model", new=AsyncMock(return_value="cogview-3-flash")),
+            patch.object(cog, "_personal_secret", new=AsyncMock(return_value=["rejected-personal-key"])),
+            patch.object(cog, "_global_secret", new=AsyncMock()) as shared,
+            patch.object(cog, "_reserve_global_use", new=AsyncMock()) as reserve,
+            patch.object(cog, "_run_with_credentials", new=AsyncMock(side_effect=MediaError("key rejected", 401))) as run,
+        ):
+            await MediaCog.imagine_cmd.callback(cog, interaction, "a dragon")
+        shared.assert_not_awaited()
+        reserve.assert_not_awaited()
+        self.assertEqual(run.await_args.args[1], ["rejected-personal-key"])
+        interaction.followup.send.assert_awaited_once()
+
+    async def test_shared_image_failure_refunds_the_reserved_daily_use(self):
+        cog = self.make_cog()
+        interaction = self.make_interaction()
+        with (
+            patch.object(cog, "_selected_provider", new=AsyncMock(return_value="zhipu")),
+            patch.object(cog, "_selected_model", new=AsyncMock(return_value="cogview-3-flash")),
+            patch.object(cog, "_personal_secret", new=AsyncMock(return_value=None)),
+            patch.object(cog, "_global_secret", new=AsyncMock(return_value="shared-key")),
+            patch.object(cog, "_reserve_global_use", new=AsyncMock(return_value=True)),
+            patch.object(cog, "_refund_global_use", new=AsyncMock()) as refund,
+            patch.object(cog, "_run_with_credentials", new=AsyncMock(side_effect=MediaError("provider unavailable", 503))),
+        ):
+            await MediaCog.imagine_cmd.callback(cog, interaction, "a dragon")
+        refund.assert_awaited_once_with(42, "image")
+        interaction.followup.send.assert_awaited_once()
+
+    async def test_shared_voice_uses_daily_reservation_when_personal_key_is_absent(self):
+        cog = self.make_cog()
+        interaction = self.make_interaction()
+        with (
+            patch.object(cog, "_selected_provider", new=AsyncMock(return_value="deepgram")),
+            patch.object(cog, "_selected_model", new=AsyncMock(return_value="flux-cliff-en")),
+            patch.object(cog, "_personal_secret", new=AsyncMock(return_value=None)),
+            patch.object(cog, "_global_secret", new=AsyncMock(return_value="shared-voice-key")),
+            patch.object(cog, "_reserve_global_use", new=AsyncMock(return_value=True)) as reserve,
+            patch.object(cog, "_run_with_credentials", new=AsyncMock(return_value=b"mp3-audio")) as run,
+            patch("bot.media_cog.config.DEEPGRAM_API_KEY", None),
+        ):
+            await MediaCog.speak_cmd.callback(cog, interaction, "Hello Great Sage")
+        reserve.assert_awaited_once_with(42, "voice")
+        self.assertEqual(run.await_args.args[1], ["shared-voice-key"])
+        interaction.followup.send.assert_awaited_once()
+
+    async def test_shared_quota_exhaustion_stops_generation(self):
+        cog = self.make_cog()
+        interaction = self.make_interaction()
+        with (
+            patch.object(cog, "_selected_provider", new=AsyncMock(return_value="zhipu")),
+            patch.object(cog, "_selected_model", new=AsyncMock(return_value="cogview-3-flash")),
+            patch.object(cog, "_personal_secret", new=AsyncMock(return_value=None)),
+            patch.object(cog, "_global_secret", new=AsyncMock(return_value="shared-key")),
+            patch.object(cog, "_reserve_global_use", new=AsyncMock(return_value=False)),
+            patch.object(cog, "_run_with_credentials", new=AsyncMock()) as run,
+        ):
+            await MediaCog.imagine_cmd.callback(cog, interaction, "a dragon")
+        run.assert_not_awaited()
+        interaction.followup.send.assert_awaited_once()
+        self.assertTrue(interaction.followup.send.await_args.kwargs["ephemeral"])
+
     async def test_personal_voice_key_bypasses_shared_secret_and_quota(self):
         cog = self.make_cog()
         interaction = self.make_interaction()
