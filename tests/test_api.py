@@ -70,6 +70,17 @@ class BackendApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status, 200)
         self.assertEqual((await response.json())["status"], "ready")
 
+    async def test_dashboard_media_provider_settings_require_login(self):
+        response = await self.client.get("/api/v1/dashboard/media-providers")
+        self.assertEqual(response.status, 401)
+
+    async def test_dashboard_media_provider_mutations_require_login(self):
+        response = await self.client.put("/api/v1/dashboard/media-providers/image", json={
+            "provider": "cloudflare", "model": "@cf/black-forest-labs/flux-1-schnell",
+            "accountId": "12345678", "apiKey": "not-a-real-key",
+        })
+        self.assertEqual(response.status, 401)
+
     async def test_dashboard_identity_requires_login(self):
         response = await self.client.get("/api/v1/me")
         self.assertEqual(response.status, 401)

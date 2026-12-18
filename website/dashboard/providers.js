@@ -329,6 +329,69 @@
  }
  async function request(path,options={}){const r=await fetch(api+path,{...options,credentials:"include",cache:"no-store",headers:{...(options.headers||{}),...(options.body?{"Content-Type":"application/json"}:{})}});const text=await r.text();let data={};try{data=JSON.parse(text)}catch{}if(!r.ok)throw Object.assign(new Error(data.error||data.message||text||"Request failed"),{status:r.status,data});return data;}
  function updateProviderMode(){const isOpenRouter=provider.value==="openrouter";oauthPanel.hidden=!isOpenRouter;window.AshenProviderIcons?.refresh(provider);if(isOpenRouter){oauthStatus.textContent=oauthState==="connected"?"OpenRouter is authorized for this Discord account.":oauthState==="unavailable"?"OAuth status is temporarily unavailable. You can retry or use a manual API key.":"Authorize your OpenRouter account with one click.";oauthButton.textContent=oauthState==="connected"?"Reconnect OpenRouter":"Authorize with OpenRouter";}}
+
+ const mediaService=document.getElementById("media-service"),mediaProvider=document.getElementById("media-provider"),mediaModel=document.getElementById("media-model"),mediaKey=document.getElementById("media-api-key"),mediaAccount=document.getElementById("media-account-id"),mediaAccountGroup=document.getElementById("media-account-group"),mediaBrand=document.getElementById("media-provider-brand"),mediaStatus=document.getElementById("media-provider-status"),mediaTest=document.getElementById("media-test"),mediaSave=document.getElementById("media-save"),mediaRemove=document.getElementById("media-remove");
+ let mediaCatalog={image:[],voice:[]},mediaConnections={};
+ function selectedMediaProvider(){return mediaCatalog[mediaService.value]?.find(item=>item.id===mediaProvider.value)||null;}
+ function renderMediaProviderOptions(preferred){
+  const service=mediaService.value,items=mediaCatalog[service]||[];
+  mediaProvider.replaceChildren();
+  const empty=document.createElement("option");empty.value="";empty.textContent="Choose provider";mediaProvider.append(empty);
+  for(const item of items){const option=document.createElement("option");option.value=item.id;option.textContent=item.name;mediaProvider.append(option);}
+  const saved=mediaConnections[service]||{};
+  mediaProvider.value=(preferred&&items.some(item=>item.id===preferred)?preferred:(saved.provider||""));
+  renderMediaModelOptions();
+ }
+ function renderMediaModelOptions(preferred){
+  const item=selectedMediaProvider();mediaModel.replaceChildren();
+  const empty=document.createElement("option");empty.value="";empty.textContent="Choose model";mediaModel.append(empty);
+  for(const model of item?.models||[]){const option=document.createElement("option");option.value=model.id;option.textContent=model.label+" ("+model.id+")";mediaModel.append(option);}
+  const saved=mediaConnections[mediaService.value]||{};
+  mediaModel.value=(preferred&&item?.models?.some(model=>model.id===preferred)?preferred:(saved.provider===item?.id?saved.model||"":""));
+  mediaAccountGroup.hidden=mediaProvider.value!=="cloudflare";
+  mediaBrand.textContent=item?item.description:"";
+  const configured=saved.provider===mediaProvider.value&&saved.provider;
+  mediaRemove.hidden=!configured;
+  if(configured){
+   mediaStatus.textContent=(saved.credentialConfigured?"Encrypted credential saved. ":"")+
+    (saved.requestTestPassed?"Last exact-model generation test passed. ":"No successful test recorded. ")+
+    (saved.verifiedAt?"Last test: "+new Date(saved.verifiedAt*1000).toLocaleString()+". ":"")+
+    "Billing is not verified.";
+  }else mediaStatus.textContent="Choose a provider and model. Existing Discord /setup settings appear here when configured for this account.";
+ }
+ async function loadMediaProviders(){
+  if(!csrf||!mediaService)return;
+  try{const data=await request("/api/v1/dashboard/media-providers");mediaCatalog=data.providers||mediaCatalog;mediaConnections=data.connections||{};renderMediaProviderOptions();}
+  catch(e){mediaStatus.textContent="Media provider settings unavailable: "+e.message;}
+ }
+ function mediaPayload(){return {provider:mediaProvider.value,model:mediaModel.value,apiKey:mediaKey.value,accountId:mediaAccount.value};}
+ async function testMediaProvider(){
+  if(!mediaProvider.value||!mediaModel.value){mediaStatus.textContent="Choose a provider and model first.";return;}
+  mediaTest.disabled=true;mediaStatus.textContent="Sending one real test generation request. This may consume quota…";
+  try{const result=await request("/api/v1/dashboard/media-providers/"+encodeURIComponent(mediaService.value)+"/test",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(mediaPayload())});mediaStatus.textContent="Test passed for "+result.provider+" / "+result.model+". Billing and ongoing availability are not verified.";}
+  catch(e){mediaStatus.textContent="Test failed; nothing was saved. "+e.message;}
+  finally{mediaTest.disabled=false;}
+ }
+ async function saveMediaProvider(){
+  if(!mediaProvider.value||!mediaModel.value){mediaStatus.textContent="Choose a provider and model first.";return;}
+  if(!confirm("Test and save this "+mediaService.value+" provider? This performs one real generation request and may consume quota or incur charges."))return;
+  mediaSave.disabled=true;mediaStatus.textContent="Testing, then encrypting and saving…";
+  try{const result=await request("/api/v1/dashboard/media-providers/"+encodeURIComponent(mediaService.value),{method:"PUT",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(mediaPayload())});mediaKey.value="";mediaAccount.value="";mediaStatus.textContent="Saved and synchronized with Discord /setup for this account. Exact-model test passed; billing remains unverified.";await loadMediaProviders();}
+  catch(e){mediaStatus.textContent="Could not save media provider. "+e.message;}
+  finally{mediaSave.disabled=false;}
+ }
+ async function removeMediaProvider(){
+  if(!confirm("Remove this personal "+mediaService.value+" provider connection? This also removes it from your Discord /setup configuration."))return;
+  mediaRemove.disabled=true;
+  try{await request("/api/v1/dashboard/media-providers/"+encodeURIComponent(mediaService.value),{method:"DELETE",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({})});mediaKey.value="";mediaAccount.value="";mediaStatus.textContent="Connection removed from dashboard and Discord /setup.";await loadMediaProviders();}
+  catch(e){mediaStatus.textContent="Could not remove connection: "+e.message;}
+  finally{mediaRemove.disabled=false;}
+ }
+ mediaService?.addEventListener("change",()=>renderMediaProviderOptions());
+ mediaProvider?.addEventListener("change",()=>renderMediaModelOptions());
+ mediaTest?.addEventListener("click",testMediaProvider);
+ mediaSave?.addEventListener("click",saveMediaProvider);
+ mediaRemove?.addEventListener("click",removeMediaProvider);
  async function load(){setControlsEnabled(false);save.disabled=true;if(backupKeysEnabled)backupKeysEnabled.disabled=true;try{const me=await request("/api/v1/me");csrf=me.csrfToken||"";const backupSettings=await request("/api/v1/dashboard/backup-key-settings");if(backupKeysEnabled)backupKeysEnabled.checked=backupSettings.enabled!==false;if(backupKeysStatus)backupKeysStatus.textContent=backupSettings.enabled===false?"Automatic backup-key attempts are off. AshenAI will use only the first enabled key per provider.":"Automatic backup-key attempts are on. Enabled saved keys are tried in priority order.";const billing=await request("/api/v1/dashboard/ai-mode");aiMode.value=billing.mode||"free";currentBillingMode=aiMode.value;aiModeStatus.textContent=billing.description||"Free mode is the default.";const data=await request("/api/v1/dashboard/keys");oauthState=data.oauth?.status||"not_connected";const keys=data.keys||[];listStatus.textContent=keys.length+" saved connection"+(keys.length===1?"":"s")+". Keys are masked and never displayed.";renderSavedConnections(keys);loadProviderHealth();loadProviderAttemptHistory();loadProviderQuotaStatus();loadProviderUsage();loadUsageLimits();setControlsEnabled(true);save.disabled=false;if(backupKeysEnabled)backupKeysEnabled.disabled=false;updateProviderMode();if(connectIntentPending){sessionStorage.removeItem(connectIntentKey);connectIntentPending=false;if(oauthState!=="connected")oauthStatus.textContent="Discord sign-in complete. Review and click Authorize with OpenRouter to continue.";}if(new URLSearchParams(location.search).get("connected")==="openrouter"){oauthStatus.textContent="OpenRouter authorization completed. Your encrypted key is connected.";history.replaceState(null,"",location.pathname);}}catch(e){
   csrf="";setControlsEnabled(false);save.disabled=true;if(backupKeysEnabled)backupKeysEnabled.disabled=true;
   if(e.status===401){
@@ -573,5 +636,6 @@
  async function removeCredential(key){if(!confirm("Permanently remove this "+key.provider+" API key? Other keys for this provider will remain."))return;try{await request("/api/v1/dashboard/keys/"+encodeURIComponent(key.provider)+"/"+encodeURIComponent(key.credentialId),{method:"DELETE",headers:{"X-CSRF-Token":csrf}});listStatus.textContent="Selected credential removed.";await load();}catch(e){listStatus.textContent=e.message;}}
  async function removeProvider(name){if(!confirm("Remove the entire "+name+" connection, including all saved keys?"))return;try{await request("/api/v1/dashboard/keys/"+encodeURIComponent(name),{method:"DELETE",headers:{"X-CSRF-Token":csrf}});listStatus.textContent="Provider connection removed.";await load();}catch(e){listStatus.textContent=e.message;}}
  load();
+ loadMediaProviders();
  loadProviderCatalog();
 })();

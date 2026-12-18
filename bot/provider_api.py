@@ -10,7 +10,7 @@ import aiohttp
 from aiohttp import web
 
 from bot.dashboard_auth import current_session
-from core import ai_policy, credentials, dashboard_runtime, db, gateway
+from core import ai_policy, credentials, dashboard_runtime, db, gateway, providers, vault
 from core.templates import TemplateValidationError, encode_template
 
 log = logging.getLogger("ashen.provider_api")
@@ -1141,3 +1141,238 @@ async def suggest_template(request: web.Request) -> web.Response:
         "provider": used_provider,
         "model": used_model,
     })
+
+
+# --- Shared image and Great Sage voice setup (Discord /setup + dashboard) ---
+
+def _media_registry(service: str):
+    if service == "image":
+        return providers.catalog.IMAGE_PROVIDERS
+    if service == "voice":
+        return providers.catalog.VOICE_PROVIDERS
+    raise ValueError("Choose image or voice.")
+
+
+def _media_storage_provider(service: str, provider: str) -> str:
+    return f"media_{service}_{provider}"
+
+
+def _media_meta_key(kind: str, service: str, user_id: int) -> str:
+    return f"media_{kind}:{service}:{int(user_id)}"
+
+
+def _validate_media_setup(service: str, payload: dict) -> tuple[str, str, str]:
+    """Validate a media provider/model against the fixed native registry."""
+    if not isinstance(payload, dict):
+        raise ValueError("A media provider setup is required.")
+    registry = _media_registry(service)
+    provider = payload.get("provider")
+    model = payload.get("model")
+    if not isinstance(provider, str) or provider not in registry:
+        raise ValueError("Choose a supported provider.")
+    if not isinstance(model, str) or model not in {item[0] for item in registry[provider].models}:
+        raise ValueError("Choose a model listed for this provider.")
+    if provider == "cloudflare":
+        account_id = payload.get("accountId")
+        token = payload.get("apiKey")
+        if not isinstance(account_id, str) or not 8 <= len(account_id.strip()) <= 80:
+            raise ValueError("Enter a valid Cloudflare account ID.")
+        account_id = account_id.strip()
+        if not all(char.isalnum() or char in "-_" for char in account_id):
+            raise ValueError("Cloudflare account ID format is invalid.")
+        if not isinstance(token, str) or not 8 <= len(token.strip()) <= 4096:
+            raise ValueError("Enter a valid Cloudflare API token.")
+        secret = account_id + "|" + token.strip()
+    elif provider == "aihorde":
+        token = payload.get("apiKey", "")
+        if not isinstance(token, str) or len(token) > 4096:
+            raise ValueError("AI Horde key is too long.")
+        secret = token.strip()
+    else:
+        token = payload.get("apiKey")
+        if not isinstance(token, str) or not 8 <= len(token.strip()) <= 4096:
+            raise ValueError("Enter a valid provider API key.")
+        secret = token.strip()
+    return provider, model, secret
+
+
+async def _run_media_setup_test(service: str, provider: str, model: str, secret: str) -> None:
+    """Make a real, bounded generation request; success verifies this exact model only."""
+    timeout = aiohttp.ClientTimeout(total=65 if service == "image" else 35)
+    async with aiohttp.ClientSession(timeout=timeout) as client:
+        if service == "image":
+            await providers.image.test_connection(client, provider, model, secret)
+        else:
+            await providers.voice.test_connection(client, provider, model, secret)
+
+
+async def get_media_provider_settings(request: web.Request) -> web.Response:
+    """Return media catalog and this user's selected configuration, never credentials."""
+    session = await current_session(request)
+    if not session:
+        raise web.HTTPUnauthorized(text="Login required.")
+    user_id = int(session["discord_user_id"])
+    catalog = {}
+    connections = {}
+    for service in ("image", "voice"):
+        registry = _media_registry(service)
+        catalog[service] = [{
+            "id": key,
+            "name": spec.name,
+            "description": spec.description,
+            "logoUrl": spec.logo_url,
+            "models": [{"id": model, "label": label} for model, label in spec.models],
+        } for key, spec in registry.items()]
+        provider_row = await db.fetchone(
+            "SELECT value FROM meta WHERE key=?",
+            (_media_meta_key("provider", service, user_id),),
+        )
+        model_row = await db.fetchone(
+            "SELECT value FROM meta WHERE key=?",
+            (_media_meta_key("model", service, user_id),),
+        )
+        provider = str(provider_row["value"]) if provider_row and provider_row.get("value") else None
+        model = str(model_row["value"]) if model_row and model_row.get("value") else None
+        key_row = None
+        spec = registry.get(provider) if provider else None
+        if spec:
+            key_row = await db.fetchone(
+                "SELECT 1 AS present FROM user_keys WHERE user_id=? AND provider=?",
+                (user_id, _media_storage_provider(service, provider)),
+            )
+        test_row = await db.fetchone(
+            "SELECT value FROM meta WHERE key=?",
+            (_media_meta_key("test", service, user_id),),
+        )
+        test = {}
+        if test_row and test_row.get("value"):
+            try:
+                parsed = __import__("json").loads(test_row["value"])
+                if isinstance(parsed, dict):
+                    test = parsed
+            except (TypeError, ValueError):
+                pass
+        connections[service] = {
+            "provider": provider if spec else None,
+            "model": model if spec and model in {item[0] for item in spec.models} else None,
+            "credentialConfigured": bool(key_row),
+            "credentialRequired": provider != "aihorde",
+            "requestTestPassed": bool(test.get("passed")),
+            "verifiedAt": test.get("verifiedAt"),
+            "verificationScope": test.get("scope"),
+        }
+    return web.json_response({
+        "providers": catalog,
+        "connections": connections,
+        "scope": "signed_in_user_media_setup_shared_with_discord",
+        "credentialsReturned": False,
+    })
+
+
+async def test_media_provider_setup(request: web.Request) -> web.Response:
+    """Test one exact media provider/model without saving the supplied credential."""
+    session = await _write_session(request)
+    service = request.match_info["service"]
+    try:
+        payload = await request.json()
+        provider, model, secret = _validate_media_setup(service, payload)
+    except ValueError as exc:
+        raise web.HTTPBadRequest(text=str(exc))
+    try:
+        await _run_media_setup_test(service, provider, model, secret)
+    except Exception as exc:
+        from core.media import MediaError
+        if isinstance(exc, MediaError):
+            message = str(exc)
+        else:
+            log.warning("dashboard media test failed service=%s provider=%s type=%s",
+                        service, provider, type(exc).__name__)
+            message = "The provider test failed. Check the key, account permissions, quota, billing and model availability."
+        return web.json_response({
+            "ok": False, "provider": provider, "model": model,
+            "requestTestPassed": False, "billingVerified": False,
+            "error": message,
+        }, status=400)
+    return web.json_response({
+        "ok": True, "provider": provider, "model": model,
+        "requestTestPassed": True, "billingVerified": False,
+        "verificationScope": "one_real_generation_request_for_this_exact_model",
+        "message": "The selected model completed a real generation test. This does not verify account billing, ongoing quota, or future availability.",
+    })
+
+
+async def save_media_provider_setup(request: web.Request) -> web.Response:
+    """Test then encrypt and save the same per-user media configuration used by Discord /setup."""
+    session = await _write_session(request)
+    service = request.match_info["service"]
+    user_id = int(session["discord_user_id"])
+    try:
+        payload = await request.json()
+        provider, model, secret = _validate_media_setup(service, payload)
+    except ValueError as exc:
+        raise web.HTTPBadRequest(text=str(exc))
+    try:
+        await _run_media_setup_test(service, provider, model, secret)
+    except Exception as exc:
+        from core.media import MediaError
+        if isinstance(exc, MediaError):
+            message = str(exc)
+        else:
+            log.warning("dashboard media save test failed service=%s provider=%s type=%s",
+                        service, provider, type(exc).__name__)
+            message = "The provider test failed. Nothing was saved. Check the key, account permissions, quota and model."
+        return web.json_response({"ok": False, "saved": False, "error": message}, status=400)
+    storage_provider = _media_storage_provider(service, provider)
+    if secret:
+        try:
+            ciphertext, nonce = vault.encrypt(secret, user_id, storage_provider)
+            await db.execute(
+                "INSERT INTO user_keys(user_id,provider,ciphertext,nonce,key_version,created_at) "
+                "VALUES(?,?,?,?,?,?) ON CONFLICT(user_id,provider) DO UPDATE SET "
+                "ciphertext=excluded.ciphertext,nonce=excluded.nonce,"
+                "key_version=excluded.key_version,created_at=excluded.created_at",
+                (user_id, storage_provider, ciphertext, nonce, vault.KEY_VERSION, int(time.time())),
+            )
+        except Exception as exc:
+            log.error("dashboard media credential save failed service=%s provider=%s type=%s",
+                      service, provider, type(exc).__name__)
+            raise web.HTTPInternalServerError(text="The provider test passed, but encrypted storage failed. The previous configuration was not intentionally replaced.")
+    now = int(time.time())
+    for kind, value in (
+        ("provider", provider), ("model", model),
+        ("test", __import__("json").dumps({
+            "passed": True, "verifiedAt": now,
+            "scope": "one_real_generation_request_for_this_exact_model",
+        }, separators=(",", ":"))),
+    ):
+        await db.execute(
+            "INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (_media_meta_key(kind, service, user_id), value),
+        )
+    return web.json_response({
+        "ok": True, "saved": True, "provider": provider, "model": model,
+        "credentialConfigured": bool(secret), "requestTestPassed": True,
+        "billingVerified": False, "verifiedAt": now,
+        "sync": "shared_with_discord_setup_for_this_user",
+    })
+
+
+async def delete_media_provider_setup(request: web.Request) -> web.Response:
+    """Remove this user's selected media connection from both setup surfaces."""
+    session = await _write_session(request)
+    service = request.match_info["service"]
+    _media_registry(service)
+    user_id = int(session["discord_user_id"])
+    row = await db.fetchone(
+        "SELECT value FROM meta WHERE key=?",
+        (_media_meta_key("provider", service, user_id),),
+    )
+    provider = str(row["value"]) if row and row.get("value") else None
+    if provider in _media_registry(service):
+        await db.execute(
+            "DELETE FROM user_keys WHERE user_id=? AND provider=?",
+            (user_id, _media_storage_provider(service, provider)),
+        )
+    for kind in ("provider", "model", "test"):
+        await db.execute("DELETE FROM meta WHERE key=?", (_media_meta_key(kind, service, user_id),))
+    return web.json_response({"ok": True, "deleted": True, "service": service})
