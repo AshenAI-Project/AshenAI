@@ -119,3 +119,10 @@ The homepage and dashboard define matching color roles, so future changes should
 - Provider/model search has an explicit accessible name and a live result summary that distinguishes matching models from the capped number of cards rendered per provider.
 - A single Clear search and filters action resets all catalog filters and returns keyboard focus to the search field.
 - Empty search states explain how to recover, and the clear action remains usable on narrow mobile screens.
+
+
+## Usage insights accessibility and summary — 18 December 2026
+
+- The daily trend includes a live text summary with the total request count, successes, failures and busiest day, so the key takeaway is available without interpreting the bar visualization.
+- Daily analytics normalize non-finite or negative numeric values to zero before calculating percentages, chart widths or totals, avoiding misleading NaN/Infinity output if stored data is malformed.
+- The existing daily table remains the detailed, screen-reader-friendly data alternative to the compact visual trend; chart bars keep date-and-count accessible labels.
