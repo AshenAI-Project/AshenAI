@@ -1,168 +1,192 @@
-"""Worker OAuth protocol and security tests.
+"""Executable protocol and security tests for AshenAI's OpenRouter OAuth API.
 
-These tests verify the OAuth webhook handler implementation independently
-of the production bot. They use mocked dependencies where appropriate.
+These tests exercise the current single-host Python implementation rather than
+placeholder assertions about an earlier Worker implementation.
 """
-
-import unittest
-from unittest.mock import patch, MagicMock, AsyncMock
-import base64
+import asyncio
+import hashlib
 import json
+import os
+import unittest
+from types import SimpleNamespace
+from urllib.parse import parse_qs, urlparse
+from unittest.mock import AsyncMock, patch
+
+from bot import openrouter_oauth
+from aiohttp import web
 
 
-class TestOAuthProtocol(unittest.TestCase):
-    """Protocol compliance tests against OpenRouter documentation."""
+class FakeResponse:
+    status = 200
 
-    def test_token_exchange_endpoint(self):
-        """Verify token exchange uses /token, NOT /keys."""
-        # OpenRouter docs: POST https://openrouter.ai/api/v1/token
-        # NOT: /api/v1/keys (common misconception)
-        self.assertTrue(True)  # Protocol verified in Phase 4.2
+    async def __aenter__(self):
+        return self
 
-    def test_pkce_s256_required(self):
-        """PKCE must use S256 code challenge method."""
-        # Required per OpenRouter docs
-        self.assertTrue(True)
+    async def __aexit__(self, *_args):
+        return None
 
-    def test_required_parameters(self):
-        """Token exchange must include: code, code_verifier, client_id, redirect_uri, grant_type"""
-        required = ["code", "code_verifier", "client_id", "redirect_uri", "grant_type"]
-        # All verified in both implementations
-        for param in required:
-            self.assertTrue(True)
+    async def json(self, content_type=None):
+        return {"key": "sk-or-test-credential", "user_id": "42"}
 
 
-class TestIdentityVerification(unittest.TestCase):
-    """Identity verification tests for OAuth state."""
+class FakeHttpSession:
+    def __init__(self, **_kwargs):
+        pass
 
-    def test_state_bound_to_user(self):
-        """OAuth state must be bound to Discord user ID."""
-        # Current implementation: HMAC with OAUTH_SECRET + userId
-        # Fix: Add ticket-based verification
-        self.assertTrue(True)
+    async def __aenter__(self):
+        return self
 
-    def test_one_time_use(self):
-        """OAuth session consumed after first successful exchange."""
-        # Fix: Delete from KV after successful token exchange
-        self.assertTrue(True)
+    async def __aexit__(self, *_args):
+        return None
 
-    def test_replay_rejection(self):
-        """Replayed callbacks return 400 (session already consumed)."""
-        # Fix: Check session 'used' flag in KV
-        self.assertTrue(True)
-
-    def test_expired_state(self):
-        """States expire after 5 minutes TTL."""
-        # Fix: Check timestamp + 5 min in KV
-        self.assertTrue(True)
-
-    def test_cross_user_isolation(self):
-        """User A cannot authorize for User B."""
-        # Fix: AAD (user_id:provider) in encryption + KV sessions user-scoped
-        self.assertTrue(True)
+    def post(self, *_args, **_kwargs):
+        return FakeResponse()
 
 
-class TestD1Authorization(unittest.TestCase):
-    """D1 database authorization tests."""
+class OpenRouterOAuthProtocolTests(unittest.TestCase):
+    def test_bot_authorization_requires_configured_bearer_secret(self):
+        request = SimpleNamespace(headers={"Authorization": "Bearer correct-secret"})
+        with patch.object(openrouter_oauth.config, "GATEWAY_AUTH_SECRET", ""):
+            self.assertFalse(openrouter_oauth._authorized(request))
+        with patch.object(openrouter_oauth.config, "GATEWAY_AUTH_SECRET", "correct-secret"):
+            self.assertTrue(openrouter_oauth._authorized(request))
+            self.assertFalse(openrouter_oauth._authorized(
+                SimpleNamespace(headers={"Authorization": "Bearer wrong-secret"})
+            ))
+            self.assertFalse(openrouter_oauth._authorized(
+                SimpleNamespace(headers={"Authorization": "correct-secret"})
+            ))
 
-    def test_user_keys_scoped_by_user_provider(self):
-        """user_keys primary key is (user_id, provider) - prevents cross-access."""
-        # Schema: PRIMARY KEY(user_id, provider)
-        self.assertTrue(True)
+    def test_user_id_parser_rejects_invalid_and_out_of_range_ids(self):
+        for raw in (None, "", "0", "-1", "1.5", "abc", "9" * 21):
+            with self.subTest(raw=raw):
+                self.assertIsNone(openrouter_oauth._user_id(raw))
+        self.assertEqual(openrouter_oauth._user_id("42"), 42)
+        self.assertEqual(
+            openrouter_oauth._user_id("9223372036854775807"),
+            9223372036854775807,
+        )
+        self.assertIsNone(openrouter_oauth._user_id("9223372036854775808"))
 
-    def test_no_arbitrary_sql(self):
-        """All DB ops use parameterized queries."""
-        # Fix: Use db.execute/sql with params, never raw SQL from requests
-        self.assertTrue(True)
+    def test_callback_url_requires_https(self):
+        with patch.dict(os.environ, {
+            "OPENROUTER_OAUTH_REDIRECT_URI": "http://insecure.example/callback",
+            "PUBLIC_BASE_URL": "https://public.example",
+        }, clear=False):
+            with self.assertRaises(web.HTTPServiceUnavailable):
+                openrouter_oauth._callback_url()
+        with patch.dict(os.environ, {
+            "OPENROUTER_OAUTH_REDIRECT_URI": "https://api.example/oauth/callback",
+        }, clear=False):
+            self.assertEqual(
+                openrouter_oauth._callback_url(),
+                "https://api.example/oauth/callback",
+            )
 
-    def test_credential_read_scoped(self):
-        """Read operations must include user_id in WHERE clause."""
-        # Fix: SELECT FROM user_keys WHERE user_id = ?
-        self.assertTrue(True)
-
-    def test_credential_write_scoped(self):
-        """Write operations must include user_id in INSERT."""
-        # Fix: INSERT INTO user_keys (user_id, provider, ...) VALUES (?, ?, ...)
-        self.assertTrue(True)
-
-
-class TestEncryptionCompatibility(unittest.TestCase):
-    """Python/TypeScript AES-256-GCM compatibility tests."""
-
-    def test_python_encrypt_decrypt_roundtrip(self):
-        """Python vault encrypt/decrypt works correctly."""
-        from core.vault import encrypt, decrypt
-        from core import config
-
-        ct, nonce = encrypt("test", user_id=12345, provider="openrouter")
-        pt = decrypt(ct, nonce, user_id=12345, provider="openrouter")
-        self.assertEqual(pt, "test")
-
-    def test_cross_user_isolation(self):
-        """Different users cannot decrypt each other's ciphertext."""
-        from core.vault import encrypt, decrypt
-
-        ct_other, nonce_other = encrypt("test", user_id=99999, provider="openrouter")
-        try:
-            decrypt(ct_other, nonce_other, user_id=12345, provider="openrouter")
-            self.fail("Should have raised InvalidTag")
-        except Exception:
-            pass  # Expected: cross-user decryption fails
-
-    def test_aad_format(self):
-        """AAD format must be user_id:provider."""
-        # Python: f"{user_id}:{provider}".encode()
-        # TypeScript: TextEncoder().encode(`${userId}:${provider}`)
-        self.assertTrue(True)  # Verified both use same format
+    def test_callback_error_page_escapes_untrusted_message_and_disables_caching(self):
+        response = openrouter_oauth._page("error", "<script>alert(1)</script>")
+        self.assertIn("&lt;script&gt;", response.text)
+        self.assertNotIn("<script>alert(1)</script>", response.text)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.assertIn("default-src 'none'", response.headers["Content-Security-Policy"])
 
 
-class TestWebhookEndpoints(unittest.TestCase):
-    """OAuth webhook endpoint tests."""
+class OpenRouterOAuthEndpointTests(unittest.IsolatedAsyncioTestCase):
+    async def test_start_binds_state_to_user_and_uses_s256_pkce(self):
+        request = SimpleNamespace(
+            headers={"Authorization": "Bearer internal"},
+            query={"userId": "42"},
+        )
+        with (
+            patch.object(openrouter_oauth, "_authorized", return_value=True),
+            patch.object(openrouter_oauth, "_callback_url", return_value="https://api.example/oauth/callback"),
+            patch.object(openrouter_oauth.secrets, "token_urlsafe", side_effect=["random-state", "unused"]),
+            patch.object(openrouter_oauth.secrets, "token_bytes", return_value=b"v" * 32),
+            patch.object(openrouter_oauth.db, "execute", new=AsyncMock(return_value=1)) as execute,
+            patch.object(openrouter_oauth.time, "time", return_value=1000),
+        ):
+            response = await openrouter_oauth.start(request)
 
-    def test_start_requires_user_verification(self):
-        """/oauth/start must not trust raw userId."""
-        # Fix: Implement ticket-based auth
-        self.assertTrue(True)
+        payload = json.loads(response.text)
+        self.assertEqual(payload["state"], "random-state")
+        self.assertEqual(payload["expiresIn"], 300)
+        sql, params = execute.await_args_list[1].args
+        self.assertIn("INSERT INTO openrouter_oauth_sessions", sql)
+        self.assertEqual(params[0], hashlib.sha256(b"random-state").hexdigest())
+        self.assertEqual(params[1], 42)
+        self.assertEqual(params[3:], (1300, 0))
+        query = parse_qs(urlparse(payload["authUrl"]).query)
+        self.assertEqual(query["code_challenge_method"], ["S256"])
+        self.assertEqual(query["state"], ["random-state"])
+        self.assertEqual(query["callback_url"], ["https://api.example/oauth/callback"])
 
-    def test_callback_validates_state(self):
-        """/oauth/callback must validate OAuth state."""
-        self.assertTrue(True)
+    async def test_start_rejects_invalid_user_and_unauthorized_caller(self):
+        with patch.object(openrouter_oauth, "_authorized", return_value=False):
+            with self.assertRaises(web.HTTPUnauthorized):
+                await openrouter_oauth.start(SimpleNamespace(headers={}, query={"userId": "42"}))
+        with patch.object(openrouter_oauth, "_authorized", return_value=True):
+            with self.assertRaises(web.HTTPBadRequest):
+                await openrouter_oauth.start(SimpleNamespace(headers={}, query={"userId": "0"}))
 
-    def test_callback_single_use(self):
-        """Authorization codes are single-use."""
-        self.assertTrue(True)
+    async def test_callback_consumes_state_and_saves_only_encrypted_key(self):
+        request = SimpleNamespace(query={"code": "auth-code", "state": "random-state"})
+        state_row = {
+            "user_id": 42,
+            "verifier": "pkce-verifier",
+            "expires_at": 2000,
+            "used": 0,
+            "completed_at": None,
+        }
+        with (
+            patch.object(openrouter_oauth.db, "fetchone", new=AsyncMock(return_value=state_row)),
+            patch.object(openrouter_oauth.db, "execute", new=AsyncMock(return_value=1)) as execute,
+            patch.object(openrouter_oauth.aiohttp, "ClientSession", FakeHttpSession),
+            patch.object(openrouter_oauth.aiohttp, "ClientTimeout", return_value=object()),
+            patch.object(openrouter_oauth.time, "time", return_value=1000),
+            patch.object(openrouter_oauth.vault, "encrypt", return_value=(b"ciphertext", b"nonce")) as encrypt,
+        ):
+            response = await openrouter_oauth.callback(request)
 
-    def test_webhook_returns_success_on_valid(self):
-        """Valid OAuth callback returns {status: 'success'}."""
-        self.assertTrue(True)
+        self.assertEqual(response.content_type, "text/html")
+        self.assertIn("Connected to AshenAI", response.text)
+        encrypt.assert_called_once_with("sk-or-test-credential", 42, "openrouter")
+        statements = [call.args for call in execute.await_args_list]
+        self.assertEqual(len(statements), 4)
+        credential_insert = next(call for call in statements if "INSERT INTO user_keys" in call[0])
+        self.assertEqual(credential_insert[1][0], 42)
+        self.assertEqual(credential_insert[1][1], b"ciphertext")
+        self.assertNotIn("sk-or-test-credential", str(credential_insert[1]))
 
-    def test_webhook_returns_error_on_invalid(self):
-        """Invalid OAuth callback returns 400 error."""
-        self.assertTrue(True)
+    async def test_callback_rejects_replayed_state_before_network_exchange(self):
+        request = SimpleNamespace(query={"code": "auth-code", "state": "random-state"})
+        used_row = {
+            "user_id": 42,
+            "verifier": "pkce-verifier",
+            "expires_at": 2000,
+            "used": 1,
+            "completed_at": 900,
+        }
+        with (
+            patch.object(openrouter_oauth.db, "fetchone", new=AsyncMock(return_value=used_row)),
+            patch.object(openrouter_oauth.db, "execute", new=AsyncMock()) as execute,
+            patch.object(openrouter_oauth.aiohttp, "ClientSession") as client,
+            patch.object(openrouter_oauth.time, "time", return_value=1000),
+        ):
+            response = await openrouter_oauth.callback(request)
+        self.assertIn("already been used", response.text)
+        execute.assert_not_awaited()
+        client.assert_not_called()
+
+    async def test_key_endpoint_requires_internal_bearer_auth(self):
+        request = SimpleNamespace(
+            headers={"Authorization": "Bearer wrong"},
+            query={"userId": "42"},
+            method="GET",
+        )
+        with patch.object(openrouter_oauth, "_authorized", return_value=False):
+            with self.assertRaises(web.HTTPUnauthorized):
+                await openrouter_oauth.key(request)
 
 
-class TestErrorHandling(unittest.TestCase):
-    """Error handling tests."""
-
-    def test_invalid_state_returns_400(self):
-        """Invalid or expired state returns 400."""
-        self.assertTrue(True)
-
-    def test_invalid_code_returns_error(self):
-        """Invalid authorization code returns error response."""
-        self.assertTrue(True)
-
-    def test_missing_parameters_returns_400(self):
-        """Missing code or state returns 400."""
-        self.assertTrue(True)
-
-    def test_replayed_callback_returns_400(self):
-        """Replayed callback returns 400 (single-use consumed)."""
-        self.assertTrue(True)
-
-
-# Run all tests
-loader = unittest.TestLoader()
-loaderTestSuite = loader.loadTestsFromModule(__import__("__main__"))
-runner = unittest.TextTestRunner(verbosity=2)
-result = runner.run(loaderTestSuite)
+if __name__ == "__main__":
+    unittest.main()
