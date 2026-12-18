@@ -375,7 +375,7 @@ async def synthesize_speech(session, text: str, api_key: str, model: str = "flux
 
 
 async def generate_zhipu_image(session, prompt: str, api_key: str, model: str = "cogview-3-flash") -> bytes:
-    """Use BigModel CogView image generation; account billing depends on the provider plan."""
+    """Use BigModel documented free CogView-3-Flash; account quota and availability remain provider-controlled."""
     if not api_key:
         raise MediaError("Zhipu API key is missing.")
     url = "https://open.bigmodel.cn/api/paas/v4/images/generations"
