@@ -35,6 +35,8 @@ jobs:
           python-version: "3.12"
       - name: Refresh discovery snapshot
         run: python scripts/refresh_provider_intelligence.py
+      - name: Install minimal test dependency
+        run: python -m pip install python-dotenv
       - name: Validate generated snapshot and policy
         run: |
           python -m unittest discover -s tests -p test_provider_intelligence.py -v
