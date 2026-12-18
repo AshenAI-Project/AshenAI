@@ -51,10 +51,10 @@ AshenAI exposes three separate provider catalogs through the public
 ## Research candidates
 
 Image API candidates currently listed for evaluation: fal.ai, Replicate,
-Stability AI, and Black Forest Labs.
+Runware, and Black Forest Labs.
 
 TTS API candidates currently listed for evaluation: ElevenLabs, Cartesia,
-OpenAI Text-to-Speech, Google Cloud Text-to-Speech, and Azure AI Speech.
+OpenAI Realtime speech output, Google Cloud Text-to-Speech, and Azure AI Speech.
 
 These are documentation-backed research starting points, not claims of
 free access, current model availability, adapter compatibility, or
