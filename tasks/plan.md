@@ -187,3 +187,12 @@ Production remains release-gated. Never push to main, merge, deploy or restart w
 
 - [x] Apply billing-aware model visibility consistently across Components V2 setup, legacy provider selection and OpenRouter key entry.
 - [ ] Verify exact-head tests and Docker build after the billing-aware setup picker update.
+## Additional audit fixes — 18 December 2026
+
+- [x] Scrub original template JSON from guild installation rollback snapshots during user data deletion.
+- [x] Make deleted marketplace template tombstones private so they do not appear as public marketplace entries.
+- [x] Defer the `/deletedata` component interaction before multi-table cleanup and edit the original ephemeral response on completion.
+- [x] Recheck live public provider-catalog API: HTTP 200, 27 providers / 81 model records; discovery-only policy and no automatic Free enrollment confirmed.
+- [ ] Re-run exact-head CI for the newest privacy interaction change and docs.
+- [ ] Verify Providers page rendered behavior in a real browser session; Firecrawl page scrape surfaced `Login required` despite public provider-catalog API returning 200.
+- [ ] Complete authenticated dashboard and Discord acceptance tests after Wispbyte access is restored.
