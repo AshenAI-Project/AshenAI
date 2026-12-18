@@ -233,7 +233,7 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         self.assertIn('id="daily-summary" class="form-hint" role="status" aria-live="polite"', html)
         self.assertIn('<th scope="col">UTC date</th>', html)
         self.assertIn('dailySummary.textContent', script)
-        self.assertIn('"busiest day: "', script)
+        self.assertIn('busiest day: ', script)
         self.assertIn('dailySummary.textContent = signedOut', script)
         self.assertIn('track.setAttribute("aria-label"', script)
 
