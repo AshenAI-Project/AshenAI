@@ -9,6 +9,26 @@ from unittest.mock import AsyncMock, patch
 from core import status_extras
 
 
+def _response_text(send):
+    """Read plain text or recursively collect TextDisplay content from a V2 view."""
+    call = send.await_args
+    if call is None:
+        return ""
+    if call.args and isinstance(call.args[0], str):
+        return call.args[0]
+    parts = []
+
+    def visit(item):
+        value = getattr(item, "content", None)
+        if isinstance(value, str):
+            parts.append(value)
+        for child in getattr(item, "children", ()):
+            visit(child)
+
+    visit(call.kwargs.get("view"))
+    return "\n".join(parts)
+
+
 class StatusExtrasTests(unittest.TestCase):
     def test_random_helpers_return_items_without_mutating_lists(self):
         facts = list(status_extras.FAN_FACTS)
@@ -63,7 +83,7 @@ class StatusExtrasTests(unittest.TestCase):
                     asyncio.run(AshenCog.global_status_cmd.callback(cog, interaction))
 
             self.assertIsNotNone(send.await_args, command_name)
-            output = send.await_args.args[0]
+            output = _response_text(send)
             self.assertNotIn("I'm tired.", output, command_name)
             self.assertNotIn("Fan fact", output, command_name)
             self.assertNotIn("Random thought", output, command_name)
