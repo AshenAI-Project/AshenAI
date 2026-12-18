@@ -10,6 +10,18 @@ from core import config, site_runtime
 
 
 class SingleHostRuntimeTests(unittest.TestCase):
+
+    def test_docker_image_keeps_required_single_host_website_source(self):
+        root = Path(__file__).resolve().parents[1]
+        dockerignore = (root / ".dockerignore").read_text(encoding="utf-8")
+        dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
+        self.assertNotIn("\\nwebsite/\\n", dockerignore)
+        self.assertNotIn("\\nwebsite/*\\n", dockerignore)
+        self.assertIn("website/revision/", dockerignore)
+        self.assertIn("!website/ashenai-assets.zip", dockerignore)
+        self.assertIn("RUN test -f website/index.html", dockerfile)
+        self.assertIn("test -f website/dashboard/index.html", dockerfile)
+
     def test_site_allowlist_accepts_public_assets_only(self):
         from pathlib import PurePosixPath
 
