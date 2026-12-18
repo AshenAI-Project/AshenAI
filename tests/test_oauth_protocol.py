@@ -229,6 +229,44 @@ class OpenRouterOAuthEndpointTests(unittest.IsolatedAsyncioTestCase):
         execute.assert_not_awaited()
         client.assert_not_called()
 
+    async def test_key_endpoint_returns_only_the_requested_users_credential(self):
+        request = SimpleNamespace(
+            headers={"Authorization": "Bearer internal"},
+            query={"userId": "42"},
+            method="GET",
+        )
+        with (
+            patch.object(openrouter_oauth, "_authorized", return_value=True),
+            patch.object(openrouter_oauth.credentials, "list_keys", new=AsyncMock(return_value=[
+                {"key": "sk-or-personal", "id": "credential-1"},
+            ])) as list_keys,
+        ):
+            response = await openrouter_oauth.key(request)
+
+        self.assertEqual(json.loads(response.text), {
+            "accessToken": "sk-or-personal", "provider": "openrouter", "userId": 42,
+        })
+        list_keys.assert_awaited_once_with(42, "openrouter")
+
+    async def test_key_endpoint_deletes_credentials_and_clears_active_selection(self):
+        request = SimpleNamespace(
+            headers={"Authorization": "Bearer internal"},
+            query={"userId": "42"},
+            method="DELETE",
+        )
+        with (
+            patch.object(openrouter_oauth, "_authorized", return_value=True),
+            patch.object(openrouter_oauth.credentials, "remove_provider", new=AsyncMock(return_value=1)) as remove,
+            patch.object(openrouter_oauth.db, "execute", new=AsyncMock(return_value=1)) as execute,
+        ):
+            response = await openrouter_oauth.key(request)
+
+        self.assertEqual(json.loads(response.text), {"deleted": True})
+        remove.assert_awaited_once_with(42, "openrouter")
+        self.assertEqual(execute.await_count, 2)
+        self.assertIn("UPDATE users", execute.await_args_list[0].args[0])
+        self.assertIn("DELETE FROM openrouter_oauth_sessions", execute.await_args_list[1].args[0])
+
     async def test_key_endpoint_requires_internal_bearer_auth(self):
         request = SimpleNamespace(
             headers={"Authorization": "Bearer wrong"},
