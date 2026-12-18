@@ -463,9 +463,16 @@ async def delete_user_data(user_id: int, bot=None) -> bool | None:
         await db.execute(
             "UPDATE templates SET owner_id=0, name='Removed template', "
             "description='This template was removed by its owner.', category='removed', "
-            "visibility='published', version=1, template_json=?, created_at=0, updated_at=? "
+            "visibility='private', version=1, template_json=?, created_at=0, updated_at=? "
             "WHERE template_id=? AND owner_id=?",
             (removed_template_json, int(time.time()), template_id, user_id),
+        )
+        # Installations retain snapshots for rollback. Replace the snapshot too:
+        # otherwise deleted private prompts/server configuration remain recoverable
+        # from guild installation history after the owner's deletion request.
+        await db.execute(
+            "UPDATE template_installations SET snapshot_json=? WHERE template_id=?",
+            (removed_template_json, template_id),
         )
     await db.execute("DELETE FROM template_favorites WHERE user_id=?", (user_id,))
     await db.execute("DELETE FROM template_reviews WHERE user_id=?", (user_id,))
