@@ -150,8 +150,10 @@ class WebsiteSeoContractsTests(unittest.TestCase):
 
     def test_openrouter_guide_description_meta_is_well_formed(self):
         html = (ROOT / "website" / "guides" / "openrouter.html").read_text(encoding="utf-8")
-        self.assertIn('account billing before use."' + "\\n" + '    />', html)
-        self.assertNotIn('account billing before use.' + "\\n" + '    />', html)
+        self.assertRegex(
+            html,
+            r'content="How to create an OpenRouter API key and connect it to AshenAI\\. Check current model availability and account billing before use\\."\\s*/>',
+        )
 
 
 if __name__ == "__main__":
