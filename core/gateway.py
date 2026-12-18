@@ -397,7 +397,8 @@ def health_for_credentials(credentials: list[tuple[str, str]]) -> dict:
         if entry.get("last_success_at") is not None:
             item["lastSuccessAt"] = max(item["lastSuccessAt"] or 0, entry["last_success_at"])
         item["coolingDown"] = item["coolingDown"] or entry.get("cooldown_until", 0) > now
-        item["state"] = "degraded" if item["failures"] else "healthy"
+        if int(entry.get("requests", 0)) > 0:
+            item["state"] = "degraded" if item["failures"] else "healthy"
     for item in providers.values():
         if item["state"] == "not_tested" and item["requests"]:
             item["state"] = "healthy"
