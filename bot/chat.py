@@ -171,7 +171,12 @@ async def delete_oauth_key(
         "DELETE FROM meta WHERE key IN (?,?)",
         (f"openrouter_oauth:{user_id}", f"openrouter_oauth_auto:{user_id}"),
     )
-    remaining = await credentials.list_keys(user_id, "openrouter")
+    remaining = await db.fetchone(
+        "SELECT 1 FROM user_keys WHERE user_id=? AND provider=? "
+        "UNION SELECT 1 FROM provider_credentials "
+        "WHERE user_id=? AND provider=? AND enabled=1 LIMIT 1",
+        (user_id, "openrouter", user_id, "openrouter"),
+    )
     if not remaining:
         await db.execute(
             "UPDATE users SET provider=NULL,model=NULL WHERE user_id=? AND provider='openrouter'",
