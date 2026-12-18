@@ -105,16 +105,34 @@ class MediaTestTicketTests(unittest.IsolatedAsyncioTestCase):
             "expires_at": int(time.time()) + 60,
         }
         with patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value={"value": json.dumps(record)})), patch(
-            "bot.provider_api.db.execute", new=AsyncMock()
+            "bot.provider_api.db.execute", new=AsyncMock(return_value=1)
         ) as execute:
             valid = await provider_api._consume_media_test_ticket(
                 123, "image", "cloudflare", "model-x", secret, ticket
             )
         self.assertTrue(valid)
         execute.assert_awaited_once_with(
-            "DELETE FROM meta WHERE key=?",
-            ("media_setup_test_ticket:image:123",),
+            "DELETE FROM meta WHERE key=? AND value=?",
+            ("media_setup_test_ticket:image:123", json.dumps(record)),
         )
+
+    async def test_concurrent_ticket_consumer_fails_when_compare_and_delete_loses_race(self):
+        ticket = "one-time-ticket-value-which-is-long-enough"
+        secret = "account|high-entropy-key"
+        record = {
+            "token_hash": hashlib.sha256(ticket.encode("utf-8")).hexdigest(),
+            "provider": "cloudflare",
+            "model": "model-x",
+            "credential_fingerprint": provider_api._media_test_credential_fingerprint(secret),
+            "expires_at": int(time.time()) + 60,
+        }
+        with patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value={"value": json.dumps(record)})), patch(
+            "bot.provider_api.db.execute", new=AsyncMock(return_value=0)
+        ):
+            consumed = await provider_api._consume_media_test_ticket(
+                123, "image", "cloudflare", "model-x", secret, ticket
+            )
+        self.assertFalse(consumed)
 
     async def test_ticket_cannot_be_reused_for_another_model_or_credential(self):
         ticket = "one-time-ticket-value-which-is-long-enough"
