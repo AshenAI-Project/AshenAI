@@ -1,16 +1,65 @@
 # Provider and model logo assets
 
-AshenAI's provider and model search/detail embeds use direct, static image assets rather than scraping logos at runtime.
+AshenAI uses **LobeHub Mono icons as the default visual identity for AI providers and model families** across the web dashboard. Do not introduce emoji logos, hand-drawn approximations, or unrelated icon packs for a provider that has a LobeHub Mono asset.
 
-## Sources
+## Canonical source
 
-- [Lobe Icons](https://github.com/lobehub/lobe-icons) — MIT-licensed collection of AI provider and model-family logos. AshenAI uses its static PNG assets from `packages/static-png/light/` and `packages/static-png/dark/`.
-- [Simple Icons](https://simpleicons.org/) — Deepgram logo delivered through `https://cdn.simpleicons.org/deepgram`.
-- [AI Horde](https://aihorde.net/) — provider favicon for the community image-generation service.
-- Model-family marks: [Flux](https://lobehub.com/icons/flux), [Stability / Stable Diffusion](https://lobehub.com/icons/stability), and [CogView](https://lobehub.com/icons/cogview).
+- Mono catalog: https://lobehub.com/icons?type=mono
+- Documentation: https://icons.lobehub.com/
+- Source repository: https://github.com/lobehub/lobe-icons
+- Static SVG package: https://www.npmjs.com/package/@lobehub/icons-static-svg
+- Current dashboard asset version: `@lobehub/icons-static-svg@1.107.0`
+- Asset URL format: `https://unpkg.com/@lobehub/icons-static-svg@1.107.0/icons/{icon-id}.svg`
 
-The current direct asset URLs are maintained in `core/provider_branding.py` and `core/providers/catalog.py`. Provider marks remain the property and trademarks of their respective owners; their display does not imply endorsement.
+The SVG files in `icons/{id}.svg` are the monochrome marks. The dashboard uses the static package directly, so it does not add a React runtime or an npm dependency to AshenAI's small static website.
 
-## UI behaviour
+## Shared implementation
 
-Discord select menus cannot render arbitrary remote image URLs inside each option. AshenAI therefore shows provider/model logos in the associated ephemeral search-result and selection embeds, while keeping dropdowns native to discord.py.
+- `website/dashboard/provider-icons.js` is the shared provider/model icon registry and renderer.
+- Provider IDs are mapped to exact, verified LobeHub SVG filenames in `PROVIDER_ICONS`.
+- Model-family lookup is provided by `modelIconUrl()`.
+- Dashboard pages load this shared helper and use it for provider previews and saved-connection rows.
+- If a provider is missing from the catalog, show its text label and the explicit “No LobeHub Mono icon yet” fallback. Never guess a filename or fabricate a logo.
+- The native Discord select menus remain text-only. Existing Discord application emoji/logo assets are separate from the website's remote Mono SVGs.
+
+## Current verified provider mappings
+
+| AshenAI provider ID | LobeHub Mono icon ID |
+| --- | --- |
+| `openai` | `openai` |
+| `anthropic` | `anthropic` |
+| `gemini` | `aistudio` |
+| `groq` | `groq` |
+| `deepseek` | `deepseek` |
+| `mistral` | `mistral` |
+| `openrouter` | `openrouter` |
+| `together` | `together` |
+| `cerebras` | `cerebras` |
+| `cohere` | `cohere` |
+| `cloudflare` | `workersai` |
+| `xai` | `xai` |
+| `fireworks` | `fireworks` |
+| `deepinfra` | `deepinfra` |
+| `sambanova` | `sambanova` |
+| `nvidia` | `nvidia` |
+| `huggingface` | `huggingface` |
+| `elevenlabs` (voice) | `elevenlabs` |
+
+Deepgram is the current voice provider, but it does not have a matching icon in the verified LobeHub static SVG package. Keep its text label until LobeHub adds one; do not substitute an unverified image.
+
+## Adding a provider or model
+
+1. Search the Mono catalog at https://lobehub.com/icons?type=mono.
+2. Confirm the exact asset exists in the published package metadata at https://unpkg.com/@lobehub/icons-static-svg@latest/?meta.
+3. Add the exact slug to `PROVIDER_ICONS` or `MODEL_ICONS` in `website/dashboard/provider-icons.js`.
+4. Add the provider to the relevant UI only after its backend support and credential handling are implemented.
+5. Add/adjust a registry test and update this document.
+6. When upgrading the static package, pin the new version in the helper and verify all mapped asset paths before merging.
+
+## Licensing and attribution
+
+Lobe Icons is MIT-licensed; the repository's license is retained at `bot/assets/provider_logos/LICENSE-lobehub.txt`. Provider marks remain the property and trademarks of their respective owners. Displaying them does not imply endorsement.
+
+## Discord assets
+
+Discord embeds and application emoji uploads continue using the existing local, Discord-compatible PNG pack in `bot/assets/provider_logos/`. Do not replace those binary assets with remote SVGs: Discord's image handling and emoji upload requirements differ from the dashboard. Their source and license are documented in `bot/assets/provider_logos/SOURCE.md`.
