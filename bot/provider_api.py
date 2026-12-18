@@ -95,6 +95,28 @@ async def _complete_with_personal_keys(
 
 
 
+async def get_model_catalog(request: web.Request) -> web.Response:
+    """Return the signed-in user's safe model picker data; never expose credentials."""
+    session = await current_session(request)
+    if not session:
+        raise web.HTTPUnauthorized(text="Login required.")
+    from core import models as model_catalog
+    providers = {}
+    for provider in (*gateway.OPENAI_COMPAT.keys(), "anthropic", "cloudflare"):
+        entries = []
+        for model_id in model_catalog.catalog(provider):
+            entries.append({
+                "id": model_id,
+                "freeEligible": model_catalog.is_free_model(provider, model_id),
+            })
+        providers[provider] = entries
+    return web.json_response({
+        "providers": providers,
+        "billingMode": await ai_policy.get_mode(int(session["discord_user_id"])),
+        "freePolicy": "explicit_allowlist_only",
+    })
+
+
 async def get_ai_mode(request: web.Request) -> web.Response:
     session = await current_session(request)
     if not session:
