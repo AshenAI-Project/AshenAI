@@ -8,6 +8,47 @@
  let catalogProviders=[],pickerCatalog={},currentBillingMode="free",modelPreferences={favorites:[],recent:[]},compareModels=[];
  const recommendationTask=document.getElementById("recommendation-task"),recommendationContext=document.getElementById("recommendation-context"),recommendationResults=document.getElementById("model-recommendation-results");
  const billingFilter=document.getElementById("catalog-billing-filter"),modalityFilter=document.getElementById("catalog-modality-filter"),contextFilter=document.getElementById("catalog-context-filter"),scopeFilter=document.getElementById("catalog-scope-filter"),selectionStatus=document.getElementById("catalog-selection-status"),comparisonItems=document.getElementById("model-comparison-items");
+ const serviceCatalogList=document.getElementById("service-provider-discovery-list");
+ const serviceCatalogStatus=document.getElementById("service-provider-discovery-status");
+ function renderServiceProviderCatalog(services){
+  if(!serviceCatalogList)return;
+  serviceCatalogList.replaceChildren();
+  const labels={chat:"AI Chat",image:"Imagine · Image Generation",voice:"Great Sage Voice"};
+  for(const service of ["chat","image","voice"]){
+   const data=services?.[service]||{},providers=Array.isArray(data.providers)?data.providers:[];
+   const section=document.createElement("section");section.className="provider-catalog-service";
+   const heading=document.createElement("h3");heading.textContent=labels[service];section.append(heading);
+   const summary=document.createElement("p");summary.className="form-hint";
+   summary.textContent=service==="chat"
+    ?(data.providerCount||0)+" discovered providers · "+(data.modelCount||0)+" models · snapshot "+(data.status||"unknown")
+    :(data.connectableCount||0)+" connectable · "+(data.candidateCount||0)+" research candidates";
+   section.append(summary);
+   if(!providers.length){const empty=document.createElement("p");empty.className="form-hint";empty.textContent="No provider records are available for this service.";section.append(empty);}
+   for(const item of providers){
+    const row=document.createElement("article");row.className="provider-catalog-row";
+    const head=document.createElement("div");head.className="provider-catalog-head";
+    const name=document.createElement("strong");name.textContent=String(item.name||item.id||"Unnamed provider");
+    const state=document.createElement("span");state.className="provider-catalog-state";
+    state.textContent=item.connectionStatus==="connectable"?"Native adapter · connectable":"Discovery only · adapter needed";
+    head.append(name,state);row.append(head);
+    if(item.description){const description=document.createElement("p");description.className="form-hint";description.textContent=item.description;row.append(description);}
+    const detail=document.createElement("p");detail.className="form-hint";
+    detail.textContent=(item.modelCount||0)+" listed models · billing "+String(item.billingClassification||"unverified").replaceAll("_"," ");
+    if(service==="voice")detail.textContent+=" · Great Sage voice identity remains locked";
+    row.append(detail);
+    const url=item.documentationUrl||item.website;
+    if(typeof url==="string"&&url.startsWith("https://")){
+     const link=document.createElement("a");link.href=url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Official documentation";row.append(link);
+    }
+    section.append(row);
+   }
+   serviceCatalogList.append(section);
+  }
+  if(services?.policy?.automaticFreeEnrollment===false){
+   const note=document.createElement("p");note.className="form-hint";note.textContent="Safety policy: discovery never grants Free eligibility or automatically enables routing.";
+   serviceCatalogList.append(note);
+  }
+ }
  const catalogChanges=document.createElement("div");
  catalogChanges.id="provider-catalog-change-details";
  catalogChanges.className="form-hint";
@@ -249,6 +290,7 @@
    // favorites and recent selections remain behind the Discord OAuth session.
    const data=await request("/api/v1/provider-catalog");
    catalogProviders=Object.values(data.providers||{});
+   renderServiceProviderCatalog(data.services||{});
    const summary=data.summary||{},modelSourceDate=data.sources?.mnfst_catalog?.updated_at||"not reported",healthSourceDate=data.sources?.open_free_status?.updated_at||"not reported";
    const changes=data.changes||{},delta=changes.summary||{};
    const changeText=changes.baseline_available?" · changes since previous sync: +"+(delta.added_providers||0)+" / -"+(delta.removed_providers||0)+" providers, +"+(delta.added_models||0)+" / -"+(delta.removed_models||0)+" models, "+(delta.changed_providers||0)+" provider updates":" · initial comparison baseline";
