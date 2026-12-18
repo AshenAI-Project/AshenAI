@@ -218,3 +218,28 @@
 - Preserved shared media quota refunds when a gateway-level failure occurs.
 - Added regression tests for image and Great Sage voice gateway failures, safe user-visible responses, and quota refunds.
 - Disabled Discord mention parsing in echoed `/imagine` prompts so user-supplied `@everyone`, role and user mentions cannot trigger notifications.
+
+
+## Phase 36 — Full repository roadmap and privacy lifecycle hardening
+
+- Added the end-to-end implementation roadmap covering Discord, provider policy, media, dashboard/OAuth, website, security, operations, documentation, CI and live acceptance.
+- Expanded privacy deletion to anonymize user-owned templates and shared characters rather than leaving marketplace references orphaned. Community reviews, favorites, reports and installation history remain attached to anonymized tombstones where appropriate.
+- Clear stale guild AI-owner references when the user deletes their account, while preserving unrelated guild configuration.
+- Added an in-memory SQLite integration test that exercises the actual schema and verifies deleted credentials, sessions, OAuth state, media/route usage, guild routing references, marketplace content and retained community records.
+- Removed duplicate arena cleanup statements.
+
+## Phase 37 — Media credential reset and discovery UX
+
+- The mediareset command now removes both legacy user-key rows and managed provider-credential rows. The result message counts both stores, including a managed-only shared key.
+- Corrected the media reset command description and added regression tests for personal and owner-managed shared credential removal.
+- Renamed the setup discovery action to "View discovered providers" because it displays the periodically refreshed snapshot rather than performing a synchronous upstream scan.
+- Escaped upstream provider/billing metadata before displaying it in Discord and guarded malformed discovery summary values.
+
+## Phase 38 — Dashboard sign-in and public disclosure polish
+
+- Split public provider discovery metadata from personalized dashboard model selection. Signed-out visitors can see public discovery information while personalized selectable models, favorites and recent selections remain behind Discord OAuth.
+- Replaced misleading signed-out provider-discovery and backup-key errors with explicit Discord sign-in guidance.
+- Updated public command, privacy, terms and status copy for personal/shared media credential reset, dashboard sessions, marketplace data deletion/anonymization and the fact that image/TTS delivery is not probed by the status page.
+- Added public-copy regression tests for these disclosures.
+
+**Validation note:** The 671-test and Docker/Worker green checkpoint was on an earlier PR #46 head. These subsequent changes require fresh exact-head CI; do not use the earlier checkpoint as release evidence for the newest source.
