@@ -53,3 +53,7 @@ The repository has since been updated with:
 4. Verify signed-out users see the authentication gate and no sample metrics.
 5. Confirm the privacy page contains the Dashboard usage analytics section.
 6. Re-run the website asset/link checker and GitHub Actions tests.
+
+## Repository SEO follow-up
+
+After the live scrape, the repository gained `website/sitemap.xml` for public pages and `website/robots.txt` to exclude authenticated dashboard routes from crawler discovery. The static website checker now validates sitemap XML, canonical host/path targets, duplicate URLs and the robots sitemap/dashboard directives. These files are source changes only; their presence on the published host has not been rechecked and requires a separate deployment.
