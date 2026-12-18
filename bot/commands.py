@@ -1063,10 +1063,7 @@ class ProviderPicker(discord.ui.View):
             # credential on the next /setup visit before showing Connected.
             try:
                 oauth_key = await chat.load_oauth_key(interaction.user.id)
-                if oauth_key:
-                    await chat.mark_oauth_connected(interaction.user.id)
-                    row = {"connected": True}
-                else:
+                if not oauth_key:
                     row = None
             except chat.UserError:
                 row = None
