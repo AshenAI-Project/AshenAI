@@ -285,12 +285,12 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_fal_queue_image_generation_polls_and_downloads_safe_result(self):
         request_id = "764cabcf-b745-4b3e-ae38-1200304cf45b"
-        status_url = f"https://queue.fal.run/fal-ai/flux/requests/{request_id}/status"
-        response_url = f"https://queue.fal.run/fal-ai/flux/requests/{request_id}"
+        status_url = f"https://queue.fal.run/fal-ai/flux/schnell/requests/{request_id}/status"
+        response_url = f"https://queue.fal.run/fal-ai/flux/schnell/requests/{request_id}"
         session = FakeFalSession([
             FakeResponse(json.dumps({
                 "request_id": request_id, "status_url": status_url, "response_url": response_url,
-                "cancel_url": f"https://queue.fal.run/fal-ai/flux/requests/{request_id}/cancel",
+                "cancel_url": f"https://queue.fal.run/fal-ai/flux/schnell/requests/{request_id}/cancel",
             }).encode(), content_type="application/json"),
             FakeResponse(b'{"status":"IN_QUEUE"}', content_type="application/json"),
             FakeResponse(b'{"status":"COMPLETED"}', content_type="application/json"),
@@ -316,9 +316,9 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
         session = FakeFalSession([
             FakeResponse(json.dumps({
                 "request_id": request_id,
-                "status_url": f"https://attacker.invalid/fal-ai/flux/requests/{request_id}/status",
-                "response_url": f"https://queue.fal.run/fal-ai/flux/requests/{request_id}",
-                "cancel_url": f"https://queue.fal.run/fal-ai/flux/requests/{request_id}/cancel",
+                "status_url": f"https://attacker.invalid/fal-ai/flux/schnell/requests/{request_id}/status",
+                "response_url": f"https://queue.fal.run/fal-ai/flux/schnell/requests/{request_id}",
+                "cancel_url": f"https://queue.fal.run/fal-ai/flux/schnell/requests/{request_id}/cancel",
             }).encode(), content_type="application/json"),
         ])
         with self.assertRaisesRegex(MediaError, "untrusted image URL"):
