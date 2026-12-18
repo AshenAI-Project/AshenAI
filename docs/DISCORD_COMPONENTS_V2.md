@@ -1,0 +1,59 @@
+# Discord Components V2 implementation guide
+
+This guide records AshenAI's message-layout conventions and the regression checks required when changing Discord command UX.
+
+## Source of truth
+
+- [Discord: Using Message Components](https://github.com/discord/discord-api-docs/blob/main/developers/components/using-message-components.mdx)
+- [discord.py Components V2 guide](https://fallendeity.github.io/discord.py-masterclass/components-v2/)
+
+Discord Components V2 messages use the IS_COMPONENTS_V2 flag. Once that flag is set, the message cannot be converted back to a legacy content/embed message. Components V2 replaces ordinary message content and embeds with components such as TextDisplay, Container, Section, MediaGallery, and File.
+
+## AshenAI layout conventions
+
+- Use discord.ui.LayoutView for V2 message layouts.
+- Use discord.ui.Container to group related content into a card.
+- Use discord.ui.TextDisplay for all visible text inside a V2 message.
+- Use discord.ui.ActionRow for buttons and select menus.
+- Keep personal configuration, key-management, budget, privacy and account diagnostics ephemeral.
+- Keep long-running work behind an initial defer; Discord interactions have a short initial-response deadline.
+- Check the invoking user's ownership in every interactive view callback. A private initial response does not replace callback authorization.
+- Use discord.AllowedMentions.none() for user-generated content unless mentions are intentionally required.
+- Never put API keys, OAuth tokens, private prompts, or provider response bodies into a card or diagnostic.
+
+## Editing and cancellation rules
+
+A V2 message remains a V2 message for its lifetime. Do not edit a V2 message by setting legacy content or embed fields. To cancel or finish a V2 flow, replace its LayoutView with a small terminal V2 view or remove the components while leaving the message in the V2 format.
+
+The privacy panel follows this rule: its Cancel action replaces the privacy card with a terminal LayoutView containing a cancellation message. It does not attempt to turn the message back into legacy content.
+
+## Content and layout limits
+
+Keep the Discord component limits in mind when composing cards:
+
+- A message can contain at most 40 components.
+- Text across all TextDisplay components in a message or modal is limited to 4,000 characters.
+- A Container can hold up to 10 child components.
+- Interactive component custom_id values must be unique within the message and fit Discord's documented length limit.
+
+Prefer short, scannable cards over deeply nested or oversized layouts. Keep a fallback/empty state for missing provider credentials, no usage history, no saved notes, and empty leaderboards.
+
+## Test expectations
+
+When a command is migrated from plain text or embeds to Components V2:
+
+1. Update tests to inspect the LayoutView component tree and collect TextDisplay.content; do not keep asserting against a positional send_message text argument.
+2. Exercise the view's owner/permission checks.
+3. Exercise button/select callbacks, including cancel, timeout and error states.
+4. Assert that V2 callbacks do not send legacy content or embed fields.
+5. Run the complete Python suite, Worker typecheck/tests, dashboard JavaScript syntax checks and static website validation.
+
+Relevant coverage includes tests/test_free_defaults.py, tests/test_status_extras.py, tests/test_unified_games_status.py, tests/test_privacy_components_v2.py, and tests/test_wiring.py.
+
+## Global-route privacy boundary
+
+/status may show a user's own provider and general gateway health. Details about the operator's global Discord free route, including its configured provider/model and shared caps, are owner-only. Dashboard inference remains BYOK and must never be described as using the operator's global Discord key.
+
+## Pending setup-flow review
+
+The open single-card /setup proposal in PR #43 is not ready to merge. Its proposed SetupModal.on_submit path does not currently preserve the main-branch free/paid model-policy check before testing and saving a model. It also documents OpenRouter OAuth and owner-only shared-media-default controls as follow-up work. Preserve the main-branch policy guard and complete those integrations before considering that redesign for production.
