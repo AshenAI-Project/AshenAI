@@ -2,10 +2,31 @@ import json
 import unittest
 from unittest.mock import AsyncMock, patch
 
-from bot.privacy_cog import delete_user_data
+from bot.privacy_cog import DeleteConfirmView, delete_user_data
 
 
 class PrivacyLifecycleTests(unittest.IsolatedAsyncioTestCase):
+
+    async def test_delete_confirmation_defers_before_long_cleanup(self):
+        from types import SimpleNamespace
+
+        view = DeleteConfirmView(424242, bot=None)
+        interaction = SimpleNamespace(
+            response=SimpleNamespace(defer=AsyncMock()),
+            edit_original_response=AsyncMock(),
+        )
+        button = SimpleNamespace()
+
+        with patch(
+            "bot.privacy_cog.delete_user_data", new=AsyncMock(return_value=None)
+        ) as delete:
+            await DeleteConfirmView.confirm(view, interaction, button)
+
+        interaction.response.defer.assert_awaited_once_with(ephemeral=True)
+        delete.assert_awaited_once_with(424242, None)
+        interaction.edit_original_response.assert_awaited_once()
+        self.assertIsNone(interaction.edit_original_response.await_args.kwargs["view"])
+
     def test_export_includes_failed_usage_but_excludes_secret_metadata(self):
         from pathlib import Path
 
