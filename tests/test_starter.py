@@ -145,9 +145,12 @@ class StarterViewTests(unittest.TestCase):
             user=SimpleNamespace(id=123),
             response=SimpleNamespace(send_message=send),
         )
-        view = StarterView(object())
+        with patch("bot.commands.starter.enabled", return_value=True):
+            view = StarterView(object())
         consent = next(item for item in view.children if item.custom_id == "starter:consent")
+        self.assertFalse(consent.disabled)
 
+        # Simulate the backend being disabled after the user opened the view.
         with (
             patch("bot.commands.starter.enabled", return_value=False),
             patch("bot.commands.starter.set_consent", new_callable=AsyncMock) as save_consent,
