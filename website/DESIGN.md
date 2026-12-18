@@ -95,6 +95,13 @@ The homepage and dashboard define matching color roles, so future changes should
 - Mobile dashboard navigation uses horizontal scroll snapping and explicit keyboard focus styling.
 - The new changes preserve the existing orange/dark/light palette and do not introduce a new UI framework or external runtime dependency.
 
+## Dashboard workflow polish — 18 December 2026
+
+- Template Studio starter layouts expose their selected state through `aria-pressed` and a named group, and the live summary announces changes to assistive technology.
+- Template Studio save, review and validation actions remain reachable in a compact sticky action rail on mobile, with safe-area padding for devices with gesture navigation.
+- Marketplace search, category and visibility/favorites filters now have explicit accessible names instead of relying on placeholders.
+- The public production host is `https://ashenai.freesrv.com/`; `ashenai.com` is not the AshenAI production domain and must not be used for future audits or canonical URLs.
+
 ## Recommended polish backlog
 
 - [ ] Capture and visually inspect full-page desktop and mobile screenshots for homepage, providers, insights, templates and server settings.
