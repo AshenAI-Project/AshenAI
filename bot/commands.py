@@ -1902,7 +1902,10 @@ class UnifiedSetupView(discord.ui.LayoutView):
         chat_native, chat_pending = [], []
         for item in chat["providers"]:
             name = discord.utils.escape_markdown(discord.utils.escape_mentions(item["name"]))[:80]
-            line = f"• **{name}** — {item['modelCount']} models · billing: {item['billingClassification']}"
+            billing = discord.utils.escape_markdown(
+                discord.utils.escape_mentions(str(item["billingClassification"]))
+            )[:40]
+            line = f"• **{name}** — {item['modelCount']} models · billing: {billing}"
             (chat_native if item["connectionStatus"] == "connectable" else chat_pending).append(line)
         sections.append(
             "**AI Chat · " + str(chat["providerCount"]) + " discovered providers**\n"
