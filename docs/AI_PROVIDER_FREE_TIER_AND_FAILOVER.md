@@ -54,7 +54,6 @@ Provider IDs are grounded in `core/gateway.py` and `core/models.py`. The native 
 | xAI | Yes | None | Grok API through OpenAI-compatible chat endpoint; Paid mode only. |
 | Fireworks AI | Yes | None | OpenAI-compatible hosted model inference; Paid mode only. |
 | DeepInfra | Yes | None | OpenAI-compatible API at `/v1/openai`; Paid mode only. |
-| SambaNova | Yes | `gpt-oss-120b`, `gemma-4-31B-it` | OpenAI-compatible inference API; Free mode only for these explicitly allow-listed models. `DeepSeek-R1` remains Paid mode only. |
 | NVIDIA NIM | Yes | None | OpenAI-compatible hosted NIM endpoint; Paid mode only. |
 | Hugging Face Inference Providers | Yes | None | Router supports OpenAI-compatible chat completions; provider billing applies, Paid mode only. |
 
@@ -68,6 +67,7 @@ SambaNova uses the existing direct OpenAI-compatible adapter at `https://api.sam
 - OpenRouter's current Free collection is refreshed at https://openrouter.ai/collections/free-models. AshenAI's hand-curated model choices are snapshots; the `openrouter/free` dynamic route is the safer default when exact model IDs or provider availability change.
 - AshenAI cannot inspect whether a user's Gemini project has billing enabled. In Free mode, use a Google AI Studio project that is genuinely on the no-billing Free tier; a paid-billed project may charge for the same model. Free mode blocks paid model IDs but cannot override the provider account's own billing plan.
 - If a provider has no Free model, it is skipped in Free mode. The gateway never sends a paid-only provider/model in Free mode.
+- The primary route's billing mode governs the entire fallback chain. A stale or malformed fallback entry cannot upgrade a Free request to Paid mode; it is reduced to that provider's verified Free model or skipped.
 - SambaNova Free mode is limited to `gpt-oss-120b` and `gemma-4-31B-it`, based on its official rate-limit table (20 RPM, 20 RPD, 200,000 TPD); do not attach a payment method, as that changes the account tier. SambaNova currently labels hosted models Preview/evaluation only and says they may be removed, so treat it as an extra user-key fallback rather than production SLA.
 - Cloudflare Workers AI is now eligible for Free mode on three low-to-medium cost models under its 10,000-Neuron daily allocation. The official pricing docs state that excess usage fails on Workers Free, but is billed on Workers Paid; users wanting strict zero-cost must connect a Workers Free account and monitor their shared daily allocation.
 - Mistral's official usage-limits documentation says API calls in its Free mode return HTTP 402; its free Vibe/Studio allowance is not free API inference. Do not include Mistral API models in Free mode unless Mistral changes its API pricing policy.
