@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import json
+from functools import lru_cache
 from pathlib import Path
 
 SNAPSHOT_PATH = Path(__file__).resolve().parents[1] / "data" / "provider-intelligence.json"
 
 
-@lru_cache(maxsize=1)\ndef snapshot() -> dict:
+@lru_cache(maxsize=1)
+def snapshot() -> dict:
     try:
         payload = json.loads(SNAPSHOT_PATH.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError):
