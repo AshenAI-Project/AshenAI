@@ -170,3 +170,16 @@ The maintained phase-by-phase plan is now [docs/ASHENAI_END_TO_END_IMPLEMENTATIO
 - [ ] Complete authenticated Discord OAuth, BYOK, /imagine and Great Sage audio acceptance.
 - [ ] Renew Wispbyte MCP access and verify the exact deployment SHA using read-only status/deploy history.
 - [ ] Obtain explicit approval for the specific PR before merging to main.
+## Continuous engineering status — 18 December 2026
+
+- [x] Search automatic provider discovery in /setup by provider name, description and model ID; only native adapters are selectable, and unintegrated providers remain informational.
+- [x] Correct Mistral API billing guidance: Mistral Free mode includes no API usage; require explicit Paid mode and API allowance/prepaid credits.
+- [x] Add regression tests for discovery search, metadata escaping, privacy lifecycle, media quotas and credential revocation.
+- [ ] Reconcile PR #46 with current main and split the broad 57-file patch into reviewable phases where possible.
+- [ ] Confirm exact-head Python, Worker, website and Docker checks for PR #46 after the latest docs/search changes.
+- [ ] Merge the narrow PR #47 only after its exact-head checks pass and the owner explicitly approves the production-triggering release.
+- [ ] Renew Wispbyte MCP AI pass and verify the deployed commit/status through read-only deployment metadata; do not read console output.
+- [ ] Complete authenticated Discord setup/provider/media tests and dashboard OAuth/provider/marketplace/server-management journeys.
+- [ ] Perform isolated backup/restore and restart-persistence acceptance without modifying production DB location or MASTER_KEY.
+
+Production remains release-gated. Never push to main, merge, deploy or restart without explicit approval.
