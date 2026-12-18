@@ -146,6 +146,52 @@ class GlobalRouteGatewayGuardTests(unittest.IsolatedAsyncioTestCase):
             "reservation-1", (8, 12), emitted=True, completed=True
         )
 
+    async def test_global_route_concurrency_gate_bounds_upstream_calls(self):
+        active = 0
+        peak = 0
+        sequence = 0
+
+        async def reserve(user_id, messages):
+            nonlocal sequence
+            sequence += 1
+            return True, None, f"reservation-{sequence}", 32
+
+        async def fake_stream(*_args, **_kwargs):
+            nonlocal active, peak
+            active += 1
+            peak = max(peak, active)
+            try:
+                await asyncio.sleep(0.01)
+                yield ("delta", "ok")
+                yield ("usage", (2, 3))
+            finally:
+                active -= 1
+
+        complete = AsyncMock()
+        with (
+            patch.object(gateway, "_GLOBAL_ROUTE_SEMAPHORE", asyncio.Semaphore(2)),
+            patch.object(global_route, "reserve_request", new=AsyncMock(side_effect=reserve)),
+            patch.object(global_route, "complete_request", new=complete),
+            patch.object(gateway, "stream_chat", new=fake_stream),
+        ):
+            async def invoke(user_id):
+                route = {
+                    "provider": "openrouter", "model": "openrouter/free",
+                    "keys": ["operator-key"], "billing_mode": "free",
+                    "request_source": "global_free", "user_id": user_id,
+                }
+                return [
+                    event async for event in gateway.stream_chat_chain(
+                        None, [route], [{"role": "user", "content": "hello"}], {}
+                    )
+                ]
+
+            results = await asyncio.gather(*(invoke(uid) for uid in range(8)))
+
+        self.assertEqual(len(results), 8)
+        self.assertEqual(peak, 2)
+        self.assertEqual(complete.await_count, 8)
+
     async def test_personal_byok_route_does_not_reserve_global_budget(self):
         async def fake_stream(*args, **kwargs):
             yield ("delta", "personal")
