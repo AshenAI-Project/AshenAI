@@ -81,6 +81,8 @@ class DashboardProviderIconRegistryTests(unittest.TestCase):
         self.assertIn("community reviews, favorites, reports", privacy)
         self.assertIn("removed templates are taken out of public", privacy)
         self.assertIn("rollback snapshots are scrubbed", privacy)
+        self.assertIn("does not revoke provider-side", privacy)
+        self.assertIn("locally stored credentials", privacy)
         self.assertIn("/mediareset", privacy)
 
     def test_status_page_does_not_imply_media_is_live_monitored(self):
