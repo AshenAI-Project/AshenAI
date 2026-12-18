@@ -43,6 +43,27 @@ class BuiltInGatewayHealthTests(unittest.TestCase):
         self.assertEqual(snapshot["failures"], 1)
         self.assertEqual(snapshot["cooling_keys"], 0)
 
+    def test_recovered_credential_returns_to_healthy_state(self):
+        gateway._record_health("groq", "key-one", False, 503, 30)
+        gateway._record_health("groq", "key-one", True, None, 25)
+        health = gateway.health_for_credentials([("groq", "key-one", "credential-one")])
+        self.assertEqual(health["credentials"][0]["state"], "healthy")
+        self.assertEqual(health["providers"]["groq"]["state"], "healthy")
+        self.assertEqual(health["credentials"][0]["consecutiveFailures"], 0)
+        self.assertEqual(health["credentials"][0]["failures"], 1)
+
+    def test_healthy_key_keeps_provider_usable_when_another_key_cools_down(self):
+        gateway._record_health("groq", "key-cooling", False, 429, 30)
+        gateway._record_health("groq", "key-healthy", True, None, 25)
+        health = gateway.health_for_credentials([
+            ("groq", "key-cooling", "credential-cooling"),
+            ("groq", "key-healthy", "credential-healthy"),
+        ])
+        self.assertEqual(health["providers"]["groq"]["state"], "healthy")
+        self.assertEqual(health["credentials"][0]["state"], "cooling_down")
+        self.assertEqual(health["credentials"][1]["state"], "healthy")
+        self.assertTrue(health["providers"]["groq"]["coolingDown"])
+
     def test_health_snapshot_never_exposes_key_or_fingerprint(self):
         gateway._record_health("deepseek", "secret-key-value", True, None, 18)
         snapshot = str(gateway.health_snapshot())
