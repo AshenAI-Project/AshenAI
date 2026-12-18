@@ -10,7 +10,7 @@ import aiohttp
 from aiohttp import web
 
 from bot import dashboard_auth, openrouter_oauth, provider_api, server_api, template_api
-from core import config, gateway, provider_intelligence
+from core import config, gateway, provider_intelligence, providers
 
 log = logging.getLogger("ashen.api")
 DEFAULT_ALLOWED_ORIGINS: set[str] = set()
@@ -54,7 +54,9 @@ async def _security_middleware(request: web.Request, handler: Callable[[web.Requ
 
 async def provider_catalog(request: web.Request) -> web.Response:
     """Public discovery metadata only; imported models are never billing-approved here."""
-    return web.json_response(provider_intelligence.snapshot())
+    snapshot = provider_intelligence.snapshot()
+    snapshot["services"] = providers.intelligence.service_catalog(snapshot)
+    return web.json_response(snapshot)
 
 
 async def _gateway_ready() -> bool:
