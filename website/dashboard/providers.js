@@ -436,7 +436,7 @@
   const payload={stopAtLimit:!!usageStopAtLimit?.checked};
   for(const [key,field] of Object.entries(usageLimitFields)){
    const raw=field?.value??"0",value=Number(raw);
-   if(!/^\\d+$/.test(raw)||!Number.isSafeInteger(value)||value<0){usageLimitsStatus.textContent="Enter whole numbers of 0 or more for every limit.";return;}
+   if(!/^\d+$/.test(raw)||!Number.isSafeInteger(value)||value<0){usageLimitsStatus.textContent="Enter whole numbers of 0 or more for every limit.";return;}
    payload[key]=value;
   }
   usageLimitsSave.disabled=true;usageLimitsStatus.textContent="Saving usage limits…";
