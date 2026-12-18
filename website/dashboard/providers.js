@@ -5,6 +5,34 @@
  let csrf="",oauthState="not_connected";
  const catalogSearch=document.getElementById("provider-catalog-search"),catalogList=document.getElementById("provider-catalog-list"),catalogStatus=document.getElementById("provider-catalog-status");
  let catalogProviders=[];
+ const catalogChanges=document.createElement("div");
+ catalogChanges.id="provider-catalog-change-details";
+ catalogChanges.className="form-hint";
+ if(catalogStatus)catalogStatus.insertAdjacentElement("afterend",catalogChanges);
+ function renderCatalogChanges(changes,providers){
+  if(!catalogChanges)return;
+  catalogChanges.replaceChildren();
+  if(!changes?.baseline_available){
+   catalogChanges.textContent="A first comparison baseline is being established. The next refresh will show exact additions and removals.";
+   return;
+  }
+  const groups=[
+   ["New providers",changes.added_providers||[],id=>providers[id]?.name||id],
+   ["Removed providers",changes.removed_providers||[],id=>id],
+   ["New models",changes.added_models||[],item=>(providers[item.provider]?.name||item.provider)+" · "+item.id],
+   ["Removed models",changes.removed_models||[],item=>(providers[item.provider]?.name||item.provider)+" · "+item.id],
+   ["Updated providers",changes.changed_providers||[],id=>providers[id]?.name||id]
+  ];
+  let changed=false;
+  for(const [label,items,format] of groups){
+   if(!items.length)continue;
+   changed=true;
+   const line=document.createElement("p");
+   line.textContent=label+": "+items.slice(0,8).map(format).join(", ")+(items.length>8?" · +"+(items.length-8)+" more":"");
+   catalogChanges.append(line);
+  }
+  if(!changed)catalogChanges.textContent="No provider or model changes detected in the latest refresh.";
+ }
  function renderProviderCatalog(){
   if(!catalogList)return;
   const q=(catalogSearch?.value||"").trim().toLowerCase();
@@ -47,6 +75,7 @@
    catalogStatus.textContent=data.generated_at
     ? "Last synced "+new Date(data.generated_at).toLocaleString()+" · "+(summary.provider_count||0)+" providers · "+(summary.model_count||0)+" models"+changeText+" · model source updated "+modelSourceDate+" · health source updated "+healthSourceDate+". Sync runs daily; upstream source dates are shown separately."
     : "The automatic catalog refresh has not completed yet. It will populate after the first scheduled run.";
+   renderCatalogChanges(data.changes,data.providers||{});
    renderProviderCatalog();
   }catch(e){catalogStatus.textContent="Provider discovery feed is temporarily unavailable: "+e.message;}
  }
