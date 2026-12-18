@@ -256,11 +256,12 @@ async def fallback_free_setup(user_id: int, current_provider: str) -> dict | Non
             key = await load_key(user_id, "openrouter")
         except UserError:
             key = None
+    request_source = "personal_openrouter" if key else "global_free"
     if not key:
         key = os.getenv("OPENROUTER_API_KEY", config.OPENROUTER_API_KEY)
     if not key:
         return None
-    return {"provider": "openrouter", "model": "openrouter/free", "key": key}
+    return {"provider": "openrouter", "model": "openrouter/free", "key": key, "request_source": request_source}
 
 
 async def maybe_starter_setup(user_id: int) -> dict | None:
@@ -349,6 +350,7 @@ async def configured_provider_fallbacks(user_id: int, primary_provider: str, bil
             "model": ai_policy.fallback_model(billing_mode, provider),
             "keys": keys,
             "billing_mode": billing_mode,
+            "request_source": "personal_openrouter" if provider == "openrouter" else "personal_byok",
         })
     return routes
 
@@ -389,6 +391,7 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
                     return {
                         "provider": provider,
                         "model": server["ai_model"],
+                        "request_source": "server_byok",
                         "system": personalities.get(personality, custom_prompt) if personality or custom_prompt else "",
                         "key": key,
                     }
@@ -404,6 +407,7 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
                 custom_prompt = user_row["custom_prompt"] if user_row and user_row["custom_prompt"] else None
                 return {
                     "provider": "openrouter", "model": "openrouter/free",
+                    "request_source": "global_free",
                     "system": personalities.get(personality, custom_prompt) if personality or custom_prompt else "",
                     "key": global_key,
                 }
@@ -421,6 +425,7 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
         )
 
     oauth_key: str | None = None
+    request_source = "personal_byok"
     if provider != "openrouter":
         oauth_key = await maybe_migrate_existing_oauth(user_id)
         if oauth_key:
@@ -438,6 +443,7 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
             oauth_key = await load_oauth_key(user_id)
         if oauth_key:
             key = oauth_key
+            request_source = "personal_openrouter"
         elif model == "openrouter/free":
             # Prefer this Discord user's own saved OpenRouter BYOK key. Use the
             # operator's global key only when the user has no personal key saved.
@@ -447,10 +453,12 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
             )
             if saved_key:
                 key = await load_key(user_id, "openrouter")
+                request_source = "personal_openrouter"
             else:
                 import os
 
                 key = os.getenv("OPENROUTER_API_KEY", config.OPENROUTER_API_KEY)
+                request_source = "global_free"
                 if not key:
                     raise UserError(
                         "Global free mode is configured but OPENROUTER_API_KEY is not set. "
@@ -475,6 +483,7 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
         if personality or custom_prompt
         else "",
         "key": key,
+        "request_source": request_source,
         "billing_mode": billing_mode,
         "fallbacks": await configured_provider_fallbacks(user_id, provider, billing_mode),
     }
@@ -488,16 +497,12 @@ async def record_usage(
     status: str,
     latency_ms=None,
     error_status: int | None = None,
+    request_source: str = "personal_byok",
 ) -> None:
-    # Determine request source based on provider/model for billing isolation
+    # Route origin is explicit: identical OpenRouter models may use personal or
+    # operator credentials and must never be conflated.
     if provider == "starter":
         request_source = "starter"
-    elif provider == "openrouter" and model == "openrouter/free":
-        request_source = "global_free"
-    elif provider == "openrouter":
-        request_source = "personal_openrouter"
-    else:
-        request_source = "personal_byok"
 
     inp, out = usage if usage else (None, None)
     await db.execute(
@@ -787,6 +792,8 @@ async def _answer(
             "model": model,
             "keys": await load_keys(user_id, provider, key) if provider in gateway.PROVIDERS else [key],
             "billing_mode": setup.get("billing_mode", "free"),
+            "request_source": setup.get("request_source", "personal_byok"),
+            "user_id": user_id,
         }] + setup.get("fallbacks", [])
         def routed_footer():
             current_provider = route_state.get("provider", provider)
@@ -814,6 +821,7 @@ async def _answer(
             "failed",
             int((time.monotonic() - t0) * 1000),
             error_status=e.status,
+            request_source=route_state.get("request_source", setup.get("request_source", "personal_byok")),
         )
         # After every explicitly configured provider has failed, Discord may
         # use the operator's separate global OpenRouter free route as the
@@ -836,8 +844,15 @@ async def _answer(
                 fb_footer += f"\n-# {warning}"
             try:
                 async with bot.sem:
-                    fb_stream = gateway.stream_chat(
-                        bot.http_session, fb_provider, fb_model, fb_key, msgs, billing_mode="free"
+                    fb_route_state = {"provider": fb_provider, "model": fb_model}
+                    fb_routes = [{
+                        "provider": fb_provider, "model": fb_model, "keys": [fb_key],
+                        "billing_mode": "free",
+                        "request_source": fallback.get("request_source", "global_free"),
+                        "user_id": user_id,
+                    }]
+                    fb_stream = gateway.stream_chat_chain(
+                        bot.http_session, fb_routes, msgs, fb_route_state
                     )
                     text, usage, last = await stream_to_discord(
                         thinking, send, fb_stream, fb_footer, None, stop
@@ -852,10 +867,12 @@ async def _answer(
                     None,
                     "failed",
                     error_status=fb_error.status,
+                    request_source=fallback.get("request_source", "global_free"),
                 )
                 await report_gateway_error(send, thinking, fb_error.user_message)
                 return
             provider, model, key = fb_provider, fb_model, fb_key
+            route_state = fb_route_state
             try:
                 await db.execute(
                     "INSERT INTO users(user_id, provider, model, created_at) "
@@ -878,7 +895,8 @@ async def _answer(
     if not one_shot:
         await history.add(user_id, scope, "assistant", text or "(empty)")
     await record_usage(
-        user_id, provider, model, usage, "success", int((time.monotonic() - t0) * 1000)
+        user_id, provider, model, usage, "success", int((time.monotonic() - t0) * 1000),
+        request_source=route_state.get("request_source", setup.get("request_source", "personal_byok")),
     )
 
     if last is not thinking:
@@ -946,7 +964,10 @@ async def simple_reply(bot, user_id, scope, user_text, system) -> str:
         raise
     text = text.strip() or icons.custom("dots", "…")
     await history.add(user_id, scope, "assistant", text)
-    await record_usage(user_id, route_state["provider"], route_state["model"], usage, "success")
+    await record_usage(
+        user_id, route_state["provider"], route_state["model"], usage, "success",
+        request_source=route_state.get("request_source", setup.get("request_source", "personal_byok")),
+    )
     return text
 
 
