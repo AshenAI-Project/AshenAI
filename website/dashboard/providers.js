@@ -56,6 +56,10 @@
     if(typeof url==="string"&&url.startsWith("https://")){
      const link=document.createElement("a");link.href=url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Official documentation";row.append(link);
     }
+    const pricingUrl=item.billingEvidenceUrl;
+    if(typeof pricingUrl==="string"&&pricingUrl.startsWith("https://fal.ai/")){
+     const pricingLink=document.createElement("a");pricingLink.href=pricingUrl;pricingLink.target="_blank";pricingLink.rel="noopener noreferrer";pricingLink.textContent="Current model pricing";row.append(pricingLink);
+    }
     section.append(row);
    }
    serviceCatalogList.append(section);
