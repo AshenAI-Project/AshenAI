@@ -155,24 +155,43 @@ async def load_oauth_key(user_id: int, provider: str = "openrouter") -> str | No
 async def delete_oauth_key(
     user_id: int, session: aiohttp.ClientSession | None = None
 ) -> bool:
-    """Remove this user's OpenRouter OAuth key from the same-host database."""
-    removed = await credentials.remove_provider(user_id, "openrouter")
-    await db.execute(
-        "UPDATE users SET provider=NULL,model=NULL WHERE user_id=? AND provider='openrouter'",
+    """Remove only the legacy OAuth credential, preserving separately pasted BYOK keys."""
+    marker = await db.fetchone(
+        "SELECT 1 FROM meta WHERE key=?",
+        (f"openrouter_oauth:{user_id}",),
+    )
+    if not marker:
+        return False
+    removed = await db.execute(
+        "DELETE FROM user_keys WHERE user_id=? AND provider='openrouter'",
         (user_id,),
     )
     await db.execute("DELETE FROM openrouter_oauth_sessions WHERE user_id=?", (user_id,))
-    await db.execute("DELETE FROM meta WHERE key=?", (f"openrouter_oauth:{user_id}",))
+    await db.execute(
+        "DELETE FROM meta WHERE key IN (?,?)",
+        (f"openrouter_oauth:{user_id}", f"openrouter_oauth_auto:{user_id}"),
+    )
+    remaining = await credentials.list_keys(user_id, "openrouter")
+    if not remaining:
+        await db.execute(
+            "UPDATE users SET provider=NULL,model=NULL WHERE user_id=? AND provider='openrouter'",
+            (user_id,),
+        )
     return bool(removed)
 
 
-
 async def has_oauth_marker(user_id: int) -> bool:
-    row = await db.fetchone(
+    marker = await db.fetchone(
+        "SELECT 1 FROM meta WHERE key=?",
+        (f"openrouter_oauth:{user_id}",),
+    )
+    if not marker:
+        return False
+    credential = await db.fetchone(
         "SELECT 1 FROM user_keys WHERE user_id=? AND provider='openrouter'",
         (user_id,),
     )
-    return bool(row)
+    return bool(credential)
 
 
 async def mark_oauth_connected(user_id: int) -> None:
