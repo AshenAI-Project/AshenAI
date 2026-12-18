@@ -15,7 +15,8 @@ from pathlib import Path, PurePosixPath
 log = logging.getLogger("ashen.site")
 ROOT_EXTENSIONS = {".html", ".css", ".js", ".svg", ".xml", ".txt"}
 PUBLIC_EXTENSIONS = ROOT_EXTENSIONS | {".png", ".jpg", ".jpeg", ".webp", ".gif", ".ico", ".woff", ".woff2"}
-PUBLIC_DIRECTORIES = {"brand", "images", "dashboard", "guides", "revision"}
+PUBLIC_DIRECTORIES = {"brand", "images", "dashboard", "guides"}
+ROOT_REFERENCE_FILES = {"ashenai-website.html", "landing-v2-source.html"}
 WEBSITE_SOURCE_DIR = Path(__file__).resolve().parent.parent / "website"
 
 
@@ -37,7 +38,7 @@ def _public_files(source: Path):
                     relative = PurePosixPath(path.relative_to(source).as_posix())
                     if _allowed(relative):
                         yield path, relative
-        elif item.is_file() and item.name != "ashenai-website.html":
+        elif item.is_file() and item.name not in ROOT_REFERENCE_FILES:
             relative = PurePosixPath(item.name)
             if _allowed(relative):
                 yield item, relative
