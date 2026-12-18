@@ -8,7 +8,7 @@ import hashlib
 
 from core import gateway
 from core.gateway import OPENAI_COMPAT, ANTHROPIC_URL, GatewayError
-from core.llm_adapters import NATIVE_ADAPTER_IDS, build_chat_target, get_adapter, protocol_for
+from core.llm_adapters import NATIVE_ADAPTER_IDS, build_chat_target, capability_report, get_adapter, protocol_for
 
 
 class DashboardProviderError(ValueError):
@@ -52,6 +52,7 @@ def success_diagnostic(provider: str, model: str, elapsed_ms: int, usage: dict |
         "connectionStatus": "accepted", "authenticationStatus": "accepted",
         "inferenceStatus": "passed", "latencyMs": max(0, int(elapsed_ms)),
         "protocol": protocol, "streaming": True,
+        "capabilities": capability_report(provider),
         "usageReported": bool(usage), "billingVerified": False,
         "note": "This confirms one successful request for this model only. It does not verify account billing, free-tier eligibility, model catalog completeness, or future availability.",
     }
