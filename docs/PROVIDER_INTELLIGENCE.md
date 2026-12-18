@@ -90,3 +90,12 @@ The dashboard's **Discover models with my key** action sends the submitted perso
 - Live discovery means only that the provider listed a model at that time. It does not establish price, free-tier status, quota, context size, modalities, or future availability.
 - The server marks a model Free-eligible only when it already exists in AshenAI's separately maintained allow-list. Live discovery never mutates that list. The normal billing-mode policy remains enforced by the API when saving or using a model.
 - Discovery does not send a test prompt and does not intentionally consume inference tokens. Provider API requests may still be subject to that provider's account-level API limits.
+
+
+## Model capability metadata in the dashboard
+
+The Provider & model discovery panel displays source-reported model context size, maximum output, modality and rate-limit notes when those fields are present in the refreshed community catalog. Search matches these fields as well as provider and model names. The display is deliberately labeled as catalog information: values may be stale, incomplete or expressed in provider-specific formats.
+
+A model appearing in the catalog means only that an upstream source listed its ID. It does not prove that the provider currently serves the model, that the user's account can access it, or that a particular API protocol supports every modality. AshenAI does not infer unsupported capabilities or retirement status from missing metadata. Unknown fields remain absent rather than being guessed.
+
+Billing remains a separate evidence-gated state. Model metadata marked `unverified` is not an approved Free route. The dashboard's existing Free allow-list and `core.ai_policy` remain the only routing authorization; catalog discovery and model capability display never change them.
