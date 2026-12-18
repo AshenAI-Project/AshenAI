@@ -1200,7 +1200,7 @@ def _validate_media_setup(service: str, payload: dict) -> tuple[str, str, str]:
 
 async def _run_media_setup_test(service: str, provider: str, model: str, secret: str) -> None:
     """Make a real, bounded generation request; success verifies this exact model only."""
-    timeout = aiohttp.ClientTimeout(total=65 if service == "image" else 35)
+    timeout = aiohttp.ClientTimeout(total=150 if service == "image" and provider == "fal" else 65 if service == "image" else 35)
     async with aiohttp.ClientSession(timeout=timeout) as client:
         if service == "image":
             await providers.image.test_connection(client, provider, model, secret)
