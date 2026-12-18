@@ -202,3 +202,14 @@ Usage is stored as compact UTC daily aggregates in the existing `meta` table und
 Authenticated endpoint: `GET /api/v1/dashboard/provider-usage`. It returns current-month totals, last-30-day provider/model/credential breakdowns, and daily totals. The endpoint is scoped to the signed-in dashboard user; it does not include Discord global-key traffic, provider connection tests, model discovery calls, or other non-dashboard inference.
 
 Cost estimates and spending alerts are intentionally not presented in this phase. AshenAI does not have verified, current, account-specific provider pricing or billing-plan data, so token counts must not be represented as currency or as a guarantee of provider charges. Any future cost display must use explicit pricing provenance and clearly identify estimates.
+
+
+## User-controlled dashboard AI usage limits
+
+My AI Providers lets each signed-in user set optional daily and monthly limits for dashboard Playground and Template Studio requests and provider-reported tokens. A value of zero disables that individual limit. Warning thresholds are shown at 50%, 75%, 90% and 100%; users can separately choose whether AshenAI blocks new dashboard inference requests after a configured threshold is reached.
+
+Settings are stored in the existing `meta` table under a Discord-user-scoped key. The authenticated API is `GET/PUT /api/v1/dashboard/usage-limits`; writes require the dashboard CSRF token. Limits are evaluated centrally before the personal-key completion path, so both Playground and Template Studio use the same per-user settings. They do not affect Discord global-key inference, credential connection tests, provider model discovery, or other non-dashboard provider calls. They do not change provider order, credentials, model selection, Free/Paid mode, or fallback policy.
+
+Request counts use completed dashboard inference attempts, including failed attempts that AshenAI records. Token counts include only valid input and output token totals reported by a provider after successful inference; AshenAI never estimates missing tokens. This means a provider that omits usage cannot contribute to token-limit accounting. A token limit is checked before a new request against already reported usage, so the in-flight request can take the total over the threshold. Concurrent requests may also pass the same pre-request threshold before either finishes. The control is therefore a best-effort dashboard usage guard, not a strict concurrency-safe quota, provider-side hard cap, or guarantee against provider charges.
+
+Daily and monthly periods use UTC. The limits are independent of the analytics retention window and are private to the signed-in dashboard account. No currency budgets or spending estimates are included because provider pricing and account-specific billing are not verified.
