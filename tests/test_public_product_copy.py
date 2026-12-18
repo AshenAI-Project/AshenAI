@@ -42,5 +42,23 @@ class PublicProductCopyTests(unittest.TestCase):
         self.assertIn("starter backend is disabled by default", guides)
 
 
+class DashboardProviderIconRegistryTests(unittest.TestCase):
+    def test_new_provider_marks_are_verified_and_unknown_marks_fall_back(self):
+        source = (ROOT / "website/dashboard/provider-icons.js").read_text(encoding="utf-8")
+        self.assertIn('chutes:"chutes"', source)
+        self.assertIn('zai:"zai"', source)
+        self.assertNotIn('siliconflow:"', source)
+        self.assertNotIn('llm7:"', source)
+        self.assertIn('return slug ? BASE_URL + slug + ".svg" : null;', source)
+        self.assertIn('No LobeHub Mono icon yet', source)
+
+    def test_deepgram_uses_its_official_assets_not_a_guessed_mono_slug(self):
+        source = (ROOT / "website/dashboard/provider-icons.js").read_text(encoding="utf-8")
+        self.assertNotIn('deepgram:"', source)
+        docs = (ROOT / "docs/provider-model-logo-assets.md").read_text(encoding="utf-8")
+        self.assertIn("Deepgram is the current voice provider", docs)
+        self.assertIn("https://deepgram.com/apple-icon.png", docs)
+
+
 if __name__ == "__main__":
     unittest.main()
