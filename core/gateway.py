@@ -17,7 +17,7 @@ log = logging.getLogger("ashen.gateway")
 
 # Compatibility exports retained for existing callers; registry is authoritative.
 OPENAI_COMPAT = dict(OPENAI_COMPAT_BASES)
-PROVIDERS = list(NATIVE_ADAPTER_IDS)
+PROVIDERS = list(OPENAI_COMPAT) + ["anthropic", "cloudflare"]
 # This semaphore is deliberately separate from the bot-wide semaphore: personal
 # BYOK requests must never consume shared-route concurrency slots.
 _GLOBAL_ROUTE_SEMAPHORE = asyncio.Semaphore(max(1, config.OPENROUTER_GLOBAL_CONCURRENT))
