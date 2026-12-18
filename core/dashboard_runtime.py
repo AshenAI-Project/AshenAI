@@ -8,6 +8,7 @@ import hashlib
 
 from core import gateway
 from core.gateway import OPENAI_COMPAT, ANTHROPIC_URL, GatewayError
+from core.llm_adapters import NATIVE_ADAPTER_IDS, build_chat_target, get_adapter, protocol_for
 
 
 class DashboardProviderError(ValueError):
@@ -45,11 +46,7 @@ def failure_diagnostic(provider: str, model: str, status: int | None) -> dict:
 
 def success_diagnostic(provider: str, model: str, elapsed_ms: int, usage: dict | None) -> dict:
     """Report only what the successful single-model smoke test actually proved."""
-    protocol = (
-        "anthropic_messages" if provider == "anthropic"
-        else "cloudflare_openai_compatible_chat" if provider == "cloudflare"
-        else "openai_compatible_chat_completions"
-    )
+    protocol = protocol_for(provider)
     return {
         "provider": provider, "model": model,
         "connectionStatus": "accepted", "authenticationStatus": "accepted",
@@ -62,22 +59,17 @@ def success_diagnostic(provider: str, model: str, elapsed_ms: int, usage: dict |
 
 def _request_target(provider: str, model: str, api_key: str):
     """Return the direct target for diagnostics and adapter-level tests."""
-    if provider not in (*OPENAI_COMPAT.keys(), "anthropic", "cloudflare"):
+    if provider not in NATIVE_ADAPTER_IDS:
         raise DashboardProviderError("This provider is not supported for dashboard BYOK.")
-    headers = {"Content-Type": "application/json"}
+    try:
+        url, _, headers = build_chat_target(provider, model, api_key)
+    except ValueError as exc:
+        raise DashboardProviderError(str(exc)) from exc
     if provider == "anthropic":
-        return ANTHROPIC_URL, {**headers, "x-api-key": api_key, "anthropic-version": "2023-06-01"}, {
+        return url, headers, {
             "model": model, "max_tokens": 900, "messages": [{"role": "user", "content": "Reply OK."}]
         }
-    if provider == "cloudflare":
-        account_id, separator, token = api_key.partition("|")
-        if not separator or not account_id.strip() or not token.strip():
-            raise DashboardProviderError("Cloudflare requires ACCOUNT_ID|API_TOKEN.")
-        base = f"https://api.cloudflare.com/client/v4/accounts/{account_id.strip()}/ai/v1"
-        return f"{base}/chat/completions", {**headers, "Authorization": f"Bearer {token.strip()}"}, {
-            "model": model, "messages": [{"role": "user", "content": "Reply OK."}], "max_tokens": 900
-        }
-    return f"{OPENAI_COMPAT[provider]}/chat/completions", {**headers, "Authorization": f"Bearer {api_key}"}, {
+    return url, headers, {
         "model": model, "messages": [{"role": "user", "content": "Reply OK."}], "max_tokens": 900
     }
 
@@ -123,7 +115,7 @@ async def complete_personal(
         raise DashboardProviderError("System prompt exceeds 6,000 characters.")
     if not isinstance(api_key, str) or not api_key:
         raise DashboardProviderError("A saved personal provider key is required.")
-    if provider not in (*OPENAI_COMPAT.keys(), "anthropic", "cloudflare"):
+    if provider not in NATIVE_ADAPTER_IDS:
         raise DashboardProviderError("This provider is not supported for dashboard AI.")
     model = model.strip()
     if not model or len(model) > 160:
@@ -196,7 +188,10 @@ async def discover_personal_models(
 
     # Cloudflare requires account-scoped routing and its model-list endpoint differs;
     # avoid guessing the account API shape. The curated catalog remains available.
-    if provider == "cloudflare":
+    spec = get_adapter(provider)
+    if spec is None:
+        raise DashboardProviderError("This provider does not have a registered native adapter.")
+    if not spec.model_list_path or not spec.base_url:
         return {"supported": False, "source": "curated", "models": [],
                 "message": "Live model listing is not enabled for this provider. Use the curated catalog."}
 
@@ -209,13 +204,14 @@ async def discover_personal_models(
                 "cached": True, "billingVerified": False}
 
     timeout = aiohttp.ClientTimeout(total=8, sock_connect=4)
+    url = spec.base_url.rstrip("/") + spec.model_list_path
+    headers = (
+        {"x-api-key": api_key, "anthropic-version": "2023-06-01"}
+        if spec.credential_scheme == "x_api_key"
+        else {"Authorization": f"Bearer {api_key}"}
+    )
     if provider == "anthropic":
-        url = "https://api.anthropic.com/v1/models?limit=100"
-        headers = {"x-api-key": api_key, "anthropic-version": "2023-06-01"}
-    else:
-        base = OPENAI_COMPAT[provider]
-        url = base.rstrip("/") + "/models"
-        headers = {"Authorization": f"Bearer {api_key}"}
+        url += "?limit=100"
 
     try:
         async with session.get(url, headers=headers, timeout=timeout) as response:
