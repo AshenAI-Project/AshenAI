@@ -16,6 +16,7 @@ from core.media import (
     decode_image_response,
     generate_fal_image,
     generate_image,
+    generate_image,
     synthesize_speech,
     normalize_speech_text,
     validate_audio,
@@ -282,6 +283,34 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
         invalid = FakeSession(FakeResponse(b'{"result":{"image":"not-base64"}}', content_type="application/json"))
         with self.assertRaises(MediaError):
             await generate_image(invalid, "prompt", "account", "token")
+
+    async def test_cloudflare_image_url_uses_only_fixed_model_and_valid_account_id(self):
+        png = b"\x89PNG\r\n\x1a\n" + b"x" * 64
+        session = FakeSession(response=FakeResponse(png, content_type="image/png"))
+        account_id = "a" * 32
+        result = await generate_image(
+            session, "A small orange flame", account_id, "cloudflare-test-key"
+        )
+        self.assertEqual(result, png)
+        url, kwargs = session.calls[0]
+        self.assertEqual(
+            url,
+            "https://api.cloudflare.com/client/v4/accounts/"
+            + account_id
+            + "/ai/run/@cf/black-forest-labs/flux-1-schnell",
+        )
+        self.assertFalse(kwargs["allow_redirects"])
+
+    async def test_cloudflare_image_rejects_untrusted_account_and_model_before_request(self):
+        session = FakeSession(response=FakeResponse(b"unused", content_type="image/png"))
+        with self.assertRaisesRegex(MediaError, "32-character hexadecimal"):
+            await generate_image(session, "prompt", "../attacker", "cloudflare-test-key")
+        with self.assertRaisesRegex(MediaError, "only the configured FLUX Schnell"):
+            await generate_image(
+                session, "prompt", "a" * 32, "cloudflare-test-key",
+                model="@cf/attacker/redirect",
+            )
+        self.assertEqual(session.requested, [])
 
     async def test_fal_queue_image_generation_polls_and_downloads_safe_result(self):
         request_id = "764cabcf-b745-4b3e-ae38-1200304cf45b"
