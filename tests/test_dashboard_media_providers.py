@@ -11,6 +11,11 @@ from aiohttp import web
 from bot import provider_api
 
 
+def test_media_fingerprint(secret):
+    with patch("core.vault.config.master_key", return_value=b"t" * 32):
+        return test_media_fingerprint(secret)
+
+
 class DashboardMediaProviderContractTests(unittest.TestCase):
     def test_image_catalog_matches_native_media_adapters(self):
         self.assertEqual(
@@ -197,7 +202,7 @@ class MediaTestTicketTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(
             stored["credential_fingerprint"],
-            provider_api._media_test_credential_fingerprint("account|high-entropy-key"),
+            test_media_fingerprint("account|high-entropy-key"),
         )
 
     async def test_ticket_consumes_only_for_exact_user_service_provider_model_and_key(self):
@@ -269,7 +274,7 @@ class MediaTestTicketTests(unittest.IsolatedAsyncioTestCase):
             "token_hash": hashlib.sha256(ticket.encode("utf-8")).hexdigest(),
             "provider": "cloudflare",
             "model": "model-x",
-            "credential_fingerprint": provider_api._media_test_credential_fingerprint("key"),
+            "credential_fingerprint": test_media_fingerprint("key"),
             "expires_at": "not-a-timestamp",
         }
         with patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value={"value": json.dumps(record)})), patch(
