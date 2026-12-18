@@ -263,3 +263,8 @@ Each engineering pass should: re-read current main/PRs/tree/docs/site; select th
 - The explicit-click OAuth remediation passed a fresh CodeQL v4 scan: no new alerts were reported in code changed by PR #46.
 - 704 Python tests, TypeScript checks, the Docker PR build and the Cloudflare Worker PR preview build passed at the verified code-bearing head.
 - Continue to review any pre-existing default-branch alerts; the PR check result is not a zero-alert guarantee for the entire repository.
+## Phase 37 — least-privilege discovery CI dispatch
+
+- Automated provider refreshes now use the repository_dispatch event to start validation on the generated PR branch. Both Python and TypeScript test jobs check out the exact branch supplied in the event payload.
+- This avoids granting the provider refresh workflow actions:write; its existing contents:write permission is sufficient to create the dispatch event.
+- The automated refresh path never dispatches the Docker image-publishing workflow.
