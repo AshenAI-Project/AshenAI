@@ -27,6 +27,32 @@ class PrivacyLifecycleTests(unittest.IsolatedAsyncioTestCase):
         interaction.edit_original_response.assert_awaited_once()
         self.assertIsNone(interaction.edit_original_response.await_args.kwargs["view"])
 
+
+    async def test_sqlite_transaction_rolls_back_every_statement_on_error(self):
+        import sqlite3
+        from core import db
+
+        conn = sqlite3.connect(":memory:", check_same_thread=False)
+        conn.row_factory = sqlite3.Row
+        conn.executescript(db.SCHEMA)
+        conn.execute(
+            "INSERT INTO users(user_id, provider, model, personality, created_at) "
+            "VALUES(424242, 'openai', 'model-x', 'friendly', 1)"
+        )
+        conn.commit()
+        try:
+            with patch("core.db._conn", conn):
+                with self.assertRaises(sqlite3.OperationalError):
+                    await db.execute_transaction([
+                        ("DELETE FROM users WHERE user_id=?", (424242,)),
+                        ("DELETE FROM table_that_does_not_exist WHERE id=?", (1,)),
+                    ])
+            self.assertIsNotNone(
+                conn.execute("SELECT 1 FROM users WHERE user_id=424242").fetchone()
+            )
+        finally:
+            conn.close()
+
     def test_export_includes_failed_usage_but_excludes_secret_metadata(self):
         from pathlib import Path
 
@@ -44,13 +70,13 @@ class PrivacyLifecycleTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn(secret_marker, preference_query.lower())
 
     async def test_delete_revokes_dashboard_and_shared_resource_records(self):
-        with patch("bot.privacy_cog.db.fetchall", new=AsyncMock(return_value=[{"template_id": "owned-template"}])), patch(
-            "bot.privacy_cog.db.execute", new=AsyncMock(return_value=1)
-        ) as execute:
+        with patch(
+            "bot.privacy_cog.db.execute_transaction", new=AsyncMock(return_value=[])
+        ) as execute_transaction:
             result = await delete_user_data(424242, bot=None)
 
         self.assertIsNone(result)
-        statements = [call.args[0] for call in execute.await_args_list]
+        statements = [sql for sql, _params in execute_transaction.await_args.args[0]]
         self.assertTrue(any("DELETE FROM dashboard_sessions" in sql for sql in statements))
         self.assertTrue(any("DELETE FROM openrouter_oauth_sessions" in sql for sql in statements))
         self.assertTrue(any("DELETE FROM global_route_reservations" in sql for sql in statements))
@@ -62,12 +88,11 @@ class PrivacyLifecycleTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_owned_template_children_are_deleted_before_parent(self):
         with patch(
-            "bot.privacy_cog.db.fetchall",
-            new=AsyncMock(return_value=[{"template_id": "owned-template"}]),
-        ), patch("bot.privacy_cog.db.execute", new=AsyncMock(return_value=1)) as execute:
+            "bot.privacy_cog.db.execute_transaction", new=AsyncMock(return_value=[])
+        ) as execute_transaction:
             await delete_user_data(424242, bot=None)
 
-        statements = [call.args[0] for call in execute.await_args_list]
+        statements = [sql for sql, _params in execute_transaction.await_args.args[0]]
         version_index = next(i for i, sql in enumerate(statements) if "DELETE FROM template_versions" in sql)
         parent_index = next(i for i, sql in enumerate(statements) if "UPDATE templates SET owner_id=0" in sql)
         self.assertLess(version_index, parent_index)
