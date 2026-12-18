@@ -3,6 +3,7 @@ import hashlib
 import json
 import time
 import unittest
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from aiohttp import web
@@ -75,6 +76,64 @@ class DashboardMediaProviderContractTests(unittest.TestCase):
     def test_invalid_service_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "Choose image or voice"):
             provider_api._media_registry("video")
+
+
+class MediaSetupEndpointTests(unittest.IsolatedAsyncioTestCase):
+    async def test_test_endpoint_returns_short_lived_ticket_after_real_test(self):
+        request = SimpleNamespace(
+            match_info={"service": "image"},
+            json=AsyncMock(return_value={
+                "provider": "cloudflare", "model": "model-x",
+                "accountId": "account-id", "apiKey": "high-entropy-key",
+            }),
+        )
+        with patch("bot.provider_api._write_session", new=AsyncMock(return_value={"discord_user_id": 123})), patch(
+            "bot.provider_api._validate_media_setup",
+            return_value=("cloudflare", "model-x", "account-id|high-entropy-key"),
+        ), patch("bot.provider_api._reserve_media_setup_test_slot", new=AsyncMock()) as reserve, patch(
+            "bot.provider_api._run_media_setup_test", new=AsyncMock()
+        ) as run_test, patch(
+            "bot.provider_api._issue_media_test_ticket",
+            new=AsyncMock(return_value=("one-use-ticket", int(time.time()) + 180)),
+        ):
+            response = await provider_api.test_media_provider_setup(request)
+        payload = json.loads(response.text)
+        self.assertEqual(response.status, 200)
+        self.assertEqual(payload["testTicket"], "one-use-ticket")
+        self.assertFalse(payload["billingVerified"])
+        reserve.assert_awaited_once_with(123, "image")
+        run_test.assert_awaited_once()
+
+    async def test_save_reuses_matching_ticket_without_a_second_generation(self):
+        request = SimpleNamespace(
+            match_info={"service": "image"},
+            json=AsyncMock(return_value={
+                "provider": "cloudflare", "model": "model-x",
+                "accountId": "account-id", "apiKey": "high-entropy-key",
+                "testTicket": "one-use-ticket",
+            }),
+        )
+        with patch("bot.provider_api._write_session", new=AsyncMock(return_value={"discord_user_id": 123})), patch(
+            "bot.provider_api._validate_media_setup",
+            return_value=("cloudflare", "model-x", "account-id|high-entropy-key"),
+        ), patch(
+            "bot.provider_api._consume_media_test_ticket", new=AsyncMock(return_value=True)
+        ) as consume, patch(
+            "bot.provider_api._reserve_media_setup_test_slot", new=AsyncMock()
+        ) as reserve, patch(
+            "bot.provider_api._run_media_setup_test", new=AsyncMock()
+        ) as run_test, patch(
+            "bot.provider_api.vault.encrypt", return_value=("ciphertext", "nonce")
+        ), patch("bot.provider_api.db.execute_transaction", new=AsyncMock()):
+            response = await provider_api.save_media_provider_setup(request)
+        payload = json.loads(response.text)
+        self.assertEqual(response.status, 200)
+        self.assertTrue(payload["saved"])
+        consume.assert_awaited_once_with(
+            123, "image", "cloudflare", "model-x", "account-id|high-entropy-key", "one-use-ticket"
+        )
+        reserve.assert_not_awaited()
+        run_test.assert_not_awaited()
 
 
 class MediaSetupRateLimitTests(unittest.IsolatedAsyncioTestCase):
