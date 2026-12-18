@@ -44,7 +44,7 @@ function mountServers(payload: unknown) {
     getElementById: (id: keyof typeof elements) => elements[id] ?? null,
     createElement: () => new FakeElement(),
   };
-  runInNewContext(source, { document, window: { AshenAI: { api } } });
+  runInNewContext(source, { document, URL, window: { AshenAI: { api } } });
   return { elements, api };
 }
 
@@ -66,6 +66,7 @@ describe("dashboard My Servers", () => {
       expect(elements.state.textContent).toBe("Live Discord permissions");
     });
     const card = elements.servers.children[0];
+    expect(card.attributes.role).toBe("listitem");
     expect(card.children[0].textContent).toBe("<img src=x onerror=alert(1)>");
     expect(card.children[0].children).toHaveLength(0);
     expect(card.children[1].children[0].textContent).toBe("<img src=x onerror=alert(1)>");
@@ -100,7 +101,7 @@ describe("dashboard My Servers", () => {
       getElementById: (id: keyof typeof elements) => elements[id] ?? null,
       createElement: () => new FakeElement(),
     };
-    runInNewContext(source, { document, window: { AshenAI: { api } } });
+    runInNewContext(source, { document, URL, window: { AshenAI: { api } } });
     await vi.waitFor(() => {
       expect(elements.state.textContent).toBe("Unavailable");
       expect(elements.message.textContent).toContain("session has expired");
