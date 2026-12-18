@@ -84,6 +84,10 @@ MODELS: dict[str, list[str]] = {
     "deepinfra": ["deepseek-ai/DeepSeek-V4-Flash-0731"],
     "sambanova": ["gpt-oss-120b", "gemma-4-31B-it", "DeepSeek-R1"],
     "nvidia": ["openai/gpt-oss-20b", "nvidia/nemotron-3.5-lightning-30b-a3b"],
+    "chutes": ["Qwen/Qwen3-32B-TEE"],
+    "siliconflow": ["tencent/Hunyuan-MT-7B"],
+    "zai": ["glm-4.7-flash", "glm-4.5-flash", "glm-4.6v-flash"],
+    "llm7": ["fast", "default", "gpt-oss:20b"],
     "huggingface": ["deepseek-ai/DeepSeek-V4.1-Flash", "meta-llama/Meta-Llama-3.3-70B-Instruct"],
     "anthropic": [
         "claude-sonnet-4-5",
