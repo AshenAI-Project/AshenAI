@@ -365,10 +365,15 @@ def _openrouter_oauth_gateway_url() -> str:
     )
     if configured:
         parsed = urlsplit(configured)
+        try:
+            port = parsed.port
+        except ValueError:
+            port = None
         if (
             parsed.scheme != "http"
             or parsed.hostname not in {"127.0.0.1", "localhost"}
-            or parsed.port is None
+            or port is None
+            or not 1 <= port <= 65535
             or parsed.path not in {"", "/"}
             or parsed.query
             or parsed.fragment
@@ -376,7 +381,7 @@ def _openrouter_oauth_gateway_url() -> str:
             raise web.HTTPServiceUnavailable(
                 text="OpenRouter OAuth must use the local same-host gateway."
             )
-        return f"http://{parsed.hostname}:{parsed.port}"
+        return f"http://{parsed.hostname}:{port}"
     raw_port = os.getenv("API_PORT") or os.getenv("PORT") or "9002"
     try:
         port = int(raw_port)
