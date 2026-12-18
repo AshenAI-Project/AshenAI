@@ -291,3 +291,9 @@ A second search against the current docs.bigmodel.cn documentation (rather than 
 - Paid mode exposes the provider's curated and discovered model catalog. Custom model entry remains subject to the server-side billing guard.
 - Model search now explains when no verified Free model matches instead of implying a custom paid model can be used in Free mode.
 - Added regression coverage for Free/Paid picker visibility. Exact-head CI is pending for the latest update.
+## Phase 26 — privacy deletion: installation snapshot scrubbing
+
+- Marketplace templates owned by a deleting user are converted to private, non-browsable tombstones so public discovery does not fill with removed-template cards.
+- Guild installation rollback snapshots are now replaced with the neutral tombstone payload as well. Previously, merely anonymizing the installer and tombstoning the template record left the original template JSON recoverable from `template_installations.snapshot_json`.
+- The lifecycle regression test now asserts that the original private template content is absent from both the template row and installation snapshot.
+- This is source-level remediation only; it has not been run against production data. No production DB mutation or migration was performed.
