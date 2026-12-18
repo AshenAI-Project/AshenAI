@@ -1,0 +1,55 @@
+# Live website audit — 18 December 2026
+
+## Scope and method
+
+A read-only Firecrawl scrape was performed against the published AshenAI site on 18 December 2026. Pages inspected:
+
+- `https://ashenai.freesrv.com/`
+- `https://ashenai.freesrv.com/commands.html`
+- `https://ashenai.freesrv.com/status.html`
+- `https://ashenai.freesrv.com/guides/`
+- `https://ashenai.freesrv.com/privacy.html`
+- `https://ashenai.freesrv.com/dashboard/insights.html`
+
+The sampled public pages returned HTTP 200. The homepage, commands, status, guides and privacy pages exposed page titles, descriptions and canonical URLs in the retrieved HTML. Their heading structures were readable and the shared public navigation linked to Home, Commands, Guides, Status and Dashboard. This is a sampled audit, not a crawl of every URL or a guarantee of search-engine indexing.
+
+## Confirmed finding
+
+### Published dashboard Insights page is stale
+
+The published `/dashboard/insights.html` returned HTTP 200 but rendered the retired placeholder message that usage history was not available. Its sidebar also did not include Usage Insights.
+
+The repository has since been updated with:
+
+- A real authenticated, read-only usage analytics view.
+- Monthly totals, a daily request chart and daily table.
+- Explicit dashboard-only scope and provider-reported token semantics.
+- A shared sidebar link to Usage Insights.
+- Updated privacy disclosure and repository documentation.
+
+**Status:** fixed in GitHub source; not yet published. A deployment is a separate action and was not performed during this audit.
+
+## Positive observations
+
+- Public homepage title: `AshenAI: your AI, your key, any model`.
+- Homepage description and canonical URL were present.
+- Commands page had a descriptive title/description/canonical and grouped command headings.
+- Guides index had a descriptive title/description/canonical and linked provider-specific guides.
+- Status page clearly stated that historical uptime percentages are not published without continuous monitoring history.
+- Privacy page described data categories, provider processing, user controls and costs.
+
+## Limits of this audit
+
+- HTTP 200 and scraped HTML do not prove dashboard API functionality or successful Discord OAuth.
+- No Lighthouse or Chrome DevTools performance trace was available in this audit; Core Web Vitals, network waterfalls, caching and real-device performance remain unmeasured.
+- The scrape did not test authenticated dashboard actions, provider inference, Discord command execution, or live service health beyond what the status page itself displayed.
+- Search ranking, traffic, indexing and backlink measurements were not collected.
+
+## Follow-up verification after deployment
+
+1. Confirm `/dashboard/insights.html` shows the new analytics page, not the placeholder.
+2. Confirm Usage Insights appears in the dashboard sidebar.
+3. Sign in with Discord and verify the endpoint returns only the signed-in account's aggregates.
+4. Verify signed-out users see the authentication gate and no sample metrics.
+5. Confirm the privacy page contains the Dashboard usage analytics section.
+6. Re-run the website asset/link checker and GitHub Actions tests.
