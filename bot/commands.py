@@ -3082,24 +3082,29 @@ class AshenCog(commands.Cog):
                 route_usage = {
                     "requests": None,
                     "tokens": None,
+                    "reported_tokens": None,
+                    "reserved_tokens": None,
                     "request_limit": config.OPENROUTER_GLOBAL_REQUEST_CAP,
                     "token_limit": config.OPENROUTER_GLOBAL_TOKEN_CAP,
                     "concurrent_limit": max(1, config.OPENROUTER_GLOBAL_CONCURRENT),
                 }
             requests_used = "unavailable" if route_usage["requests"] is None else f"{route_usage['requests']:,}"
             tokens_used = "unavailable" if route_usage["tokens"] is None else f"{route_usage['tokens']:,}"
+            reported_tokens = "unavailable" if route_usage["reported_tokens"] is None else f"{route_usage['reported_tokens']:,}"
+            reserved_tokens = "unavailable" if route_usage["reserved_tokens"] is None else f"{route_usage['reserved_tokens']:,}"
             content += (
                 "\n\n**Owner-only: Global Discord Free Route**\n"
                 f"• **Provider:** `{provider_branding.provider_label(global_provider)}` "
                 f"(`{global_model}`)\n"
                 "• **Free-only mode:** `permanently enabled`\n"
                 f"• **Requests today:** `{requests_used}/{route_usage['request_limit']:,}`\n"
-                f"• **Reported tokens today:** `{tokens_used}/{route_usage['token_limit']:,}`\n"
+                f"• **Token budget used/reserved:** `{tokens_used}/{route_usage['token_limit']:,}`\n"
+                f"• **Provider-reported tokens:** `{reported_tokens}` • **Outstanding reservations:** `{reserved_tokens}`\n"
                 f"• **Concurrency:** `{route_usage['concurrent_limit']}`\n"
                 f"• **Daily caps:** `{route_usage['request_limit']:,}` requests • "
                 f"`{route_usage['token_limit']:,}` tokens • "
                 f"`{route_usage['concurrent_limit']}` concurrent\n"
-                "-# Failed shared-route attempts consume a request. Token usage is based on provider-reported usage. "
+                "-# Requests reserve an estimated input budget and cap output to the remaining allowance; final provider usage settles the reservation. "
                 "This shared route is Discord-only; dashboard inference uses each user's own keys."
             )
 
