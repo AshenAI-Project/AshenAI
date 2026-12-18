@@ -49,6 +49,22 @@ def _is_package_installed(pkg_name: str) -> bool:
         return False
 
 
+# Distribution names and Python import names are not always identical.
+# Keep this mapping explicit rather than assuming pip package == import module.
+IMPORT_NAMES = {
+    "discord.py": "discord",
+    "python-dotenv": "dotenv",
+    "Pillow": "PIL",
+    "nekosbest": "nekosbest",
+    "aiohttp": "aiohttp",
+    "cryptography": "cryptography",
+}
+
+
+def _import_name(pkg_name: str) -> str:
+    return IMPORT_NAMES.get(pkg_name, pkg_name.replace("-", "_"))
+
+
 def _try_import(mod_name: str) -> bool:
     """Try importing a module; return True on success."""
     try:
@@ -112,17 +128,16 @@ def check_dependencies() -> bool:
     all_good = True
     for req in requirements:
         pkg_name = _extract_package_name(req)
-        # First check via importlib.metadata (handles discord.py -> discord mapping)
-        if _is_package_installed(pkg_name):
-            continue  # already installed, nothing to do
-        # Not installed via metadata -> try installing with the original line
+        module_name = _import_name(pkg_name)
+        # A distribution can exist while its import is broken/incomplete. Check
+        # both metadata and the actual module before accepting the environment.
+        if _is_package_installed(pkg_name) and _try_import(module_name):
+            continue
+        # Missing distribution or import -> repair using the pinned requirement line
         if not _install_with_requirement(req):
             # Install failed; fall back to trying the bare name import
-            if _try_import(pkg_name):
-                continue  # somehow importable after all
-            # Special case: discord.py package imports as 'discord'
-            if pkg_name == "discord.py" and _try_import("discord"):
-                continue  # import discord works despite package name mismatch
+            if _try_import(module_name):
+                continue  # module is available even if package metadata is missing
             if pkg_name in DEFERRED_REQUIREMENTS:
                 _warn_deferred(req, pkg_name, "install failed")
                 continue
@@ -132,10 +147,7 @@ def check_dependencies() -> bool:
             all_good = False
             continue
         # After attempted install, re-check importability
-        if not _try_import(pkg_name):
-            # Special case: discord.py package imports as 'discord'
-            if pkg_name == "discord.py" and _try_import("discord"):
-                continue  # import discord works despite package name mismatch
+        if not _try_import(module_name):
             if pkg_name in DEFERRED_REQUIREMENTS:
                 _warn_deferred(req, pkg_name, "installed but not importable")
                 continue

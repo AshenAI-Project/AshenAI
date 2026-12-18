@@ -17,7 +17,7 @@ ChatGPT uses its own connected-app/MCP authorization; an OpenCode configuration 
 3. Return to ChatGPT and verify that the intended AshenAI server appears in the connected Wispbyte server list.
 4. Use read-only deployment/status tools for routine verification. Do not request console output or copy OAuth credentials into chat, source files, issue comments or documentation.
 
-**Current AshenAI operator verification (18 December 2026):** the Wispbyte MCP connector is connected in ChatGPT for the AshenAI Wispbyte server. Read-only server listing, GitHub deployment history and server status were successfully checked. The live deployment was `a88698a`, the server was running, and the latest deployment completed pull and restart successfully. No console output was read and no production mutation was made during that verification.
+**Historical verification and current access (18 December 2026):** an earlier read-only check confirmed a running server and a successful deployment record for commit `a88698a`; that is historical evidence only and is not proof of the current deployed SHA. In a later engineering session, the Wispbyte connector remained registered but the account's AI pass had expired, so read-only deployment history and server status could not be queried. Renew access under [Wispbyte AI connections](https://wispbyte.com/client/account-settings/ai-connections?pass=renew) before claiming a current deployment SHA. No console output was read. Do not restart or mutate production as part of a read-only verification.
 
 ## OpenCode setup
 

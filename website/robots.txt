@@ -1,5 +1,8 @@
 User-agent: *
 Allow: /
-Disallow: /dashboard/
+Disallow: /api/
+Disallow: /auth/
+Disallow: /healthz
+Disallow: /readyz
 
 Sitemap: https://ashenai.freesrv.com/sitemap.xml

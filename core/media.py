@@ -6,11 +6,15 @@ are opt-in and never affect bot startup when credentials are absent.
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import binascii
+import ipaddress
 import json
 import logging
 import re
+import socket
+from urllib.parse import urljoin, urlparse
 from typing import Any
 
 log = logging.getLogger("ashen.media")
@@ -35,6 +39,90 @@ class MediaError(RuntimeError):
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 MAX_AUDIO_BYTES = 8 * 1024 * 1024
 MIN_AUDIO_BYTES = 512
+
+
+def _parse_safe_https_url(raw_url: str, allowed_domains: tuple[str, ...] | None = None):
+    """Parse an HTTPS URL and reject unsafe authorities before any network request."""
+    if not isinstance(raw_url, str) or len(raw_url) > 4096:
+        raise MediaError("The provider returned an invalid image URL.")
+    try:
+        parsed = urlparse(raw_url)
+        hostname = (parsed.hostname or "").rstrip(".").lower()
+        port = parsed.port
+    except ValueError as exc:
+        raise MediaError("The provider returned an invalid image URL.") from exc
+    if (
+        parsed.scheme.lower() != "https"
+        or not hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or port not in (None, 443)
+    ):
+        raise MediaError("The provider returned an unsafe image URL.")
+    if allowed_domains:
+        domains = tuple(domain.lower().lstrip(".") for domain in allowed_domains)
+        if not any(hostname == domain or hostname.endswith("." + domain) for domain in domains):
+            raise MediaError("The provider returned an untrusted image URL.")
+    try:
+        literal_ip = ipaddress.ip_address(hostname)
+    except ValueError:
+        literal_ip = None
+    if literal_ip is not None and not literal_ip.is_global:
+        raise MediaError("The provider returned an unsafe image URL.")
+    return parsed, hostname, port or 443, literal_ip
+
+
+async def _validate_public_https_url(
+    raw_url: str, allowed_domains: tuple[str, ...] | None = None
+):
+    """Reject private, loopback, link-local and reserved DNS destinations."""
+    parsed, hostname, port, literal_ip = _parse_safe_https_url(raw_url, allowed_domains)
+    if literal_ip is not None:
+        addresses = [literal_ip]
+    else:
+        try:
+            loop = asyncio.get_running_loop()
+            infos = await asyncio.wait_for(
+                loop.getaddrinfo(hostname, port, type=socket.SOCK_STREAM), timeout=5
+            )
+            addresses = [
+                ipaddress.ip_address(info[4][0].split("%", 1)[0])
+                for info in infos
+                if info and len(info) > 4 and info[4]
+            ]
+        except (OSError, asyncio.TimeoutError, ValueError) as exc:
+            raise MediaError("The provider returned an unreachable image URL.") from exc
+    if not addresses or any(not address.is_global for address in addresses):
+        raise MediaError("The provider returned an unsafe image URL.")
+    return parsed
+
+
+async def _fetch_remote_image(
+    session: Any,
+    image_url: str,
+    timeout: int,
+    allowed_domains: tuple[str, ...] | None = None,
+) -> bytes:
+    """Fetch a provider image without following unchecked redirects or SSRF targets."""
+    current_url = image_url
+    for redirect_count in range(4):
+        await _validate_public_https_url(current_url, allowed_domains)
+        async with session.get(
+            current_url, timeout=timeout, allow_redirects=False
+        ) as response:
+            if 300 <= response.status < 400:
+                location = response.headers.get("Location")
+                if not location or redirect_count == 3:
+                    raise MediaError("The provider returned an invalid image redirect.")
+                current_url = urljoin(current_url, location)
+                # Only the initial provider URL is constrained to its vendor
+                # domain. Redirect targets must still resolve to public HTTPS.
+                allowed_domains = None
+                continue
+            if response.status >= 400:
+                raise MediaError(f"Image download failed (HTTP {response.status}).")
+            return decode_image_response(await _read_bounded(response, MAX_IMAGE_BYTES))
+    raise MediaError("The provider returned too many image redirects.")
 
 
 async def _read_bounded(response: Any, limit: int) -> bytes:
@@ -287,7 +375,7 @@ async def synthesize_speech(session, text: str, api_key: str, model: str = "flux
 
 
 async def generate_zhipu_image(session, prompt: str, api_key: str, model: str = "cogview-3-flash") -> bytes:
-    """Use BigModel's explicitly free CogView-3-Flash image endpoint."""
+    """Use BigModel documented free CogView-3-Flash; account quota and availability remain provider-controlled."""
     if not api_key:
         raise MediaError("Zhipu API key is missing.")
     url = "https://open.bigmodel.cn/api/paas/v4/images/generations"
@@ -301,60 +389,24 @@ async def generate_zhipu_image(session, prompt: str, api_key: str, model: str = 
             body = await _read_bounded(response, 1024 * 1024)
             if response.status >= 400:
                 log.warning("Zhipu image HTTP failure status=%s", response.status)
-                raise MediaError(f"Zhipu free image generation failed (HTTP {response.status}).")
+                raise MediaError(f"Zhipu image generation failed (HTTP {response.status}).")
             try:
                 payload = json.loads(body)
                 image_url = payload["data"][0]["url"]
             except (ValueError, KeyError, IndexError, TypeError) as exc:
                 raise MediaError("Zhipu returned an unexpected image response.") from exc
-        from urllib.parse import urlparse
-        parsed = urlparse(image_url)
-        if parsed.scheme != "https" or not (parsed.hostname or "").endswith("bigmodel.cn"):
-            raise MediaError("Zhipu returned an untrusted image URL.")
-        async with session.get(image_url, timeout=60) as response:
-            if response.status >= 400:
-                raise MediaError(f"Zhipu image download failed (HTTP {response.status}).")
-            return decode_image_response(await _read_bounded(response, MAX_IMAGE_BYTES))
+        return await _fetch_remote_image(
+            session, image_url, timeout=60, allowed_domains=("bigmodel.cn",)
+        )
     except MediaError:
         raise
     except Exception as exc:
         log.warning("Zhipu image request failed error_type=%s", type(exc).__name__)
-        raise MediaError("Zhipu free image generation is temporarily unavailable.") from exc
-
-
-async def synthesize_cloudflare_aura(session, text: str, account_id: str, api_token: str, model: str = "@cf/deepgram/aura-1") -> bytes:
-    """Use Cloudflare's free-allocation Aura-1 model with a fixed male Zeus speaker."""
-    if not account_id or not api_token:
-        raise MediaError("Cloudflare Workers AI credentials are missing.")
-    url = (
-        "https://api.cloudflare.com/client/v4/accounts/"
-        f"{account_id}/ai/run/{model}"
-    )
-    try:
-        async with session.post(
-            url,
-            headers={"Authorization": f"Bearer {api_token}", "Content-Type": "application/json"},
-            json={"text": text, "speaker": "zeus", "encoding": "mp3", "bit_rate": 128000},
-            timeout=90,
-        ) as response:
-            body = await _read_bounded(response, MAX_AUDIO_BYTES)
-            content_type = response.headers.get("Content-Type", "").lower()
-            if response.status >= 400:
-                log.warning("Cloudflare Aura TTS HTTP failure status=%s", response.status)
-                raise MediaError(f"Cloudflare free voice generation failed (HTTP {response.status}).")
-            if "json" in content_type or "text/" in content_type:
-                raise MediaError("Cloudflare returned an error instead of speech audio.")
-            return validate_audio(body)
-    except MediaError:
-        raise
-    except Exception as exc:
-        log.warning("Cloudflare Aura TTS request failed error_type=%s", type(exc).__name__)
-        raise MediaError("Cloudflare free voice generation is temporarily unavailable.") from exc
+        raise MediaError("Zhipu image generation is temporarily unavailable.") from exc
 
 
 async def generate_ai_horde_image(session, prompt: str, api_key: str = "0000000000", model: str = "stable-diffusion") -> bytes:
     """Generate through AI Horde's free volunteer-run image service."""
-    import asyncio
     headers = {
         "apikey": api_key or "0000000000",
         "Client-Agent": "AshenAI:1.0:free-media",
@@ -425,10 +477,7 @@ async def generate_ai_horde_image(session, prompt: str, api_key: str = "00000000
         if not image_data:
             raise MediaError("AI Horde finished without returning a valid image.")
         if image_data.startswith("https://"):
-            async with session.get(image_data, timeout=45) as response:
-                if response.status >= 400:
-                    raise MediaError(f"AI Horde image download failed (HTTP {response.status}).")
-                return decode_image_response(await _read_bounded(response, MAX_IMAGE_BYTES))
+            return await _fetch_remote_image(session, image_data, timeout=45)
         # AI Horde normally returns base64-encoded WebP in the img field.
         return decode_image_response(image_data)
     except MediaError:

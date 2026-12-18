@@ -1,4 +1,4 @@
-"""Discord slash commands for free-only image generation and Great Sage TTS."""
+"""Discord slash commands for image generation and fixed Great Sage TTS."""
 from __future__ import annotations
 import io
 import logging
@@ -39,29 +39,59 @@ class MediaCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
+    # Hard ceilings protect the operator's shared provider keys across all
+    # users. User-level caps remain in place as a second independent guard.
+    GLOBAL_DAILY_LIMITS = {"image": 100, "voice": 300}
+    USER_DAILY_LIMIT = 10
+
     async def _reserve_global_use(self, user_id: int, service: str) -> str | None:
         day = datetime.now(timezone.utc).date().isoformat()
-        changed = await db.execute(
+        global_limit = self.GLOBAL_DAILY_LIMITS.get(service, 0)
+        if global_limit <= 0:
+            return None
+        # user_id=0 is the aggregate counter; Discord user IDs are positive.
+        aggregate = await db.execute(
+            "INSERT INTO global_media_usage(user_id, service, usage_date, uses) VALUES(0, ?, ?, 1) "
+            "ON CONFLICT(user_id, service, usage_date) DO UPDATE SET uses=uses+1 "
+            "WHERE global_media_usage.uses < ?",
+            (service, day, global_limit),
+        )
+        if aggregate != 1:
+            return None
+        personal = await db.execute(
             "INSERT INTO global_media_usage(user_id, service, usage_date, uses) VALUES(?, ?, ?, 1) "
             "ON CONFLICT(user_id, service, usage_date) DO UPDATE SET uses=uses+1 "
-            "WHERE global_media_usage.uses < 10", (user_id, service, day))
-        return day if changed == 1 else None
+            "WHERE global_media_usage.uses < ?",
+            (user_id, service, day, self.USER_DAILY_LIMIT),
+        )
+        if personal != 1:
+            await db.execute(
+                "UPDATE global_media_usage SET uses=MAX(0, uses-1) "
+                "WHERE user_id=0 AND service=? AND usage_date=?",
+                (service, day),
+            )
+            return None
+        return day
 
     async def _refund_global_use(
         self, user_id: int, service: str, usage_date: str
     ) -> None:
-        # Refund the exact UTC day originally reserved. A generation that
-        # crosses midnight must not decrement the user's new-day allowance.
+        # Refund both counters for the UTC day originally reserved.
         await db.execute(
             "UPDATE global_media_usage SET uses=MAX(0, uses-1) "
             "WHERE user_id=? AND service=? AND usage_date=?",
             (user_id, service, usage_date),
         )
+        await db.execute(
+            "UPDATE global_media_usage SET uses=MAX(0, uses-1) "
+            "WHERE user_id=0 AND service=? AND usage_date=?",
+            (service, usage_date),
+        )
 
     @staticmethod
     def _limit_message(service: str) -> str:
         label = "image generation" if service == "image" else "Great Sage voice generation"
-        return f"You've used all **10 daily shared {label} uses**. Your allowance resets at **00:00 UTC**. Connect your own free-tier API key in /setup to use that provider's separate free allowance."
+        return f"You've reached the shared **{label}** daily limit. The operator-wide allowance resets at **00:00 UTC**. Connect your own provider key to use your account's separate quota."
 
     async def _decrypt_media_secret(self, owner_id: int, storage_provider: str, label: str) -> str | None:
         row = await db.fetchone(
@@ -176,7 +206,7 @@ class MediaCog(commands.Cog):
         spec = registry.get(provider)
         return spec.models[0][0] if spec and spec.models else ""
 
-    @app_commands.command(name="mediareset", description="Remove a personal free image or voice API key")
+    @app_commands.command(name="mediareset", description="Reset personal or owner-managed image and voice API credentials")
     @app_commands.choices(service=[
         app_commands.Choice(name="Image · Cloudflare Workers AI", value="media_image_cloudflare"),
         app_commands.Choice(name="Image · Zhipu CogView-3-Flash", value="media_image_zhipu"),
@@ -184,11 +214,48 @@ class MediaCog(commands.Cog):
         app_commands.Choice(name="Voice · Deepgram Flux Cliff (Great Sage)", value="media_voice_deepgram"),
         app_commands.Choice(name="Legacy voice key · Cloudflare (remove only)", value="media_voice_cloudflare"),
         app_commands.Choice(name="Legacy voice key · Google (remove only)", value="media_voice_google"),
+        app_commands.Choice(name="OWNER · Revoke shared Cloudflare image key", value="global_media_image_cloudflare"),
+        app_commands.Choice(name="OWNER · Revoke shared Zhipu image key", value="global_media_image_zhipu"),
+        app_commands.Choice(name="OWNER · Revoke shared AI Horde image key", value="global_media_image_aihorde"),
+        app_commands.Choice(name="OWNER · Revoke shared Deepgram voice key", value="global_media_voice_deepgram"),
     ])
     async def mediareset_cmd(self, interaction: discord.Interaction, service: app_commands.Choice[str]):
         uid = interaction.user.id
+        if service.value.startswith("global_media_"):
+            if not config.OWNER_ID or uid != int(config.OWNER_ID):
+                await interaction.response.send_message(
+                    "Only the configured AshenAI owner can revoke shared media credentials.",
+                    ephemeral=True,
+                )
+                return
+            parts = service.value.split("_", 3)
+            service_name = parts[2]
+            owner_id = int(config.OWNER_ID)
+            removed = await db.execute(
+                "DELETE FROM user_keys WHERE user_id=? AND provider=?",
+                (owner_id, service.value),
+            )
+            removed += await db.execute(
+                "DELETE FROM provider_credentials WHERE user_id=? AND provider=?",
+                (owner_id, service.value),
+            )
+            await db.execute(
+                "DELETE FROM meta WHERE key IN (?, ?)",
+                (f"media_global_provider:{service_name}", f"media_global_model:{service_name}"),
+            )
+            await interaction.response.send_message(
+                f"Shared {service_name} default revoked. The shared credential and global selection were removed."
+                if removed else
+                f"Shared {service_name} selection was cleared; no stored shared key was found.",
+                ephemeral=True,
+            )
+            return
         removed = await db.execute(
             "DELETE FROM user_keys WHERE user_id=? AND provider=?",
+            (uid, service.value),
+        )
+        removed += await db.execute(
+            "DELETE FROM provider_credentials WHERE user_id=? AND provider=?",
             (uid, service.value),
         )
         service_name = "voice" if service.value.startswith("media_voice_") else "image"
@@ -198,13 +265,13 @@ class MediaCog(commands.Cog):
         )
         label = service.name.split(" · ", 1)[-1]
         await interaction.response.send_message(
-            f"Your personal **{label}** key and selection were reset. Shared defaults will be used when available."
+            f"Your personal **{label}** key was reset and its selection cleared. Shared defaults will be used when available."
             if removed else
             f"You had no personal **{label}** key saved. Your personal selection was reset.",
             ephemeral=True,
         )
 
-    @app_commands.command(name="imagine", description="Generate an image using a free-only provider")
+    @app_commands.command(name="imagine", description="Generate an image using your configured provider")
     @app_commands.describe(prompt="Describe the image you want AshenAI to create")
     @app_commands.checks.cooldown(1, 45.0, key=lambda interaction: interaction.user.id)
     async def imagine_cmd(self, interaction: discord.Interaction, prompt: app_commands.Range[str, 3, 1000]):
@@ -256,7 +323,7 @@ class MediaCog(commands.Cog):
                 raise
             ext = media.image_extension(data)
             await interaction.followup.send(
-                content=f"**Image generated · ${provider.title()}** · {interaction.user.mention}\\n{prompt[:900]}",
+                content=f"**Image generated · {provider.title()}** · {interaction.user.mention}\n{prompt[:900]}",
                 file=discord.File(io.BytesIO(data), filename=f"ashenai-image.{ext}"),
                 allowed_mentions=discord.AllowedMentions.none(),
             )

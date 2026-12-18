@@ -218,3 +218,132 @@
 - Preserved shared media quota refunds when a gateway-level failure occurs.
 - Added regression tests for image and Great Sage voice gateway failures, safe user-visible responses, and quota refunds.
 - Disabled Discord mention parsing in echoed `/imagine` prompts so user-supplied `@everyone`, role and user mentions cannot trigger notifications.
+
+
+## Phase 36 — Full repository roadmap and privacy lifecycle hardening
+
+- Added the end-to-end implementation roadmap covering Discord, provider policy, media, dashboard/OAuth, website, security, operations, documentation, CI and live acceptance.
+- Expanded privacy deletion to anonymize user-owned templates and shared characters rather than leaving marketplace references orphaned. Community reviews, favorites, reports and installation history remain attached to anonymized tombstones where appropriate.
+- Clear stale guild AI-owner references when the user deletes their account, while preserving unrelated guild configuration.
+- Added an in-memory SQLite integration test that exercises the actual schema and verifies deleted credentials, sessions, OAuth state, media/route usage, guild routing references, marketplace content and retained community records.
+- Removed duplicate arena cleanup statements.
+
+## Phase 37 — Media credential reset and discovery UX
+
+- The mediareset command now removes both legacy user-key rows and managed provider-credential rows. The result message counts both stores, including a managed-only shared key.
+- Corrected the media reset command description and added regression tests for personal and owner-managed shared credential removal.
+- Renamed the setup discovery action to "View discovered providers" because it displays the periodically refreshed snapshot rather than performing a synchronous upstream scan.
+- Escaped upstream provider/billing metadata before displaying it in Discord and guarded malformed discovery summary values.
+
+## Phase 38 — Dashboard sign-in and public disclosure polish
+
+- Split public provider discovery metadata from personalized dashboard model selection. Signed-out visitors can see public discovery information while personalized selectable models, favorites and recent selections remain behind Discord OAuth.
+- Replaced misleading signed-out provider-discovery and backup-key errors with explicit Discord sign-in guidance.
+- Updated public command, privacy, terms and status copy for personal/shared media credential reset, dashboard sessions, marketplace data deletion/anonymization and the fact that image/TTS delivery is not probed by the status page.
+- Added public-copy regression tests for these disclosures.
+
+**Validation note:** The 671-test and Docker/Worker green checkpoint was on an earlier PR #46 head. These subsequent changes require fresh exact-head CI; do not use the earlier checkpoint as release evidence for the newest source.
+
+
+## Phase 39 — Provider billing truth, media naming and SEO privacy
+
+- Rechecked current official Cloudflare Workers AI, Deepgram Flux TTS, Google Gemini, Groq, Cerebras, Mistral, OpenRouter and Zhipu documentation with Firecrawl.
+- Added a source-linked provider billing verification document. Corrected Cerebras trial-credit, Mistral no-API-Free-tier, Zhipu CogView billing, Cloudflare neuron allocation, Deepgram Flux Cliff voice/pricing and OpenRouter account-specific free request-limit disclosures.
+- Removed unsupported "Zhipu explicitly free" wording from the media implementation and errors.
+- Renamed internal media model/credential symbols so paid/trial media providers are not represented as universally Free.
+- Removed the unused legacy Cloudflare Aura/Zeus voice helper; the only active voice engine remains Deepgram Flux Cliff.
+- Added noindex/nofollow to all dashboard HTML pages and changed robots.txt so crawlers can read those noindex directives while private API/auth/health endpoints remain disallowed.
+- Improved homepage metadata and WebSite JSON-LD; removed blanket "Free API key" guide metadata; refreshed provider-specific guide billing disclosures.
+- Added automated SEO contracts for dashboard privacy, sitemap, robots, structured data and provider billing copy.
+
+**Validation note:** All Phase 39 source changes are in the open PR branch. They require fresh exact-head CI and must not be treated as live until an approved Wispbyte release.
+
+
+## Phase 40 — Provider image URL SSRF hardening
+
+- Validated provider-returned image URLs before fetching: HTTPS only, no userinfo or nonstandard ports, strict vendor-domain boundary for Zhipu, public DNS destinations only, and rejection of private/loopback/link-local/reserved addresses.
+- Disabled automatic redirects and added bounded, manually revalidated redirect handling so a provider cannot redirect an image download to an internal address.
+- Applied the same public-HTTPS validation to AI Horde worker image URLs.
+- Added regression tests for malformed URLs, lookalike vendor domains, private IPs, DNS rebinding indicators, redirect revalidation and private redirect targets.
+
+**Validation note:** The new URL-safety tests and current exact-head CI must pass before this hardening is considered complete.
+
+
+### Phase 39 correction — Zhipu official docs rechecked
+
+A second search against the current docs.bigmodel.cn documentation (rather than the older open.bigmodel.cn pricing route) confirms that CogView-3-Flash is listed as a free image model. The current image API enum includes cogview-3-flash and returns data[0].url with a 30-day temporary URL. The media adapter and provider catalog now accurately identify it as a documented free model while retaining account eligibility/quota caveats. The source-linked billing verification document uses the current docs.bigmodel.cn URLs.
+
+## Phase 25 — Searchable automatic provider discovery
+
+- /setup now searches the periodic discovery snapshot by provider name, description and model ID.
+- Search results with a native adapter open the existing supported provider setup flow.
+- Discovered providers without a native adapter are shown as research-only, with unverified billing labels and no connect/routing action.
+- Upstream names, model IDs and billing labels are escaped before rendering; malformed records are skipped.
+- Added regression tests for native-adapter discovery and pending-provider search.
+- Corrected the Mistral guide: Free mode includes no API usage; connect only with an API-enabled plan or prepaid pay-as-you-go, use explicit Paid mode, and check spending limits.
+- The earlier discovery/Mistral revision ran 697 Python tests but failed one new guide-copy assertion because HTML line wrapping was not normalized. The assertion was corrected; subsequent provider-search UI changes are undergoing fresh exact-head CI. Do not treat queued checks as passed.
+- No merge, deployment or production restart was performed.
+
+## Phase 26 — Billing-aware setup model pickers
+
+- Unified Components V2 setup, the legacy provider picker and OpenRouter's pasted-key flow now share one billing-aware model catalog helper.
+- Free mode shows only explicitly verified Free allow-list models; a provider with no verified Free model shows a clear Paid-mode opt-in explanation instead of a misleading custom-model picker.
+- Paid mode exposes the provider's curated and discovered model catalog. Custom model entry remains subject to the server-side billing guard.
+- Model search now explains when no verified Free model matches instead of implying a custom paid model can be used in Free mode.
+- Added regression coverage for Free/Paid picker visibility. Exact-head CI is pending for the latest update.
+## Phase 26 — privacy deletion: installation snapshot scrubbing
+
+- Marketplace templates owned by a deleting user are converted to private, non-browsable tombstones so public discovery does not fill with removed-template cards.
+- Guild installation rollback snapshots are now replaced with the neutral tombstone payload as well. Previously, merely anonymizing the installer and tombstoning the template record left the original template JSON recoverable from `template_installations.snapshot_json`.
+- The lifecycle regression test now asserts that the original private template content is absent from both the template row and installation snapshot.
+- This is source-level remediation only; it has not been run against production data. No production DB mutation or migration was performed.
+## Phase 27 — reliable privacy deletion interaction
+
+- The `/deletedata` confirmation now defers its Discord component response before running OAuth revocation and multi-table cleanup, then edits the original ephemeral confirmation. This prevents the interaction token from expiring during a longer deletion operation.
+- No deletion behavior, production data, or database schema was changed by this UX fix.
+## Phase 28 — transparent marketplace deletion disclosure
+
+- Updated the public privacy notice to explain that deleted templates are removed from public marketplace listings, guild rollback snapshots are scrubbed, and other users' community records may remain anonymized to avoid orphaned references.
+- Added a copy regression test for the new deletion disclosure.
+## Phase 29 — signed-out provider discovery root cause
+
+- Live Firecrawl inspection of the deployed `website/dashboard/providers.js` confirmed the Providers page requested the public discovery catalog and two OAuth-protected personalization endpoints in one `Promise.all`.
+- When signed out, the expected 401 from personalization rejected the entire batch and incorrectly displayed a provider-discovery outage, even though the public catalog API returned HTTP 200.
+- PR #46 splits public catalog loading from personalized models/favorites and treats the 401 as a sign-in notice. This is a verified source fix, not yet live.
+## Phase 30 — deletion confirmation regression coverage
+
+- Added a direct callback test proving `/deletedata` defers the Discord component response before invoking the multi-table cleanup, then edits the original ephemeral response.
+- This complements the in-memory SQLite lifecycle test for deleted marketplace content and installation snapshot scrubbing.
+## Phase 31 — automated discovery PR validation
+
+- Fixed a GitHub Actions event gap: provider-intelligence PRs are created with `GITHUB_TOKEN`, so GitHub does not automatically start `pull_request` workflows for those bot-created PRs.
+- The refresh workflow now explicitly dispatches the safe `tests.yml` workflow against the exact generated branch after opening its PR.
+- It deliberately does not dispatch `docker.yml`, because that workflow's manual dispatch path publishes the image. Automated metadata refreshes must never publish a release artifact.
+## Phase 32 — repository security maintenance automation
+
+- Added weekly grouped Dependabot updates for Python packages, npm packages and GitHub Actions.
+- Added scheduled CodeQL security analysis for Python and JavaScript/TypeScript using the current CodeQL Action v4 major, with the security-extended query suite.
+- CodeQL is configured for main pushes, pull requests, weekly scheduled scans and manual dispatch. The first run must complete before claiming findings are clean.
+- Daybreak Security access is unavailable in this workspace (`access=denied`); CodeQL and Dependabot provide repository-native continuous coverage but do not replace a broader manual threat-model review.
+## Phase 33 — atomic privacy deletion
+
+- Reworked `/deletedata` local cleanup into one SQLite `BEGIN IMMEDIATE` transaction. A missing column/table or storage failure now rolls back all local deletion statements instead of leaving a partially erased account.
+- Template child records, tombstones and installation rollback snapshots are handled with subqueries inside the same transaction, avoiding an owner-template lookup race.
+- The Discord confirmation now catches transaction failure and reports that local cleanup did not complete. OpenRouter OAuth/PKCE values are local database records; this action removes the local copies but does not revoke provider-side keys or accounts.
+- Added a real SQLite rollback regression test and updated lifecycle tests to inspect the transaction batch.
+## Phase 35 — CodeQL high-severity OAuth initiation finding
+
+- The first CodeQL run identified a high-severity user-controlled security-check bypass in the Providers dashboard: a URL query parameter could automatically start OpenRouter OAuth after Discord sign-in.
+- Removed URL/session-storage-driven automatic authorization. The query parameter may preselect OpenRouter, and a prior sign-in intent now displays a prompt, but starting provider authorization requires an explicit click on the Authorize button.
+- Added a regression test asserting that URL-driven auto-start is absent and the explicit click handler remains wired.
+- The initial CodeQL check correctly failed on the finding. A new exact-head scan is required to verify the remediation; do not mark the alert fixed until that scan is complete.
+## Phase 36 — CodeQL OAuth remediation verified
+
+- Fresh CodeQL v4 analysis completed successfully after the explicit-click fix and reported no new alerts in code changed by PR #46.
+- The first run's high-severity alert is no longer reported as a new finding on the corrected head. This does not establish that the default branch has zero pre-existing alerts.
+- At the verified code-bearing head: 704 Python tests, TypeScript checks and the single-host Docker PR build passed. The Cloudflare Worker PR preview build also passed; no production Worker deployment occurred.
+## Phase 37 — least-privilege provider automation dispatch
+
+- Tightened scheduled provider-intelligence automation after reviewing the dispatch permission requirement: it now uses repository_dispatch, which relies on its existing contents:write permission, instead of granting actions:write.
+- The Tests workflow accepts only the provider-intelligence-validation dispatch type and checks out the exact branch carried in the event payload in both Python and TypeScript jobs.
+- Docker publishing remains outside this automation path.

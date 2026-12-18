@@ -165,7 +165,7 @@ class SetupComponentsV2Tests(unittest.TestCase):
         from bot.commands import UnifiedSetupView
         return UnifiedSetupView(object(), owner_id=123, mode="category" if category else "overview", category=category, **kwargs)
 
-    def test_overview_uses_category_dropdown_and_only_search_action(self):
+    def test_overview_uses_category_dropdown_search_and_discovery_actions(self):
         import discord
         view = self._view()
         self.assertIsInstance(view, discord.ui.LayoutView)
@@ -180,7 +180,7 @@ class SetupComponentsV2Tests(unittest.TestCase):
         self.assertEqual(select.placeholder, "Choose a setup category...")
         self.assertEqual([o.value for o in select.options], ["ai", "image", "voice"])
         self.assertEqual([o.label for o in select.options], ["AI Chat Providers", "Image Generation", "Great Sage Voice"])
-        self.assertEqual([button.label for button in actions.children], ["Search providers"])
+        self.assertEqual([button.label for button in actions.children], ["Search providers", "View discovered providers"])
         self.assertIn("Encrypted & Private", container.children[0].content)
         self.assertTrue(select.custom_id)
         self.assertTrue(actions.children[0].custom_id)

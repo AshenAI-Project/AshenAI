@@ -20,7 +20,7 @@ class PublicProductCopyTests(unittest.TestCase):
         self.assertIn("starter backend is currently disabled", home)
 
     def test_privacy_and_terms_distinguish_global_fallback_from_starter(self):
-        privacy = self.read("website/privacy.html")
+        privacy = (ROOT / "website/privacy.html").read_text(encoding="utf-8").lower()
         terms = self.read("website/terms.html")
         self.assertIn("discord-only", privacy)
         self.assertIn("dashboard inference never uses it", privacy)
@@ -40,6 +40,15 @@ class PublicProductCopyTests(unittest.TestCase):
         self.assertIn("free mode is the default", guides)
         self.assertIn("paid mode", guides)
         self.assertIn("starter backend is disabled by default", guides)
+
+    def test_mistral_guide_does_not_advertise_free_api_usage(self):
+        guide = " ".join(self.read("website/guides/mistral.html").split())
+        self.assertIn("does not include api inference", guide)
+        self.assertIn("does not include mistral in its free-model allow-list", guide)
+        self.assertIn("/aimode paid", guide)
+        self.assertIn("no api usage", guide)
+        self.assertIn("prepaid credits", guide)
+        self.assertNotIn("free-tier requests per minute and per day", guide)
 
 
 class DashboardProviderIconRegistryTests(unittest.TestCase):
@@ -64,6 +73,39 @@ class DashboardProviderIconRegistryTests(unittest.TestCase):
         docs = (ROOT / "docs/provider-model-logo-assets.md").read_text(encoding="utf-8")
         self.assertIn("Deepgram is the current voice provider", docs)
         self.assertIn("https://deepgram.com/apple-icon.png", docs)
+
+    def test_privacy_notice_covers_dashboard_sessions_and_marketplace_erasure(self):
+        privacy = (ROOT / "website/privacy.html").read_text(encoding="utf-8").lower()
+        self.assertIn("dashboard session metadata", privacy)
+        self.assertIn("template marketplace and studio records", privacy)
+        self.assertIn("community reviews, favorites, reports", privacy)
+        self.assertIn("removed templates are taken out of public", privacy)
+        self.assertIn("rollback snapshots are scrubbed", privacy)
+        self.assertIn("does not revoke provider-side", privacy)
+        self.assertIn("locally stored credentials", privacy)
+        self.assertIn("/mediareset", privacy)
+
+    def test_status_page_does_not_imply_media_is_live_monitored(self):
+        status = (ROOT / "website/status.html").read_text(encoding="utf-8").lower()
+        self.assertIn("image generation and great sage voice delivery are not probed", status)
+
+    def test_provider_discovery_signed_out_state_is_not_an_outage_message(self):
+        source = (ROOT / "website/dashboard/providers.js").read_text(encoding="utf-8").lower()
+        self.assertIn("sign in with discord to see your personalized selectable models", source)
+        self.assertNotIn("provider/model discovery is temporarily unavailable: "+'"login required"', source)
+
+    def test_openrouter_oauth_requires_explicit_user_click(self):
+        source = (ROOT / "website/dashboard/providers.js").read_text(encoding="utf-8")
+        self.assertNotIn(
+            'if(shouldConnectOpenRouter&&provider.value==="openrouter"&&oauthState!=="connected")',
+            source,
+        )
+        self.assertIn(
+            "Review and click Authorize with OpenRouter to continue.",
+            source,
+        )
+        self.assertIn('oauthButton.addEventListener("click",startOpenRouterOAuth)', source)
+
 
 
 if __name__ == "__main__":

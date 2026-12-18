@@ -20,7 +20,6 @@ class PrivacyCenterCog(commands.Cog):
 
     def __init__(self, bot):
         """__init__ command."""
-        self.bot = bot
 
     @app_commands.command(name="privacy", description="Show what is stored about you")
     async def privacy_cmd(self, interaction: discord.Interaction):
@@ -73,7 +72,7 @@ class PrivacyCenterCog(commands.Cog):
             f"• **First use:** `{first_use_str}`\n\n"
             "*Never are your API keys shown. Use the buttons below to export or delete your data.*"
         )
-        view = PrivacyView(uid, interaction.client, content)
+        view = PrivacyView(uid, content=content)
         await interaction.response.send_message(view=view, ephemeral=True)
 
 
@@ -84,7 +83,6 @@ class PrivacyView(ui.LayoutView):
         """Build a V2 privacy card and its export/delete/cancel action row."""
         super().__init__(timeout=300)
         self.uid = uid
-        self.bot = bot
         self.add_item(discord.ui.Container(discord.ui.TextDisplay(content=content)))
         actions = discord.ui.ActionRow()
         export_button = discord.ui.Button(label="Export Data", style=discord.ButtonStyle.primary)
@@ -122,7 +120,7 @@ class PrivacyView(ui.LayoutView):
             "SELECT text, created_at FROM notes WHERE user_id=?", (self.uid,)
         )
         usage_rows = await db.fetchall(
-            "SELECT provider, model, created_at, status FROM usage WHERE user_id=? AND status='success'",
+            "SELECT provider, model, created_at, status FROM usage WHERE user_id=?",
             (self.uid,),
         )
 
@@ -189,8 +187,13 @@ class PrivacyView(ui.LayoutView):
             (self.uid,),
         )
         key_rows = await db.fetchall(
-            "SELECT provider, key_version, created_at, last_used, last_error "
+            "SELECT provider, key_version, created_at, last_used "
             "FROM user_keys WHERE user_id=?",
+            (self.uid,),
+        )
+        managed_key_rows = await db.fetchall(
+            "SELECT provider, key_version, created_at, last_used, priority, enabled "
+            "FROM provider_credentials WHERE user_id=?",
             (self.uid,),
         )
         favorite_rows = await db.fetchall(
@@ -241,9 +244,79 @@ class PrivacyView(ui.LayoutView):
             "SELECT code, reason, created_at FROM character_reports WHERE reporter_id=?",
             (self.uid,),
         )
+        # Marketplace, dashboard-session metadata, and shared-resource usage
+        # are also user-associated. Never export session hashes, CSRF tokens,
+        # OAuth verifiers, ciphertext, or any credential material.
+        owned_template_rows = await db.fetchall(
+            "SELECT template_id, name, description, category, visibility, version, "
+            "template_json, created_at, updated_at FROM templates WHERE owner_id=?",
+            (self.uid,),
+        )
+        owned_template_ids = [str(r["template_id"]) for r in owned_template_rows]
+        if owned_template_ids:
+            marks = ",".join("?" for _ in owned_template_ids)
+            template_version_rows = await db.fetchall(
+                f"SELECT template_id, version, template_json, changelog, created_at "
+                f"FROM template_versions WHERE template_id IN ({marks})",
+                tuple(owned_template_ids),
+            )
+        else:
+            template_version_rows = []
+        template_review_rows = await db.fetchall(
+            "SELECT template_id, rating, review_text, created_at, updated_at "
+            "FROM template_reviews WHERE user_id=?", (self.uid,)
+        )
+        template_favorite_rows = await db.fetchall(
+            "SELECT template_id, created_at FROM template_favorites WHERE user_id=?",
+            (self.uid,),
+        )
+        template_report_rows = await db.fetchall(
+            "SELECT template_id, reason, details, status, created_at "
+            "FROM template_reports WHERE reporter_id=?", (self.uid,)
+        )
+        template_submission_rows = await db.fetchall(
+            "SELECT template_id, status, review_note, submitted_at, reviewed_at "
+            "FROM template_submissions WHERE submitted_by=?", (self.uid,)
+        )
+        template_notification_rows = await db.fetchall(
+            "SELECT template_id, source_template_id, notification_type, message, "
+            "created_at, read_at FROM template_notifications "
+            "WHERE recipient_id=? OR actor_id=?", (self.uid, self.uid)
+        )
+        installation_rows = await db.fetchall(
+            "SELECT guild_id, template_id, snapshot_json, created_at, rolled_back_at "
+            "FROM template_installations WHERE installed_by=?", (self.uid,)
+        )
+        media_usage_rows = await db.fetchall(
+            "SELECT service, usage_date, uses FROM global_media_usage WHERE user_id=?",
+            (self.uid,),
+        )
+        route_rows = await db.fetchall(
+            "SELECT input_tokens, reserved_tokens, actual_tokens, usage_reported, "
+            "created_at, completed_at FROM global_route_reservations WHERE user_id=?",
+            (self.uid,),
+        )
+        session_rows = await db.fetchall(
+            "SELECT username, global_name, avatar_hash, created_at, expires_at "
+            "FROM dashboard_sessions WHERE discord_user_id=?", (str(self.uid),)
+        )
+        preference_rows = await db.fetchall(
+            "SELECT key, value FROM meta WHERE (key LIKE ? OR key LIKE ?) "
+            "AND lower(key) NOT LIKE '%oauth%' "
+            "AND lower(key) NOT LIKE '%token%' "
+            "AND lower(key) NOT LIKE '%secret%' "
+            "AND lower(key) NOT LIKE '%credential%' "
+            "AND lower(key) NOT LIKE '%csrf%' "
+            "AND lower(key) NOT LIKE '%session%' "
+            "AND lower(key) NOT LIKE '%password%' "
+            "AND lower(key) NOT LIKE '%auth%' "
+            "AND lower(key) NOT LIKE '%api%key%'",
+            (f"%:{self.uid}", f"%:{self.uid}:%"),
+        )
         export_data.update(
             settings=dict(user_row) if user_row else None,
             saved_key_metadata=[dict(r) for r in key_rows],
+            managed_key_metadata=[dict(r) for r in managed_key_rows],
             favorite_models=[dict(r) for r in favorite_rows],
             ratings=[dict(r) for r in rating_rows],
             feedback=[dict(r) for r in feedback_rows],
@@ -255,6 +328,18 @@ class PrivacyView(ui.LayoutView):
             arena_rounds=[dict(r) for r in arena_rows],
             shared_characters=[dict(r) for r in shared_rows],
             character_reports=[dict(r) for r in report_rows],
+            owned_templates=[dict(r) for r in owned_template_rows],
+            template_versions=[dict(r) for r in template_version_rows],
+            template_reviews=[dict(r) for r in template_review_rows],
+            template_favorites=[dict(r) for r in template_favorite_rows],
+            template_reports=[dict(r) for r in template_report_rows],
+            template_submissions=[dict(r) for r in template_submission_rows],
+            template_notifications=[dict(r) for r in template_notification_rows],
+            template_installations=[dict(r) for r in installation_rows],
+            shared_media_usage=[dict(r) for r in media_usage_rows],
+            shared_route_usage=[dict(r) for r in route_rows],
+            dashboard_sessions=[dict(r) for r in session_rows],
+            preferences=[dict(r) for r in preference_rows],
         )
 
         # Send as private JSON file
@@ -276,9 +361,9 @@ class PrivacyView(ui.LayoutView):
         await interaction.response.send_message(
             icons.custom("warn", "⚠️")
             + " This permanently deletes your local bot data, including messages, keys, profiles, reminders, and usage history. "
-            "OpenRouter OAuth credentials are stored in your encrypted AshenAI database and will be removed with your local data. "
+            "OpenRouter OAuth credentials stored by AshenAI are removed with your local data. This does not revoke provider-side credentials copied or issued outside AshenAI. "
             "This cannot be undone. Click yes to confirm, or Cancel to stop.",
-            view=DeleteConfirmView(self.uid, self.bot),
+            view=DeleteConfirmView(self.uid),
             ephemeral=True,
         )
 
@@ -294,37 +379,89 @@ class PrivacyView(ui.LayoutView):
         await interaction.response.edit_message(view=cancelled)
 
 
-async def delete_user_data(user_id: int, bot=None) -> bool | None:
-    """Delete local user-owned rows, including every encrypted provider credential.
+async def delete_user_data(user_id: int, bot=None) -> bool:
+    """Delete all local user-owned rows and encrypted credentials atomically.
 
-    Returns True when local OAuth deletion is confirmed, False when it could
-    not be completed, and None when no bot/gateway operation was requested.
+    OpenRouter OAuth credentials and PKCE markers are local database records in
+    this deployment. They are removed inside the same SQLite transaction as
+    every other user-owned record; no separate pre-transaction mutation occurs.
     """
-    oauth_deleted = None
-    if bot is not None:
-        from bot import chat
+    removed_template_json = json.dumps({
+        "schemaVersion": 1,
+        "metadata": {
+            "name": "Removed template",
+            "description": "This template was removed by its owner.",
+            "category": "removed",
+            "tags": [],
+        },
+        "server": {"roles": [], "channels": []},
+        "ai": {
+            "personality": "friendly",
+            "systemPrompt": "",
+            "lore": "",
+            "channelPersonas": {},
+            "features": {},
+            "provider": "",
+            "model": "",
+        },
+    }, ensure_ascii=False, separators=(",", ":"))
 
-        try:
-            oauth_deleted = await chat.delete_oauth_key(
-                user_id, getattr(bot, "http_session", None)
-            )
-            # Absence of an OAuth key is not a failed privacy deletion.
-            if not oauth_deleted:
-                oauth_deleted = True
-        except chat.UserError:
-            oauth_deleted = False
-            log.warning(
-                "privacy deletion could not confirm local OAuth removal user=%s",
-                user_id,
-            )
+    # All local cleanup statements commit together. Subqueries keep template
+    # child cleanup and installation snapshot scrubbing race-safe without
+    # fetching owner IDs outside the transaction.
+    statements: list[tuple[str, tuple]] = [
+        (
+            "DELETE FROM arena_votes WHERE user_id=? OR round_id IN "
+            "(SELECT id FROM arena_rounds WHERE started_by=?)",
+            (user_id, user_id),
+        ),
+        ("DELETE FROM arena_rounds WHERE started_by=?", (user_id,)),
+        ("DELETE FROM dashboard_sessions WHERE discord_user_id=?", (str(user_id),)),
+        ("DELETE FROM openrouter_oauth_sessions WHERE user_id=?", (user_id,)),
+        ("DELETE FROM global_route_reservations WHERE user_id=?", (user_id,)),
+        ("DELETE FROM global_media_usage WHERE user_id=?", (user_id,)),
+        (
+            "UPDATE guild_settings SET ai_owner_id=NULL, ai_provider=NULL, ai_model=NULL, "
+            "allow_personal_fallback=0 WHERE ai_owner_id=?",
+            (user_id,),
+        ),
+        (
+            "DELETE FROM template_versions WHERE template_id IN "
+            "(SELECT template_id FROM templates WHERE owner_id=?)",
+            (user_id,),
+        ),
+        (
+            "DELETE FROM template_submissions WHERE template_id IN "
+            "(SELECT template_id FROM templates WHERE owner_id=?)",
+            (user_id,),
+        ),
+        (
+            "UPDATE template_installations SET snapshot_json=? WHERE template_id IN "
+            "(SELECT template_id FROM templates WHERE owner_id=?)",
+            (removed_template_json, user_id),
+        ),
+        (
+            "UPDATE templates SET owner_id=0, name='Removed template', "
+            "description='This template was removed by its owner.', category='removed', "
+            "visibility='private', version=1, template_json=?, created_at=0, updated_at=? "
+            "WHERE owner_id=?",
+            (removed_template_json, int(time.time()), user_id),
+        ),
+        ("DELETE FROM template_favorites WHERE user_id=?", (user_id,)),
+        ("DELETE FROM template_reviews WHERE user_id=?", (user_id,)),
+        ("DELETE FROM template_reports WHERE reporter_id=?", (user_id,)),
+        ("DELETE FROM template_submissions WHERE submitted_by=?", (user_id,)),
+        ("DELETE FROM template_notifications WHERE recipient_id=?", (user_id,)),
+        (
+            "UPDATE template_notifications SET actor_id=0, "
+            "message='A template was removed by its owner.' WHERE actor_id=?",
+            (user_id,),
+        ),
+        ("UPDATE template_installations SET installed_by=0 WHERE installed_by=?", (user_id,)),
+        ("UPDATE template_submissions SET reviewed_by=NULL WHERE reviewed_by=?", (user_id,)),
+        ("UPDATE template_reports SET reviewed_by=NULL WHERE reviewed_by=?", (user_id,)),
+    ]
 
-    # Remove votes before deleting rounds created by this user.
-    await db.execute(
-        "DELETE FROM arena_votes WHERE user_id=? OR round_id IN "
-        "(SELECT id FROM arena_rounds WHERE started_by=?)",
-        (user_id, user_id),
-    )
-    await db.execute("DELETE FROM arena_rounds WHERE started_by=?", (user_id,))
     for table, column in (
         ("messages", "user_id"),
         ("characters", "owner_id"),
@@ -340,34 +477,38 @@ async def delete_user_data(user_id: int, bot=None) -> bool | None:
         ("feedback", "user_id"),
         ("events", "user_id"),
         ("answer_meta", "user_id"),
-        ("shared_characters", "owner_id"),
         ("character_reports", "reporter_id"),
         ("scores", "user_id"),
         ("games", "started_by"),
         ("users", "user_id"),
     ):
-        await db.execute(f"DELETE FROM {table} WHERE {column}=?", (user_id,))
+        statements.append((f"DELETE FROM {table} WHERE {column}=?", (user_id,)))
 
-    if oauth_deleted is True:
-        for key in (
-            f"openrouter_oauth:{user_id}",
-            f"openrouter_pkce_verifier:{user_id}",
-            f"openrouter_pkce_challenge:{user_id}",
-            f"openrouter_auth:{user_id}",
-            f"openrouter_oauth_auto:{user_id}",
-        ):
-            await db.execute("DELETE FROM meta WHERE key=?", (key,))
-    return oauth_deleted
-
+    # Preserve other users' reports while removing the deleted owner's identity
+    # and all published shared-character content.
+    statements.append((
+        "UPDATE shared_characters SET owner_id=0, name='Removed character', "
+        "prompt='', avatar_url=NULL, status='removed', installs=0, created_at=0 "
+        "WHERE owner_id=?",
+        (user_id,),
+    ))
+    # User-specific settings are stored as namespaced metadata keys.
+    statements.append((
+        "DELETE FROM meta WHERE key LIKE ? OR key LIKE ?",
+        (f"%:{user_id}", f"%:{user_id}:%"),
+    ))
+    # The namespace cleanup above removes all user-scoped OAuth/PKCE markers
+    # together with the user's other settings.
+    await db.execute_transaction(statements)
+    return True
 
 class DeleteConfirmView(ui.View):
     """Confirmation view for deleting all data."""
 
-    def __init__(self, uid: int, bot=None):
+    def __init__(self, uid: int):
         """__init__ command."""
         super().__init__(timeout=60)
         self.uid = uid
-        self.bot = bot
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.uid:
@@ -379,23 +520,30 @@ class DeleteConfirmView(ui.View):
 
     @ui.button(label="yes", style=discord.ButtonStyle.danger)
     async def confirm(self, interaction: discord.Interaction, button: ui.Button):
-        # Delete local data and remove the local OpenRouter OAuth credential.
-        oauth_deleted = await delete_user_data(self.uid, self.bot)
-        if oauth_deleted is True:
-            message = (
-                " Your local bot data and OpenRouter OAuth credential have been deleted."
+        # Defer the component update before the multi-table cleanup so Discord
+        # does not expire the interaction while the SQLite transaction runs.
+        await interaction.response.defer(ephemeral=True)
+        # Delete all local data and stored OpenRouter OAuth credentials atomically.
+        try:
+            await delete_user_data(self.uid)
+        except Exception:
+            # The local transaction rolls back as a unit; never tell the user
+            # that deletion succeeded when any statement failed.
+            log.exception("privacy deletion transaction failed user=%s", self.uid)
+            await interaction.edit_original_response(
+                content=(
+                    icons.custom("x_circle", "❌")
+                    + " Data deletion could not be completed. The local database transaction was "
+                    "rolled back, so your local records remain intact. Please retry "
+                    "from /privacy or contact the server operator."
+                ),
+                view=None,
             )
-        elif oauth_deleted is False:
-            message = (
-                " Your local bot data was deleted, but the OpenRouter OAuth credential could not "
-                "be confirmed removed. Use /setup → OpenRouter "
-                "→ Disconnect OAuth to retry."
-            )
-        else:
-            message = (
-                " Your local bot data was deleted. No OpenRouter OAuth credential was present."
-            )
-        await interaction.response.edit_message(
+            return
+        message = (
+            " Your local bot data and locally stored OpenRouter OAuth credentials have been deleted. Manage any provider-side keys separately in your OpenRouter account."
+        )
+        await interaction.edit_original_response(
             content=icons.custom("check_circle", "✅") + message,
             view=None,
         )

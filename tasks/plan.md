@@ -14,7 +14,7 @@ This file tracks current work. Historical phase reports and old test counts are 
 - [x] Website landing-page and brand assets integrated; legal placeholders remain intentionally unfilled pending owner review.
 - [x] Bundled website staging now has regression coverage for allowlisted assets, fingerprint refresh, last-known-good recovery and private-file exclusion.
 - [x] Image generation via optional Cloudflare Workers AI FLUX.1 Schnell configuration.
-- [x] Text-to-speech via optional Deepgram Aura-2 Zeus; one fixed masculine Great Sage-style voice.
+- [x] Text-to-speech via Deepgram Flux Cliff (flux-cliff-en); one fixed masculine Great Sage voice.
 - [x] Discord asset extraction, upload reconciliation and Unicode fallbacks.
 - [x] Reminder scheduler wired into bot startup and shutdown; persistent SQLite storage.
 - [x] OAuth Worker PKCE, D1 credential storage, encrypted key retrieval, bot-to-Worker authorization and remote credential deletion.
@@ -149,3 +149,79 @@ See `docs/END_TO_END_REVIEW_2026-12-18.md` for evidence and limitations.
 - [x] Website checks and Pages deployment succeeded for the feature implementation checkpoint `6f208aa177b43ea5c01c6e1b982a8f9182356794`; a subsequent no-op review-page allowlist experiment was reverted and its Pages deployment was queued for verification.
 - [ ] Complete live Discord OAuth, guild permission, provider and Playground browser verification using an owner-controlled test account.
 - [ ] Production rollout after explicit owner approval; the Wispbyte runtime has not been restarted by this work.
+
+
+## Current end-to-end engineering baseline — 18 December 2026
+
+The maintained phase-by-phase plan is now [docs/ASHENAI_END_TO_END_IMPLEMENTATION_ROADMAP.md](../docs/ASHENAI_END_TO_END_IMPLEMENTATION_ROADMAP.md). It supersedes older phase ordering where historical checklist entries conflict with current code.
+
+- PR #46 remains open and unmerged. It groups privacy export/deletion, shared media limits and revocation, Paid-mode model search, automatic provider discovery, startup import mapping, documentation and regression tests.
+- The earlier exact PR revision passed 671 Python tests plus the TypeScript Worker checks, dashboard JavaScript syntax checks and Docker build. Additional privacy SQLite integration tests, media-reset coverage, provider discovery escaping, dashboard signed-out UX and website/legal copy were added afterward; those newer commits require fresh exact-head CI before they can be called validated.
+- The current discovery snapshot is refreshed on a six-hour schedule. The Discord setup action displays the cached snapshot; it does not synchronously scrape upstream providers. Discovery never auto-enables a provider or marks a model Free.
+- The public website was rechecked: homepage, commands, privacy, terms, status, dashboard overview, Insights, Marketplace and Template Studio returned HTTP 200. Authenticated dashboard and Discord acceptance remain outstanding. The Providers page signed-out discovery error state is being corrected in source.
+- Wispbyte MCP read-only deployment verification is currently blocked because the Wispbyte AI pass has expired. Do not infer the live deployed SHA from GitHub or public HTTP health.
+- No production database path/data or MASTER_KEY changes are in scope. No production migration, Wispbyte restart or Cloudflare Worker deployment is authorized by this checklist.
+
+### Immediate release gates
+
+- [ ] Fresh Python/website/TypeScript/Docker CI passes on the exact latest PR #46 head.
+- [ ] Review the SQLite-backed privacy lifecycle test and anonymized marketplace tombstones.
+- [ ] Verify mediareset removes both legacy and managed credential rows.
+- [ ] Complete authenticated Discord OAuth, BYOK, /imagine and Great Sage audio acceptance.
+- [ ] Renew Wispbyte MCP access and verify the exact deployment SHA using read-only status/deploy history.
+- [ ] Obtain explicit approval for the specific PR before merging to main.
+## Continuous engineering status — 18 December 2026
+
+- [x] Search automatic provider discovery in /setup by provider name, description and model ID; only native adapters are selectable, and unintegrated providers remain informational.
+- [x] Correct Mistral API billing guidance: Mistral Free mode includes no API usage; require explicit Paid mode and API allowance/prepaid credits.
+- [x] Add regression tests for discovery search, metadata escaping, privacy lifecycle, media quotas and credential revocation.
+- [ ] Reconcile PR #46 with current main and split the broad 57-file patch into reviewable phases where possible.
+- [ ] Confirm exact-head Python, Worker, website and Docker checks for PR #46 after the latest docs/search changes.
+- [ ] Merge the narrow PR #47 only after its exact-head checks pass and the owner explicitly approves the production-triggering release.
+- [ ] Renew Wispbyte MCP AI pass and verify the deployed commit/status through read-only deployment metadata; do not read console output.
+- [ ] Complete authenticated Discord setup/provider/media tests and dashboard OAuth/provider/marketplace/server-management journeys.
+- [ ] Perform isolated backup/restore and restart-persistence acceptance without modifying production DB location or MASTER_KEY.
+
+Production remains release-gated. Never push to main, merge, deploy or restart without explicit approval.
+
+
+- [x] Apply billing-aware model visibility consistently across Components V2 setup, legacy provider selection and OpenRouter key entry.
+- [ ] Verify exact-head tests and Docker build after the billing-aware setup picker update.
+## Additional audit fixes — 18 December 2026
+
+- [x] Scrub original template JSON from guild installation rollback snapshots during user data deletion.
+- [x] Make deleted marketplace template tombstones private so they do not appear as public marketplace entries.
+- [x] Defer the `/deletedata` component interaction before multi-table cleanup and edit the original ephemeral response on completion.
+- [x] Recheck live public provider-catalog API: HTTP 200, 27 providers / 81 model records; discovery-only policy and no automatic Free enrollment confirmed.
+- [ ] Re-run exact-head CI for the newest privacy interaction change and docs.
+- [ ] Verify Providers page rendered behavior in a real browser session; Firecrawl page scrape surfaced `Login required` despite public provider-catalog API returning 200.
+- [ ] Complete authenticated dashboard and Discord acceptance tests after Wispbyte access is restored.
+## Live and repository automation checkpoint — 18 December 2026
+
+- [x] Reconnected Wispbyte MCP and verified production is running `main` at `61e77e6`; the test-only commit deploy/restart completed successfully.
+- [x] Verified production process is running with resource headroom; did not read console output or expose internal connection details.
+- [x] Confirmed required image and Deepgram voice environment variables are present without reading their values.
+- [x] Added weekly grouped Dependabot updates for pip, npm and GitHub Actions.
+- [x] Added CodeQL v4 scheduled and PR security analysis for Python and JavaScript/TypeScript using `security-extended` queries.
+- [x] Fixed provider-intelligence bot PR workflow triggering by explicitly dispatching the safe Tests workflow for each generated discovery branch; no Docker publish dispatch.
+- [ ] Await current exact-head CodeQL result and inspect all findings.
+- [ ] Await current exact-head Python/TypeScript and Docker PR checks.
+- [ ] Complete authenticated dashboard/OAuth, Discord media attachment and restart-persistence acceptance.
+- [ ] Restore Daybreak Security access for a separate full security scan.
+- [ ] Merge PR #46 only after owner release approval; it remains unmerged.
+## Privacy deletion atomicity follow-up — 18 December 2026
+
+- [x] Add `db.execute_transaction` using `BEGIN IMMEDIATE`, one commit on success, and rollback on any failure.
+- [x] Move the complete local `/deletedata` cleanup into one transaction; use template subqueries so template cleanup and tombstoning share the same transaction snapshot.
+- [x] Catch local transaction failures in the Discord confirmation and report incomplete deletion honestly.
+- [x] Add SQLite rollback regression coverage.
+- [ ] Verify the newest exact-head Python, TypeScript, Docker and CodeQL results before release.
+## CodeQL remediation — 18 December 2026
+
+- [x] Run the first CodeQL v4 scan on Python and JavaScript/TypeScript.
+- [x] Investigate the one new high-severity finding: URL-driven OpenRouter OAuth initiation in website/dashboard/providers.js.
+- [x] Remove automatic authorization from URL/session-storage intent; require an explicit user click to start OpenRouter OAuth.
+- [x] Add a regression test for the explicit-click requirement.
+- [x] Re-run CodeQL on the latest head; the check reports no new alerts in code changed by this pull request.
+- [ ] Review any pre-existing CodeQL alerts on the default branch before release.
+- [ ] Restore Daybreak Security access for independent defense-in-depth review.

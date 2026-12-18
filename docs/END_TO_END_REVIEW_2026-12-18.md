@@ -130,3 +130,86 @@ A second source-level pass checked the dashboard provider picker against the exa
 - Corrected the dashboard provider setup notice: AshenAI's current dashboard uses its native in-process provider adapters and personal credentials. User-owned Bifrost virtual-key integration is not available in this build. The product request remains a separate planned feature with SSRF/DNS-rebinding and per-user secret-isolation requirements.
 
 These are source and documentation changes on the working branch only. They do not update the live Wispbyte website or production bot.
+
+
+## Follow-up reconciliation — 2026-12-18
+
+This addendum supersedes the earlier open-PR statements above where they conflict; the original observations remain a historical record of the earlier scrape.
+
+- PRs #43, #44, and #45 are now merged into `main`; there are no open PRs or issues at the time of the follow-up repository audit.
+- A later read-only live-site check returned HTTP 200 for the homepage, status page, dashboard Insights page, and dashboard Providers page. Insights now renders its analytics interface rather than the retired placeholder.
+- The exact commit running on Wispbyte was not independently confirmed. Public HTTP success and a ready status page are not proof of the deployed Git SHA.
+- No production restart, database mutation, key rotation, or deployment was performed during the follow-up audit.
+
+
+## Full repository re-audit addendum — 18 December 2026
+
+This addendum supersedes earlier point-in-time branch and PR statements above where they differ.
+
+- The canonical repository was re-read from its current GitHub tree. The baseline inventory contained 471 tracked files across bot/assets, website/dashboard, core, tests, documentation and configuration.
+- PRs #43, #44 and #45 are merged. PR #46 remains open and unmerged; it contains the privacy lifecycle, shared media quota/revocation, Paid-mode search, provider discovery, startup dependency mapping and documentation fixes.
+- The earlier PR #46 revision passed 671 Python tests plus Worker TypeScript/typecheck, dashboard JavaScript syntax and Docker build checks. Follow-up changes were then added: SQLite-backed privacy deletion coverage, anonymized template/character tombstones, guild-route cleanup, complete media credential reset, discovery metadata escaping, signed-out dashboard provider UX and public privacy/status copy. These later changes must pass fresh exact-head CI before release.
+- The provider discovery snapshot is refreshed every six hours. The Discord setup action displays the current cached snapshot; it does not synchronously scrape providers. Discovery remains non-routable and does not imply Free eligibility.
+- A fresh public-site sample returned HTTP 200 for the homepage, commands, privacy, terms, status, dashboard overview, Insights, Marketplace and Template Studio. Signed-in OAuth, dashboard mutations, live provider delivery and real Discord command acceptance remain unverified.
+- The Providers dashboard's signed-out state exposed a misleading discovery error. A source fix now separates public discovery metadata from personalized model selection and displays an explicit Discord sign-in requirement.
+- The status page reports bot/gateway/dashboard readiness only; it does not actively probe image generation or Great Sage TTS. The public copy now says so.
+- Wispbyte MCP access is currently blocked because the account AI pass expired. The latest deployed SHA cannot be verified. Do not treat an earlier deployment record or public HTTP 200 as proof of the current runtime.
+- No merge, production database migration, database path change, MASTER_KEY change, Wispbyte restart or Cloudflare Worker deployment is authorized by this audit. The exact PR head and CI must be rechecked before any release.
+
+
+## Provider and media source verification — 18 December 2026
+
+- Cloudflare's official model page confirms the FLUX.1 Schnell ID and base64 image response shape. Workers AI has a 10,000-Neuron daily no-charge allocation; Workers Free fails after it, while Workers Paid bills overage. AshenAI cannot inspect the account plan or shared account usage.
+- Deepgram's current Flux TTS voice catalog confirms flux-cliff-en is Cliff, American, male. Flux TTS uses /v2/speak; speed 0.85 is within the documented 0.5–1.5 range and expressivity 0 is the tuned default.
+- Mistral Free mode has no API usage; Cerebras' $5 Free Trial is time-limited and requires a verified payment method; Zhipu's current pricing does not establish CogView as permanently free. The Free-model policy and public guides are aligned with these distinctions.
+- OpenRouter free-model limits are account-dependent and exposed in key metadata. The old public guide's hard-coded model examples were replaced with the dynamic openrouter/free route and official Free Models collection.
+- The unused legacy Cloudflare Aura/Zeus voice helper was removed. Deepgram Flux Cliff remains the only active Great Sage voice.
+
+
+## Media URL security follow-up — 18 December 2026
+
+The provider image download path was tightened after source review found that Zhipu and AI Horde returned image URLs that were fetched without consistent destination validation. The new helper requires HTTPS, rejects userinfo/nonstandard ports/private IPs, resolves DNS and rejects non-public addresses, enforces a proper BigModel domain boundary for Zhipu, and validates every redirect without automatic redirect following. Regression tests cover private IP literals, lookalike domains, private DNS results and redirect targets. This remains pending exact-head CI.
+
+
+### Zhipu source correction
+
+A second lookup in the current docs.bigmodel.cn documentation confirms CogView-3-Flash is a free image model. Its current API schema accepts cogview-3-flash and returns data[0].url. The earlier finding based on the older open.bigmodel.cn site was incomplete and is superseded. The current provider billing document links the new official model overview, pricing page and image API reference.
+## Latest continuation update — 18 December 2026
+
+This section supersedes earlier branch/PR and live-provider-UI statements where they conflict.
+
+- Active remediation PR is #46, branch `fix/full-audit-auto-provider-discovery`, retargeted to current `main` at `61e77e62e4266f1cffcd96cee95cbd82d198f585`. It remains open and unmerged. Duplicate PR #47 was closed as superseded.
+- Latest code-bearing commit `1641fbc00b847a8ca4695e55827719b833b5ab63` passed 701 Python tests, Worker TypeScript tests/typecheck and the single-host Docker image build. Later commits refreshed docs and public privacy copy; check the current PR head's latest CI before release.
+- A second privacy review found the original template JSON could remain inside guild installation rollback snapshots after `/deletedata`. The PR now scrubs those snapshots, makes removed template tombstones private, and defers the long-running deletion interaction. The privacy notice now explains marketplace removal, snapshot scrubbing and anonymized community references.
+- Live Firecrawl verification confirms homepage, Insights, Providers and privacy pages return HTTP 200. The public provider catalog API returns HTTP 200 and reports 27 providers / 81 model records with explicit discovery-only policy and no automatic Free enrollment.
+- The live Providers page's signed-out discovery error is confirmed in the deployed JS: it batches the public catalog and two authenticated personalization endpoints in one `Promise.all`, so an expected 401 hides the public catalog. PR #46 separates public metadata loading from personalized data and handles 401 as a sign-in notice. This client fix is not live until an approved release.
+- The public homepage now states that Free mode is the default and provider billing remains the user's responsibility; it does not advertise a daily starter allowance. The earlier daily-starter copy observation is historical and superseded by the latest scrape.
+- Wispbyte MCP's free-server AI pass is expired. Live deployed SHA, server runtime health and restart persistence remain unverified. Do not deploy, merge, restart or mutate production data without explicit release approval.
+- Graphify's repository index is behind the current PR head and its monthly PR-review allowance is exhausted (10/10 until 1 January UTC); its impact results are treated as stale architecture hints, not current-branch validation.
+## Latest operational and CI recheck — 18 December 2026, 16:55 Asia/Manila
+
+- Wispbyte MCP access is active. Read-only deploy history confirms the production host is running `main` at `61e77e6`. The test-only push to that commit did trigger the configured automatic pull/restart; the deploy completed successfully. This corrects the earlier statement that the deployed SHA/restart state was unknown.
+- The Wispbyte status endpoint reports the process running, with approximately 56.6 MB RAM used of 512 MB and 556.6 MB disk used of 1 GB. CPU was idle at the time of inspection. No console output or internal address was used in this verification.
+- Environment variable inventory confirms 33 variables are present, including the image and Deepgram voice credentials. Values remain hidden. Presence is not proof that provider keys are valid, funded, permitted or that Discord attachments work.
+- PR #46 remains open and unmerged, head `2aa210c36ed84222901057f6852c3c81e5028269`, base `main` `61e77e62e4266f1cffcd96cee95cbd82d198f585`. Python (702 tests) and TypeScript Worker checks passed at that head; the Docker PR build was still in progress at this snapshot.
+- A workflow gap was found in scheduled provider-intelligence PRs: GitHub suppresses automatic `pull_request` workflows for PRs created with `GITHUB_TOKEN`. The refresh workflow now explicitly dispatches the safe `tests.yml` workflow against its generated branch and intentionally does not dispatch the Docker image-publishing workflow.
+- GitHub's Cloudflare integration created a Worker PR preview for the feature branch; it is not the production Worker. No manual Worker deployment was run. Vercel's automated preview attempt was skipped due to the account's daily deployment limit; no Vercel production deployment was performed.
+- Daybreak Security access returned `access=denied`, with no GitHub connector IDs, so no Daybreak scan could be launched. Treat manual source review and CI as the only current security evidence; do not call this a clean security scan.
+- No PR merge, intentional Wispbyte deployment/restart, production DB mutation, database-path change, MASTER_KEY change, manual Worker deployment, or legacy cleanup was performed during this continuation.
+## CodeQL remediation verification — 18 December 2026
+
+- The first CodeQL scan identified one high-severity `js/user-controlled-bypass` finding at the Providers dashboard's automatic OpenRouter OAuth start. A URL query parameter could initiate provider authorization without an explicit click.
+- The dashboard now uses URL/session intent only to preselect OpenRouter and show a prompt; provider authorization starts only after the user clicks the button. A regression test enforces this.
+- Fresh CodeQL v4 scan on head `1b56d953d4e6f155de55806a2cbe7cb247068d50` completed successfully and reports **no new alerts in code changed by this pull request**. This is not a claim that the repository has zero pre-existing alerts.
+- Exact-head Python suite: 704 tests passed; TypeScript tests passed; single-host Docker PR build passed; Cloudflare Worker preview build passed. The Cloudflare result is a PR preview only, not a production Worker deployment.
+- Daybreak Security remains inaccessible (`access=denied`), and Graphify's monthly PR-review limit is exhausted. These tools did not provide an additional review.
+## Final continuation checkpoint — 18 December 2026
+
+- Current PR #46 head at this checkpoint: `4e50e0300ad32ae972ec7cb10adcf85015bf3e49`; base `main` remains `61e77e62e4266f1cffcd96cee95cbd82d198f585`. PR remains open, mergeable and unmerged.
+- Exact-head checks: 705 Python tests passed, TypeScript Worker checks passed, single-host Docker PR build passed, CodeQL v4 passed with no new alerts in code changed by this PR, and the Cloudflare Worker PR preview build passed.
+- The first CodeQL run's high-severity URL-driven OAuth initiation finding was fixed; authorization now requires an explicit button click. The regression test passes.
+- Provider-intelligence CI dispatch now uses repository_dispatch with a branch payload, so the refresh workflow no longer needs actions:write. Both test jobs check out the exact payload branch.
+- Added weekly Dependabot groups, CodeQL schedule, SECURITY.md and docs index links.
+- Wispbyte read-only status still confirms production is running main `61e77e6`; no additional production deployment/restart occurred during this continuation. Required image/Deepgram environment variables are present, but real provider generation/audio playback remains untested.
+- Graphify review is unavailable until 1 January UTC due monthly free limit; Daybreak Security returned access denied. CodeQL is the only completed automated static security scan in this continuation.
+- The PR has 201 incremental commits; a squash merge is recommended after explicit owner approval to keep main's history clean. No merge or production release is authorized by this audit.

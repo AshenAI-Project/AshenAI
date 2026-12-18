@@ -354,7 +354,8 @@ class SetupModelListTests(unittest.TestCase):
         picker = ProviderPicker(None)
         picker.select._values = ["groq"]
 
-        asyncio.run(picker.on_select(interaction))
+        with patch("core.ai_policy.get_mode", AsyncMock(return_value="free")):
+            asyncio.run(picker.on_select(interaction))
 
         send_modal.assert_not_awaited()
         view = send_message.await_args.kwargs["view"]
@@ -527,7 +528,8 @@ class SharedMediaSetupTests(unittest.TestCase):
             item for item in self._descendants(other_view.children)
             if isinstance(item, discord.ui.Button)
         ]
-        self.assertTrue(any(item.label == "Make shared default" for item in owner_buttons))
+        self.assertTrue(any(item.label == "Enter shared-key setup mode" for item in owner_buttons))
+        self.assertTrue(any(item.label == "Revoke stored shared key" for item in owner_buttons))
         self.assertFalse(any("shared default" in item.label.lower() for item in other_buttons))
 
     def test_shared_default_mode_reaches_the_credential_modal(self):

@@ -33,6 +33,7 @@ from core import (
     models,
     personalities,
     provider_branding,
+    provider_intelligence,
     providers,
     starter,
     vault,
@@ -552,11 +553,22 @@ class SetupModelSearchModal(discord.ui.Modal):
 
     async def on_submit(self, interaction: discord.Interaction):
         matches = models.search(self.provider, self.query.value.strip(), limit=25)
-        free_catalog = models.free_models(self.provider)
-        if free_catalog:
-            matches = [name for name in matches if name in free_catalog]
+        # Search must honor the user's selected billing mode. Previously any
+        # provider with at least one free model silently hid paid matches.
+        from core import ai_policy
+        billing_mode = await ai_policy.get_mode(self.owner_id)
+        if billing_mode == "free":
+            matches = [
+                name for name in matches
+                if ai_policy.model_allowed(billing_mode, self.provider, name)
+            ]
         if not matches:
-            await interaction.response.send_message("No matching models in the catalogue. You can still enter a custom model name in the private credential form.", ephemeral=True)
+            message = (
+                "No matching verified Free models are available. Use /aimode paid only if you accept possible provider charges."
+                if billing_mode == ai_policy.FREE else
+                "No matching models in the catalogue. You can still enter a custom model name in the private credential form."
+            )
+            await interaction.response.send_message(message, ephemeral=True)
             return
         result_embeds = []
         for model in matches[:10]:
@@ -578,10 +590,31 @@ def _is_configured_owner(user_id: int) -> bool:
         return False
 
 
-MEDIA_FREE_MODELS = {
+MEDIA_MODELS = {
     "image": {key: list(spec.models) for key, spec in providers.catalog.IMAGE_PROVIDERS.items()},
     "voice": {key: list(spec.models) for key, spec in providers.catalog.VOICE_PROVIDERS.items()},
 }
+
+
+async def _setup_model_names_for_user(user_id: int, provider: str):
+    """Return the model IDs visible in /setup for this user's billing mode."""
+    from core import ai_policy
+
+    mode = await ai_policy.get_mode(user_id)
+    if mode != ai_policy.FREE:
+        return None, None
+    candidates = list(dict.fromkeys(
+        models.free_models(provider) + models.catalog(provider)
+    ))
+    allowed = [
+        name for name in candidates
+        if ai_policy.model_allowed(mode, provider, name)
+    ]
+    notice = (
+        "Free mode is active. Only AshenAI's verified Free allow-list is shown. "
+        "Use /aimode paid only if you accept possible provider charges, then reopen /setup."
+    )
+    return allowed, notice
 
 
 def _media_provider_gallery(service: str) -> list[discord.Embed]:
@@ -616,8 +649,8 @@ def _media_provider_gallery(service: str) -> list[discord.Embed]:
     return embeds[:9]
 
 
-class FreeMediaCredentialModal(discord.ui.Modal):
-    """Test a selected free media model before saving its credentials."""
+class MediaCredentialModal(discord.ui.Modal):
+    """Test a selected media provider/model before saving credentials."""
 
     def __init__(self, service: str, provider: str, model: str, bot, *, global_default: bool = False, setup_context: dict | None = None):
         self.service, self.provider, self.model, self.bot = service, provider, model, bot
@@ -640,7 +673,7 @@ class FreeMediaCredentialModal(discord.ui.Modal):
             )
             self.api_key = discord.ui.TextInput(
                 label="Cloudflare API token", min_length=8, max_length=300,
-                placeholder="Workers AI Run permission · Free plan",
+                placeholder="Workers AI Run permission · Workers Free for capped no-charge usage",
             )
             self.add_item(self.account_id)
             self.add_item(self.api_key)
@@ -648,7 +681,7 @@ class FreeMediaCredentialModal(discord.ui.Modal):
             label = {"zhipu": "Zhipu BigModel API key", "deepgram": "Deepgram API key"}[provider]
             self.api_key = discord.ui.TextInput(
                 label=label, min_length=8, max_length=300,
-                placeholder="Paste your free-tier API key",
+                placeholder="Paste your API key; provider quota and billing depend on your account",
             )
             self.add_item(self.api_key)
         else:
@@ -687,7 +720,7 @@ class FreeMediaCredentialModal(discord.ui.Modal):
                 detail = str(exc)
             else:
                 log.warning("media provider connection test failed service=%s provider=%s type=%s", self.service, self.provider, type(exc).__name__)
-                detail = "The provider could not complete the test request. Check the key, account permissions, free-tier access, and try again."
+                detail = "The provider could not complete the test request. Check the key, account permissions, available quota, billing status, and try again."
             embed = _brand_embed(
                 f"{icons.custom('x_circle', '❌')} Connection test failed",
                 f"Nothing was saved.\n\n{detail}",
@@ -767,7 +800,7 @@ class MediaModelSelectView(discord.ui.View):
         super().__init__(timeout=180)
         self.service, self.provider, self.owner_id, self.bot = service, provider, owner_id, bot
         self.global_default = bool(global_default and _is_configured_owner(owner_id))
-        choices = MEDIA_FREE_MODELS[service][provider]
+        choices = MEDIA_MODELS[service][provider]
         if model_names is not None:
             choices = [choice for choice in choices if choice[0] in model_names]
         self.select = discord.ui.Select(
@@ -800,7 +833,7 @@ class MediaModelSelectView(discord.ui.View):
             await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
             return
         model = self.select.values[0]
-        await interaction.response.send_modal(FreeMediaCredentialModal(
+        await interaction.response.send_modal(MediaCredentialModal(
             self.service, self.provider, model, self.bot,
             global_default=self.global_default,
         ))
@@ -815,7 +848,7 @@ class MediaModelSearchModal(discord.ui.Modal):
         self.add_item(self.query)
 
     async def on_submit(self, interaction: discord.Interaction):
-        choices = MEDIA_FREE_MODELS[self.service][self.provider]
+        choices = MEDIA_MODELS[self.service][self.provider]
         query = self.query.value.strip().lower()
         matches = [(model, description) for model, description in choices if query in model.lower() or query in description.lower()]
         if not matches:
@@ -966,18 +999,87 @@ class ProviderSearchModal(discord.ui.Modal):
         self.add_item(self.query)
 
     async def on_submit(self, interaction: discord.Interaction):
-        query = self.query.value.strip().lower()
-        matches = [
+        query = self.query.value.strip().casefold()
+        native_matches = [
             provider for provider in gateway.PROVIDERS
-            if query in provider.lower()
-            or query in provider_branding.get_provider_info(provider).get("name", "").lower()
-            or query in provider_branding.get_provider_info(provider).get("description", "").lower()
+            if query in provider.casefold()
+            or query in provider_branding.get_provider_info(provider).get("name", "").casefold()
+            or query in provider_branding.get_provider_info(provider).get("description", "").casefold()
         ]
-        if not matches:
-            await interaction.response.send_message("No matching chat providers found. Try OpenAI, Gemini, Groq, or OpenRouter.", ephemeral=True)
+        pending_matches = []
+        snapshot = provider_intelligence.snapshot()
+        discovered = snapshot.get("providers", {})
+        if isinstance(discovered, dict):
+            for key, item in discovered.items():
+                if not isinstance(item, dict):
+                    continue
+                name = str(item.get("name") or key)
+                model_ids = [
+                    str(model.get("id") or "")
+                    for model in item.get("models", [])
+                    if isinstance(model, dict)
+                ] if isinstance(item.get("models"), list) else []
+                searchable = " ".join([str(key), name, str(item.get("description") or ""), *model_ids]).casefold()
+                if query not in searchable:
+                    continue
+                adapter = item.get("adapter_id")
+                if item.get("adapter_status") == "native" and adapter in gateway.PROVIDERS:
+                    if adapter not in native_matches:
+                        native_matches.append(adapter)
+                else:
+                    pending_matches.append((name, item))
+        pending_matches.sort(key=lambda pair: pair[0].casefold())
+
+        pending_names = [
+            discord.utils.escape_markdown(
+                discord.utils.escape_mentions(str(name))
+            )[:80]
+            for name, _ in pending_matches[:8]
+        ]
+        notice = None
+        if pending_names:
+            notice = (
+                f"Discovery also found {len(pending_matches)} matching provider(s) without a supported "
+                "native adapter: " + ", ".join(pending_names)
+                + ". They are visible for research but cannot be connected yet."
+            )
+
+        if native_matches:
+            await interaction.response.send_message(
+                view=UnifiedSetupView(
+                    self.bot, self.owner_id, providers_list=native_matches,
+                    mode="category", category="ai", notice=notice,
+                ),
+                ephemeral=True,
+            )
             return
+
+        if pending_matches:
+            lines = []
+            for name, item in pending_matches[:12]:
+                safe_name = discord.utils.escape_markdown(
+                    discord.utils.escape_mentions(str(name))
+                )[:80]
+                try:
+                    model_count = max(0, int(item.get("model_count") or 0))
+                except (TypeError, ValueError):
+                    model_count = 0
+                billing = discord.utils.escape_markdown(
+                    discord.utils.escape_mentions(str(item.get("billing_classification") or "unverified"))
+                )[:40]
+                lines.append(
+                    f"• **{safe_name}** — {model_count} discovered models · billing: {billing} · adapter not integrated"
+                )
+            embed = _brand_embed(
+                "AshenAI · Discovered providers",
+                "\\n".join(lines)[:4000]
+                + "\\n\\nDiscovery does not add an adapter, verify billing, or enable routing automatically.",
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            return
+
         await interaction.response.send_message(
-            view=UnifiedSetupView(self.bot, self.owner_id, providers_list=matches, mode="category", category="ai"),
+            "No matching chat providers or discovered models found. Try a provider name or model ID.",
             ephemeral=True,
         )
 
@@ -1025,7 +1127,7 @@ class ProviderPicker(discord.ui.View):
     async def on_image_setup(self, interaction: discord.Interaction):
         embed = _brand_embed(
             f"{icons.custom('image', '🖼️')} AshenAI • Image Generation",
-            "Choose a free-tier provider, select its model, and test the connection before saving your key.",
+            "Choose a supported provider, select its model, and test the connection before saving your key. Provider quota and billing depend on your account plan.",
         )
         await interaction.response.send_message(
             embeds=[embed, *_media_provider_gallery("image")],
@@ -1035,7 +1137,7 @@ class ProviderPicker(discord.ui.View):
 
     async def on_voice_setup(self, interaction: discord.Interaction):
         await interaction.response.send_modal(
-            FreeMediaCredentialModal(
+            MediaCredentialModal(
                 "voice", "deepgram", "flux-cliff-en", self.bot
             )
         )
@@ -1088,14 +1190,26 @@ class ProviderPicker(discord.ui.View):
                 ephemeral=True,
             )
             return
+        model_names, notice = await _setup_model_names_for_user(interaction.user.id, provider)
+        if model_names == []:
+            await interaction.response.send_message(
+                "No verified Free models are available for this provider. Use /aimode paid only if you accept possible provider charges, then reopen /setup.",
+                ephemeral=True,
+            )
+            return
+        description = "Choose a model below. You can edit the model name in the private API-key window."
+        if notice:
+            description += "\n\n" + notice
         embed = _brand_embed(
             f"{icons.custom('logo_flame', '🔥')} AshenAI • {provider_branding.provider_label(provider)}",
-            "Choose a model below. You can edit the model name in the private API-key window.",
+            description,
         )
         embed.set_thumbnail(url=provider_branding.logo_url(provider) or BRAND_ICON_URL)
         await interaction.response.send_message(
             embed=embed,
-            view=SetupModelSelectView(self.bot, provider, interaction.user.id),
+            view=SetupModelSelectView(
+                self.bot, provider, interaction.user.id, model_names=model_names
+            ),
             ephemeral=True,
         )
 
@@ -1264,7 +1378,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
             if self.model_names is not None:
                 ordered = [name for name in ordered if name in self.model_names]
             return [(name, models.model_description(self.provider, name)) for name in ordered[:25]]
-        choices = MEDIA_FREE_MODELS.get(self.category, {}).get(self.provider, [])
+        choices = MEDIA_MODELS.get(self.category, {}).get(self.provider, [])
         if self.model_names is not None:
             choices = [item for item in choices if item[0] in self.model_names]
         return choices[:25]
@@ -1293,14 +1407,38 @@ class UnifiedSetupView(discord.ui.LayoutView):
             return
 
         if self.mode == "overview":
+            discovery = provider_intelligence.snapshot()
+            discovered_providers = discovery.get("providers", {})
+            discovery_summary = discovery.get("summary")
+            if not isinstance(discovery_summary, dict):
+                discovery_summary = {}
+            try:
+                discovered_model_count = max(0, int(discovery_summary.get("model_count") or 0))
+            except (TypeError, ValueError):
+                discovered_model_count = 0
+            discovered_count = len(discovered_providers) if isinstance(discovered_providers, dict) else 0
+            discovered_preview = []
+            if isinstance(discovered_providers, dict):
+                discovered_preview = [
+                    discord.utils.escape_markdown(discord.utils.escape_mentions(str(item.get("name") or key)))
+                    for key, item in list(discovered_providers.items())[:4]
+                    if isinstance(item, dict)
+                ]
+            discovery_line = (
+                f"**Automatic discovery:** {discovered_count} providers / "
+                f"{discovered_model_count} models indexed"
+                + (f" · {', '.join(discovered_preview)}" if discovered_preview else "")
+                + ". Discovered entries are not treated as verified free or connectable automatically."
+            )
             body = (
                 f"### {icons.custom('spark', '')} AshenAI, Setup\n"
-                "Hi! Connect your own free-tier or paid API keys privately.\n"
+                "Hi! Connect your own provider API keys privately.\n"
                 "Pick a category from the menu below to get started.\n\n"
                 f"{icons.custom('chat', '')} **AI Chat Providers**, Connect OpenRouter, Gemini, Groq, DeepSeek, OpenAI, and more.\n"
                 f"{icons.custom('image', '')} **Image Generation**, Create images with Cloudflare Workers AI, Zhipu, or AI Horde.\n"
                 f"{icons.custom('spark', '')} **Great Sage Voice**, Set up Deepgram Flux Cliff for /speak.\n"
                 f"{icons.custom('lock', '')} **Encrypted & Private**, Keys are tested before saving and stored encrypted at rest.\n\n"
+                + discovery_line + "\n\n"
                 "Select a category below to get started."
             )
             select = discord.ui.Select(
@@ -1319,7 +1457,12 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 "search-providers", self.on_search_providers,
                 emoji=icons.emoji("search"),
             )
-            self.add_item(discord.ui.ActionRow(search))
+            discover = self._button(
+                "View discovered providers", discord.ButtonStyle.primary,
+                "discover-providers", self.on_discover_providers,
+                emoji=icons.emoji("spark"),
+            )
+            self.add_item(discord.ui.ActionRow(search, discover))
             return
 
         if self.category not in self.CATEGORY_META:
@@ -1392,12 +1535,17 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 self.add_item(discord.ui.ActionRow(*actions))
             if self.category in {"image", "voice"} and _is_configured_owner(self.owner_id):
                 shared = self._button(
-                    "Shared default: ON" if self.global_default else "Make shared default",
+                    "Shared-key entry mode: ON" if self.global_default else "Enter shared-key setup mode",
                     discord.ButtonStyle.success if self.global_default else discord.ButtonStyle.secondary,
                     "legacy-shared-default", self.on_toggle_default,
                     emoji=icons.emoji("users"),
                 )
-                self.add_item(discord.ui.ActionRow(shared))
+                revoke = self._button(
+                    "Revoke stored shared key", discord.ButtonStyle.danger,
+                    "revoke-shared-default", self.on_revoke_shared_default,
+                    emoji=icons.emoji("trash"),
+                )
+                self.add_item(discord.ui.ActionRow(shared, revoke))
             return
 
         if self.mode == "provider":
@@ -1439,7 +1587,11 @@ class UnifiedSetupView(discord.ui.LayoutView):
         if notice:
             children.append(notice)
         choices = self._model_choices()
-        if self.category == "ai" or len(choices) > 1:
+        if self.category == "ai" and self.model_names == []:
+            children.append(discord.ui.TextDisplay(
+                content="No verified Free models are available for this provider. Use /aimode paid only if you accept possible provider charges, then reopen /setup."
+            ))
+        elif self.category == "ai" or len(choices) > 1:
             default = self.selected_model or (
                 models.default_free_model(self.provider) if self.category == "ai"
                 else (choices[0][0] if choices else None)
@@ -1528,7 +1680,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
     async def on_voice_connect(self, interaction):
         if not await self._owner(interaction):
             return
-        await interaction.response.send_modal(FreeMediaCredentialModal(
+        await interaction.response.send_modal(MediaCredentialModal(
             "voice", "deepgram", "flux-cliff-en", self.bot,
             global_default=self.global_default,
             setup_context={
@@ -1558,6 +1710,22 @@ class UnifiedSetupView(discord.ui.LayoutView):
             global_default=not self.global_default,
         ))
 
+    async def on_revoke_shared_default(self, interaction):
+        if not await self._owner(interaction):
+            return
+        if not _is_configured_owner(interaction.user.id):
+            await interaction.response.send_message(
+                "Only the configured AshenAI owner can revoke shared media defaults.",
+                ephemeral=True,
+            )
+            return
+        await interaction.response.send_message(
+            f"Confirm revocation of every stored shared {self.category} credential and its shared provider selection? "
+            "This does not remove any environment-variable fallback configured on the host.",
+            view=SharedMediaRevokeConfirmView(self.owner_id, self.category),
+            ephemeral=True,
+        )
+
     async def on_category(self, interaction):
         if not await self._owner(interaction):
             return
@@ -1586,9 +1754,14 @@ class UnifiedSetupView(discord.ui.LayoutView):
         if not await self._owner(interaction):
             return
         provider = interaction.data["values"][0]
+        model_names, notice = (
+            await _setup_model_names_for_user(self.owner_id, provider)
+            if self.category == "ai" else (None, None)
+        )
         await interaction.response.edit_message(view=UnifiedSetupView(
             self.bot, self.owner_id, mode="model", category=self.category,
             provider=provider, global_default=self.global_default,
+            model_names=model_names, notice=notice,
         ))
 
 
@@ -1625,11 +1798,74 @@ class UnifiedSetupView(discord.ui.LayoutView):
             )
         else:
             await interaction.response.send_modal(
-                FreeMediaCredentialModal(
+                MediaCredentialModal(
                     self.category, self.provider, model or "", self.bot,
                     global_default=self.global_default,
                 )
             )
+
+    async def on_discover_providers(self, interaction):
+        if not await self._owner(interaction):
+            return
+        # The scheduled discovery workflow refreshes this snapshot. Upstream
+        # records are informational only: no model is auto-enabled or treated
+        # as free without the curated verification registry.
+        snapshot = provider_intelligence.snapshot()
+        discovered = snapshot.get("providers", {})
+        if not isinstance(discovered, dict) or not discovered:
+            await interaction.response.send_message(
+                "Provider discovery is temporarily unavailable. The verified provider catalogue remains usable; try again after the next refresh.",
+                ephemeral=True,
+            )
+            return
+        native, pending = [], []
+        for key, item in sorted(discovered.items(), key=lambda pair: str(pair[1].get("name", pair[0]) if isinstance(pair[1], dict) else pair[0]).casefold()):
+            if not isinstance(item, dict):
+                continue
+            name = discord.utils.escape_markdown(discord.utils.escape_mentions(str(item.get("name") or key)))[:80]
+            adapter = item.get("adapter_id")
+            try:
+                model_count = max(0, int(item.get("model_count") or 0))
+            except (TypeError, ValueError):
+                model_count = 0
+            billing = discord.utils.escape_markdown(
+                discord.utils.escape_mentions(str(item.get("billing_classification") or "unverified"))
+            )[:40]
+            line = f"• **{name}** — {model_count} discovered models · billing: {billing}"
+            if item.get("adapter_status") == "native" and adapter in gateway.PROVIDERS:
+                native.append(line + " · supported adapter")
+            else:
+                pending.append(line + " · adapter not yet available")
+        sections = []
+        if native:
+            sections.append("**Connectable through existing adapters**\n" + "\n".join(native[:12]))
+        if pending:
+            sections.append("**Discovered; integration pending**\n" + "\n".join(pending[:12]))
+        generated = discord.utils.escape_markdown(
+            discord.utils.escape_mentions(str(snapshot.get("generated_at") or "not recorded"))
+        )[:80]
+        embed = _brand_embed(
+            "AshenAI · Automatic Provider Discovery",
+            ("\n\n".join(sections) or "No providers were returned by the discovery snapshot.")[:4000],
+        )
+        summary = snapshot.get("summary")
+        if not isinstance(summary, dict):
+            summary = {}
+        try:
+            provider_count = max(0, int(summary.get("provider_count", len(discovered)) or 0))
+        except (TypeError, ValueError):
+            provider_count = len(discovered)
+        try:
+            model_count = max(0, int(summary.get("model_count", 0) or 0))
+        except (TypeError, ValueError):
+            model_count = 0
+        embed.add_field(
+            name="Discovery snapshot",
+            value=f"{provider_count} providers · {model_count} models\nUpdated: {generated}",
+            inline=False,
+        )
+        embed.set_footer(text="Discovery is automatic; billing and connection support require verification.")
+        await interaction.response.send_message(embed=embed, ephemeral=True)
 
     async def on_search_providers(self, interaction):
         if not await self._owner(interaction):
@@ -1669,6 +1905,53 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 await interaction.response.send_message(message, ephemeral=True)
         except discord.HTTPException:
             log.exception("single-card setup error reply failed")
+
+
+class SharedMediaRevokeConfirmView(discord.ui.View):
+    """Explicit confirmation before deleting operator-owned shared media keys."""
+
+    def __init__(self, owner_id: int, service: str):
+        super().__init__(timeout=60)
+        self.owner_id = int(owner_id)
+        self.service = service
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id == self.owner_id and _is_configured_owner(interaction.user.id):
+            return True
+        await interaction.response.send_message(
+            "Only the configured AshenAI owner can revoke shared media credentials.",
+            ephemeral=True,
+        )
+        return False
+
+    @discord.ui.button(label="Confirm revoke", style=discord.ButtonStyle.danger)
+    async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button):
+        owner_id = int(config.OWNER_ID)
+        await db.execute(
+            "DELETE FROM user_keys WHERE user_id=? AND provider GLOB ?",
+            (owner_id, f"global_media_{self.service}_*"),
+        )
+        await db.execute(
+            "DELETE FROM provider_credentials WHERE user_id=? AND provider GLOB ?",
+            (owner_id, f"global_media_{self.service}_*"),
+        )
+        await db.execute(
+            "DELETE FROM meta WHERE key IN (?, ?)",
+            (f"media_global_provider:{self.service}", f"media_global_model:{self.service}"),
+        )
+        await interaction.response.edit_message(
+            content=(
+                f"Stored shared {self.service} credentials and the shared default selection have been revoked. "
+                "Any matching environment-variable fallback remains configured on the host and must be removed there separately."
+            ),
+            view=None,
+        )
+
+    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
+    async def cancel(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.edit_message(
+            content="Shared credential revocation cancelled.", view=None
+        )
 
 
 # ---------------- /setup: OpenRouter connection options ----------------
@@ -1717,13 +2000,22 @@ class OpenRouterPicker(discord.ui.View):
             self.add_item(disconnect)
 
     async def on_paste_key(self, interaction: discord.Interaction):
-        embed = _brand_embed(
-            "AshenAI • OpenRouter",
-            "Choose a model for **OpenRouter**. You can review or edit it in the next step.",
-        )
+        model_names, notice = await _setup_model_names_for_user(interaction.user.id, "openrouter")
+        if model_names == []:
+            await interaction.response.send_message(
+                "No verified Free OpenRouter models are available. Use /aimode paid only if you accept possible provider charges, then reopen /setup.",
+                ephemeral=True,
+            )
+            return
+        description = "Choose a model for **OpenRouter**. You can review or edit it in the next step."
+        if notice:
+            description += "\n\n" + notice
+        embed = _brand_embed("AshenAI • OpenRouter", description)
         await interaction.response.send_message(
             embed=embed,
-            view=SetupModelSelectView(self.bot, "openrouter", interaction.user.id),
+            view=SetupModelSelectView(
+                self.bot, "openrouter", interaction.user.id, model_names=model_names
+            ),
             ephemeral=True,
         )
 

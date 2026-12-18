@@ -3,6 +3,9 @@
 ## Start here
 
 - [Repository and system map](PROJECT_MAP.md) — product boundaries, code areas, user workflows, validation and operations.
+- [End-to-end implementation roadmap](ASHENAI_END_TO_END_IMPLEMENTATION_ROADMAP.md) — phased plan, priorities, acceptance gates and architecture recommendations.
+- [Provider billing verification](PROVIDER_BILLING_VERIFICATION_2026-12-18.md) — official current billing, Free Tier, trial and media API source checks.
+- [Website design system](../website/DESIGN.md) — current brand tokens, typography, layout and accessibility polish backlog.
 - [README](../README.md) — product overview, Discord commands and quick start.
 - [Engineering changelog — 18 December 2026](ENGINEERING_CHANGELOG_2026-12-18.md) — provider recovery, Usage Insights, privacy and verification.
 
@@ -29,6 +32,11 @@
 - [Portal hosting guide](ashenai-portal/docs/hosting-wispbyte.md)
 - [Portal operations](ashenai-portal/docs/operations.md)
 - [Portal security guide](ashenai-portal/docs/security-flood.md)
+
+## Security
+
+- [Security policy](../SECURITY.md) — private vulnerability reporting, scope, safe testing and production-release boundaries.
+- [Automated security workflows](../.github/workflows/codeql.yml) — scheduled CodeQL analysis for Python and TypeScript; Dependabot update policy is in [`.github/dependabot.yml`](../.github/dependabot.yml).
 
 ## Audits
 

@@ -57,3 +57,42 @@ The repository has since been updated with:
 ## Repository SEO follow-up
 
 After the live scrape, the repository gained `website/sitemap.xml` for public pages and `website/robots.txt` to exclude authenticated dashboard routes from crawler discovery. The static website checker now validates sitemap XML, canonical host/path targets, duplicate URLs and the robots sitemap/dashboard directives. These files are source changes only; their presence on the published host has not been rechecked and requires a separate deployment.
+
+
+## Follow-up verification — 2026-12-18
+
+The placeholder finding above reflects the earlier point-in-time scrape. A later read-only verification returned HTTP 200 for the homepage, status page, dashboard Insights page, and dashboard Providers page. The Insights page now renders the analytics interface and the Providers page renders its provider-management view. This verifies public page delivery only; authenticated dashboard journeys and the exact Wispbyte deployed commit still require separate acceptance checks.
+
+
+## Full public-site recheck — 18 December 2026
+
+A later Firecrawl sample returned HTTP 200 for the homepage, command reference, privacy notice, terms, status page, dashboard overview, Usage Insights, Template Marketplace and Template Studio.
+
+Additional observations:
+
+- The signed-out dashboard overview, Insights, Marketplace and Studio clearly request Discord sign-in.
+- The Providers page's signed-out discovery view displayed a backend "Login required" response as a temporary discovery outage. Source changes now load public discovery metadata separately and show a clear sign-in requirement for personalized selectable models, favorites and recent models. This source fix is not live until an approved Wispbyte release.
+- The status page's live checks cover the bot, in-process gateway, website and dashboard readiness. They do not probe image generation or Great Sage TTS. Source copy now makes that monitoring boundary explicit.
+- The privacy notice and command reference are being aligned with dashboard session records, marketplace deletion/anonymization, shared media credential reset and owner-only shared-key revocation.
+- Authenticated browser flows, keyboard/accessibility checks, mobile performance and real provider media delivery remain unverified. Public HTTP 200 is not a substitute for those tests.
+
+
+## SEO and provider-copy follow-up — 18 December 2026
+
+A source-level SEO review found that some dashboard pages lacked noindex directives while robots.txt disallowed the dashboard path. That combination could prevent crawlers from seeing the noindex metadata. Source changes now add noindex/nofollow to all dashboard HTML pages and allow crawlers to read those directives; API, auth, health and readiness endpoints remain disallowed. The public sitemap contains only public pages.
+
+Additional source changes:
+- Updated the homepage description to explain BYOK and Free/Paid mode without implying all provider usage is free.
+- Added WebSite structured data and retained canonical/OG metadata.
+- Reworded provider guide metadata so API-key setup is not described as a guaranteed free tier.
+- Corrected Cerebras, Gemini, Groq, Mistral and OpenRouter billing disclosures using current official documentation.
+- Added a website design-system reference based on CSS tokens and Firecrawl branding extraction. A signed screenshot URL was returned but could not be inspected pixel-by-pixel in the visual runtime; desktop/mobile visual regression capture remains a follow-up task.
+## Live discovery API spot-check — 18 December 2026
+
+A direct read-only request to `https://ashenai.freesrv.com/api/v1/provider-catalog` returned HTTP 200 and a generated discovery snapshot. The live response reported 27 providers and 81 model records, source timestamps, a six-hour refresh cadence, and explicit `discovery_only` policy: no automatic Free enrollment and no billing authority. This confirms the public discovery metadata endpoint is serving data; it does not prove every provider adapter works or that any listed account/model is free.
+
+The Providers page scrape surfaced a real signed-out UI defect. The deployed `providers.js` batches the public catalog request together with two OAuth-protected endpoints in one `Promise.all`; the expected 401 from a signed-out user rejects the entire batch and hides the otherwise-public catalog behind `Provider/model discovery is temporarily unavailable: Login required.` The repository branch fixes this by loading public discovery metadata first, then fetching personalized selectable models/favorites separately and handling 401 as a sign-in notice. The public API is live; the client-side fix is source-only until an approved Wispbyte release.
+
+## Privacy deletion follow-up
+
+Repository review found that guild installation rollback snapshots could retain the deleted owner's original template JSON even after the marketplace template was anonymized. The current PR now replaces those snapshots with the neutral tombstone payload and marks the tombstone private so it is not listed publicly. This is covered by the in-memory SQLite lifecycle test, but has not been run against production data.

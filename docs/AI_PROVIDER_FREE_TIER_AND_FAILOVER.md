@@ -49,8 +49,8 @@ Provider IDs are grounded in `core/gateway.py` and `core/models.py`. The native 
 
 | Provider | Native adapter | Free-mode catalogue | Notes |
 |---|---:|---:|---|
-| OpenRouter | Yes | `openrouter/free` plus current Nemotron 3 Ultra, Nemotron 3.5 Super VL/Lightning, Recursive Flint 1.1, Nemotron Nano Omni, Liquid LFM 3.1, and GLM free variants | Dynamic free router preferred; curated chat model IDs refreshed from OpenRouter's free collection. OpenRouter free variants are typically capped at 20 RPM and 50 requests/day unless account credit-purchase thresholds increase the limit. |
-| Groq | Yes | GPT-OSS 120B/20B and Qwen model entries | Free Developer tier with model-specific rate and daily limits. |
+| OpenRouter | Yes | `openrouter/free` plus current Nemotron 3 Ultra, Nemotron 3.5 Super VL/Lightning, Recursive Flint 1.1, Nemotron Nano Omni, Liquid LFM 3.1, and GLM free variants | Dynamic free router preferred; curated chat model IDs refreshed from OpenRouter's free collection. OpenRouter free-model daily caps and account eligibility are account-dependent. Its key metadata API exposes the current free_model_daily_requests limit/remaining fields; a negative account credit balance can return HTTP 402 even for free models. Do not hard-code one daily limit for all accounts. |
+| Groq | Yes | GPT-OSS 120B/20B and Qwen model entries | Free tier with organization/model-specific rate limits; the Developer tier is pay-as-you-go. |
 | Google Gemini | Yes | Flash / Flash-Lite entries | Free eligibility and quotas depend on project/model. |
 | Cloudflare Workers AI | Yes | Llama 3.2 1B, Llama 3.2 3B, Llama 3.1 8B Fast | Cloudflare provides 10,000 Neurons/day at no charge. Workers Free fails requests after the allocation; Workers Paid bills overage at $0.011/1,000 Neurons. AshenAI cannot detect plan type or aggregate account usage, so use a Workers Free account for strict no-charge mode. Credential format is `ACCOUNT_ID|API_TOKEN`. |
 | SambaNova | Yes | `gpt-oss-120b`, `gemma-4-31B-it` | Official SambaNova rate-limit docs list a cardless Free Tier: 20 RPM, 20 requests/day, 200,000 tokens/day. Do not attach a payment method (that moves the account to Developer tier). Official docs state hosted models are Preview/evaluation only and may be removed; use as an opt-in user-key fallback, not guaranteed production capacity. |
@@ -129,3 +129,15 @@ GitHub Actions is the authoritative verification path. Do not mark deployment co
 - Paid mode currently has no universal per-user USD budget or spend ceiling. Add provider pricing metadata and enforce a configurable per-user budget before presenting this as cost-controlled Paid mode.
 - Dashboard and Discord share policy and provider priority, but they do not yet expose one unified visual provider registry with live quota and cost estimates.
 - Bifrost is not configured as an active production inference gateway in this repository. Keep the native gateway unless a later measured need justifies an optional proxy.
+
+
+## Official billing-source recheck — 18 December 2026
+
+The latest official source findings are maintained in [PROVIDER_BILLING_VERIFICATION_2026-12-18.md](PROVIDER_BILLING_VERIFICATION_2026-12-18.md). Important corrections:
+
+- Cerebras' $5 Free Trial credit requires a verified payment method, expires after 30 days, and is not a permanent free API tier. Cerebras remains Paid-mode only in AshenAI.
+- Mistral Free mode includes no API usage; API requests fail with HTTP 402 until API billing is enabled. Mistral remains Paid-mode only.
+- Cloudflare Workers AI provides 10,000 Neurons/day at no charge; Workers Free fails beyond the allocation, while Workers Paid bills overage. AshenAI cannot inspect account plan or aggregate account-wide usage.
+- Zhipu's current official pricing page does not establish CogView image generation as permanently free. Do not label it as explicitly free.
+- Deepgram Flux TTS has promotional starting credits but is priced per 1,000 characters for ongoing use. The fixed voice remains flux-cliff-en (Cliff, American, male).
+- OpenRouter free-model daily limits are exposed per account through its key metadata API; do not assume one universal request cap.

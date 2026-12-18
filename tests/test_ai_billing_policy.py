@@ -33,6 +33,41 @@ class AIBillingPolicyTests(unittest.TestCase):
         self.assertEqual(ai_policy.fallback_model("paid", "openai"), "gpt-4o")
 
 
+
+class SetupProviderModelSelectionTests(unittest.IsolatedAsyncioTestCase):
+    async def _select_provider(self, billing_mode):
+        from types import SimpleNamespace
+        from bot.commands import UnifiedSetupView
+
+        view = UnifiedSetupView(
+            SimpleNamespace(), owner_id=42, mode="provider", category="ai"
+        )
+        interaction = SimpleNamespace(
+            user=SimpleNamespace(id=42),
+            data={"values": ["groq"]},
+            response=SimpleNamespace(edit_message=AsyncMock()),
+        )
+        with (
+            patch("core.ai_policy.get_mode", new=AsyncMock(return_value=billing_mode)),
+            patch("bot.commands.models.free_models", return_value=["free-one"]),
+            patch("bot.commands.models.catalog", return_value=["paid-one", "free-one"]),
+            patch("core.ai_policy.model_allowed", side_effect=lambda mode, provider, model: model == "free-one"),
+            patch("bot.commands.models.model_description", return_value="model"),
+        ):
+            await view.on_provider(interaction)
+        return interaction.response.edit_message.await_args.kwargs["view"]
+
+    async def test_free_setup_picker_only_shows_verified_free_models(self):
+        setup = await self._select_provider("free")
+        self.assertEqual(setup.model_names, ["free-one"])
+        self.assertIn("/aimode paid", setup.notice)
+
+    async def test_paid_setup_picker_includes_discovered_catalog_models(self):
+        setup = await self._select_provider("paid")
+        self.assertIsNone(setup.model_names)
+        self.assertIsNone(setup.notice)
+
+
 class GatewayBillingGuardTests(unittest.IsolatedAsyncioTestCase):
     async def test_free_route_skips_paid_only_provider_without_sending_request(self):
         called = []
