@@ -20,7 +20,7 @@ A billing classification is trusted only when a reviewer explicitly marks the en
 
 This is an evidence/review gate, not an automatic live billing probe. Provider API calls that consume quota or require personal credentials are never made by the scheduled refresh. The verification engine does not read credentials. Even a verified permanent-Free candidate is **not** routable until separately and deliberately added to `core.models.FREE_MODELS` with regression tests.
 
-The dashboard displays the integration and billing verification states. New providers without a native adapter remain discovery-only.
+The dashboard displays the integration and billing verification states. Native OpenAI-compatible adapters now include Chutes.ai, SiliconFlow, Z AI (Zhipu AI) and LLM7.io. These providers are connectable in Paid mode using each user’s own key; they are not enrolled in Free mode by this change. Chutes requires prepaid credits, and LLM7 documents paid model tiers, so provider compatibility must never be presented as free inference. New providers without a native adapter remain discovery-only.
 
 ## What updates automatically
 
@@ -51,3 +51,17 @@ python -m unittest discover -s tests -p 'test_provider_verification.py' -v
 ```
 
 The runtime reader in `core/provider_intelligence.py` is read-only and has a safe empty fallback if the generated snapshot is missing or invalid. The Discord bot does not need to poll upstream sources at startup, keeping runtime traffic and memory overhead low on constrained hosting.
+
+
+## Additional OpenAI-compatible adapters
+
+The in-process gateway includes direct Chat Completions adapters for:
+
+| Provider | Base URL | Billing treatment |
+|---|---|---|
+| Chutes.ai | `https://llm.chutes.ai/v1` | Paid/credit-funded; no Free allow-list enrollment |
+| SiliconFlow | `https://api.siliconflow.com/v1` | Account/model pricing varies; Paid mode until separately reviewed |
+| Z AI (Zhipu AI) | `https://open.bigmodel.cn/api/paas/v4` | Paid/account-specific; Paid mode until separately reviewed |
+| LLM7.io | `https://api.llm7.io/v1` | Model tiers/pricing vary; Paid mode until separately reviewed |
+
+These adapters reuse AshenAI's native streaming parser, timeout handling, per-user credential storage, redacted errors and circuit health tracking. They add no dependency or external gateway. The endpoint and protocol are documented by the respective providers; model availability, account billing and key validity are tested only when a user explicitly connects their own credential.
