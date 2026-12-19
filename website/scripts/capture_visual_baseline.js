@@ -41,8 +41,8 @@ const VIEWPORTS = [
   { name: "mobile", width: 390, height: 844, deviceScaleFactor: 1, isMobile: true, hasTouch: true },
 ];
 function slugFor(pagePath) {
-  const cleaned = pagePath.replace(/^\\/+|\\/+$/g, "");
-  return cleaned === "" ? "index" : cleaned.replace(/[\\/.]/g, "_");
+  const cleaned = pagePath.replace(/^\/+|\/+$/g, "");
+  return cleaned === "" ? "index" : cleaned.replace(/[\/.]/g, "_");
 }
 async function main() {
   const [, , baseUrlArg, outDirArg] = process.argv;
@@ -59,7 +59,7 @@ async function main() {
     console.error("Playwright is not available. Install it or run where the browser tooling exists.");
     process.exit(3);
   }
-  const baseUrl = baseUrlArg.replace(/\\/+$/, "");
+  const baseUrl = baseUrlArg.replace(/\/+$/, "");
   fs.mkdirSync(outDirArg, { recursive: true });
   const browser = await chromium.launch();
   let failures = 0;
