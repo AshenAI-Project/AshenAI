@@ -85,3 +85,13 @@ This is the single active checklist. Historical phase plans, old test totals and
 - Never alter the production database path or data, rotate `MASTER_KEY`, or expose secrets.
 - Do not inspect or share Wispbyte console output.
 - Do not claim live provider behavior from offline tests or public HTTP 200 checks.
+
+## Follow-up engineering pass — 19 December 2026
+
+- Draft PR [#76](https://github.com/resheeruu/AshenAI/pull/76) integrates the first reconciled slice of the supplied website ZIP: six additional SEO/accessibility tests (the suite now contains 34), reduced-motion-aware scrolling, light-theme contrast, visible form focus, status-page landmark, provider-guide heading hierarchy, accessible Template Studio labels, narrow-screen hero sizing and the visual-baseline capture script. Exact-head Tests and Docker checks passed; CodeQL was still running at the latest check.
+- Eight other website files from the ZIP remain to be diffed and reconciled: `website/commands.html`, five individual provider guides, `website/privacy.html` and `website/terms.html`. Do not overwrite current main wholesale.
+- Draft PR [#75](https://github.com/resheeruu/AshenAI/pull/75) publishes the scheduled provider-intelligence snapshot. Exact-head Tests, Docker and CodeQL passed. All newly discovered providers/models remain unverified, non-routable and not Free-eligible.
+- Draft PR [#77](https://github.com/resheeruu/AshenAI/pull/77) makes the scheduled discovery workflow handle repositories that block PR creation by the Actions token: it will preserve the pushed branch, report a compare link and continue validation dispatch rather than fail the whole job. Exact-head CI was queued at the latest check.
+- Draft PR [#74](https://github.com/resheeruu/AshenAI/pull/74) documentation synchronization passed exact-head Tests, Docker and CodeQL.
+- Firecrawl live checks of the homepage, command reference, status, guides, privacy and terms confirmed public reachability and copy describing the disabled starter backend, capped Discord-only OpenRouter fallback and explicit Free/Paid behavior. The status page explicitly says it does not probe image generation or Great Sage voice delivery.
+- Owner-controlled Discord media and authenticated dashboard acceptance remain outstanding. No PR was merged and no manual deployment/restart or production data/settings change was made.
