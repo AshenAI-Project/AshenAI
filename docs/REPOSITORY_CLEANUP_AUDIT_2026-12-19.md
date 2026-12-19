@@ -47,3 +47,8 @@ The connected GitHub actions available for this session do not expose a branch-r
 ## Safety
 
 PR #67 was merged at `b8e5648d70697d0ec405cbfddfd409547da8c34f`. Tests and Docker build passed on the PR head and the subsequent main push; CodeQL on the main push was still in progress at the last check. No manual production deployment/restart, credential mutation, database migration, database-path change, `MASTER_KEY` change or Cloudflare resource change was performed.
+
+## Subsequent implementation work — 19 December 2026
+
+PR #73 adds a service-aware provider catalog, Discord and dashboard discovery views, media provider search, provider-menu pagination, a native fal.ai FLUX Schnell image adapter, short-lived exact-input media test tickets, and a per-user cooldown for billable dashboard media tests. It also incorporates the dashboard API timeout fix and Docker login-action v4 update. These changes remain unmerged and are not production deployment evidence. PR #73 also supersedes the earlier 0.75 Great Sage speed setting with 0.65 and adds speech-text pause normalization; real listening acceptance is still pending.
+

@@ -2,6 +2,8 @@
 from core import media
 
 async def generate(session, provider: str, model: str, prompt: str, credential: str) -> bytes:
+    if provider == "fal":
+        return await media.generate_fal_image(session, prompt, credential, model=model)
     if provider == "cloudflare":
         account_id, token = credential.split("|", 1) if "|" in credential else ("", "")
         return await media.generate_image(session, prompt, account_id, token, model=model)

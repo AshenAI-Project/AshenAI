@@ -208,7 +208,7 @@ class SetupModal(discord.ui.Modal):
         self.bot, self.provider = bot, provider
         self.api_key = discord.ui.TextInput(
             label="API key",
-            placeholder=("Cloudflare: ACCOUNT_ID|API_TOKEN" if provider == "cloudflare" else "Paste your key (only you can see this window)"),
+            placeholder=("Cloudflare: 32_HEX_ACCOUNT_ID|API_TOKEN" if provider == "cloudflare" else "Paste your key (only you can see this window)"),
             min_length=8,
             max_length=300,
         )
@@ -668,8 +668,8 @@ class MediaCredentialModal(discord.ui.Modal):
         self.api_key = None
         if provider == "cloudflare":
             self.account_id = discord.ui.TextInput(
-                label="Cloudflare Account ID", min_length=8, max_length=80,
-                placeholder="Your Cloudflare account ID",
+                label="Cloudflare Account ID", min_length=32, max_length=32,
+                placeholder="32-character hexadecimal account ID",
             )
             self.api_key = discord.ui.TextInput(
                 label="Cloudflare API token", min_length=8, max_length=300,
@@ -977,15 +977,40 @@ class MediaProviderSearchModal(discord.ui.Modal):
         registry = providers.catalog.IMAGE_PROVIDERS if self.service == "image" else providers.catalog.VOICE_PROVIDERS
         query = self.query.value.strip().lower()
         matches = [key for key, spec in registry.items() if query in key.lower() or query in spec.name.lower() or query in spec.description.lower()]
-        if not matches:
-            await interaction.response.send_message("No matching providers found in this category.", ephemeral=True)
+        candidates = [
+            item for item in providers.intelligence.MEDIA_CANDIDATES[self.service]
+            if query in item["id"].lower() or query in item["name"].lower() or query in item["description"].lower()
+        ]
+        candidate_lines = [
+            f"• **{discord.utils.escape_markdown(item['name'])}** — research candidate; adapter needed · [API docs]({item['documentation_url']})"
+            for item in candidates[:8]
+        ]
+        notice = (
+            "Matching research candidates: " + ", ".join(item["name"] for item in candidates[:5])
+            + ". These are not connectable until a native adapter and exact-model tests are implemented."
+            if candidates else None
+        )
+        if matches:
+            await interaction.response.send_message(
+                view=UnifiedSetupView(
+                    self.bot, self.owner_id, providers_list=matches,
+                    mode="provider", category=self.service,
+                    global_default=self.global_default, notice=notice,
+                ),
+                ephemeral=True,
+            )
+            return
+        if candidate_lines:
+            embed = _brand_embed(
+                "AshenAI · Research candidates",
+                "\n".join(candidate_lines)
+                + "\n\nThese entries are informational only. No API key will be requested and they cannot be connected yet.",
+            )
+            embed.set_footer(text="Adapter needed · billing and current model availability unverified")
+            await interaction.response.send_message(embed=embed, ephemeral=True)
             return
         await interaction.response.send_message(
-            view=UnifiedSetupView(
-                self.bot, self.owner_id, providers_list=matches,
-                mode="category", category=self.service,
-                global_default=self.global_default,
-            ),
+            "No matching native providers or documented research candidates found in this category.",
             ephemeral=True,
         )
 
@@ -1306,6 +1331,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
         provider: str | None = None, model_names: list[str] | None = None,
         selected_model: str | None = None, global_default: bool = False,
         notice: str | None = None, credential_saved: bool = True,
+        provider_page: int = 0,
     ):
         super().__init__(timeout=300)
         self.bot, self.owner_id = bot, owner_id
@@ -1318,6 +1344,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
         )
         self.notice = notice
         self.credential_saved = credential_saved
+        self.provider_page = max(0, int(provider_page))
         self._custom_prefix = f"ashenai:setup:{owner_id}:{uuid.uuid4().hex[:12]}"
         self._build()
 
@@ -1356,7 +1383,11 @@ class UnifiedSetupView(discord.ui.LayoutView):
     def _provider_options(self):
         keys, registry = self._provider_keys()
         options = []
-        for key in keys[:25]:
+        keys = list(keys)
+        page_count = max(1, (len(keys) + 24) // 25)
+        self.provider_page = min(self.provider_page, page_count - 1)
+        start = self.provider_page * 25
+        for key in keys[start:start + 25]:
             if registry is None:
                 info = provider_branding.get_provider_info(key)
                 label = info.get("name", key.title())
@@ -1370,6 +1401,28 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 emoji=_provider_emoji(key) or icons.emoji(key),
             ))
         return options
+
+    def _provider_page_count(self) -> int:
+        keys, _registry = self._provider_keys()
+        return max(1, (len(list(keys)) + 24) // 25)
+
+    def _provider_page_controls(self):
+        page_count = self._provider_page_count()
+        if page_count <= 1:
+            return []
+        previous = self._button(
+            f"Previous · {self.provider_page + 1}/{page_count}",
+            discord.ButtonStyle.secondary, "providers-previous",
+            lambda interaction: self.on_provider_page(interaction, -1),
+        )
+        following = self._button(
+            f"Next · {self.provider_page + 2}/{page_count}",
+            discord.ButtonStyle.secondary, "providers-next",
+            lambda interaction: self.on_provider_page(interaction, 1),
+        )
+        previous.disabled = self.provider_page <= 0
+        following.disabled = self.provider_page >= page_count - 1
+        return [previous, following]
 
     def _model_choices(self):
         if self.category == "ai":
@@ -1424,11 +1477,21 @@ class UnifiedSetupView(discord.ui.LayoutView):
                     for key, item in list(discovered_providers.items())[:4]
                     if isinstance(item, dict)
                 ]
+            verification_summary = discovery.get("verification_summary")
+            if not isinstance(verification_summary, dict):
+                verification_summary = {}
+            try:
+                reviewed_billing = max(0, int(verification_summary.get("reviewed_provider_count") or 0))
+                adapter_matches = max(0, int(verification_summary.get("adapter_available_count") or 0))
+            except (TypeError, ValueError):
+                reviewed_billing, adapter_matches = 0, 0
             discovery_line = (
                 f"**Automatic discovery:** {discovered_count} providers / "
                 f"{discovered_model_count} models indexed"
                 + (f" · {', '.join(discovered_preview)}" if discovered_preview else "")
-                + ". Discovered entries are not treated as verified free or connectable automatically."
+                + f". **Verification:** {reviewed_billing} billing reviews complete; "
+                + f"{adapter_matches} discovered entries match a native adapter. "
+                + "Community claims never grant Free access. Connecting a model tests one real request; it cannot verify your account's billing plan."
             )
             body = (
                 f"### {icons.custom('spark', '')} AshenAI, Setup\n"
@@ -1462,7 +1525,11 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 "discover-providers", self.on_discover_providers,
                 emoji=icons.emoji("spark"),
             )
-            self.add_item(discord.ui.ActionRow(search, discover))
+            dashboard = discord.ui.Button(
+                label="Open dashboard setup", style=discord.ButtonStyle.link,
+                url="https://ashenai.freesrv.com/dashboard/providers.html",
+            )
+            self.add_item(discord.ui.ActionRow(search, discover, dashboard))
             return
 
         if self.category not in self.CATEGORY_META:
@@ -1506,8 +1573,13 @@ class UnifiedSetupView(discord.ui.LayoutView):
                     ))
                 self.add_item(discord.ui.ActionRow(connect))
                 self.add_item(discord.ui.ActionRow(
+                    self._button(
+                        "View discovery", discord.ButtonStyle.primary,
+                        "discover-providers", self.on_discover_providers,
+                        emoji=icons.emoji("spark"),
+                    ),
                     self._button("← Back", discord.ButtonStyle.secondary,
-                                 "legacy-back", self.on_back)
+                                 "legacy-back", self.on_back),
                 ))
             else:
                 select = discord.ui.Select(
@@ -1532,7 +1604,15 @@ class UnifiedSetupView(discord.ui.LayoutView):
                         "ai-priority", self.on_manage_priority,
                         emoji=icons.emoji("list"),
                     ))
+                actions.append(self._button(
+                    "View discovery", discord.ButtonStyle.primary,
+                    "discover-providers", self.on_discover_providers,
+                    emoji=icons.emoji("spark"),
+                ))
                 self.add_item(discord.ui.ActionRow(*actions))
+                page_controls = self._provider_page_controls()
+                if page_controls:
+                    self.add_item(discord.ui.ActionRow(*page_controls))
             if self.category in {"image", "voice"} and _is_configured_owner(self.owner_id):
                 shared = self._button(
                     "Shared-key entry mode: ON" if self.global_default else "Enter shared-key setup mode",
@@ -1566,7 +1646,19 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 "search-providers", self.on_search_providers,
                 emoji=icons.emoji("search"),
             )
-            self.add_item(discord.ui.ActionRow(back, search))
+            actions = [
+                back,
+                search,
+                self._button(
+                    "View discovery", discord.ButtonStyle.primary,
+                    "discover-providers", self.on_discover_providers,
+                    emoji=icons.emoji("spark"),
+                ),
+            ]
+            self.add_item(discord.ui.ActionRow(*actions))
+            page_controls = self._provider_page_controls()
+            if page_controls:
+                self.add_item(discord.ui.ActionRow(*page_controls))
             return
 
         if self.mode != "model" or not self.provider:
@@ -1750,6 +1842,17 @@ class UnifiedSetupView(discord.ui.LayoutView):
             global_default=self.global_default,
         ))
 
+    async def on_provider_page(self, interaction, delta: int):
+        if not await self._owner(interaction):
+            return
+        page = max(0, min(self._provider_page_count() - 1, self.provider_page + delta))
+        await interaction.response.edit_message(view=UnifiedSetupView(
+            self.bot, self.owner_id, providers_list=self.providers_list,
+            mode=self.mode, category=self.category,
+            global_default=self.global_default, notice=self.notice,
+            provider_page=page,
+        ))
+
     async def on_provider(self, interaction):
         if not await self._owner(interaction):
             return
@@ -1807,64 +1910,62 @@ class UnifiedSetupView(discord.ui.LayoutView):
     async def on_discover_providers(self, interaction):
         if not await self._owner(interaction):
             return
-        # The scheduled discovery workflow refreshes this snapshot. Upstream
-        # records are informational only: no model is auto-enabled or treated
-        # as free without the curated verification registry.
         snapshot = provider_intelligence.snapshot()
-        discovered = snapshot.get("providers", {})
-        if not isinstance(discovered, dict) or not discovered:
-            await interaction.response.send_message(
-                "Provider discovery is temporarily unavailable. The verified provider catalogue remains usable; try again after the next refresh.",
-                ephemeral=True,
-            )
-            return
-        native, pending = [], []
-        for key, item in sorted(discovered.items(), key=lambda pair: str(pair[1].get("name", pair[0]) if isinstance(pair[1], dict) else pair[0]).casefold()):
-            if not isinstance(item, dict):
-                continue
-            name = discord.utils.escape_markdown(discord.utils.escape_mentions(str(item.get("name") or key)))[:80]
-            adapter = item.get("adapter_id")
-            try:
-                model_count = max(0, int(item.get("model_count") or 0))
-            except (TypeError, ValueError):
-                model_count = 0
-            billing = discord.utils.escape_markdown(
-                discord.utils.escape_mentions(str(item.get("billing_classification") or "unverified"))
-            )[:40]
-            line = f"• **{name}** — {model_count} discovered models · billing: {billing}"
-            if item.get("adapter_status") == "native" and adapter in gateway.PROVIDERS:
-                native.append(line + " · supported adapter")
-            else:
-                pending.append(line + " · adapter not yet available")
+        catalog = providers.intelligence.service_catalog(snapshot)
         sections = []
-        if native:
-            sections.append("**Connectable through existing adapters**\n" + "\n".join(native[:12]))
-        if pending:
-            sections.append("**Discovered; integration pending**\n" + "\n".join(pending[:12]))
+
+        chat = catalog["chat"]
+        chat_native, chat_pending = [], []
+        for item in chat["providers"]:
+            name = discord.utils.escape_markdown(discord.utils.escape_mentions(item["name"]))[:80]
+            billing = discord.utils.escape_markdown(
+                discord.utils.escape_mentions(str(item["billingClassification"]))
+            )[:40]
+            line = f"• **{name}** — {item['modelCount']} models · billing: {billing}"
+            (chat_native if item["connectionStatus"] == "connectable" else chat_pending).append(line)
+        sections.append(
+            "**AI Chat · " + str(chat["providerCount"]) + " discovered providers**\n"
+            + ("\n".join(chat_native[:8]) or "No native adapter entries.")
+            + ("\n\n**Adapter needed**\n" + "\n".join(chat_pending[:8]) if chat_pending else "")
+        )
+
+        for service, title in (("image", "Imagine / Image Generation"), ("voice", "Great Sage Voice")):
+            catalog_service = catalog[service]
+            supported, candidates = [], []
+            for item in catalog_service["providers"]:
+                name = discord.utils.escape_markdown(discord.utils.escape_mentions(item["name"]))[:80]
+                docs = item.get("documentationUrl")
+                suffix = f" · [API docs]({docs})" if docs else ""
+                billing = discord.utils.escape_markdown(
+                    discord.utils.escape_mentions(str(item.get("billingClassification") or "unverified"))
+                )[:40]
+                line = f"• **{name}** — {item['connectionStatus'].replace('_', ' ')} · billing: {billing}{suffix}"
+                (supported if item["connectionStatus"] == "connectable" else candidates).append(line)
+            section = (
+                f"**{title} · {catalog_service['connectableCount']} connectable / "
+                f"{catalog_service['candidateCount']} candidates**\n"
+                + "\n".join(supported[:8])
+            )
+            if candidates:
+                section += "\n\n**Research candidates · adapter needed**\n" + "\n".join(candidates[:8])
+            if service == "voice":
+                section += "\nGreat Sage remains locked to the configured Deepgram Flux Cliff voice."
+            sections.append(section)
+
         generated = discord.utils.escape_markdown(
             discord.utils.escape_mentions(str(snapshot.get("generated_at") or "not recorded"))
         )[:80]
+        description = "\n\n".join(sections)
         embed = _brand_embed(
-            "AshenAI · Automatic Provider Discovery",
-            ("\n\n".join(sections) or "No providers were returned by the discovery snapshot.")[:4000],
+            "AshenAI · Service Provider Discovery",
+            (description + "\n\nDiscovery does not enable a provider, verify billing, or change your saved setup.")[:4000],
         )
-        summary = snapshot.get("summary")
-        if not isinstance(summary, dict):
-            summary = {}
-        try:
-            provider_count = max(0, int(summary.get("provider_count", len(discovered)) or 0))
-        except (TypeError, ValueError):
-            provider_count = len(discovered)
-        try:
-            model_count = max(0, int(summary.get("model_count", 0) or 0))
-        except (TypeError, ValueError):
-            model_count = 0
         embed.add_field(
-            name="Discovery snapshot",
-            value=f"{provider_count} providers · {model_count} models\nUpdated: {generated}",
+            name="Chat discovery snapshot",
+            value=f"{chat['providerCount']} providers · {chat['modelCount']} models\nUpdated: {generated}",
             inline=False,
         )
-        embed.set_footer(text="Discovery is automatic; billing and connection support require verification.")
+        embed.set_footer(text="Only native adapters are connectable. Billing and account eligibility remain unverified.")
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
     async def on_search_providers(self, interaction):

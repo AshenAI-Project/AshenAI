@@ -3,7 +3,7 @@
 **Snapshot:** 19 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production host:** Wispbyte only  
-**Current main:** `b8e5648d70697d0ec405cbfddfd409547da8c34f`
+**Current main:** `0435696cd9a3a8b9b38fc764ef5f078c0411d2f5`
 
 This is the single active checklist. Historical phase plans, old test totals and prior release snapshots remain in Git history and dated audit reports; they are not current acceptance evidence.
 
@@ -13,10 +13,11 @@ This is the single active checklist. Historical phase plans, old test totals and
 - [x] PR #59 — safe My Servers rendering, trusted Discord CDN icons, defensive member counts and sanitized states.
 - [x] PR #60 — permission-checked Question of the Day text-channel selector and saved-selection restore.
 - [x] PR #61 — static website image accessibility contracts.
-- [x] PR #62 — fixed Great Sage Deepgram Flux Cliff voice, speed `0.75`, expressivity `0` and loudness normalization.
+- [x] PR #62 — fixed Great Sage Deepgram Flux Cliff voice, speed `0.65`, expressivity `0` and loudness normalization.
 - [x] PR #63 — release checkpoint and roadmap reconciliation.
 - [x] PR #64 — real seven-day Discord bot request metric; bot analytics and dashboard Playground/Template Studio analytics are explicitly distinguished.
 - [x] PR #67 — repository hygiene, website public-staging allowlist, and single-host Docker website packaging correction.
+- [x] PR #68 — documentation-only checkpoint synchronization after PR #67.
 - [x] Current implementation uses the in-process Python provider gateway; no Bifrost/Render sidecar is required for the active Wispbyte path.
 - [x] Website and dashboard source are bundled in this repository and staged locally by `core/site_runtime.py`.
 - [x] Video generation is out of scope. Great Sage remains one fixed masculine voice; no voice picker.
@@ -24,9 +25,24 @@ This is the single active checklist. Historical phase plans, old test totals and
 ## Verification evidence
 
 - PR #64 exact-head checks: 724 Python tests, TypeScript typecheck/tests, Docker build and CodeQL passed.
-- The post-merge `main` push: Python/TypeScript test workflow passed and Docker image build passed. CodeQL was still running at the last check; confirm its final result before treating the latest main push as fully green.
+- PR #67 exact-head and subsequent `main` push: Tests, Docker image build and CodeQL passed. PR #68 was documentation-only and merged at `0435696cd9a3a8b9b38fc764ef5f078c0411d2f5`.
+- The latest completed `main` push evidence is recorded in PR #69's consistency checkpoint; do not reuse older run totals as evidence for the current feature branch.
 - A Vercel preview status has failed due to external preview infrastructure/rate limits. Vercel is not a production target and this is not evidence of Wispbyte deployment failure.
 - Wispbyte read-only deployment history showed `07370ba` queued. Do not describe it as live until the deployed SHA and success status match.
+
+## Branch review and consistency
+
+- Guide-route and writable-site-runtime branches are superseded by current source.
+- The media-reset branch is superseded by current implementation and regression tests.
+- Provider-intelligence snapshots remain informational and must not grant Free eligibility or routing.
+- Branch deletion requires a separate cleanup action after unique commits and deployed dependencies are reviewed.
+
+## Current implementation PR
+
+- PR #73 consolidates the #71 adapter foundation with the new service-aware provider catalog, Discord/dashboard discovery, provider pagination, native fal.ai FLUX Schnell image adapter, Great Sage speech normalization, exact-input media test tickets, billable-test rate limits, dashboard API timeout handling and Docker login-action v4.
+- PR #73 is not merged or deployed. Its exact-head CI and live owner-controlled media/OAuth acceptance are required before release.
+- PR #73 implementation commit `41d6ac33c05f46da283bd4662f212c721f73a9ca`: 775 Python tests, TypeScript tests, Docker build and CodeQL passed. The isolated Cloudflare OAuth Worker preview deployed and `/health` returned HTTP 200. Vercel website preview was skipped because the account reached its daily deployment quota.
+- PRs #69, #70, #71 and #72 contain work incorporated into PR #73; keep their status unchanged until the consolidated PR has passed validation and the replacement relationship is confirmed.
 
 ## Active acceptance gates
 
@@ -39,6 +55,8 @@ This is the single active checklist. Historical phase plans, old test totals and
 - [ ] Review legal date placeholders and privacy/terms language with the owner; do not invent legal dates or publish unapproved claims.
 - [ ] Review pre-existing default-branch CodeQL alerts and run an independent security scan when Daybreak access is available.
 - [ ] Review provider-intelligence snapshots manually. Discovery metadata is informational only; no unverified provider may become routable or be described as free without evidence.
+- [ ] Complete real owner-controlled fal.ai, Cloudflare, Zhipu, and AI Horde image delivery tests, plus Great Sage audio listening acceptance. The source tests do not replace provider credentials or live Discord verification.
+- [ ] Complete authenticated dashboard timeout, media setup, and account-isolation acceptance after a preview is available.
 
 ## Legacy infrastructure retirement — do not delete yet
 
@@ -52,7 +70,7 @@ This is the single active checklist. Historical phase plans, old test totals and
 - [x] Remove unused website ZIP exports while retaining `website/ashenai-assets.zip`, which is required by Docker, CI and Discord emoji extraction.
 - [x] Keep the bundled website source in the Docker context because `SINGLE_HOST_MODE=1` requires it; exclude design drafts/docs and assert the required pages during image build.
 - [x] Add tests that prevent README/reference/prototype pages from entering the public site staging allowlist.
-- [x] Correct current README Great Sage pacing to `0.75`.
+- [x] Align Great Sage voice configuration, docs and speech normalization at `0.65`.
 - [x] Replace duplicated/stale task snapshots with this active checklist.
 - [ ] Prune merged and superseded Git branches after verifying their PR merge state; retain `main` and any genuinely unmerged work until reviewed.
 - [ ] Review old root-level historical audit reports and keep their historical/superseded labels intact.

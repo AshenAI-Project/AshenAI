@@ -11,37 +11,17 @@ import aiohttp
 from . import config
 from . import db, models
 from .sse import AnthropicParser, parse_openai_line
+from .llm_adapters import (OPENAI_COMPAT_BASES, ANTHROPIC_MESSAGES_URL, NATIVE_ADAPTER_IDS, build_chat_target)
 
 log = logging.getLogger("ashen.gateway")
 
-# Verify these against each provider's current docs before relying on them.
-OPENAI_COMPAT = {
-    "openai": "https://api.openai.com/v1",
-    "groq": "https://api.groq.com/openai/v1",
-    "deepseek": "https://api.deepseek.com/v1",
-    "openrouter": "https://openrouter.ai/api/v1",
-    "mistral": "https://api.mistral.ai/v1",
-    "together": "https://api.together.xyz/v1",
-    "cerebras": "https://api.cerebras.ai/v1",
-    "gemini": "https://generativelanguage.googleapis.com/v1beta/openai",
-    "cohere": "https://api.cohere.ai/compatibility/v1",
-    "xai": "https://api.x.ai/v1",
-    "fireworks": "https://api.fireworks.ai/inference/v1",
-    "deepinfra": "https://api.deepinfra.com/v1/openai",
-    "sambanova": "https://api.sambanova.ai/v1",
-    "nvidia": "https://integrate.api.nvidia.com/v1",
-    "huggingface": "https://router.huggingface.co/v1",
-    # Additional providers confirmed to expose OpenAI-compatible Chat Completions.
-    "chutes": "https://llm.chutes.ai/v1",
-    "siliconflow": "https://api.siliconflow.com/v1",
-    "zai": "https://open.bigmodel.cn/api/paas/v4",
-    "llm7": "https://api.llm7.io/v1",
-}
+# Compatibility exports retained for existing callers; registry is authoritative.
+OPENAI_COMPAT = dict(OPENAI_COMPAT_BASES)
 PROVIDERS = list(OPENAI_COMPAT) + ["anthropic", "cloudflare"]
 # This semaphore is deliberately separate from the bot-wide semaphore: personal
 # BYOK requests must never consume shared-route concurrency slots.
 _GLOBAL_ROUTE_SEMAPHORE = asyncio.Semaphore(max(1, config.OPENROUTER_GLOBAL_CONCURRENT))
-ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
+ANTHROPIC_URL = ANTHROPIC_MESSAGES_URL
 
 
 class GatewayError(Exception):
@@ -124,23 +104,19 @@ def _stream_options_unsupported(body: str) -> bool:
 
 
 def _openai_target(provider: str, model: str, api_key: str):
-    """Build a direct provider request; no external gateway or shared key pool."""
+    """Build a fixed, registered provider target; never accept arbitrary URLs."""
     if provider == "starter":
-        if not config.STARTER_URL: raise GatewayError("The starter service is not set up. Add your own key with /setup.")
-        return (f"{config.STARTER_URL}/v1/chat/completions", model or config.STARTER_MODEL or "auto", {"Authorization": f"Bearer {config.STARTER_KEY}", "Content-Type": "application/json"})
-    if provider == "cloudflare":
-        # User enters ACCOUNT_ID|API_TOKEN in the private /setup modal.
-        # The token is never split into logs or returned to the client.
-        account_id, separator, token = api_key.partition("|")
-        if not separator or not account_id.strip() or not token.strip():
-            raise GatewayError("Cloudflare setup requires ACCOUNT_ID|API_TOKEN. Copy your account ID and an AI:Read API token from Cloudflare.")
-        if not all(ch.isalnum() or ch in "-_" for ch in account_id.strip()):
-            raise GatewayError("Cloudflare account ID format is invalid.")
-        base = f"https://api.cloudflare.com/client/v4/accounts/{account_id.strip()}/ai/v1"
-        return f"{base}/chat/completions", model, {"Authorization": f"Bearer {token.strip()}", "Content-Type": "application/json"}
-    base = OPENAI_COMPAT.get(provider)
-    if not base: raise GatewayError("This provider does not have a supported direct API adapter.")
-    return f"{base}/chat/completions", model, {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+        if not config.STARTER_URL:
+            raise GatewayError("The starter service is not set up. Add your own key with /setup.")
+        return (
+            f"{config.STARTER_URL}/v1/chat/completions",
+            model or config.STARTER_MODEL or "auto",
+            {"Authorization": f"Bearer {config.STARTER_KEY}", "Content-Type": "application/json"},
+        )
+    try:
+        return build_chat_target(provider, model, api_key)
+    except ValueError as exc:
+        raise GatewayError(str(exc)) from exc
 
 async def _lines(resp):
     async for raw in resp.content:

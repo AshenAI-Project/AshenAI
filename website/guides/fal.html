@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fal.ai image generation setup - AshenAI</title>
+  <meta name="description" content="Connect your own fal.ai FLUX Schnell API key to AshenAI image generation.">
+  <link rel="canonical" href="https://ashenai.freesrv.com/guides/fal.html">
+  <meta property="og:title" content="fal.ai image generation setup - AshenAI">
+  <meta property="og:description" content="Connect fal.ai FLUX Schnell to AshenAI Imagine.">
+  <meta property="og:url" content="https://ashenai.freesrv.com/guides/fal.html">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://ashenai.freesrv.com/brand/ashenai-social-preview-1200x630.png">
+  <meta name="twitter:title" content="fal.ai image generation setup - AshenAI">
+  <meta name="twitter:description" content="Connect fal.ai FLUX Schnell to AshenAI Imagine.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://ashenai.freesrv.com/brand/ashenai-social-preview-1200x630.png">
+  <link rel="icon" type="image/svg+xml" href="../brand/ashenai-icon-512.svg">
+  <style>
+    :root{--bg:#121212;--card:#1e1e22;--text:#e9ecef;--muted:#adb5bd;--line:#2b2d31;--acc:#e8590c;--soft:#26262b;--font:Inter,system-ui,"Segoe UI",Roboto,sans-serif}
+    @media(prefers-color-scheme:light){:root{--bg:#fff9f4;--card:#fff;--text:#212529;--muted:#495057;--line:#e9ecef;--soft:#fff1e6}}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 var(--font)}
+    nav{border-bottom:1px solid var(--line);padding:14px 20px}nav .wrap,main,footer{max-width:860px;margin:auto}nav .wrap{display:flex;gap:16px;align-items:center;flex-wrap:wrap}nav a{color:var(--muted);text-decoration:none}.logo{font-weight:700;color:var(--text)}
+    main{padding:40px 20px}h1{font-size:2rem;line-height:1.2}h2{font-size:1.2rem;color:var(--acc);margin-top:2rem}p,li{color:var(--muted)}a{color:var(--acc)}code{font-family:ui-monospace,Consolas,monospace;background:var(--soft);padding:2px 6px;border-radius:4px;color:var(--text)}
+    .note{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:20px 0}.steps{padding-left:1.25rem}.steps li{margin:.5rem 0}
+    footer{border-top:1px solid var(--line);padding:24px 20px 40px;text-align:center;color:var(--muted);font-size:.9rem}
+  </style>
+  <link rel="stylesheet" href="/site-shell.css">
+</head>
+<body>
+<nav><div class="wrap"><a class="logo" href="../index.html">AshenAI</a><a href="index.html">Provider guides</a><a href="../commands.html">Commands</a><a href="../dashboard/">Dashboard</a></div></nav>
+<main>
+  <h1>Connect fal.ai to AshenAI Imagine</h1>
+  <p>Use your own fal.ai API key with AshenAI's native FLUX.1 Schnell image adapter. The selected model is <code>fal-ai/flux/schnell</code>.</p>
+  <div class="note"><strong>Billing notice</strong><p>fal.ai FLUX Schnell is currently listed at $0.003 per megapixel, with images billed by rounding up to the nearest megapixel. Review the live model page and your account balance or spending controls before testing; provider prices can change. AshenAI does not classify this integration as free. A successful test proves one request worked; it does not verify future quota or billing.</p></div>
+  <h2>1. Create your API key</h2>
+  <ol class="steps">
+    <li>Open the <a href="https://fal.ai/login" target="_blank" rel="noopener noreferrer">official fal.ai account portal</a>.</li>
+    <li>Sign in and open your API key settings.</li>
+    <li>Create a dedicated key for AshenAI and keep it private. Never paste it into a public Discord channel.</li>
+    <li>Review the <a href="https://fal.ai/models/fal-ai/flux/schnell" target="_blank" rel="noopener noreferrer">FLUX Schnell model page</a> and current pricing.</li>
+  </ol>
+  <h2>2. Connect it in Discord</h2>
+  <ol class="steps">
+    <li>Run <code>/setup</code> and open <strong>Imagine</strong>.</li>
+    <li>Choose <strong>fal.ai</strong> and model <code>fal-ai/flux/schnell</code>.</li>
+    <li>Enter your API key in the private setup modal.</li>
+    <li>Run the real test and save the connection. The key is encrypted at rest and stored for your account.</li>
+  </ol>
+  <h2>3. Generate an image</h2>
+  <p>Run <code>/imagine</code> with your prompt. AshenAI submits the request to fal.ai's queue, waits for completion, validates the returned image, and attaches the image to Discord.</p>
+  <h2>Official API details</h2>
+  <ul>
+    <li><a href="https://fal.ai/models/fal-ai/flux/schnell/api" target="_blank" rel="noopener noreferrer">FLUX Schnell API reference</a></li>
+    <li><a href="https://fal.ai/docs/documentation/model-apis/inference/queue" target="_blank" rel="noopener noreferrer">fal.ai queue API documentation</a></li>
+  </ul>
+  <div class="note"><strong>Privacy</strong><p>Your key is sent to AshenAI over HTTPS and to fal.ai for inference. Generated prompts and images are processed by fal.ai under its current terms. Remove the connection from the dashboard or setup panel when you no longer want AshenAI to use it.</p></div>
+</main>
+<footer><a href="index.html">Provider guides</a> · <a href="../privacy.html">Privacy</a> · <a href="../terms.html">Terms</a></footer>
+</body>
+</html>

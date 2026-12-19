@@ -10,7 +10,7 @@ import aiohttp
 from aiohttp import web
 
 from bot import dashboard_auth, openrouter_oauth, provider_api, server_api, template_api
-from core import config, gateway, provider_intelligence
+from core import config, gateway, provider_intelligence, providers
 
 log = logging.getLogger("ashen.api")
 DEFAULT_ALLOWED_ORIGINS: set[str] = set()
@@ -54,7 +54,9 @@ async def _security_middleware(request: web.Request, handler: Callable[[web.Requ
 
 async def provider_catalog(request: web.Request) -> web.Response:
     """Public discovery metadata only; imported models are never billing-approved here."""
-    return web.json_response(provider_intelligence.snapshot())
+    snapshot = provider_intelligence.snapshot()
+    snapshot["services"] = providers.intelligence.service_catalog(snapshot)
+    return web.json_response(snapshot)
 
 
 async def _gateway_ready() -> bool:
@@ -144,6 +146,10 @@ def create_app(bot: object) -> web.Application:
         web.get("/api/v1/dashboard/overview", dashboard_auth.dashboard_overview),
         web.get("/api/v1/dashboard/keys", dashboard_auth.dashboard_keys),
         web.get("/api/v1/dashboard/models", provider_api.get_model_catalog),
+        web.get("/api/v1/dashboard/media-providers", provider_api.get_media_provider_settings),
+        web.post("/api/v1/dashboard/media-providers/{service}/test", provider_api.test_media_provider_setup),
+        web.put("/api/v1/dashboard/media-providers/{service}", provider_api.save_media_provider_setup),
+        web.delete("/api/v1/dashboard/media-providers/{service}", provider_api.delete_media_provider_setup),
         web.get("/api/v1/dashboard/provider-health", provider_api.get_provider_health),
         web.get("/api/v1/dashboard/provider-attempt-history", provider_api.get_provider_attempt_history),
         web.get("/api/v1/dashboard/provider-quota-status", provider_api.get_provider_quota_status),

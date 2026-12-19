@@ -3,7 +3,7 @@
 **Updated:** 19 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main:** `b8e5648d70697d0ec405cbfddfd409547da8c34f`
+**Current main:** `0435696cd9a3a8b9b38fc764ef5f078c0411d2f5`
 
 This is the current architecture and delivery roadmap. For the only active task list, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
@@ -13,7 +13,7 @@ This is the current architecture and delivery roadmap. For the only active task 
 - Provider requests are made through native adapters from the Wispbyte-hosted Python process. The active runtime does not require Bifrost, Render, LocalAI, a sidecar or a second gateway host.
 - Discord requests use the caller's personal credentials unless a feature's explicit policy permits a capped operator-global free route. Dashboard Playground and Template Studio use only the signed-in user's saved credentials.
 - Provider discovery is informational. Discovery metadata never grants routing or free-tier eligibility by itself; native adapter support and manual billing evidence are required.
-- Image generation is in scope. TTS is one fixed masculine Great Sage voice: Deepgram Flux Cliff (`flux-cliff-en`) at speed `0.75`, expressivity `0`, with loudness normalization. Video generation and voice selection are out of scope.
+- Image generation is in scope. TTS is one fixed masculine Great Sage voice: Deepgram Flux Cliff (`flux-cliff-en`) at speed `0.65`, expressivity `0`, with loudness normalization. Video generation and voice selection are out of scope.
 - Wispbyte is the only production host. Website, dashboard API, Discord OAuth and OpenRouter OAuth are served from the same host.
 
 ## Current source map
@@ -37,7 +37,7 @@ This is the current architecture and delivery roadmap. For the only active task 
 
 ## Delivery status
 
-- PRs #58–#64 and #67 are merged. PR #67 consolidated stale planning docs, excluded prototype/reference content from public website staging, and corrected the Docker build context so the single-host image includes its required website source. They cover Usage Insights accessibility/analytics, My Servers rendering, the QOTD channel selector, static image accessibility, Great Sage pacing/loudness, roadmap reconciliation and the real seven-day bot-request metric.
+- PRs #58–#64 and #67–#68 are merged. PR #67 consolidated stale planning docs, excluded prototype/reference content from public website staging, and corrected the Docker build context so the single-host image includes its required website source. They cover Usage Insights accessibility/analytics, My Servers rendering, the QOTD channel selector, static image accessibility, Great Sage pacing/loudness, roadmap reconciliation and the real seven-day bot-request metric.
 - PR #64 exact-head validation passed 724 Python tests, TypeScript typecheck/tests, Docker build and CodeQL.
 - PR #67 exact-head Tests and Docker image build passed; the subsequent `main` push repeated both successfully. CodeQL on the latest push was still running at the last check.
 - Wispbyte read-only deployment history last showed the latest main SHA queued. Source merge is not proof of production deployment.
@@ -54,6 +54,13 @@ This is the current architecture and delivery roadmap. For the only active task 
 7. Retire the old Cloudflare Worker/D1/KV path only after callback and data migration evidence, explicit owner approval and a verified Wispbyte-only flow.
 8. Prune merged/superseded Git branches after verifying merge state; do not discard the six unmerged snapshots/fix branches without reviewing their unique commits.
 9. Complete owner legal review of privacy/terms placeholders and final product claims.
+
+## Branch review and consistency
+
+- Guide-route and writable-site-runtime branches are superseded by current source.
+- The media-reset branch is superseded by current media-reset implementation and regression tests.
+- Provider-intelligence snapshots are informational only; they do not grant billing or routing approval.
+- Do not force-merge stale branches. Branch deletion requires a separate cleanup action.
 
 ## Release and safety policy
 

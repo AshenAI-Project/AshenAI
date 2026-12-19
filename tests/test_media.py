@@ -6,6 +6,7 @@ import json
 import sys
 import unittest
 from unittest.mock import AsyncMock, patch
+from urllib.parse import urlparse
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -13,8 +14,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core.media import (
     MediaError,
     decode_image_response,
+    generate_fal_image,
+    generate_image,
     generate_image,
     synthesize_speech,
+    normalize_speech_text,
     validate_audio,
 )
 
@@ -55,6 +59,20 @@ class FakeResponse:
         return False
 
 
+class FakeFalSession:
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.calls = []
+
+    def post(self, url, **kwargs):
+        self.calls.append(("POST", url, kwargs))
+        return self.responses.pop(0)
+
+    def get(self, url, **kwargs):
+        self.calls.append(("GET", url, kwargs))
+        return self.responses.pop(0)
+
+
 class FakeSession:
     def __init__(self, response=None, error=None):
         self.response = response
@@ -78,8 +96,12 @@ class ProviderModelRoutingTests(unittest.TestCase):
     def test_cloudflare_image_model_is_used_in_endpoint(self):
         png = b"\x89PNG\r\n\x1a\nimage-data"
         session = FakeSession(FakeResponse(png))
-        asyncio.run(generate_image(session, "test", "account", "token", model="@cf/test/image-model"))
-        self.assertIn("/ai/run/@cf/test/image-model", session.calls[0][0])
+        account_id = "a" * 32
+        asyncio.run(generate_image(session, "test", account_id, "token"))
+        self.assertIn(
+            "/ai/run/@cf/black-forest-labs/flux-1-schnell",
+            session.calls[0][0],
+        )
 
     def test_provider_catalog_has_logo_assets_and_great_sage_voice(self):
         from core.providers.catalog import IMAGE_PROVIDERS, VOICE_PROVIDERS
@@ -252,7 +274,7 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
     async def test_image_provider_returns_valid_png(self):
         png = b"\x89PNG\r\n\x1a\n" + b"image-data"
         session = FakeSession(FakeResponse(png))
-        result = await generate_image(session, "a small orange dragon", "account", "token")
+        result = await generate_image(session, "a small orange dragon", "a" * 32, "token")
         self.assertEqual(result, png)
         self.assertIn("/ai/run/@cf/black-forest-labs/flux-1-schnell", session.calls[0][0])
         self.assertEqual(session.calls[0][1]["json"]["steps"], 4)
@@ -260,20 +282,107 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
     async def test_image_provider_json_error_and_invalid_payload_are_safe(self):
         error = FakeSession(FakeResponse(b'{"success":false}', content_type="application/json"))
         with self.assertRaisesRegex(MediaError, "could not generate"):
-            await generate_image(error, "prompt", "account", "token")
+            await generate_image(error, "prompt", "a" * 32, "token")
 
         invalid = FakeSession(FakeResponse(b'{"result":{"image":"not-base64"}}', content_type="application/json"))
         with self.assertRaises(MediaError):
-            await generate_image(invalid, "prompt", "account", "token")
+            await generate_image(invalid, "prompt", "a" * 32, "token")
+
+    async def test_cloudflare_image_url_uses_only_fixed_model_and_valid_account_id(self):
+        png = b"\x89PNG\r\n\x1a\n" + b"x" * 64
+        session = FakeSession(response=FakeResponse(png, content_type="image/png"))
+        account_id = "a" * 32
+        result = await generate_image(
+            session, "A small orange flame", account_id, "cloudflare-test-key"
+        )
+        self.assertEqual(result, png)
+        url, kwargs = session.calls[0]
+        self.assertEqual(
+            url,
+            "https://api.cloudflare.com/client/v4/accounts/"
+            + account_id
+            + "/ai/run/@cf/black-forest-labs/flux-1-schnell",
+        )
+        self.assertFalse(kwargs["allow_redirects"])
+
+    async def test_cloudflare_image_rejects_untrusted_account_and_model_before_request(self):
+        session = FakeSession(response=FakeResponse(b"unused", content_type="image/png"))
+        with self.assertRaisesRegex(MediaError, "32-character hexadecimal"):
+            await generate_image(session, "prompt", "../attacker", "cloudflare-test-key")
+        with self.assertRaisesRegex(MediaError, "only the configured FLUX Schnell"):
+            await generate_image(
+                session, "prompt", "a" * 32, "cloudflare-test-key",
+                model="@cf/attacker/redirect",
+            )
+        self.assertEqual(session.calls, [])
+
+    async def test_fal_queue_image_generation_polls_and_downloads_safe_result(self):
+        request_id = "764cabcf-b745-4b3e-ae38-1200304cf45b"
+        status_url = f"https://queue.fal.run/fal-ai/flux/schnell/requests/{request_id}/status"
+        response_url = f"https://queue.fal.run/fal-ai/flux/schnell/requests/{request_id}"
+        session = FakeFalSession([
+            FakeResponse(json.dumps({
+                "request_id": request_id, "status_url": status_url, "response_url": response_url,
+                "cancel_url": f"https://queue.fal.run/fal-ai/flux/schnell/requests/{request_id}/cancel",
+            }).encode(), content_type="application/json"),
+            FakeResponse(b'{"status":"IN_QUEUE"}', content_type="application/json"),
+            FakeResponse(b'{"status":"COMPLETED"}', content_type="application/json"),
+            FakeResponse(b'{"images":[{"url":"https://v3.fal.media/files/example.jpg"}]}', content_type="application/json"),
+        ])
+        png = b"\x89PNG\r\n\x1a\n" + b"x" * 64
+        with patch("core.media._validate_public_https_url", new=AsyncMock(side_effect=lambda url, _domains: urlparse(url))), patch(
+            "core.media._fetch_remote_image", new=AsyncMock(return_value=png)
+        ) as fetch_image, patch("core.media.asyncio.sleep", new=AsyncMock()):
+            result = await generate_fal_image(session, "A small orange flame", "fal-test-key")
+        self.assertEqual(result, png)
+        self.assertEqual(session.calls[0][0], "POST")
+        self.assertEqual(session.calls[0][1], "https://queue.fal.run/fal-ai/flux/schnell")
+        self.assertEqual(session.calls[0][2]["headers"]["Authorization"], "Key fal-test-key")
+        self.assertFalse(session.calls[0][2]["allow_redirects"])
+        self.assertEqual(session.calls[0][2]["json"]["enable_safety_checker"], True)
+        fetch_image.assert_awaited_once_with(
+            session, "https://v3.fal.media/files/example.jpg",
+            timeout=45, allowed_domains=("fal.media",),
+        )
+
+    async def test_fal_queue_rejects_untrusted_status_urls(self):
+        request_id = "764cabcf-b745-4b3e-ae38-1200304cf45b"
+        session = FakeFalSession([
+            FakeResponse(json.dumps({
+                "request_id": request_id,
+                "status_url": f"https://attacker.invalid/fal-ai/flux/schnell/requests/{request_id}/status",
+                "response_url": f"https://queue.fal.run/fal-ai/flux/schnell/requests/{request_id}",
+                "cancel_url": f"https://queue.fal.run/fal-ai/flux/schnell/requests/{request_id}/cancel",
+            }).encode(), content_type="application/json"),
+        ])
+        with self.assertRaisesRegex(MediaError, "untrusted image URL"):
+            await generate_fal_image(session, "prompt", "fal-test-key")
 
     async def test_image_provider_http_and_timeout_failures_are_normalized(self):
         http_error = FakeSession(FakeResponse(b"unavailable", status=503))
         with self.assertRaisesRegex(MediaError, "HTTP 503"):
-            await generate_image(http_error, "prompt", "account", "token")
+            await generate_image(http_error, "prompt", "a" * 32, "token")
 
         timeout = FakeSession(error=asyncio.TimeoutError())
         with self.assertRaisesRegex(MediaError, "temporarily unavailable"):
-            await generate_image(timeout, "prompt", "account", "token")
+            await generate_image(timeout, "prompt", "a" * 32, "token")
+
+    def test_great_sage_speech_normalization_adds_clear_pauses(self):
+        self.assertEqual(
+            normalize_speech_text(" Hello   there\nI am AshenAI "),
+            "Hello there. I am AshenAI.",
+        )
+        self.assertEqual(normalize_speech_text("Hello!"), "Hello!")
+        self.assertEqual(
+            normalize_speech_text("First sentence.\nSecond sentence"),
+            "First sentence. Second sentence.",
+        )
+        self.assertEqual(
+            normalize_speech_text("First clause,\nsecond clause"),
+            "First clause, second clause.",
+        )
+        with self.assertRaisesRegex(MediaError, "Enter text"):
+            normalize_speech_text("   ")
 
     async def test_speech_provider_returns_mp3_and_uses_fixed_voice(self):
         mp3 = fake_mp3()
@@ -283,11 +392,11 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("/v2/speak?", session.calls[0][0])
         self.assertIn("model=flux-cliff-en", session.calls[0][0])
         self.assertIn("encoding=mp3", session.calls[0][0])
-        self.assertIn("speed=0.75", session.calls[0][0])
+        self.assertIn("speed=0.65", session.calls[0][0])
         self.assertIn("expressivity=0", session.calls[0][0])
         self.assertIn("normalize_volume=true", session.calls[0][0])
         self.assertNotIn("aura-", session.calls[0][0])
-        self.assertEqual(session.calls[0][1]["json"], {"text": "Hello there"})
+        self.assertEqual(session.calls[0][1]["json"], {"text": "Hello there."})
 
 
     async def test_provider_streams_are_drained_across_partial_reads(self):
@@ -295,7 +404,7 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
         image_response = FakeResponse(png)
         image_response.content = FakeContent(png, chunk_size=137)
         image_result = await generate_image(
-            FakeSession(image_response), "prompt", "account", "token"
+            FakeSession(image_response), "prompt", "a" * 32, "token"
         )
         self.assertEqual(image_result, png)
 
@@ -314,7 +423,7 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
         image_response = FakeResponse(oversized_png)
         image_session = FakeSession(image_response)
         with self.assertRaisesRegex(MediaError, "too large"):
-            await generate_image(image_session, "prompt", "account", "token")
+            await generate_image(image_session, "prompt", "a" * 32, "token")
         self.assertEqual(image_response.content.requested, [])
 
         oversized_mp3 = fake_mp3() + b"x" * MAX_AUDIO_BYTES
@@ -361,7 +470,7 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("/v2/speak?", session.calls[0][0])
         self.assertIn("model=flux-cliff-en", session.calls[0][0])
         self.assertNotIn("retired-model-id", session.calls[0][0])
-        self.assertIn("speed=0.75", session.calls[0][0])
+        self.assertIn("speed=0.65", session.calls[0][0])
         self.assertIn("expressivity=0", session.calls[0][0])
         self.assertIn("normalize_volume=true", session.calls[0][0])
         self.assertIn("encoding=mp3", session.calls[0][0])

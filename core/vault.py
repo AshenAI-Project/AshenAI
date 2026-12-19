@@ -4,6 +4,8 @@ The user id and provider are bound to each ciphertext as 'associated data', so a
 ciphertext copied to another user's row (or another provider) will not decrypt.
 """
 
+import hashlib
+import hmac
 import os
 
 from . import config
@@ -29,6 +31,31 @@ def _aesgcm():
 
 def _aad(user_id: int, provider: str) -> bytes:
     return f"{user_id}:{provider}".encode()
+
+
+def keyed_fingerprint(value: str, purpose: str) -> str:
+    """Return a purpose-separated HMAC fingerprint using the application master key."""
+    if not isinstance(value, str) or not isinstance(purpose, str) or not purpose:
+        raise ValueError("A value and fingerprint purpose are required.")
+    master_key = config.master_key()
+    salt = hmac.new(
+        master_key, b"ashenai-keyed-fingerprint-salt-v1", hashlib.sha512
+    ).digest()
+    message = (purpose + "\0" + value).encode("utf-8")
+    # PBKDF2 keeps fingerprints resistant to offline guessing if a metadata
+    # snapshot is exposed; the application master key provides per-install salt.
+    return hashlib.pbkdf2_hmac("sha256", message, salt, 120_000, dklen=32).hex()
+
+
+def keyed_mac(value: str, purpose: str) -> str:
+    """Return a purpose-separated HMAC for high-entropy one-use tokens."""
+    if not isinstance(value, str) or not isinstance(purpose, str) or not purpose:
+        raise ValueError("A value and MAC purpose are required.")
+    derived_key = hmac.new(
+        config.master_key(), b"ashenai-keyed-mac-v1", hashlib.sha512
+    ).digest()
+    message = (purpose + "\0" + value).encode("utf-8")
+    return hmac.new(derived_key, message, hashlib.sha512).hexdigest()
 
 
 def encrypt(plaintext: str, user_id: int, provider: str) -> tuple[bytes, bytes]:

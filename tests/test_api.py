@@ -1,5 +1,6 @@
 """Tests for the authenticated AshenAI backend API."""
 import unittest
+from unittest.mock import patch
 
 from aiohttp.test_utils import TestClient, TestServer
 
@@ -69,6 +70,42 @@ class BackendApiTests(unittest.IsolatedAsyncioTestCase):
         response = await self.client.get("/readyz")
         self.assertEqual(response.status, 200)
         self.assertEqual((await response.json())["status"], "ready")
+
+    async def test_public_provider_catalog_exposes_separate_service_catalogs(self):
+        snapshot = {
+            "schema_version": 1,
+            "generated_at": "2026-12-19T00:00:00Z",
+            "refresh_status": "available",
+            "summary": {"provider_count": 1, "model_count": 1},
+            "providers": {
+                "groq": {
+                    "name": "Groq", "adapter_id": "groq", "adapter_status": "native",
+                    "model_count": 1, "models": [{"id": "llama-3.3"}],
+                    "billing_classification": "unverified",
+                }
+            },
+        }
+        with patch("bot.api.provider_intelligence.snapshot", return_value=snapshot):
+            response = await self.client.get("/api/v1/provider-catalog")
+        self.assertEqual(response.status, 200)
+        payload = await response.json()
+        self.assertEqual(payload["services"]["chat"]["providerCount"], 1)
+        self.assertEqual(payload["services"]["image"]["connectableCount"], 4)
+        self.assertEqual(payload["services"]["voice"]["connectableCount"], 1)
+        self.assertTrue(payload["services"]["policy"]["greatSageVoiceLocked"])
+        self.assertFalse(payload["services"]["policy"]["automaticFreeEnrollment"])
+        self.assertNotIn("apiKey", str(payload))
+
+    async def test_dashboard_media_provider_settings_require_login(self):
+        response = await self.client.get("/api/v1/dashboard/media-providers")
+        self.assertEqual(response.status, 401)
+
+    async def test_dashboard_media_provider_mutations_require_login(self):
+        response = await self.client.put("/api/v1/dashboard/media-providers/image", json={
+            "provider": "cloudflare", "model": "@cf/black-forest-labs/flux-1-schnell",
+            "accountId": "12345678", "apiKey": "not-a-real-key",
+        })
+        self.assertEqual(response.status, 401)
 
     async def test_dashboard_identity_requires_login(self):
         response = await self.client.get("/api/v1/me")

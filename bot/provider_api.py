@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import datetime
+import json
+import re
 import logging
 import secrets
 import time
@@ -10,7 +12,7 @@ import aiohttp
 from aiohttp import web
 
 from bot.dashboard_auth import current_session
-from core import ai_policy, credentials, dashboard_runtime, db, gateway
+from core import ai_policy, credentials, dashboard_runtime, db, gateway, providers, vault
 from core.templates import TemplateValidationError, encode_template
 
 log = logging.getLogger("ashen.provider_api")
@@ -1141,3 +1143,380 @@ async def suggest_template(request: web.Request) -> web.Response:
         "provider": used_provider,
         "model": used_model,
     })
+
+
+# --- Shared image and Great Sage voice setup (Discord /setup + dashboard) ---
+
+def _media_registry(service: str):
+    if service == "image":
+        return providers.catalog.IMAGE_PROVIDERS
+    if service == "voice":
+        return providers.catalog.VOICE_PROVIDERS
+    raise ValueError("Choose image or voice.")
+
+
+def _media_storage_provider(service: str, provider: str) -> str:
+    return f"media_{service}_{provider}"
+
+
+def _media_meta_key(kind: str, service: str, user_id: int) -> str:
+    return f"media_{kind}:{service}:{int(user_id)}"
+
+
+def _validate_media_setup(service: str, payload: dict) -> tuple[str, str, str]:
+    """Validate a media provider/model against the fixed native registry."""
+    if not isinstance(payload, dict):
+        raise ValueError("A media provider setup is required.")
+    registry = _media_registry(service)
+    provider = payload.get("provider")
+    model = payload.get("model")
+    if not isinstance(provider, str) or provider not in registry:
+        raise ValueError("Choose a supported provider.")
+    if not isinstance(model, str) or model not in {item[0] for item in registry[provider].models}:
+        raise ValueError("Choose a model listed for this provider.")
+    if provider == "cloudflare":
+        account_id = payload.get("accountId")
+        token = payload.get("apiKey")
+        if not isinstance(account_id, str):
+            raise ValueError("Enter a valid Cloudflare account ID.")
+        account_id = account_id.strip()
+        if not re.fullmatch(r"[0-9a-fA-F]{32}", account_id):
+            raise ValueError("Cloudflare account ID must be 32 hexadecimal characters.")
+        if not isinstance(token, str) or not 8 <= len(token.strip()) <= 4096:
+            raise ValueError("Enter a valid Cloudflare API token.")
+        secret = account_id + "|" + token.strip()
+    elif provider == "aihorde":
+        token = payload.get("apiKey", "")
+        if not isinstance(token, str) or len(token) > 4096:
+            raise ValueError("AI Horde key is too long.")
+        secret = token.strip()
+    else:
+        token = payload.get("apiKey")
+        if not isinstance(token, str) or not 8 <= len(token.strip()) <= 4096:
+            raise ValueError("Enter a valid provider API key.")
+        secret = token.strip()
+    return provider, model, secret
+
+
+async def _run_media_setup_test(service: str, provider: str, model: str, secret: str) -> None:
+    """Make a real, bounded generation request; success verifies this exact model only."""
+    timeout = aiohttp.ClientTimeout(total=150 if service == "image" and provider == "fal" else 65 if service == "image" else 35)
+    async with aiohttp.ClientSession(timeout=timeout) as client:
+        if service == "image":
+            await providers.image.test_connection(client, provider, model, secret)
+        else:
+            await providers.voice.test_connection(client, provider, model, secret)
+
+
+async def _reserve_media_setup_test_slot(user_id: int, service: str, cooldown_seconds: int = 15) -> None:
+    """Atomically limit billable dashboard test requests per user and service."""
+    now = int(time.time())
+    key = f"media_setup_test_rate:{service}:{int(user_id)}"
+    changed = await db.execute(
+        "INSERT INTO meta(key,value) VALUES(?,?) "
+        "ON CONFLICT(key) DO UPDATE SET value=excluded.value "
+        "WHERE CAST(meta.value AS INTEGER) <= ?",
+        (key, str(now), now - max(1, int(cooldown_seconds))),
+    )
+    if changed != 1:
+        raise web.HTTPTooManyRequests(
+            text="A media setup test was run recently. Wait a few seconds before testing again.",
+            headers={"Retry-After": str(max(1, int(cooldown_seconds)))},
+        )
+
+    now_utc = datetime.datetime.now(datetime.timezone.utc)
+    day = now_utc.date().isoformat()
+    daily_count = await db.execute(
+        "INSERT INTO global_media_usage(user_id, service, usage_date, uses) VALUES(?, ?, ?, 1) "
+        "ON CONFLICT(user_id, service, usage_date) DO UPDATE SET uses=uses+1 "
+        "WHERE global_media_usage.uses < ?",
+        (int(user_id), service, day, 10),
+    )
+    if daily_count != 1:
+        next_midnight = datetime.datetime.combine(
+            now_utc.date() + datetime.timedelta(days=1),
+            datetime.time.min,
+            tzinfo=datetime.timezone.utc,
+        )
+        retry_after = max(1, int((next_midnight - now_utc).total_seconds()))
+        raise web.HTTPTooManyRequests(
+            text="You've reached the daily media setup test limit. It resets at 00:00 UTC.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
+def _media_test_ticket_key(service: str, user_id: int) -> str:
+    return f"media_setup_test_ticket:{service}:{int(user_id)}"
+
+
+def _media_test_credential_fingerprint(secret: str) -> str:
+    return vault.keyed_fingerprint(secret, "media-setup-credential-v1")
+
+
+def _safe_media_setup_failure(exc: Exception) -> str:
+    """Return a bounded, non-sensitive explanation without reflecting provider exceptions."""
+    status = getattr(exc, "status", None)
+    if status in (401, 403):
+        return "The provider rejected the API key or account permissions."
+    if status == 402:
+        return "The provider reports a billing or credit issue. Review the account balance and model pricing."
+    if status == 429:
+        return "The provider rate-limited the request. Wait before retrying."
+    if status == 408:
+        return "The provider request timed out. Check provider status before retrying to avoid duplicate billing."
+    if isinstance(status, int) and status >= 500:
+        return "The provider could not complete the request. Check provider status before retrying to avoid duplicate billing."
+    return "The provider test failed. Check the key, model, account permissions, and available quota."
+
+
+async def _issue_media_test_ticket(user_id: int, service: str, provider: str, model: str, secret: str) -> tuple[str, int]:
+    """Issue a short-lived, one-use ticket for the exact successful test input."""
+    token = secrets.token_urlsafe(32)
+    expires_at = int(time.time()) + 180
+    record = {
+        "token_hash": vault.keyed_mac(token, "media-setup-ticket-v1"),
+        "provider": provider,
+        "model": model,
+        "credential_fingerprint": _media_test_credential_fingerprint(secret),
+        "expires_at": expires_at,
+    }
+    await db.execute(
+        "INSERT INTO meta(key,value) VALUES(?,?) "
+        "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        (_media_test_ticket_key(service, user_id), json.dumps(record, separators=(",", ":"))),
+    )
+    return token, expires_at
+
+
+async def _consume_media_test_ticket(
+    user_id: int, service: str, provider: str, model: str, secret: str, token: str,
+) -> bool:
+    """Consume a test ticket only when identity, service, model, key and expiry match."""
+    if not isinstance(token, str) or not 32 <= len(token) <= 128:
+        return False
+    key = _media_test_ticket_key(service, user_id)
+    row = await db.fetchone("SELECT value FROM meta WHERE key=?", (key,))
+    raw_record = row["value"] if row and row["value"] else None
+    try:
+        record = json.loads(raw_record) if raw_record else {}
+    except (KeyError, TypeError, ValueError):
+        record = {}
+    if not isinstance(record, dict):
+        return False
+    expected_token = record.get("token_hash")
+    expected_credential = record.get("credential_fingerprint")
+    if (
+        not isinstance(expected_token, str)
+        or not isinstance(expected_credential, str)
+        or record.get("provider") != provider
+        or record.get("model") != model
+    ):
+        return False
+    try:
+        expires_at = int(record.get("expires_at") or 0)
+    except (TypeError, ValueError, OverflowError):
+        return False
+    if expires_at < int(time.time()):
+        return False
+    supplied_token = vault.keyed_mac(token, "media-setup-ticket-v1")
+    if not secrets.compare_digest(expected_token, supplied_token):
+        return False
+    supplied_credential = _media_test_credential_fingerprint(secret)
+    if not secrets.compare_digest(expected_credential, supplied_credential):
+        return False
+    # Compare-and-delete prevents two concurrent save requests from consuming
+    # the same successful test ticket.
+    deleted = await db.execute(
+        "DELETE FROM meta WHERE key=? AND value=?",
+        (key, raw_record),
+    )
+    return deleted == 1
+
+
+async def get_media_provider_settings(request: web.Request) -> web.Response:
+    """Return media catalog and this user's selected configuration, never credentials."""
+    session = await current_session(request)
+    if not session:
+        raise web.HTTPUnauthorized(text="Login required.")
+    user_id = int(session["discord_user_id"])
+    catalog = {}
+    connections = {}
+    for service in ("image", "voice"):
+        registry = _media_registry(service)
+        catalog[service] = [{
+            "id": key,
+            "name": spec.name,
+            "description": spec.description,
+            "logoUrl": spec.logo_url,
+            "models": [{"id": model, "label": label} for model, label in spec.models],
+        } for key, spec in registry.items()]
+        provider_row = await db.fetchone(
+            "SELECT value FROM meta WHERE key=?",
+            (_media_meta_key("provider", service, user_id),),
+        )
+        model_row = await db.fetchone(
+            "SELECT value FROM meta WHERE key=?",
+            (_media_meta_key("model", service, user_id),),
+        )
+        provider = str(provider_row["value"]) if provider_row and provider_row["value"] else None
+        model = str(model_row["value"]) if model_row and model_row["value"] else None
+        key_row = None
+        spec = registry.get(provider) if provider else None
+        if spec:
+            key_row = await db.fetchone(
+                "SELECT 1 AS present FROM user_keys WHERE user_id=? AND provider=?",
+                (user_id, _media_storage_provider(service, provider)),
+            )
+        test_row = await db.fetchone(
+            "SELECT value FROM meta WHERE key=?",
+            (_media_meta_key("test", service, user_id),),
+        )
+        test = {}
+        if test_row and test_row["value"]:
+            try:
+                parsed = __import__("json").loads(test_row["value"])
+                if isinstance(parsed, dict):
+                    test = parsed
+            except (TypeError, ValueError):
+                pass
+        connections[service] = {
+            "provider": provider if spec else None,
+            "model": model if spec and model in {item[0] for item in spec.models} else None,
+            "credentialConfigured": bool(key_row),
+            "credentialRequired": provider != "aihorde",
+            "requestTestPassed": bool(test.get("passed")),
+            "verifiedAt": test.get("verifiedAt"),
+            "verificationScope": test.get("scope"),
+        }
+    return web.json_response({
+        "providers": catalog,
+        "connections": connections,
+        "scope": "signed_in_user_media_setup_shared_with_discord",
+        "credentialsReturned": False,
+    })
+
+
+async def test_media_provider_setup(request: web.Request) -> web.Response:
+    """Test one exact media provider/model without saving the supplied credential."""
+    session = await _write_session(request)
+    service = request.match_info["service"]
+    try:
+        payload = await request.json()
+        provider, model, secret = _validate_media_setup(service, payload)
+    except ValueError:
+        raise web.HTTPBadRequest(
+            text="Invalid media setup. Choose a supported provider and model and enter the required credential."
+        )
+    await _reserve_media_setup_test_slot(int(session["discord_user_id"]), service)
+    try:
+        await _run_media_setup_test(service, provider, model, secret)
+    except Exception as exc:
+        log.warning("dashboard media test failed error_type=%s", type(exc).__name__)
+        message = _safe_media_setup_failure(exc)
+        return web.json_response({
+            "ok": False, "provider": provider, "model": model,
+            "requestTestPassed": False, "billingVerified": False,
+            "error": message,
+        }, status=400)
+    ticket, expires_at = await _issue_media_test_ticket(
+        int(session["discord_user_id"]), service, provider, model, secret
+    )
+    return web.json_response({
+        "ok": True, "provider": provider, "model": model,
+        "requestTestPassed": True, "billingVerified": False,
+        "verificationScope": "one_real_generation_request_for_this_exact_model",
+        "testTicket": ticket,
+        "testTicketExpiresAt": expires_at,
+        "message": "The selected model completed a real generation test. You can save this exact provider, model and credential within three minutes without sending a second generation request. Billing remains unverified.",
+    })
+
+
+async def save_media_provider_setup(request: web.Request) -> web.Response:
+    """Test then encrypt and save the same per-user media configuration used by Discord /setup."""
+    session = await _write_session(request)
+    service = request.match_info["service"]
+    user_id = int(session["discord_user_id"])
+    try:
+        payload = await request.json()
+        provider, model, secret = _validate_media_setup(service, payload)
+    except ValueError:
+        raise web.HTTPBadRequest(
+            text="Invalid media setup. Choose a supported provider and model and enter the required credential."
+        )
+    ticket = payload.get("testTicket", "")
+    test_already_passed = await _consume_media_test_ticket(
+        user_id, service, provider, model, secret, ticket
+    )
+    try:
+        if not test_already_passed:
+            await _reserve_media_setup_test_slot(user_id, service)
+            await _run_media_setup_test(service, provider, model, secret)
+    except web.HTTPTooManyRequests:
+        raise
+    except Exception as exc:
+        log.warning("dashboard media save test failed error_type=%s", type(exc).__name__)
+        message = _safe_media_setup_failure(exc) + " Nothing was saved."
+        return web.json_response({"ok": False, "saved": False, "error": message}, status=400)
+    storage_provider = _media_storage_provider(service, provider)
+    now = int(time.time())
+    statements = []
+    try:
+        if secret:
+            ciphertext, nonce = vault.encrypt(secret, user_id, storage_provider)
+            statements.append((
+                "INSERT INTO user_keys(user_id,provider,ciphertext,nonce,key_version,created_at) "
+                "VALUES(?,?,?,?,?,?) ON CONFLICT(user_id,provider) DO UPDATE SET "
+                "ciphertext=excluded.ciphertext,nonce=excluded.nonce,"
+                "key_version=excluded.key_version,created_at=excluded.created_at",
+                (user_id, storage_provider, ciphertext, nonce, vault.KEY_VERSION, now),
+            ))
+        else:
+            # Explicitly selecting anonymous AI Horde must not silently reuse an older key.
+            statements.append((
+                "DELETE FROM user_keys WHERE user_id=? AND provider=?",
+                (user_id, storage_provider),
+            ))
+        for kind, value in (
+            ("provider", provider), ("model", model),
+            ("test", __import__("json").dumps({
+                "passed": True, "verifiedAt": now,
+                "scope": "one_real_generation_request_for_this_exact_model",
+            }, separators=(",", ":"))),
+        ):
+            statements.append((
+                "INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (_media_meta_key(kind, service, user_id), value),
+            ))
+        await db.execute_transaction(statements)
+    except Exception as exc:
+        log.error("dashboard media credential/config save failed error_type=%s", type(exc).__name__)
+        raise web.HTTPInternalServerError(text="The provider test passed, but the encrypted configuration could not be saved. The previous configuration remains active.")
+    return web.json_response({
+        "ok": True, "saved": True, "provider": provider, "model": model,
+        "credentialConfigured": bool(secret), "requestTestPassed": True,
+        "billingVerified": False, "verifiedAt": now,
+        "sync": "shared_with_discord_setup_for_this_user",
+    })
+
+
+async def delete_media_provider_setup(request: web.Request) -> web.Response:
+    """Remove this user's selected media connection from both setup surfaces."""
+    session = await _write_session(request)
+    service = request.match_info["service"]
+    _media_registry(service)
+    user_id = int(session["discord_user_id"])
+    row = await db.fetchone(
+        "SELECT value FROM meta WHERE key=?",
+        (_media_meta_key("provider", service, user_id),),
+    )
+    provider = str(row["value"]) if row and row["value"] else None
+    statements = []
+    if provider in _media_registry(service):
+        statements.append((
+            "DELETE FROM user_keys WHERE user_id=? AND provider=?",
+            (user_id, _media_storage_provider(service, provider)),
+        ))
+    for kind in ("provider", "model", "test"):
+        statements.append(("DELETE FROM meta WHERE key=?", (_media_meta_key(kind, service, user_id),)))
+    await db.execute_transaction(statements)
+    return web.json_response({"ok": True, "deleted": True, "service": service})
