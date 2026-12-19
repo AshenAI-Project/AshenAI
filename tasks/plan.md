@@ -95,3 +95,12 @@ This is the single active checklist. Historical phase plans, old test totals and
 - Draft PR [#74](https://github.com/resheeruu/AshenAI/pull/74) documentation synchronization passed exact-head Tests, Docker and CodeQL.
 - Firecrawl live checks of the homepage, command reference, status, guides, privacy and terms confirmed public reachability and copy describing the disabled starter backend, capped Discord-only OpenRouter fallback and explicit Free/Paid behavior. The status page explicitly says it does not probe image generation or Great Sage voice delivery.
 - Owner-controlled Discord media and authenticated dashboard acceptance remain outstanding. No PR was merged and no manual deployment/restart or production data/settings change was made.
+
+
+## Exact-head CI refresh — 19 December 2026
+
+- PR #75 provider-intelligence snapshot: Tests, Docker and CodeQL all passed on `37022549ea2f630a21801b4bf3d3d7dbf6d5bb05`.
+- PR #76 website accessibility/mobile slice: Tests, Docker and CodeQL all passed on `b251408c8e0f448b67f8e83cf14048312a6e5973`. The Python unit job ran 775 tests successfully; TypeScript tests reported 32 passed.
+- PR #77 provider-intelligence workflow fallback: Tests and Docker passed; CodeQL was still running at this checkpoint.
+- PR #74 documentation checkpoint: Tests and Docker passed on `0821c305681d33d577ae190d8407730773b1a667`; CodeQL was still running at this checkpoint.
+- All four PRs remain drafts and unmerged. No release action was taken.
