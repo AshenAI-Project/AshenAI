@@ -115,9 +115,7 @@ entire phase complete merely because its first integration exists.
 
 ### Still open
 - Chat orchestration now crosses the shared contract, but protocol-specific transports and gateway policy remain in the existing gateway; a later extraction of those transports is still open.
-- No generic custom-host OpenAI-compatible endpoint is enabled. It must not be
-  added until DNS rebinding, private/reserved IP, redirect, port, TLS, and
-  credential-forwarding protections are independently tested.
+- No generic user-supplied custom-host OpenAI-compatible endpoint is enabled. The Bifrost exception is owner-configured only and must not be generalized until DNS rebinding, private/reserved IP, redirect, port, TLS, and credential-forwarding protections are independently tested.
 - Native Gemini and Anthropic request/response behavior remains in the existing
   gateway; a complete adapter-by-adapter normalization and protocol test suite
   is still required.
@@ -150,11 +148,15 @@ entire phase complete merely because its first integration exists.
   require a separate management credential. The self-service quota endpoint is
   a documented exception. A user's virtual key must never be treated as an
   administrator token.
-- AshenAI does not yet accept arbitrary user-supplied Bifrost base URLs. Before
-  that is enabled, requests need DNS/IP pinning and rebinding defenses, strict
-  HTTPS/port validation, private/reserved-address rejection, redirect denial,
-  TLS verification, bounded response sizes/timeouts, and no credential
-  forwarding to a changed origin. A hostname-only check is insufficient.
+- Chat now supports an optional owner-configured Bifrost endpoint through
+  BIFROST_URL; users supply their own sk-bf-* virtual keys. The endpoint is not
+  user-editable, and public HTTP is rejected. Bifrost Image and Voice operations
+  are not yet connected to Imagine or Great Sage.
+- Arbitrary user-supplied gateway URLs remain disabled. Before that is enabled,
+  requests need DNS/IP pinning and rebinding defenses, strict HTTPS/port
+  validation, private/reserved-address rejection, redirect denial, TLS
+  verification, bounded response sizes/timeouts, and no credential forwarding
+  to a changed origin. A hostname-only check is insufficient.
 - Reference documentation: https://docs.getbifrost.ai/providers/supported-providers/openai
   https://docs.getbifrost.ai/quickstart/gateway/multimodal
   https://docs.getbifrost.ai/features/governance/virtual-keys
