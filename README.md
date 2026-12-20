@@ -39,7 +39,7 @@ A free Discord AI bot with personal BYOK and an optional capped global OpenRoute
 
 **Web dashboard**
 
-- **My AI Providers** — connect personal provider credentials, choose Free/Paid policy mode, manage backup keys, inspect model catalogs, quota signals, credential health and manual alternatives. Optional Bifrost Chat is available when the operator configures `BIFROST_URL`; each user supplies their own `sk-bf-*` virtual key.
+- **My AI Providers** — connect personal provider credentials, choose Free/Paid policy mode, manage backup keys, inspect model catalogs, quota signals, credential health and manual alternatives. Optional Bifrost Chat and Imagine are available when the operator configures `BIFROST_URL`; each user supplies their own `sk-bf-*` virtual key.
 - **Usage Insights** — private dashboard Playground and Template Studio request analytics, daily breakdowns and provider-reported token totals. It excludes Discord inference and does not estimate provider charges.
 - **Template Marketplace / Studio and My Servers** — server setup and template workflows are authenticated to the signed-in Discord account. Dashboard AI inference uses the user's own saved credentials; the operator's global OpenRouter route is Discord-only.
 
@@ -68,7 +68,7 @@ You need a bot application from the [Discord Developer Portal](https://discord.c
 
 ### Built-in AI gateway
 
-Every AI request goes through AshenAI's in-process gateway. It connects directly to native provider APIs and manages adapters, encrypted credentials, request limits, retries, per-credential circuit breakers, health metrics and safe failover. An optional owner-configured Bifrost gateway can be enabled for Chat; each user supplies an individual Bifrost `sk-bf-*` virtual key. The Bifrost management/admin token is never used for inference. See [Bifrost setup](docs/BIFROST_SETUP.md). A user's personal key stays isolated to that user; global defaults are used only where the existing feature policy explicitly allows them.
+Every AI request goes through AshenAI's in-process gateway. It connects directly to native provider APIs and manages adapters, encrypted credentials, request limits, retries, per-credential circuit breakers, health metrics and safe failover. An optional owner-configured Bifrost gateway can be enabled for Chat and Imagine; each user supplies an individual Bifrost `sk-bf-*` virtual key. The Bifrost management/admin token is never used for inference. See [Bifrost setup](docs/BIFROST_SETUP.md). A user's personal key stays isolated to that user; global defaults are used only where the existing feature policy explicitly allows them.
 
 ## Folder layout
 
