@@ -818,6 +818,8 @@ async def save_key(request: web.Request) -> web.Response:
         raise web.HTTPBadRequest(text="Unsupported provider.")
     if not isinstance(api_key, str) or not 8 <= len(api_key) <= 4096:
         raise web.HTTPBadRequest(text="Enter a valid API key.")
+    if provider == "bifrost" and not api_key.startswith("sk-bf-"):
+        raise web.HTTPBadRequest(text="Bifrost requires your own sk-bf-* virtual key, not a provider or management key.")
     if not isinstance(model, str) or not model.strip() or len(model) > 160:
         raise web.HTTPBadRequest(text="Enter a valid model name.")
     user_id = int(session["discord_user_id"])
@@ -881,6 +883,8 @@ async def discover_models(request: web.Request) -> web.Response:
         raise web.HTTPBadRequest(text="Unsupported provider.")
     if not isinstance(api_key, str) or not 8 <= len(api_key) <= 4096:
         raise web.HTTPBadRequest(text="Enter a valid provider API key.")
+    if provider == "bifrost" and not api_key.startswith("sk-bf-"):
+        raise web.HTTPBadRequest(text="Bifrost model discovery requires your own sk-bf-* virtual key.")
     timeout = aiohttp.ClientTimeout(total=10)
     async with aiohttp.ClientSession(timeout=timeout) as client:
         try:
