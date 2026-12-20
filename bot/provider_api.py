@@ -1367,6 +1367,7 @@ async def get_media_provider_settings(request: web.Request) -> web.Response:
     if not session:
         raise web.HTTPUnauthorized(text="Login required.")
     user_id = int(session["discord_user_id"])
+    billing_mode = await ai_policy.get_mode(user_id)
     catalog = {}
     connections = {}
     for service in ("image", "voice"):
@@ -1376,8 +1377,15 @@ async def get_media_provider_settings(request: web.Request) -> web.Response:
             "name": spec.name,
             "description": spec.description,
             "logoUrl": spec.logo_url,
-            "enabled": _media_provider_enabled(key),
-            "disabledReason": "Bifrost is not enabled by the AshenAI operator." if key == "bifrost" and not _media_provider_enabled(key) else None,
+            "enabled": (
+                _media_provider_enabled(key)
+                and not (key == "bifrost" and billing_mode != ai_policy.PAID)
+            ),
+            "disabledReason": (
+                "Bifrost is not enabled by the AshenAI operator."
+                if key == "bifrost" and not _media_provider_enabled(key)
+                else ("Switch to Paid mode to use your Bifrost virtual key." if key == "bifrost" and billing_mode != ai_policy.PAID else None)
+            ),
             "models": [{"id": model, "label": label} for model, label in spec.models],
         } for key, spec in registry.items()]
         provider_row = await db.fetchone(
@@ -1422,6 +1430,7 @@ async def get_media_provider_settings(request: web.Request) -> web.Response:
         "providers": catalog,
         "connections": connections,
         "scope": "signed_in_user_media_setup_shared_with_discord",
+        "billingMode": billing_mode,
         "credentialsReturned": False,
     })
 
@@ -1437,7 +1446,10 @@ async def test_media_provider_setup(request: web.Request) -> web.Response:
         raise web.HTTPBadRequest(
             text="Invalid media setup. Choose a supported provider and model and enter the required credential."
         )
-    await _reserve_media_setup_test_slot(int(session["discord_user_id"]), service)
+    user_id = int(session["discord_user_id"])
+    if provider == "bifrost" and await ai_policy.get_mode(user_id) != ai_policy.PAID:
+        raise web.HTTPForbidden(text="Bifrost image generation may incur provider charges. Switch to Paid mode first.")
+    await _reserve_media_setup_test_slot(user_id, service)
     try:
         await _run_media_setup_test(service, provider, model, secret)
     except Exception as exc:
@@ -1473,6 +1485,8 @@ async def save_media_provider_setup(request: web.Request) -> web.Response:
         raise web.HTTPBadRequest(
             text="Invalid media setup. Choose a supported provider and model and enter the required credential."
         )
+    if provider == "bifrost" and await ai_policy.get_mode(user_id) != ai_policy.PAID:
+        raise web.HTTPForbidden(text="Bifrost image generation may incur provider charges. Switch to Paid mode first.")
     ticket = payload.get("testTicket", "")
     test_already_passed = await _consume_media_test_ticket(
         user_id, service, provider, model, secret, ticket
