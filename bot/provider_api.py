@@ -1154,15 +1154,20 @@ async def suggest_template(request: web.Request) -> web.Response:
 
 def _media_registry(service: str):
     if service == "image":
-        registry = providers.catalog.IMAGE_PROVIDERS
-        try:
-            bifrost_base_url()
-            return registry
-        except ValueError:
-            return {key: spec for key, spec in registry.items() if key != "bifrost"}
+        return providers.catalog.IMAGE_PROVIDERS
     if service == "voice":
         return providers.catalog.VOICE_PROVIDERS
     raise ValueError("Choose image or voice.")
+
+
+def _media_provider_enabled(provider: str) -> bool:
+    if provider != "bifrost":
+        return True
+    try:
+        bifrost_base_url()
+        return True
+    except ValueError:
+        return False
 
 
 def _media_storage_provider(service: str, provider: str) -> str:
@@ -1183,6 +1188,8 @@ def _validate_media_setup(service: str, payload: dict) -> tuple[str, str, str]:
     if not isinstance(provider, str) or provider not in registry:
         raise ValueError("Choose a supported provider.")
     if provider == "bifrost":
+        if not _media_provider_enabled("bifrost"):
+            raise ValueError("Bifrost is not enabled by the AshenAI operator.")
         if not isinstance(model, str):
             raise ValueError("Enter a valid Bifrost model ID.")
         model = model.strip()
@@ -1369,6 +1376,8 @@ async def get_media_provider_settings(request: web.Request) -> web.Response:
             "name": spec.name,
             "description": spec.description,
             "logoUrl": spec.logo_url,
+            "enabled": _media_provider_enabled(key),
+            "disabledReason": "Bifrost is not enabled by the AshenAI operator." if key == "bifrost" and not _media_provider_enabled(key) else None,
             "models": [{"id": model, "label": label} for model, label in spec.models],
         } for key, spec in registry.items()]
         provider_row = await db.fetchone(
@@ -1402,7 +1411,7 @@ async def get_media_provider_settings(request: web.Request) -> web.Response:
                 pass
         connections[service] = {
             "provider": provider if spec else None,
-            "model": model if spec and model in {item[0] for item in spec.models} else None,
+            "model": model if spec and (provider == "bifrost" or model in {item[0] for item in spec.models}) else None,
             "credentialConfigured": bool(key_row),
             "credentialRequired": provider != "aihorde",
             "requestTestPassed": bool(test.get("passed")),
