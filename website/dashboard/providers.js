@@ -41,10 +41,14 @@
    for(const item of visibleProviders){
     const row=document.createElement("article");row.className="provider-catalog-row";
     const head=document.createElement("div");head.className="provider-catalog-head";
-    const name=document.createElement("strong");name.textContent=String(item.name||item.id||"Unnamed provider");
+    const identity=document.createElement("div");identity.style.display="flex";identity.style.alignItems="center";identity.style.gap="10px";identity.style.minWidth="0";
+    if(typeof item.logoUrl==="string"&&item.logoUrl.startsWith("https://")){
+     const logo=document.createElement("img");logo.src=item.logoUrl;logo.alt=String(item.name||item.id||"Provider")+" logo";logo.width=28;logo.height=28;logo.loading="lazy";logo.decoding="async";logo.referrerPolicy="no-referrer";logo.style.objectFit="contain";logo.style.flex="0 0 28px";identity.append(logo);
+    }
+    const name=document.createElement("strong");name.textContent=String(item.name||item.id||"Unnamed provider");identity.append(name);
     const state=document.createElement("span");state.className="provider-catalog-state";
     state.textContent=item.connectionStatus==="connectable"?"Native adapter · connectable":"Discovery only · adapter needed";
-    head.append(name,state);row.append(head);
+    head.append(identity,state);row.append(head);
     if(item.description){const description=document.createElement("p");description.className="form-hint";description.textContent=item.description;row.append(description);}
     const detail=document.createElement("p");detail.className="form-hint";
     detail.textContent=(item.modelCount||0)+" listed models · billing "+String(item.billingClassification||"unverified").replaceAll("_"," ");
