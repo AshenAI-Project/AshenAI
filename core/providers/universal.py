@@ -165,6 +165,19 @@ async def stream_chat(session, provider: str, request: ChatRequest):
             yield ChatStreamEvent(kind="usage", usage=_normalize_usage(value))
 
 
+async def stream_chat_chain(session, routes, messages, route_state=None):
+    """Normalize routed Discord chat while preserving the gateway's route policy."""
+    from core import gateway
+    async for kind, value in gateway.stream_chat_chain(
+        session, routes, messages, route_state=route_state
+    ):
+        if kind == "delta":
+            if isinstance(value, str) and value:
+                yield ChatStreamEvent(kind="delta", text=value)
+        elif kind == "usage":
+            yield ChatStreamEvent(kind="usage", usage=_normalize_usage(value))
+
+
 async def invoke_image(session, provider: str, request: ImageRequest) -> MediaResult:
     """Invoke a registered image adapter and normalize its binary result."""
     if get_provider(provider, ProviderService.IMAGE) is None:
