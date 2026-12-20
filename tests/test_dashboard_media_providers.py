@@ -27,6 +27,24 @@ class DashboardMediaProviderContractTests(unittest.TestCase):
             {"cloudflare", "zhipu", "aihorde", "fal"},
         )
 
+    def test_bifrost_image_provider_requires_owner_endpoint_and_user_virtual_key(self):
+        with patch("core.config.BIFROST_URL", ""):
+            self.assertNotIn("bifrost", provider_api._media_registry("image"))
+        with patch("core.config.BIFROST_URL", "https://bifrost.example.test"):
+            self.assertIn("bifrost", provider_api._media_registry("image"))
+            result = provider_api._validate_media_setup("image", {
+                "provider": "bifrost",
+                "model": "openai/dall-e-3",
+                "apiKey": "sk-bf-user-owned",
+            })
+            self.assertEqual(result, ("bifrost", "openai/dall-e-3", "sk-bf-user-owned"))
+            with self.assertRaisesRegex(ValueError, "virtual key"):
+                provider_api._validate_media_setup("image", {
+                    "provider": "bifrost",
+                    "model": "openai/dall-e-3",
+                    "apiKey": "openai-provider-key",
+                })
+
     def test_voice_catalog_keeps_one_great_sage_engine(self):
         registry = provider_api._media_registry("voice")
         self.assertEqual(set(registry), {"deepgram"})
