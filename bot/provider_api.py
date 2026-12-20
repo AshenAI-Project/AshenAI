@@ -1170,6 +1170,12 @@ def _media_provider_enabled(provider: str) -> bool:
         return False
 
 
+def _media_provider_available(provider: str, billing_mode: str) -> bool:
+    return _media_provider_enabled(provider) and (
+        provider != "bifrost" or ai_policy.normalize_mode(billing_mode) == ai_policy.PAID
+    )
+
+
 def _media_storage_provider(service: str, provider: str) -> str:
     return f"media_{service}_{provider}"
 
@@ -1378,13 +1384,12 @@ async def get_media_provider_settings(request: web.Request) -> web.Response:
             "description": spec.description,
             "logoUrl": spec.logo_url,
             "enabled": (
-                _media_provider_enabled(key)
-                and not (key == "bifrost" and billing_mode != ai_policy.PAID)
+                _media_provider_available(key, billing_mode)
             ),
             "disabledReason": (
                 "Bifrost is not enabled by the AshenAI operator."
                 if key == "bifrost" and not _media_provider_enabled(key)
-                else ("Switch to Paid mode to use your Bifrost virtual key." if key == "bifrost" and billing_mode != ai_policy.PAID else None)
+                else ("Switch to Paid mode to use your Bifrost virtual key." if key == "bifrost" and not _media_provider_available(key, billing_mode) else None)
             ),
             "models": [{"id": model, "label": label} for model, label in spec.models],
         } for key, spec in registry.items()]
