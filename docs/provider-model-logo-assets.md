@@ -61,7 +61,7 @@ Bifrost does not use a guessed LobeHub filename. Its Chat provider mark uses
 the official Bifrost logo asset from the official documentation site's
 organization metadata via the explicit `PROVIDER_ICON_OVERRIDES` map in
 `website/dashboard/provider-icons.js`:
-- Official logo: https://mintcdn.com/bifrost/qFMmk8bNSnvgFYDI/media/bifrost-logo.png?fit=max&auto=format&n=qFMmk8bNSnvgFYDI&q=85&s=6af701a560aee4103444fa017b226cf0
+- Official logo: https://docs.getbifrost.ai/mintlify-assets/_mintlify/favicons/bifrost/kXIL-Qs6IzN4ZLK4/_generated/favicon/android-chrome-192x192.png
 - Official docs: https://docs.getbifrost.ai/
 
 ## Adding a provider or model
