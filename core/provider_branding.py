@@ -164,6 +164,7 @@ PROVIDER_DETAILS = {
     "huggingface": ("Hugging Face", "Inference Providers router · provider billing applies"),
     "zhipu": ("Zhipu BigModel", "BigModel API and CogView image generation"),
     "aihorde": ("AI Horde", "Volunteer-run community image generation queue"),
+    "bifrost": ("Bifrost", "Owner-configured AI gateway · user-owned virtual key · Paid mode required"),
 }
 
 def logo_url(provider: str) -> str | None:
