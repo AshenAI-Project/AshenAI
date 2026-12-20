@@ -239,6 +239,50 @@ class MediaPayloadTests(unittest.TestCase):
             validate_audio(b"x" * (8 * 1024 * 1024 + 1))
 
 
+class BifrostImageProviderTests(unittest.IsolatedAsyncioTestCase):
+    async def test_bifrost_image_uses_user_virtual_key_and_base64_response(self):
+        from core import config
+        from core.media import generate_bifrost_image
+
+        png = b"\\x89PNG\\r\\n\\x1a\\npng-data"
+        encoded = base64.b64encode(png).decode()
+        response = FakeResponse(
+            json.dumps({"data": [{"b64_json": encoded}]}).encode(),
+            content_type="application/json",
+        )
+        session = FakeSession(response)
+        with patch.object(config, "BIFROST_URL", "https://bifrost.example.test"):
+            result = await generate_bifrost_image(session, "a tree", "sk-bf-user-key", "openai/dall-e-3")
+        self.assertEqual(result, png)
+        url, kwargs = session.calls[0]
+        self.assertEqual(url, "https://bifrost.example.test/openai/v1/images/generations")
+        self.assertEqual(kwargs["headers"]["Authorization"], "Bearer sk-bf-user-key")
+        self.assertEqual(kwargs["json"]["response_format"], "b64_json")
+        self.assertFalse(kwargs["allow_redirects"])
+
+    async def test_bifrost_remote_image_urls_are_rejected_without_fetching(self):
+        from core import config
+        from core.media import generate_bifrost_image
+
+        response = FakeResponse(
+            json.dumps({"data": [{"url": "https://untrusted.example/image.png"}]}).encode(),
+            content_type="application/json",
+        )
+        session = FakeSession(response)
+        with patch.object(config, "BIFROST_URL", "https://bifrost.example.test"):
+            with self.assertRaisesRegex(MediaError, "Remote image URL fetching is disabled"):
+                await generate_bifrost_image(session, "a tree", "sk-bf-user-key", "openai/dall-e-3")
+        self.assertEqual(len(session.calls), 1)
+
+    async def test_bifrost_image_rejects_non_virtual_key(self):
+        from core import config
+        from core.media import generate_bifrost_image
+
+        with patch.object(config, "BIFROST_URL", "https://bifrost.example.test"):
+            with self.assertRaisesRegex(MediaError, "virtual key"):
+                await generate_bifrost_image(FakeSession(None), "a tree", "provider-key", "openai/dall-e-3")
+
+
 class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
     async def test_ai_horde_routes_selected_model_in_generation_payload(self):
         from core.media import generate_ai_horde_image
