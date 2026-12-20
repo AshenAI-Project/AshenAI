@@ -92,6 +92,14 @@ def _chat_catalog(snapshot: dict) -> dict:
                     "context": str(model.get("context") or "")[:40],
                     "modality": str(model.get("modality") or "unknown")[:80],
                     "billingClassification": str(model.get("billing_classification") or "unverified")[:40],
+                    "capabilityEvidence": {
+                        "textGeneration": "supported" if native else "not_tested",
+                        "streaming": "supported" if native else "not_tested",
+                        "visionInput": "not_tested",
+                        "toolCalling": "not_tested",
+                        "modelAvailability": "not_tested",
+                        "source": "native_adapter_registry" if native else "discovery_metadata_only",
+                    },
                     "routable": False,
                 })
         rows.append({
@@ -136,8 +144,19 @@ def _media_catalog(service: str, registry: dict) -> dict:
             "billingEvidenceUrl": "https://fal.ai/models/fal-ai/flux/schnell" if key == "fal" else None,
             "freeEligibility": "not_free_allowlisted" if key == "fal" else "unverified",
             "modelCount": len(spec.models),
-            "models": [{"id": model, "name": label, "routable": False}
-                       for model, label in spec.models],
+            "models": [{
+                "id": model,
+                "name": label,
+                "capabilityEvidence": {
+                    "imageGeneration": "supported" if service == "image" else "not_tested",
+                    "imageEditing": "not_tested",
+                    "textToSpeech": "supported" if service == "voice" else "not_tested",
+                    "speechToText": "unsupported" if service == "voice" else "not_tested",
+                    "modelAvailability": "not_tested",
+                    "source": "native_adapter_registry",
+                },
+                "routable": False,
+            } for model, label in spec.models],
             "source": "ashenai_native_registry",
             "greatSageVoiceLocked": service == "voice",
         })
