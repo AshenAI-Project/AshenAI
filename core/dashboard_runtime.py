@@ -8,7 +8,7 @@ import hashlib
 
 from core import gateway
 from core.gateway import OPENAI_COMPAT, ANTHROPIC_URL, GatewayError
-from core.llm_adapters import NATIVE_ADAPTER_IDS, build_chat_target, capability_report, get_adapter, protocol_for
+from core.llm_adapters import NATIVE_ADAPTER_IDS, build_chat_target, capability_report, get_adapter, protocol_for, bifrost_base_url
 
 
 class DashboardProviderError(ValueError):
@@ -201,7 +201,16 @@ async def discover_personal_models(
     spec = get_adapter(provider)
     if spec is None:
         raise DashboardProviderError("This provider does not have a registered native adapter.")
-    if not spec.model_list_path or not spec.base_url:
+    if provider == "bifrost":
+        if not api_key.startswith("sk-bf-"):
+            raise DashboardProviderError("Bifrost model discovery requires your own sk-bf-* virtual key.")
+        try:
+            model_list_base = bifrost_base_url()
+        except ValueError as exc:
+            raise DashboardProviderError(str(exc)) from exc
+    else:
+        model_list_base = spec.base_url
+    if not spec.model_list_path or not model_list_base:
         return {"supported": False, "source": "curated", "models": [],
                 "message": "Live model listing is not enabled for this provider. Use the curated catalog."}
 
@@ -214,7 +223,7 @@ async def discover_personal_models(
                 "cached": True, "billingVerified": False}
 
     timeout = aiohttp.ClientTimeout(total=8, sock_connect=4)
-    url = spec.base_url.rstrip("/") + spec.model_list_path
+    url = model_list_base.rstrip("/") + spec.model_list_path
     headers = (
         {"x-api-key": api_key, "anthropic-version": "2023-06-01"}
         if spec.credential_scheme == "x_api_key"
