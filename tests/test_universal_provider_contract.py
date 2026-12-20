@@ -93,6 +93,24 @@ class UniversalProviderContractTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(config, "BIFROST_URL", "https://gateway.example.test"):
             self.assertIn("bifrost", {item.provider_id for item in list_providers(ProviderService.CHAT)})
 
+    def test_bifrost_service_catalog_is_owner_configured_and_branded(self):
+        from core.providers.intelligence import service_catalog
+
+        with patch.object(config, "BIFROST_URL", ""):
+            self.assertFalse(any(
+                item["id"] == "bifrost"
+                for item in service_catalog({"providers": {}})["chat"]["providers"]
+            ))
+        with patch.object(config, "BIFROST_URL", "https://gateway.example.test"):
+            bifrost = next(
+                item for item in service_catalog({"providers": {}})["chat"]["providers"]
+                if item["id"] == "bifrost"
+            )
+        self.assertEqual(bifrost["connectionStatus"], "connectable")
+        self.assertTrue(bifrost["logoUrl"])
+        self.assertEqual(bifrost["documentationUrl"], "https://docs.getbifrost.ai/features/governance/virtual-keys")
+        self.assertEqual(bifrost["modelCount"], 0)
+
     def test_provider_ids_are_isolated_by_service(self):
         self.assertIsNotNone(get_provider("deepgram", ProviderService.VOICE))
         self.assertIsNone(get_provider("deepgram", ProviderService.CHAT))
