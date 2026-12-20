@@ -238,7 +238,8 @@ async def _stream_chat_impl(
                 if include_usage:
                     payload["stream_options"] = {"include_usage": True}
                 async with session.post(
-                    url, json=payload, headers=headers, timeout=timeout
+                    url, json=payload, headers=headers, timeout=timeout,
+                    allow_redirects=provider != "bifrost",
                 ) as resp:
                     if resp.status != 200:
                         raw_body = await resp.text()
