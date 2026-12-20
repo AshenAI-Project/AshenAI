@@ -2,6 +2,7 @@
 import json
 import time
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -43,6 +44,16 @@ class DashboardMediaProviderContractTests(unittest.TestCase):
                     "model": "openai/dall-e-3",
                     "apiKey": "openai-provider-key",
                 })
+
+    def test_bifrost_imagine_uses_an_exact_custom_model_input(self):
+        root = Path(__file__).resolve().parents[1] / "website" / "dashboard"
+        html = (root / "providers.html").read_text(encoding="utf-8")
+        script = (root / "providers.js").read_text(encoding="utf-8")
+        self.assertIn('id="media-model-custom-group"', html)
+        self.assertIn('id="media-model-custom"', html)
+        self.assertIn('item?.id==="bifrost"', script)
+        self.assertIn("selectedMediaModel()", script)
+        self.assertIn('provider:mediaProvider.value,model:selectedMediaModel()', script)
 
     def test_voice_catalog_keeps_one_great_sage_engine(self):
         registry = provider_api._media_registry("voice")
