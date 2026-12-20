@@ -12,9 +12,9 @@ BIFROST_URL=https://your-bifrost-host.example
 BIFROST_ALLOW_INSECURE_HTTP=0
 ```
 
-Use the gateway origin or deployment base path, not the `/openai/v1` path.
-AshenAI appends `/openai/v1/chat/completions` and
-`/openai/v1/models`.
+Use the gateway origin or deployment base path, not `/openai` or `/openai/v1`.
+AshenAI appends `/openai/v1/chat/completions`, `/openai/v1/models`, and
+`/openai/v1/images/generations`.
 
 HTTPS is required by default. HTTP is accepted only for loopback development
 hosts, unless the operator explicitly sets `BIFROST_ALLOW_INSECURE_HTTP=1`
