@@ -354,8 +354,6 @@ async def generate_bifrost_image(
                 "prompt": prompt,
                 "n": 1,
                 "response_format": "b64_json",
-                "output_format": "png",
-                "size": "1024x1024",
             },
             timeout=90,
             allow_redirects=False,
