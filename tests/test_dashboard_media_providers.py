@@ -22,10 +22,9 @@ def test_media_mac(token):
 
 class DashboardMediaProviderContractTests(unittest.TestCase):
     def test_image_catalog_matches_native_media_adapters(self):
-        self.assertEqual(
-            set(provider_api._media_registry("image")),
-            {"cloudflare", "zhipu", "aihorde", "fal"},
-        )
+        image_providers = set(provider_api._media_registry("image"))
+        self.assertTrue({"cloudflare", "zhipu", "aihorde", "fal"}.issubset(image_providers))
+        self.assertLessEqual(image_providers, {"cloudflare", "zhipu", "aihorde", "fal", "bifrost"})
 
     def test_bifrost_image_provider_requires_owner_endpoint_and_user_virtual_key(self):
         with patch("core.config.BIFROST_URL", ""):
