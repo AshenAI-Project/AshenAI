@@ -1,0 +1,151 @@
+"""Unified provider contracts and service-aware registry for AshenAI.
+
+This module is the compatibility layer shared by Chat, Imagine, and Great Sage.
+It intentionally delegates transport execution to existing, security-reviewed
+service modules until each transport is migrated behind the contract. Discovery
+metadata is never treated as executable endpoint configuration.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Any, Mapping
+
+from core.llm_adapters import ADAPTERS
+from core.providers.catalog import IMAGE_PROVIDERS, VOICE_PROVIDERS
+
+
+class ProviderService(StrEnum):
+    CHAT = "chat"
+    IMAGE = "image"
+    VOICE = "voice"
+
+
+@dataclass(frozen=True, slots=True)
+class ServiceCapabilities:
+    """Transport-level capabilities; model-specific features stay unverified."""
+    text: bool = False
+    streaming: bool = False
+    image_generation: bool = False
+    image_editing: bool = False
+    text_to_speech: bool = False
+    speech_to_text: bool = False
+    vision_input: bool = False
+    tool_calling: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class ProviderDescriptor:
+    provider_id: str
+    display_name: str
+    service: ProviderService
+    adapter_kind: str
+    native: bool
+    capabilities: ServiceCapabilities
+    logo_url: str | None = None
+    models: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class ChatRequest:
+    model: str
+    credential: str
+    messages: tuple[Mapping[str, Any], ...]
+    billing_mode: str = "free"
+
+
+@dataclass(frozen=True, slots=True)
+class ImageRequest:
+    model: str
+    credential: str
+    prompt: str
+
+
+@dataclass(frozen=True, slots=True)
+class VoiceRequest:
+    model: str
+    credential: str
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
+class ChatResult:
+    text: str
+    usage: Mapping[str, Any]
+
+
+@dataclass(frozen=True, slots=True)
+class MediaResult:
+    content: bytes
+    content_type: str
+
+
+CHAT_CAPABILITIES = ServiceCapabilities(text=True, streaming=True)
+IMAGE_CAPABILITIES = ServiceCapabilities(image_generation=True)
+VOICE_CAPABILITIES = ServiceCapabilities(text_to_speech=True)
+
+
+def list_providers(service: ProviderService | str | None = None) -> tuple[ProviderDescriptor, ...]:
+    """Return registered executable providers, never discovery-only candidates."""
+    requested = ProviderService(service) if service else None
+    entries: list[ProviderDescriptor] = []
+    for key, spec in ADAPTERS.items():
+        entries.append(ProviderDescriptor(
+            provider_id=key, display_name=spec.display_name,
+            service=ProviderService.CHAT, adapter_kind=spec.protocol,
+            native=True, capabilities=CHAT_CAPABILITIES,
+        ))
+    for key, spec in IMAGE_PROVIDERS.items():
+        entries.append(ProviderDescriptor(
+            provider_id=key, display_name=spec.name,
+            service=ProviderService.IMAGE, adapter_kind="native_image",
+            native=True, capabilities=IMAGE_CAPABILITIES,
+            logo_url=spec.logo_url, models=tuple(model for model, _ in spec.models),
+        ))
+    for key, spec in VOICE_PROVIDERS.items():
+        entries.append(ProviderDescriptor(
+            provider_id=key, display_name=spec.name,
+            service=ProviderService.VOICE, adapter_kind="native_tts",
+            native=True, capabilities=VOICE_CAPABILITIES,
+            logo_url=spec.logo_url, models=tuple(model for model, _ in spec.models),
+        ))
+    return tuple(entry for entry in entries if requested is None or entry.service == requested)
+
+
+def get_provider(provider_id: str, service: ProviderService | str) -> ProviderDescriptor | None:
+    """Look up a provider only within the requested service namespace."""
+    key = provider_id.strip().lower() if isinstance(provider_id, str) else ""
+    selected = ProviderService(service)
+    return next((item for item in list_providers(selected) if item.provider_id == key), None)
+
+
+async def invoke_chat(session, provider: str, request: ChatRequest) -> ChatResult:
+    """Invoke the existing guarded chat gateway through the shared contract."""
+    from core import gateway
+    text, usage = await gateway.complete(
+        session, provider, request.model, request.credential,
+        list(request.messages), billing_mode=request.billing_mode,
+    )
+    return ChatResult(text=text, usage=usage if isinstance(usage, Mapping) else {})
+
+
+async def invoke_image(session, provider: str, request: ImageRequest) -> MediaResult:
+    """Invoke a registered image adapter and normalize its binary result."""
+    if get_provider(provider, ProviderService.IMAGE) is None:
+        raise ValueError("Image provider is not registered for this service.")
+    from core.providers import image
+    content = await image.generate(session, provider, request.model, request.prompt, request.credential)
+    if not isinstance(content, bytes) or not content:
+        raise ValueError("Image adapter returned an empty or invalid payload.")
+    return MediaResult(content=content, content_type="image/png")
+
+
+async def invoke_voice(session, provider: str, request: VoiceRequest) -> MediaResult:
+    """Invoke a registered TTS adapter and normalize its binary result."""
+    if get_provider(provider, ProviderService.VOICE) is None:
+        raise ValueError("Voice provider is not registered for this service.")
+    from core.providers import voice
+    content = await voice.synthesize(session, provider, request.model, request.text, request.credential)
+    if not isinstance(content, bytes) or not content:
+        raise ValueError("Voice adapter returned an empty or invalid payload.")
+    return MediaResult(content=content, content_type="audio/mpeg")
