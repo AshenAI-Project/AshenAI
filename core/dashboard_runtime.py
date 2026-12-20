@@ -240,7 +240,10 @@ async def discover_personal_models(
         url += "?limit=100"
 
     try:
-        async with session.get(url, headers=headers, timeout=timeout) as response:
+        async with session.get(
+            url, headers=headers, timeout=timeout,
+            allow_redirects=provider != "bifrost",
+        ) as response:
             if response.status in (401, 403):
                 raise DashboardProviderError("The provider rejected this key. Check the credential and try again.", response.status)
             if response.status in (404, 405, 501):
