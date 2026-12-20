@@ -306,10 +306,6 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         self.assertNotIn('Not tracked by API yet', script)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_homepage_smooth_scroll_is_gated_by_reduced_motion_preference(self):
         html = (ROOT / "website" / "index.html").read_text(encoding="utf-8")
         self.assertIn("@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}", html)
@@ -346,3 +342,7 @@ if __name__ == "__main__":
         self.assertIn(".hero-g{grid-template-columns:minmax(0,1fr)!important}", html)
         self.assertIn(".phone{width:min(390px,100%);", html)
         self.assertNotIn(".hero-g{grid-template-columns:1fr!important}", html)
+
+
+if __name__ == "__main__":
+    unittest.main()
