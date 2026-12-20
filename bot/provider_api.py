@@ -13,6 +13,7 @@ from aiohttp import web
 
 from bot.dashboard_auth import current_session
 from core import ai_policy, credentials, dashboard_runtime, db, gateway, providers, vault
+from core.llm_adapters import bifrost_base_url
 from core.templates import TemplateValidationError, encode_template
 
 log = logging.getLogger("ashen.provider_api")
@@ -1153,7 +1154,12 @@ async def suggest_template(request: web.Request) -> web.Response:
 
 def _media_registry(service: str):
     if service == "image":
-        return providers.catalog.IMAGE_PROVIDERS
+        registry = providers.catalog.IMAGE_PROVIDERS
+        try:
+            bifrost_base_url()
+            return registry
+        except ValueError:
+            return {key: spec for key, spec in registry.items() if key != "bifrost"}
     if service == "voice":
         return providers.catalog.VOICE_PROVIDERS
     raise ValueError("Choose image or voice.")
@@ -1176,9 +1182,17 @@ def _validate_media_setup(service: str, payload: dict) -> tuple[str, str, str]:
     model = payload.get("model")
     if not isinstance(provider, str) or provider not in registry:
         raise ValueError("Choose a supported provider.")
-    if not isinstance(model, str) or model not in {item[0] for item in registry[provider].models}:
+    if provider == "bifrost":
+        if not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9@][A-Za-z0-9@._:/+-]{0,159}", model.strip()):
+            raise ValueError("Enter a valid Bifrost model ID.")
+    elif not isinstance(model, str) or model not in {item[0] for item in registry[provider].models}:
         raise ValueError("Choose a model listed for this provider.")
-    if provider == "cloudflare":
+    if provider == "bifrost":
+        token = payload.get("apiKey")
+        if not isinstance(token, str) or not token.strip().startswith("sk-bf-") or len(token.strip()) > 4096:
+            raise ValueError("Bifrost requires your own sk-bf-* virtual key.")
+        secret = token.strip()
+    elif provider == "cloudflare":
         account_id = payload.get("accountId")
         token = payload.get("apiKey")
         if not isinstance(account_id, str):
