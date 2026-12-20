@@ -75,7 +75,7 @@ class UniversalProviderContractTests(unittest.IsolatedAsyncioTestCase):
 
 
     async def test_image_invocation_normalizes_native_adapter_payload(self):
-        payload = b"\\x89PNG\\r\\n\\x1a\\npng"
+        payload = b"\x89PNG\r\n\x1a\npng"
         request = ImageRequest(model="fal-ai/flux/schnell", credential="test-key", prompt="a tree")
         with patch("core.providers.image.generate", new=AsyncMock(return_value=payload)):
             result = await invoke_image(None, "fal", request)
