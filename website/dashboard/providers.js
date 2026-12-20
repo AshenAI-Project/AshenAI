@@ -441,7 +441,9 @@
   mediaBrand.textContent=item?item.description:"";if(mediaLogo){mediaLogo.hidden=!item?.logoUrl;if(item?.logoUrl){mediaLogo.src=item.logoUrl;mediaLogo.alt=item.name+" logo";}else{mediaLogo.removeAttribute("src");mediaLogo.alt="";}}
   const configured=saved.provider===mediaProvider.value&&saved.provider;
   mediaRemove.hidden=!configured;
-  if(configured){
+  if(!providerEnabled){
+   mediaStatus.textContent=item?.disabledReason||"This provider is currently disabled by the server operator. You can still remove its saved credential.";
+  }else if(configured){
    mediaStatus.textContent=(saved.credentialConfigured?"Encrypted credential saved. ":"")+
     (saved.requestTestPassed?"Last exact-model generation test passed. ":"No successful test recorded. ")+
     (saved.verifiedAt?"Last test: "+new Date(saved.verifiedAt*1000).toLocaleString()+". ":"")+
