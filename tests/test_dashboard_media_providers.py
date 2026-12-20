@@ -27,6 +27,14 @@ class DashboardMediaProviderContractTests(unittest.TestCase):
         self.assertTrue({"cloudflare", "zhipu", "aihorde", "fal"}.issubset(image_providers))
         self.assertLessEqual(image_providers, {"cloudflare", "zhipu", "aihorde", "fal", "bifrost"})
 
+    def test_bifrost_image_availability_requires_paid_mode(self):
+        with patch("core.config.BIFROST_URL", "https://bifrost.example.test"):
+            self.assertFalse(provider_api._media_provider_available("bifrost", "free"))
+            self.assertTrue(provider_api._media_provider_available("bifrost", "paid"))
+            self.assertTrue(provider_api._media_provider_available("fal", "free"))
+        with patch("core.config.BIFROST_URL", ""):
+            self.assertFalse(provider_api._media_provider_available("bifrost", "paid"))
+
     def test_bifrost_image_provider_requires_owner_endpoint_and_user_virtual_key(self):
         with patch("core.config.BIFROST_URL", ""):
             self.assertIn("bifrost", provider_api._media_registry("image"))
