@@ -886,7 +886,7 @@ async def _answer(
                         "request_source": fallback.get("request_source", "global_free"),
                         "user_id": user_id,
                     }]
-                    fb_stream = gateway.stream_chat_chain(
+                    fb_stream = stream_chat_chain(
                         bot.http_session, fb_routes, msgs, fb_route_state
                     )
                     text, usage, last = await stream_to_discord(
