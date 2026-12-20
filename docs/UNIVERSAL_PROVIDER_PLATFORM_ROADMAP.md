@@ -14,6 +14,19 @@ existing security boundaries and provider-specific transport behavior.
 - Existing key encryption, connection tests, billing policy, URL/SSRF defenses,
   quotas, and Discord persona constraints must remain authoritative.
 
+## Current service matrix
+
+| Service | Executable adapters | Verified integration scope | Explicit gaps |
+|---|---|---|---|
+| Chat | 21 direct-provider adapters; optional owner-configured Bifrost | Text chat, streaming, normalized usage; Bifrost user virtual keys and model discovery; Anthropic native Messages transport; Gemini through Google's official OpenAI-compatible endpoint | Native-only Gemini features and broader protocol-specific regression matrix |
+| Imagine | Fal, Cloudflare Workers AI, Zhipu, AI Horde; optional Bifrost | Image generation through native adapters; Bifrost exact-model generation test and base64-only response handling | Cross-provider image editing, parameter negotiation, provider polling, and broader model-level verification |
+| Great Sage Voice | Deepgram Flux Cliff | Fixed-identity TTS with normalized audio MIME and attachment delivery | STT, realtime audio, alternate TTS engines, and alternate voice profiles |
+
+Billing is independent of protocol compatibility. Bifrost is never part of the
+verified Free allow-list and requires explicit Paid mode. Unknown model features
+remain `not_tested`; a successful connection test does not certify billing,
+image editing, vision, tools, or audio capabilities.
+
 ## Phases
 
 ### Phase 1 — Shared service contracts and executable registry
