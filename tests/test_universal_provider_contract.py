@@ -95,6 +95,7 @@ class UniversalProviderContractTests(unittest.IsolatedAsyncioTestCase):
             "https://gateway.example.test?token=secret",
             "https://gateway.example.test#fragment",
             "https://gateway.example.test/../admin",
+            "https://gateway.example.test/openai/v1",
         )
         for url in invalid_urls:
             with self.subTest(url=url), patch.object(config, "BIFROST_URL", url):
