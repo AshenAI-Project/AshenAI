@@ -99,7 +99,7 @@ entire phase complete merely because its first integration exists.
 ### Implemented in the current branch
 - Shared service-scoped descriptors and typed Chat, Image, and Voice request/result
   contracts, built only from executable native registries.
-- Chat provider setup tests now use the shared chat contract.
+- Chat provider setup tests, normal Discord chat, and the operator-owned final fallback now use the shared chat request/stream contracts. The existing gateway still owns route selection, Free/Paid policy, key failover, circuit breakers, and usage events.
 - Chat completion usage tuples are normalized to input_tokens and output_tokens;
   a shared streaming contract now emits normalized delta and usage events while
   delegating retry, circuit-breaker, and billing policy to the existing gateway.
@@ -114,8 +114,7 @@ entire phase complete merely because its first integration exists.
   extension mapping, chat usage normalization, and streaming event normalization.
 
 ### Still open
-- Normal production chat orchestration has not yet been migrated wholesale to
-  the shared contract; the existing gateway remains authoritative.
+- Chat orchestration now crosses the shared contract, but protocol-specific transports and gateway policy remain in the existing gateway; a later extraction of those transports is still open.
 - No generic custom-host OpenAI-compatible endpoint is enabled. It must not be
   added until DNS rebinding, private/reserved IP, redirect, port, TLS, and
   credential-forwarding protections are independently tested.
@@ -127,8 +126,7 @@ entire phase complete merely because its first integration exists.
   polling are not complete.
 - STT, realtime audio, and additional TTS engines are not implemented. Great
   Sage remains Deepgram Flux Cliff; no alternate voice is silently selected.
-- Per-model capability evidence is still conservative/not-tested where no
-  model-specific test or official adapter metadata exists.
+- Service discovery now attaches model-level capability evidence. Chat text/stream and registered image/TTS adapter support are identified; exact model availability, vision, tool calling, image editing and other untested features remain explicitly not_tested. Great Sage STT is marked unsupported in this build.
 - Dashboard UI and authenticated BYOK media setup already exist in the
   canonical website/backend source; this feature branch has not yet expanded
   their service coverage or verified live browser workflows.
