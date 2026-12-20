@@ -47,9 +47,12 @@ is an inference credential, not a Bifrost management/admin credential.
 - Model discovery is performed against the configured endpoint using only
   the signed-in user's supplied virtual key. Billing and quota are not
   independently verified by model discovery.
-- Bifrost is Chat-only in this AshenAI integration phase. Although Bifrost
-  documents image generation, image editing, TTS, and STT endpoints, AshenAI
-  has not yet connected those operations to Imagine or Great Sage.
+- Bifrost Chat and Imagine image generation are integrated. For Imagine, enter
+  the exact model ID exposed by your Bifrost gateway; the setup test performs
+  one real generation and requires a base64 image response. AshenAI deliberately
+  refuses provider-returned image URLs rather than fetching an untrusted URL.
+- Bifrost image editing, TTS, and STT are not connected. Great Sage remains the
+  fixed Deepgram Flux Cliff voice; no Bifrost voice silently replaces it.
 - Great Sage remains the fixed Deepgram Flux Cliff voice. No Bifrost voice
   silently replaces it.
 - Bifrost is not added to AshenAI's verified Free allowlist. The user must
