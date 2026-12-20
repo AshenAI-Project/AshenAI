@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 import discord
 from discord import app_commands
 from discord.ext import commands
-from core import config, db, media, vault, providers, gateway, credentials, provider_branding
+from core import config, db, media, vault, providers, gateway, credentials, provider_branding, ai_policy
 from core.providers.universal import ImageRequest, VoiceRequest, invoke_image, invoke_voice, media_extension
 from core.llm_adapters import bifrost_base_url
 
@@ -172,7 +172,9 @@ class MediaCog(commands.Cog):
                 return selected
             try:
                 bifrost_base_url()
-                return selected
+                if await ai_policy.get_mode(uid) == ai_policy.PAID:
+                    return selected
+                log.warning("Ignoring saved Bifrost image selection because the user is in Free mode.")
             except ValueError:
                 log.warning("Ignoring saved Bifrost image selection because the owner gateway is unavailable.")
         shared = await db.fetchone(
@@ -183,11 +185,7 @@ class MediaCog(commands.Cog):
             selected = str(shared["value"])
             if selected != "bifrost":
                 return selected
-            try:
-                bifrost_base_url()
-                return selected
-            except ValueError:
-                log.warning("Ignoring shared Bifrost image selection because the owner gateway is unavailable.")
+            log.warning("Ignoring shared Bifrost image defaults because Bifrost virtual keys are user-owned.")
         return "deepgram" if service == "voice" else "cloudflare"
 
     async def _selected_model(self, user_id: int, service: str, provider: str) -> str:
