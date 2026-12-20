@@ -4,7 +4,8 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Mapping
 import re
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit, urlunsplit
+from core import config
 
 @dataclass(frozen=True, slots=True)
 class AdapterSpec:
@@ -52,6 +53,11 @@ _specs["cloudflare"] = AdapterSpec(
     "cloudflare", "Cloudflare Workers AI", "cloudflare_openai_compatible_chat",
     None, "/chat/completions", None, "account_id_and_bearer_token", _TEXT_STREAM
 )
+_specs["bifrost"] = AdapterSpec(
+    "bifrost", "Bifrost", "openai_compatible_chat_completions",
+    None, "/openai/v1/chat/completions", "/openai/v1/models",
+    "bifrost_virtual_key", _TEXT_STREAM
+)
 ADAPTERS: Mapping[str, AdapterSpec] = MappingProxyType(_specs)
 NATIVE_ADAPTER_IDS = frozenset(ADAPTERS)
 OPENAI_COMPAT_BASES: Mapping[str, str] = MappingProxyType({
@@ -59,6 +65,36 @@ OPENAI_COMPAT_BASES: Mapping[str, str] = MappingProxyType({
     if spec.protocol == "openai_compatible_chat_completions" and spec.base_url
 })
 ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages"
+
+def bifrost_base_url() -> str:
+    """Validate the owner-configured Bifrost origin; users cannot supply this URL."""
+    raw = config.BIFROST_URL
+    if not raw:
+        raise ValueError("Bifrost is not enabled by the AshenAI operator.")
+    try:
+        parsed = urlsplit(raw)
+        hostname = (parsed.hostname or "").lower()
+        port = parsed.port
+    except ValueError:
+        raise ValueError("The configured Bifrost URL is invalid.") from None
+    if (
+        parsed.scheme not in {"https", "http"}
+        or not hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.query
+        or parsed.fragment
+        or any(part == ".." for part in parsed.path.split("/"))
+    ):
+        raise ValueError("The configured Bifrost URL must be a clean HTTP(S) origin/path without credentials, query, or fragment.")
+    if parsed.scheme != "https":
+        loopback = hostname in {"localhost", "127.0.0.1", "::1"}
+        if not (parsed.scheme == "http" and (loopback or config.BIFROST_ALLOW_INSECURE_HTTP)):
+            raise ValueError("Bifrost must use HTTPS unless the operator explicitly allows trusted internal HTTP.")
+    if port is not None and not 1 <= port <= 65535:
+        raise ValueError("The configured Bifrost port is invalid.")
+    return urlunsplit((parsed.scheme, parsed.netloc, parsed.path.rstrip("/"), "", ""))
+
 
 def get_adapter(provider_id: str) -> AdapterSpec | None:
     return ADAPTERS.get(provider_id.strip().lower()) if isinstance(provider_id, str) else None
@@ -72,6 +108,12 @@ def build_chat_target(provider_id: str, model: str, api_key: str) -> tuple[str, 
     if spec is None:
         raise ValueError("This provider does not have a registered native adapter.")
     headers = {"Content-Type": "application/json"}
+    if spec.credential_scheme == "bifrost_virtual_key":
+        if not isinstance(api_key, str) or not api_key.startswith("sk-bf-") or len(api_key) > 4096:
+            raise ValueError("Bifrost requires your own sk-bf-* virtual key, not a provider or management key.")
+        url = bifrost_base_url() + spec.chat_path
+        headers["Authorization"] = "Bearer " + api_key
+        return url, model, headers
     if spec.credential_scheme == "account_id_and_bearer_token":
         account_id, separator, token = api_key.partition("|")
         account_id, token = account_id.strip(), token.strip()
