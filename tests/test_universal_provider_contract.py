@@ -15,7 +15,7 @@ from core.providers.universal import (
 )
 
 
-class UniversalProviderContractTests(unittest.TestCase):
+class UniversalProviderContractTests(unittest.IsolatedAsyncioTestCase):
     def test_registry_exposes_only_known_service_entries(self):
         chat = list_providers(ProviderService.CHAT)
         images = list_providers(ProviderService.IMAGE)
