@@ -36,6 +36,23 @@ class UniversalProviderContractTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(item.logo_url for item in images))
         self.assertTrue(all(item.logo_url for item in voices))
 
+    def test_service_discovery_exposes_shared_brand_assets(self):
+        from core.providers.intelligence import service_catalog
+
+        catalog = service_catalog({
+            "providers": {
+                "openai": {
+                    "adapter_id": "openai",
+                    "adapter_status": "native",
+                    "name": "OpenAI",
+                    "models": [],
+                }
+            }
+        })
+        self.assertTrue(catalog["chat"]["providers"][0]["logoUrl"])
+        self.assertTrue(all(item["logoUrl"] for item in catalog["image"]["providers"] if item["connectionStatus"] == "connectable"))
+        self.assertTrue(all(item["logoUrl"] for item in catalog["voice"]["providers"] if item["connectionStatus"] == "connectable"))
+
     def test_provider_ids_are_isolated_by_service(self):
         self.assertIsNotNone(get_provider("deepgram", ProviderService.VOICE))
         self.assertIsNone(get_provider("deepgram", ProviderService.CHAT))
