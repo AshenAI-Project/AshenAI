@@ -189,6 +189,34 @@ class GreatSageIdentityTests(unittest.IsolatedAsyncioTestCase):
             provider = await cog._selected_provider(123, "image")
         self.assertEqual(provider, "cloudflare")
 
+    async def test_saved_bifrost_image_selection_is_ignored_in_free_mode(self):
+        from bot.media_cog import MediaCog
+        from core import config
+
+        cog = MediaCog(object())
+        with patch.object(config, "BIFROST_URL", "https://bifrost.example.test"), patch(
+            "bot.media_cog.ai_policy.get_mode", new=AsyncMock(return_value="free")
+        ), patch(
+            "bot.media_cog.db.fetchone", new=AsyncMock(side_effect=[
+                {"value": "bifrost"}, None,
+            ])
+        ):
+            provider = await cog._selected_provider(123, "image")
+        self.assertEqual(provider, "cloudflare")
+
+    async def test_saved_bifrost_image_selection_is_used_in_paid_mode(self):
+        from bot.media_cog import MediaCog
+        from core import config
+
+        cog = MediaCog(object())
+        with patch.object(config, "BIFROST_URL", "https://bifrost.example.test"), patch(
+            "bot.media_cog.ai_policy.get_mode", new=AsyncMock(return_value="paid")
+        ), patch(
+            "bot.media_cog.db.fetchone", new=AsyncMock(return_value={"value": "bifrost"})
+        ):
+            provider = await cog._selected_provider(123, "image")
+        self.assertEqual(provider, "bifrost")
+
     async def test_image_provider_uses_owner_shared_default_when_personal_is_unset(self):
         from bot.media_cog import MediaCog
 
