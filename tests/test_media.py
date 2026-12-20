@@ -252,6 +252,21 @@ class MediaPayloadTests(unittest.TestCase):
             validate_audio(b"x" * (8 * 1024 * 1024 + 1))
 
 
+class BifrostDiscordSetupTests(unittest.TestCase):
+    def test_discord_setup_exposes_exact_model_and_virtual_key_entry(self):
+        from bot.commands import MediaCredentialModal, MediaModelSelectView
+
+        view = MediaModelSelectView("image", "bifrost", 123, object())
+        self.assertIn(
+            "Enter exact model ID and virtual key",
+            [item.label for item in view.children if hasattr(item, "label")],
+        )
+        modal = MediaCredentialModal("image", "bifrost", "", object())
+        labels = [item.label for item in modal.children]
+        self.assertIn("Exact Bifrost image model ID", labels)
+        self.assertIn("Bifrost virtual key", labels)
+        self.assertEqual(modal.api_key.max_length, 4000)
+
 class BifrostImageProviderTests(unittest.IsolatedAsyncioTestCase):
     async def test_bifrost_image_uses_user_virtual_key_and_base64_response(self):
         from core import config
