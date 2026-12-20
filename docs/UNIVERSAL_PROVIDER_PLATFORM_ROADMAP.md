@@ -91,3 +91,54 @@ existing security boundaries and provider-specific transport behavior.
 6. Never report successful billing, free eligibility, or feature support based
    solely on a successful text connection test.
 7. Keep provider-specific native adapters when protocols or features differ.
+## Implementation progress — 2026-12-21
+
+This log records code that has landed on the feature branch; it does not mark an
+entire phase complete merely because its first integration exists.
+
+### Implemented in the current branch
+- Shared service-scoped descriptors and typed Chat, Image, and Voice request/result
+  contracts, built only from executable native registries.
+- Chat provider setup tests now use the shared chat contract.
+- Chat completion usage tuples are normalized to input_tokens and output_tokens;
+  a shared streaming contract now emits normalized delta and usage events while
+  delegating retry, circuit-breaker, and billing policy to the existing gateway.
+- Discord Imagine and Great Sage commands use the shared image and voice
+  contracts.
+- Media payload types are detected from binary signatures. Discord attachment
+  extensions now follow the normalized MIME type rather than assuming every
+  voice result is MP3.
+- Audio MP4 detection is restricted to known audio brands so generic MP4 video
+  payloads are not mislabeled as audio.
+- Contract tests cover service isolation, provider branding, MIME detection,
+  extension mapping, chat usage normalization, and streaming event normalization.
+
+### Still open
+- Normal production chat orchestration has not yet been migrated wholesale to
+  the shared contract; the existing gateway remains authoritative.
+- No generic custom-host OpenAI-compatible endpoint is enabled. It must not be
+  added until DNS rebinding, private/reserved IP, redirect, port, TLS, and
+  credential-forwarding protections are independently tested.
+- Native Gemini and Anthropic request/response behavior remains in the existing
+  gateway; a complete adapter-by-adapter normalization and protocol test suite
+  is still required.
+- Image editing, dimensions/quality negotiation, URL/base64 response
+  normalization across additional providers, and provider-specific async
+  polling are not complete.
+- STT, realtime audio, and additional TTS engines are not implemented. Great
+  Sage remains Deepgram Flux Cliff; no alternate voice is silently selected.
+- Per-model capability evidence is still conservative/not-tested where no
+  model-specific test or official adapter metadata exists.
+- Dashboard UI and authenticated BYOK media setup already exist in the
+  canonical website/backend source; this feature branch has not yet expanded
+  their service coverage or verified live browser workflows.
+- No real provider-key smoke test, Discord live test, authenticated dashboard
+  browser test, or Wispbyte deployment test is claimed.
+
+### Validation policy
+- GitHub Actions is the source of truth for repository CI in this workflow.
+- Provider smoke tests requiring real keys remain opt-in and must use the
+  user's own credentials; never put real keys in fixtures or logs.
+- A successful build is not evidence of provider availability, billing
+  eligibility, or complete service support.
+- Do not merge or deploy this branch without explicit owner approval.
