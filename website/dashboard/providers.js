@@ -410,7 +410,7 @@
  async function request(path,options={}){const r=await fetch(api+path,{...options,credentials:"include",cache:"no-store",headers:{...(options.headers||{}),...(options.body?{"Content-Type":"application/json"}:{})}});const text=await r.text();let data={};try{data=JSON.parse(text)}catch{}if(!r.ok)throw Object.assign(new Error(data.error||data.message||text||"Request failed"),{status:r.status,data});return data;}
  function updateProviderMode(){const isOpenRouter=provider.value==="openrouter";oauthPanel.hidden=!isOpenRouter;window.AshenProviderIcons?.refresh(provider);if(isOpenRouter){oauthStatus.textContent=oauthState==="connected"?"OpenRouter is authorized for this Discord account.":oauthState==="unavailable"?"OAuth status is temporarily unavailable. You can retry or use a manual API key.":"Authorize your OpenRouter account with one click.";oauthButton.textContent=oauthState==="connected"?"Reconnect OpenRouter":"Authorize with OpenRouter";}}
 
- const mediaService=document.getElementById("media-service"),mediaProvider=document.getElementById("media-provider"),mediaModel=document.getElementById("media-model"),mediaKey=document.getElementById("media-api-key"),mediaAccount=document.getElementById("media-account-id"),mediaAccountGroup=document.getElementById("media-account-group"),mediaBrand=document.getElementById("media-provider-brand"),mediaLogo=document.getElementById("media-provider-logo"),mediaStatus=document.getElementById("media-provider-status"),mediaTest=document.getElementById("media-test"),mediaSave=document.getElementById("media-save"),mediaRemove=document.getElementById("media-remove");
+ const mediaService=document.getElementById("media-service"),mediaProvider=document.getElementById("media-provider"),mediaModel=document.getElementById("media-model"),mediaModelCustomGroup=document.getElementById("media-model-custom-group"),mediaModelCustom=document.getElementById("media-model-custom"),mediaKey=document.getElementById("media-api-key"),mediaAccount=document.getElementById("media-account-id"),mediaAccountGroup=document.getElementById("media-account-group"),mediaBrand=document.getElementById("media-provider-brand"),mediaLogo=document.getElementById("media-provider-logo"),mediaStatus=document.getElementById("media-provider-status"),mediaTest=document.getElementById("media-test"),mediaSave=document.getElementById("media-save"),mediaRemove=document.getElementById("media-remove");
  let mediaCatalog={image:[],voice:[]},mediaConnections={},mediaTestTicket="";
  function selectedMediaProvider(){return mediaCatalog[mediaService.value]?.find(item=>item.id===mediaProvider.value)||null;}
  function renderMediaProviderOptions(preferred){
@@ -427,7 +427,12 @@
   const empty=document.createElement("option");empty.value="";empty.textContent="Choose model";mediaModel.append(empty);
   for(const model of item?.models||[]){const option=document.createElement("option");option.value=model.id;option.textContent=model.label+" ("+model.id+")";mediaModel.append(option);}
   const saved=mediaConnections[mediaService.value]||{};
-  mediaModel.value=(preferred&&item?.models?.some(model=>model.id===preferred)?preferred:(saved.provider===item?.id?saved.model||"":""));
+  const customModel=item?.id==="bifrost";
+  mediaModel.hidden=customModel;
+  if(mediaModelCustomGroup)mediaModelCustomGroup.hidden=!customModel;
+  mediaModel.value=(preferred&&item?.models?.some(model=>model.id===preferred)?preferred:(saved.provider===item?.id&&!customModel?saved.model||"":""));
+  if(mediaModelCustom)mediaModelCustom.value=(saved.provider===item?.id&&customModel?saved.model||"":"");
+  if(mediaKey)mediaKey.placeholder=customModel?"Paste your Bifrost sk-bf-* virtual key":"Paste your provider API key";
   mediaAccountGroup.hidden=mediaProvider.value!=="cloudflare";
   mediaBrand.textContent=item?item.description:"";if(mediaLogo){mediaLogo.hidden=!item?.logoUrl;if(item?.logoUrl){mediaLogo.src=item.logoUrl;mediaLogo.alt=item.name+" logo";}else{mediaLogo.removeAttribute("src");mediaLogo.alt="";}}
   const configured=saved.provider===mediaProvider.value&&saved.provider;
@@ -444,9 +449,10 @@
   try{const data=await request("/api/v1/dashboard/media-providers");mediaCatalog=data.providers||mediaCatalog;mediaConnections=data.connections||{};renderMediaProviderOptions();}
   catch(e){mediaStatus.textContent="Media provider settings unavailable: "+e.message;}
  }
- function mediaPayload(){return {provider:mediaProvider.value,model:mediaModel.value,apiKey:mediaKey.value,accountId:mediaAccount.value};}
+ function selectedMediaModel(){return mediaProvider.value==="bifrost"?(mediaModelCustom?.value||"").trim():mediaModel.value;}
+ function mediaPayload(){return {provider:mediaProvider.value,model:selectedMediaModel(),apiKey:mediaKey.value,accountId:mediaAccount.value};}
  async function testMediaProvider(){
-  if(!mediaProvider.value||!mediaModel.value){mediaStatus.textContent="Choose a provider and model first.";return;}
+  if(!mediaProvider.value||!selectedMediaModel()){mediaStatus.textContent="Choose a provider and enter its model first.";return;}
   mediaTest.disabled=true;mediaStatus.textContent="Sending one real test generation request. This may consume quota…";
   try{const result=await request("/api/v1/dashboard/media-providers/"+encodeURIComponent(mediaService.value)+"/test",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(mediaPayload())});mediaTestTicket=result.testTicket||"";mediaStatus.textContent="Test passed for "+result.provider+" / "+result.model+". You can save this exact setup for three minutes without another generation request. Billing remains unverified.";}
   catch(e){mediaStatus.textContent="Test failed; nothing was saved. "+e.message;}
@@ -470,6 +476,7 @@
  mediaService?.addEventListener("change",()=>{mediaTestTicket="";renderMediaProviderOptions();});
  mediaProvider?.addEventListener("change",()=>{mediaTestTicket="";renderMediaModelOptions();});
  mediaModel?.addEventListener("change",()=>{mediaTestTicket="";});
+ mediaModelCustom?.addEventListener("input",()=>{mediaTestTicket="";});
  mediaKey?.addEventListener("input",()=>{mediaTestTicket="";});
  mediaAccount?.addEventListener("input",()=>{mediaTestTicket="";});
  mediaTest?.addEventListener("click",testMediaProvider);
