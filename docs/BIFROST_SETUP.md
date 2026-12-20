@@ -62,5 +62,6 @@ is an inference credential, not a Bifrost management/admin credential.
 ## Official documentation
 
 - [Bifrost OpenAI-compatible API](https://docs.getbifrost.ai/providers/supported-providers/openai)
+- [Bifrost Create Image API](https://docs.getbifrost.ai/api-reference/openai-integration/create-image)
 - [Bifrost virtual keys](https://docs.getbifrost.ai/features/governance/virtual-keys)
 - [Bifrost multimodal support](https://docs.getbifrost.ai/quickstart/gateway/multimodal)
