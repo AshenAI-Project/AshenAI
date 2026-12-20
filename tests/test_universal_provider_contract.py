@@ -2,6 +2,9 @@
 import unittest
 from unittest.mock import AsyncMock, patch
 
+from core import config
+from core.llm_adapters import build_chat_target, get_adapter
+
 from core.providers.universal import (
     ChatRequest,
     ChatStreamEvent,
@@ -62,6 +65,33 @@ class UniversalProviderContractTests(unittest.IsolatedAsyncioTestCase):
         voice_model = catalog["voice"]["providers"][0]["models"][0]
         self.assertEqual(voice_model["capabilityEvidence"]["textToSpeech"], "supported")
         self.assertEqual(voice_model["capabilityEvidence"]["speechToText"], "unsupported")
+
+    def test_bifrost_requires_owner_endpoint_and_virtual_key(self):
+        self.assertIsNotNone(get_adapter("bifrost"))
+        with patch.object(config, "BIFROST_URL", ""):
+            with self.assertRaisesRegex(ValueError, "not enabled"):
+                build_chat_target("bifrost", "provider/model", "sk-bf-test-key")
+        with patch.object(config, "BIFROST_URL", "https://gateway.example.test/prefix"):
+            url, model, headers = build_chat_target("bifrost", "provider/model", "sk-bf-test-key")
+            self.assertEqual(url, "https://gateway.example.test/prefix/openai/v1/chat/completions")
+            self.assertEqual(model, "provider/model")
+            self.assertEqual(headers["Authorization"], "Bearer sk-bf-test-key")
+            with self.assertRaisesRegex(ValueError, "sk-bf"):
+                build_chat_target("bifrost", "provider/model", "provider-api-key")
+
+    def test_bifrost_rejects_insecure_public_http(self):
+        with patch.object(config, "BIFROST_URL", "http://gateway.example.test:8080"):
+            with self.assertRaisesRegex(ValueError, "HTTPS"):
+                build_chat_target("bifrost", "provider/model", "sk-bf-test-key")
+        with patch.object(config, "BIFROST_URL", "http://127.0.0.1:8080"):
+            url, _, _ = build_chat_target("bifrost", "provider/model", "sk-bf-test-key")
+            self.assertTrue(url.startswith("http://127.0.0.1:8080/"))
+
+    def test_bifrost_is_advertised_only_when_validly_configured(self):
+        with patch.object(config, "BIFROST_URL", ""):
+            self.assertNotIn("bifrost", {item.provider_id for item in list_providers(ProviderService.CHAT)})
+        with patch.object(config, "BIFROST_URL", "https://gateway.example.test"):
+            self.assertIn("bifrost", {item.provider_id for item in list_providers(ProviderService.CHAT)})
 
     def test_provider_ids_are_isolated_by_service(self):
         self.assertIsNotNone(get_provider("deepgram", ProviderService.VOICE))
