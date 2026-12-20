@@ -11,12 +11,17 @@ import aiohttp
 from . import config
 from . import db, models
 from .sse import AnthropicParser, parse_openai_line
-from .llm_adapters import (OPENAI_COMPAT_BASES, ANTHROPIC_MESSAGES_URL, NATIVE_ADAPTER_IDS, build_chat_target)
+from .llm_adapters import (OPENAI_COMPAT_BASES, ANTHROPIC_MESSAGES_URL, NATIVE_ADAPTER_IDS, build_chat_target, bifrost_base_url)
 
 log = logging.getLogger("ashen.gateway")
 
 # Compatibility exports retained for existing callers; registry is authoritative.
 OPENAI_COMPAT = dict(OPENAI_COMPAT_BASES)
+if config.BIFROST_URL:
+    try:
+        OPENAI_COMPAT["bifrost"] = bifrost_base_url() + "/openai/v1"
+    except ValueError as exc:
+        log.warning("Bifrost gateway configuration is invalid: %s", exc)
 PROVIDERS = list(OPENAI_COMPAT) + ["anthropic", "cloudflare"]
 # This semaphore is deliberately separate from the bot-wide semaphore: personal
 # BYOK requests must never consume shared-route concurrency slots.
