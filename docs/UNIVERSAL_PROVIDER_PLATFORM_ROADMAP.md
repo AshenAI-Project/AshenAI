@@ -111,7 +111,17 @@ entire phase complete merely because its first integration exists.
 - Audio MP4 detection is restricted to known audio brands so generic MP4 video
   payloads are not mislabeled as audio.
 - Contract tests cover service isolation, provider branding, MIME detection,
-  extension mapping, chat usage normalization, and streaming event normalization.
+  extension mapping, chat usage normalization, streaming event normalization,
+  Bifrost endpoint/key validation, Bifrost base64-only Imagine delivery, and
+  dashboard/Discord setup behavior.
+- Bifrost Chat and Imagine are optional behind the operator's BIFROST_URL. Each
+  user supplies an sk-bf-* virtual key; Paid mode is mandatory. Dashboard Chat
+  discovers models; Discord Chat accepts a manual model ID. Imagine accepts a
+  manual exact model ID and verifies it with a real generation test. The
+  gateway endpoint cannot be changed by a dashboard user.
+- Dashboard service discovery displays provider brand assets; Imagine setup has
+  an exact-model input for Bifrost, and disabled saved Bifrost credentials stay
+  visible for removal. Discord /setup supports the same user-owned Imagine key.
 
 ### Still open
 - Chat orchestration now crosses the shared contract, but protocol-specific transports and gateway policy remain in the existing gateway; a later extraction of those transports is still open.
@@ -125,14 +135,19 @@ entire phase complete merely because its first integration exists.
 - STT, realtime audio, and additional TTS engines are not implemented. Great
   Sage remains Deepgram Flux Cliff; no alternate voice is silently selected.
 - Service discovery now attaches model-level capability evidence. Chat text/stream and registered image/TTS adapter support are identified; exact model availability, vision, tool calling, image editing and other untested features remain explicitly not_tested. Great Sage STT is marked unsupported in this build.
-- Dashboard UI and authenticated BYOK media setup already exist in the
-  canonical website/backend source; this feature branch has not yet expanded
-  their service coverage or verified live browser workflows.
+- The canonical dashboard and Discord setup now expose the Bifrost Chat/Imagine
+  paths conditionally on operator configuration and user Paid mode. Disabled
+  saved media credentials remain removable. Live authenticated browser
+  workflows and real provider-key smoke tests remain unverified.
 - No real provider-key smoke test, Discord live test, authenticated dashboard
   browser test, or Wispbyte deployment test is claimed.
 
 ### Validation policy
 - GitHub Actions is the source of truth for repository CI in this workflow.
+- Latest completed validation on commit 44d2ed96db60a3accf16b808f5840d44b357c6f8:
+  812 Python tests passed; TypeScript Worker tests/typecheck and dashboard JS
+  syntax checks passed; Docker image build passed. CodeQL was still running at
+  the time of this update.
 - Provider smoke tests requiring real keys remain opt-in and must use the
   user's own credentials; never put real keys in fixtures or logs.
 - A successful build is not evidence of provider availability, billing
