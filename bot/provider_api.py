@@ -1183,7 +1183,10 @@ def _validate_media_setup(service: str, payload: dict) -> tuple[str, str, str]:
     if not isinstance(provider, str) or provider not in registry:
         raise ValueError("Choose a supported provider.")
     if provider == "bifrost":
-        if not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9@][A-Za-z0-9@._:/+-]{0,159}", model.strip()):
+        if not isinstance(model, str):
+            raise ValueError("Enter a valid Bifrost model ID.")
+        model = model.strip()
+        if not re.fullmatch(r"[A-Za-z0-9@][A-Za-z0-9@._:/+-]{0,159}", model):
             raise ValueError("Enter a valid Bifrost model ID.")
     elif not isinstance(model, str) or model not in {item[0] for item in registry[provider].models}:
         raise ValueError("Choose a model listed for this provider.")
