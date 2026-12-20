@@ -148,10 +148,11 @@ entire phase complete merely because its first integration exists.
   require a separate management credential. The self-service quota endpoint is
   a documented exception. A user's virtual key must never be treated as an
   administrator token.
-- Chat now supports an optional owner-configured Bifrost endpoint through
-  BIFROST_URL; users supply their own sk-bf-* virtual keys. The endpoint is not
-  user-editable, and public HTTP is rejected. Bifrost Image and Voice operations
-  are not yet connected to Imagine or Great Sage.
+- Chat and Imagine image generation now support an optional owner-configured
+  Bifrost endpoint through BIFROST_URL; users supply their own sk-bf-* virtual
+  keys. The endpoint is not user-editable, public HTTP is rejected, and image
+  responses must be base64 (provider-returned URLs are never fetched). Bifrost
+  image editing and Voice operations are not yet connected to Great Sage.
 - Arbitrary user-supplied gateway URLs remain disabled. Before that is enabled,
   requests need DNS/IP pinning and rebinding defenses, strict HTTPS/port
   validation, private/reserved-address rejection, redirect denial, TLS
