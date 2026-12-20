@@ -21,6 +21,8 @@ def test_registry_exposes_only_known_service_entries():
     assert all(item.service == ProviderService.CHAT for item in chat)
     assert all(item.service == ProviderService.IMAGE for item in images)
     assert all(item.service == ProviderService.VOICE for item in voices)
+    assert all(item.logo_url for item in images)
+    assert all(item.logo_url for item in voices)
 
 
 def test_provider_ids_are_isolated_by_service():
@@ -35,6 +37,7 @@ def test_chat_registry_uses_shared_provider_branding():
     providers = {item.provider_id: item for item in list_providers(ProviderService.CHAT)}
     assert providers["openai"].logo_url
     assert providers["anthropic"].logo_url
+    assert providers["zai"].logo_url
 
 
 @pytest.mark.parametrize(
