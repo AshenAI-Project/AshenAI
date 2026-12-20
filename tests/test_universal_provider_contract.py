@@ -14,6 +14,7 @@ from core.providers.universal import (
     invoke_voice,
     media_extension,
     stream_chat,
+    stream_chat_chain,
     _detect_audio_type,
     _detect_image_type,
     get_provider,
@@ -134,6 +135,25 @@ class UniversalProviderContractTests(unittest.IsolatedAsyncioTestCase):
             ChatStreamEvent(kind="delta", text="Hello"),
             ChatStreamEvent(kind="usage", usage={"input_tokens": 2, "output_tokens": 3}),
         ])
+
+    async def test_routed_chat_stream_preserves_gateway_route_state(self):
+        route_state = {"provider": "openai", "model": "test-model"}
+
+        async def fake_chain(session, routes, messages, route_state=None):
+            route_state.update({"provider": "groq", "model": "verified-model"})
+            yield ("delta", "Routed")
+            yield ("usage", (5, 8))
+
+        with patch("core.gateway.stream_chat_chain", new=fake_chain):
+            events = [event async for event in stream_chat_chain(
+                None, [{"provider": "openai", "model": "test-model", "keys": ["secret"]}],
+                [{"role": "user", "content": "hello"}], route_state,
+            )]
+        self.assertEqual(route_state, {"provider": "groq", "model": "verified-model"})
+        self.assertEqual(events[0], ChatStreamEvent(kind="delta", text="Routed"))
+        self.assertEqual(events[1], ChatStreamEvent(
+            kind="usage", usage={"input_tokens": 5, "output_tokens": 8}
+        ))
 
     def test_media_extensions_follow_normalized_content_types(self):
         self.assertEqual(media_extension("image/jpeg"), "jpg")
