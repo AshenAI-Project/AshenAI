@@ -8,7 +8,8 @@ from __future__ import annotations
 from typing import Any
 from urllib.parse import urlparse
 
-from core.llm_adapters import NATIVE_ADAPTER_IDS
+from core import config
+from core.llm_adapters import NATIVE_ADAPTER_IDS, bifrost_base_url
 from .catalog import IMAGE_PROVIDERS, VOICE_PROVIDERS
 from core.provider_branding import logo_url as provider_logo_url
 
@@ -66,6 +67,16 @@ def _count(value: Any) -> int:
         return 0
 
 
+def _bifrost_is_configured() -> bool:
+    if not config.BIFROST_URL:
+        return False
+    try:
+        bifrost_base_url()
+        return True
+    except ValueError:
+        return False
+
+
 def _chat_catalog(snapshot: dict) -> dict:
     rows = []
     discovered = snapshot.get("providers", {})
@@ -79,6 +90,7 @@ def _chat_catalog(snapshot: dict) -> dict:
             item.get("adapter_status") == "native"
             and isinstance(adapter_id, str)
             and adapter_id in NATIVE_ADAPTER_IDS
+            and (adapter_id != "bifrost" or _bifrost_is_configured())
         )
         raw_models = item.get("models", [])
         models = []
@@ -115,6 +127,21 @@ def _chat_catalog(snapshot: dict) -> dict:
             "modelCount": _count(item.get("model_count", len(models))),
             "models": models,
             "source": "community_chat_catalog",
+        })
+    if _bifrost_is_configured() and not any(row["id"] == "bifrost" for row in rows):
+        rows.append({
+            "id": "bifrost",
+            "name": "Bifrost",
+            "logoUrl": provider_logo_url("bifrost"),
+            "description": "Owner-configured OpenAI-compatible gateway. Connect with your own Bifrost virtual key (sk-bf-*).",
+            "website": "https://getbifrost.ai/",
+            "adapterId": "bifrost",
+            "adapterStatus": "native",
+            "connectionStatus": "connectable",
+            "billingClassification": "user_managed_virtual_key",
+            "modelCount": 0,
+            "models": [],
+            "source": "ashenai_owner_configured_gateway",
         })
     rows.sort(key=lambda row: row["name"].casefold())
     return {
