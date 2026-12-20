@@ -1037,6 +1037,11 @@ class MediaProviderSearchModal(discord.ui.Modal):
         registry = providers.catalog.IMAGE_PROVIDERS if self.service == "image" else providers.catalog.VOICE_PROVIDERS
         query = self.query.value.strip().lower()
         matches = [key for key, spec in registry.items() if query in key.lower() or query in spec.name.lower() or query in spec.description.lower()]
+        if "bifrost" in matches:
+            try:
+                bifrost_base_url()
+            except ValueError:
+                matches = [key for key in matches if key != "bifrost"]
         if self.global_default:
             matches = [key for key in matches if key != "bifrost"]
         candidates = [
