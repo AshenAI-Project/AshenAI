@@ -13,6 +13,7 @@ from typing import Any, Mapping
 
 from core.llm_adapters import ADAPTERS
 from core.providers.catalog import IMAGE_PROVIDERS, VOICE_PROVIDERS
+from core.provider_branding import logo_url as provider_logo_url
 
 
 class ProviderService(StrEnum):
@@ -94,6 +95,7 @@ def list_providers(service: ProviderService | str | None = None) -> tuple[Provid
             provider_id=key, display_name=spec.display_name,
             service=ProviderService.CHAT, adapter_kind=spec.protocol,
             native=True, capabilities=CHAT_CAPABILITIES,
+            logo_url=provider_logo_url(key),
         ))
     for key, spec in IMAGE_PROVIDERS.items():
         entries.append(ProviderDescriptor(
@@ -137,7 +139,7 @@ async def invoke_image(session, provider: str, request: ImageRequest) -> MediaRe
     content = await image.generate(session, provider, request.model, request.prompt, request.credential)
     if not isinstance(content, bytes) or not content:
         raise ValueError("Image adapter returned an empty or invalid payload.")
-    return MediaResult(content=content, content_type="image/png")
+    return MediaResult(content=content, content_type=_detect_image_type(content))
 
 
 async def invoke_voice(session, provider: str, request: VoiceRequest) -> MediaResult:
@@ -148,4 +150,32 @@ async def invoke_voice(session, provider: str, request: VoiceRequest) -> MediaRe
     content = await voice.synthesize(session, provider, request.model, request.text, request.credential)
     if not isinstance(content, bytes) or not content:
         raise ValueError("Voice adapter returned an empty or invalid payload.")
-    return MediaResult(content=content, content_type="audio/mpeg")
+    return MediaResult(content=content, content_type=_detect_audio_type(content))
+
+
+def _detect_image_type(content: bytes) -> str:
+    """Identify supported image payloads from their magic bytes, not assumptions."""
+    if content.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if content.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if content.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    if len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WEBP":
+        return "image/webp"
+    raise ValueError("Image adapter returned an unsupported image format.")
+
+
+def _detect_audio_type(content: bytes) -> str:
+    """Identify common audio formats so callers can deliver correct MIME types."""
+    if content.startswith(b"ID3") or content[:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xf2"):
+        return "audio/mpeg"
+    if content.startswith(b"RIFF") and content[8:12] == b"WAVE":
+        return "audio/wav"
+    if content.startswith(b"OggS"):
+        return "audio/ogg"
+    if content.startswith(b"fLaC"):
+        return "audio/flac"
+    if len(content) >= 12 and content[4:8] == b"ftyp":
+        return "audio/mp4"
+    raise ValueError("Voice adapter returned an unsupported audio format.")
