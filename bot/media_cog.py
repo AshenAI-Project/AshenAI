@@ -316,10 +316,12 @@ class MediaCog(commands.Cog):
             if provider == "cloudflare" else "0000000000"
         )
         key_pool = personal or [fallback_credential]
-        generate = lambda credential: invoke_image(
-            self.bot.http_session, provider,
-            ImageRequest(model=model, credential=credential, prompt=prompt.strip()),
-        )
+        async def generate(credential):
+            result = await invoke_image(
+                self.bot.http_session, provider,
+                ImageRequest(model=model, credential=credential, prompt=prompt.strip()),
+            )
+            return result.content
         try:
             try:
                 async with self.bot.sem:
@@ -375,10 +377,12 @@ class MediaCog(commands.Cog):
             if not reserved_day:
                 await interaction.followup.send(self._limit_message("voice"), ephemeral=True)
                 return
-        generate = lambda credential: invoke_voice(
-            self.bot.http_session, provider,
-            VoiceRequest(model=model, credential=credential, text=text.strip()),
-        )
+        async def generate(credential):
+            result = await invoke_voice(
+                self.bot.http_session, provider,
+                VoiceRequest(model=model, credential=credential, text=text.strip()),
+            )
+            return result.content
         filename = "ashenai-speech.mp3"
         try:
             try:
