@@ -7,7 +7,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 from core import config, db, media, vault, providers, gateway, credentials, provider_branding
-from core.providers.universal import ImageRequest, VoiceRequest, invoke_image, invoke_voice
+from core.providers.universal import ImageRequest, VoiceRequest, invoke_image, invoke_voice, media_extension
 
 log = logging.getLogger("ashen.media")
 
@@ -321,16 +321,17 @@ class MediaCog(commands.Cog):
                 self.bot.http_session, provider,
                 ImageRequest(model=model, credential=credential, prompt=prompt.strip()),
             )
-            return result.content
+            return result
         try:
             try:
                 async with self.bot.sem:
-                    data = await self._run_with_credentials(provider, key_pool, generate)
+                    result = await self._run_with_credentials(provider, key_pool, generate)
             except Exception:
                 if reserved_day:
                     await self._refund_global_use(uid, "image", reserved_day)
                 raise
-            ext = media.image_extension(data)
+            data = result.content
+            ext = media_extension(result.content_type)
             await interaction.followup.send(
                 content=f"**Image generated · {provider.title()}** · {interaction.user.mention}\n{prompt[:900]}",
                 file=discord.File(io.BytesIO(data), filename=f"ashenai-image.{ext}"),
@@ -382,17 +383,17 @@ class MediaCog(commands.Cog):
                 self.bot.http_session, provider,
                 VoiceRequest(model=model, credential=credential, text=text.strip()),
             )
-            return result.content
-        filename = "ashenai-speech.mp3"
+            return result
         try:
             try:
                 async with self.bot.sem:
-                    data = await self._run_with_credentials(provider, key_pool, generate)
+                    result = await self._run_with_credentials(provider, key_pool, generate)
             except Exception:
                 if reserved_day:
                     await self._refund_global_use(uid, "voice", reserved_day)
                 raise
-            await interaction.followup.send(embed=_voice_response_embed(provider, model), file=discord.File(io.BytesIO(data), filename=filename))
+            filename = "ashenai-speech." + media_extension(result.content_type)
+            await interaction.followup.send(embed=_voice_response_embed(provider, model), file=discord.File(io.BytesIO(result.content), filename=filename))
         except media.MediaError as exc:
             await interaction.followup.send(str(exc), ephemeral=True)
         except gateway.GatewayError as exc:
