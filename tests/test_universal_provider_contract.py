@@ -7,6 +7,7 @@ from core.providers.universal import (
     ChatStreamEvent,
     ProviderService,
     invoke_chat,
+    media_extension,
     stream_chat,
     _detect_audio_type,
     _detect_image_type,
@@ -97,6 +98,17 @@ class UniversalProviderContractTests(unittest.IsolatedAsyncioTestCase):
             ChatStreamEvent(kind="delta", text="Hello"),
             ChatStreamEvent(kind="usage", usage={"input_tokens": 2, "output_tokens": 3}),
         ])
+
+    def test_media_extensions_follow_normalized_content_types(self):
+        self.assertEqual(media_extension("image/jpeg"), "jpg")
+        self.assertEqual(media_extension("audio/mpeg"), "mp3")
+        self.assertEqual(media_extension("audio/mp4"), "m4a")
+        with self.assertRaisesRegex(ValueError, "Unsupported normalized media"):
+            media_extension("application/octet-stream")
+
+    def test_video_mp4_is_not_misclassified_as_audio(self):
+        with self.assertRaisesRegex(ValueError, "unsupported audio format"):
+            _detect_audio_type(b"0000ftypisomvideo")
 
     def test_unknown_media_formats_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "unsupported image format"):
