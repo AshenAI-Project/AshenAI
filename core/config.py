@@ -24,6 +24,10 @@ MASTER_KEY_B64 = os.getenv("MASTER_KEY", "")
 CLOUDFLARE_ACCOUNT_ID = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
 CLOUDFLARE_API_TOKEN = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
 DEEPGRAM_API_KEY = os.getenv("DEEPGRAM_API_KEY", "").strip()
+# Optional owner-managed Bifrost gateway URL. Users supply their own sk-bf-* virtual keys.
+# Never put a Bifrost management/admin token here.
+BIFROST_URL = os.getenv("BIFROST_URL", "").strip().rstrip("/")
+BIFROST_ALLOW_INSECURE_HTTP = os.getenv("BIFROST_ALLOW_INSECURE_HTTP", "0") == "1"
 DB_PATH = os.getenv("DB_PATH", "data/ashen.db")
 
 DAILY_REQUEST_CAP = _int("DAILY_REQUEST_CAP", 50)
