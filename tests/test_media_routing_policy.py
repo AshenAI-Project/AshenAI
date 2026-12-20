@@ -50,7 +50,7 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
             patch.object(cog, "_selected_provider", new=AsyncMock(return_value="zhipu")),
             patch.object(cog, "_selected_model", new=AsyncMock(return_value="cogview-3-flash")),
             patch.object(cog, "_personal_secret", new=AsyncMock(return_value=["personal-key"])),
-            patch.object(cog, "_run_with_credentials", new=AsyncMock(return_value=png)),
+            patch.object(cog, "_run_with_credentials", new=AsyncMock(return_value=MediaResult(content=png, content_type="image/png"))),
         ):
             await MediaCog.imagine_cmd.callback(cog, interaction, "@everyone please inspect this image")
 
@@ -70,7 +70,7 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
             patch.object(cog, "_personal_secret", new=AsyncMock(return_value=None)),
             patch.object(cog, "_global_secret", new=AsyncMock(return_value="shared-key")),
             patch.object(cog, "_reserve_global_use", new=AsyncMock(return_value=True)) as reserve,
-            patch.object(cog, "_run_with_credentials", new=AsyncMock(return_value=png)) as run,
+            patch.object(cog, "_run_with_credentials", new=AsyncMock(return_value=MediaResult(content=png, content_type="image/png"))) as run,
         ):
             await MediaCog.imagine_cmd.callback(cog, interaction, "a dragon")
 
@@ -260,7 +260,7 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
             patch.object(cog, "_personal_secret", new=AsyncMock(return_value=["personal-voice-key"])),
             patch.object(cog, "_global_secret", new=AsyncMock()) as shared,
             patch.object(cog, "_reserve_global_use", new=AsyncMock()) as reserve,
-            patch.object(cog, "_run_with_credentials", new=AsyncMock(return_value=b"mp3-audio")) as run,
+            patch.object(cog, "_run_with_credentials", new=AsyncMock(return_value=MediaResult(content=b"ID3mp3-audio", content_type="audio/mpeg"))) as run,
         ):
             await MediaCog.speak_cmd.callback(cog, interaction, "Hello Great Sage")
 
