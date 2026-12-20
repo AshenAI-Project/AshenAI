@@ -40,8 +40,8 @@ class UniversalProviderContractTests(unittest.TestCase):
 
     def test_image_mime_is_detected_from_magic_bytes(self):
         cases = (
-            (b"\\x89PNG\\r\\n\\x1a\\npayload", "image/png"),
-            (b"\\xff\\xd8\\xffpayload", "image/jpeg"),
+            (b"\x89PNG\r\n\x1a\npayload", "image/png"),
+            (b"\xff\xd8\xffpayload", "image/jpeg"),
             (b"GIF89apayload", "image/gif"),
             (b"RIFFxxxxWEBPpayload", "image/webp"),
         )
@@ -52,7 +52,7 @@ class UniversalProviderContractTests(unittest.TestCase):
     def test_audio_mime_is_detected_from_magic_bytes(self):
         cases = (
             (b"ID3payload", "audio/mpeg"),
-            (b"\\xff\\xfbpayload", "audio/mpeg"),
+            (b"\xff\xfbbpayload", "audio/mpeg"),
             (b"RIFFxxxxWAVEpayload", "audio/wav"),
             (b"OggSpayload", "audio/ogg"),
             (b"fLaCpayload", "audio/flac"),
