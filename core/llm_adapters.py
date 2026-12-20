@@ -77,6 +77,7 @@ def bifrost_base_url() -> str:
         port = parsed.port
     except ValueError:
         raise ValueError("The configured Bifrost URL is invalid.") from None
+    normalized_path = parsed.path.rstrip("/")
     if (
         parsed.scheme not in {"https", "http"}
         or not hostname
@@ -85,8 +86,10 @@ def bifrost_base_url() -> str:
         or parsed.query
         or parsed.fragment
         or any(part == ".." for part in parsed.path.split("/"))
+        or normalized_path.endswith("/openai")
+        or normalized_path.endswith("/openai/v1")
     ):
-        raise ValueError("The configured Bifrost URL must be a clean HTTP(S) origin/path without credentials, query, or fragment.")
+        raise ValueError("The configured Bifrost URL must be a clean HTTP(S) gateway root/path without credentials, query, fragment, or the /openai/v1 suffix.")
     if parsed.scheme != "https":
         loopback = hostname in {"localhost", "127.0.0.1", "::1"}
         if not (parsed.scheme == "http" and (loopback or config.BIFROST_ALLOW_INSECURE_HTTP)):
