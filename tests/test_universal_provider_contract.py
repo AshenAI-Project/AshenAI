@@ -162,6 +162,16 @@ class UniversalProviderContractTests(unittest.IsolatedAsyncioTestCase):
             result = await invoke_image(None, "fal", request)
         self.assertEqual(result, MediaResult(content=payload, content_type="image/png"))
 
+    async def test_bifrost_image_invocation_uses_owner_configured_adapter(self):
+        payload = b"\\x89PNG\\r\\n\\x1a\\npng"
+        request = ImageRequest(model="openai/dall-e-3", credential="sk-bf-user-key", prompt="a tree")
+        with patch.object(config, "BIFROST_URL", "https://bifrost.example.test"), patch(
+            "core.media.generate_bifrost_image", new=AsyncMock(return_value=payload)
+        ) as generate:
+            result = await invoke_image(None, "bifrost", request)
+        self.assertEqual(result, MediaResult(content=payload, content_type="image/png"))
+        generate.assert_awaited_once_with(None, "a tree", "sk-bf-user-key", model="openai/dall-e-3")
+
     async def test_voice_invocation_normalizes_native_adapter_payload(self):
         payload = b"ID3mp3-audio"
         request = VoiceRequest(model="flux-cliff-en", credential="test-key", text="Hello")
