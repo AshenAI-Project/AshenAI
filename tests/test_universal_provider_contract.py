@@ -104,14 +104,18 @@ class UniversalProviderContractTests(unittest.IsolatedAsyncioTestCase):
                 for item in service_catalog({"providers": {}})["chat"]["providers"]
             ))
         with patch.object(config, "BIFROST_URL", "https://gateway.example.test"):
-            bifrost = next(
-                item for item in service_catalog({"providers": {}})["chat"]["providers"]
-                if item["id"] == "bifrost"
-            )
+            catalog = service_catalog({"providers": {}})
+            bifrost = next(item for item in catalog["chat"]["providers"] if item["id"] == "bifrost")
+            image_bifrost = next(item for item in catalog["image"]["providers"] if item["id"] == "bifrost")
+            image_ids = {item.provider_id for item in list_providers(ProviderService.IMAGE)}
         self.assertEqual(bifrost["connectionStatus"], "connectable")
         self.assertTrue(bifrost["logoUrl"])
         self.assertEqual(bifrost["documentationUrl"], "https://docs.getbifrost.ai/features/governance/virtual-keys")
         self.assertEqual(bifrost["modelCount"], 0)
+        self.assertEqual(image_bifrost["connectionStatus"], "connectable")
+        self.assertTrue(image_bifrost["logoUrl"])
+        self.assertEqual(image_bifrost["documentationUrl"], "https://docs.getbifrost.ai/providers/supported-providers/openai")
+        self.assertIn("bifrost", image_ids)
 
     def test_provider_ids_are_isolated_by_service(self):
         self.assertIsNotNone(get_provider("deepgram", ProviderService.VOICE))
