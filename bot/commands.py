@@ -5,6 +5,7 @@ import base64
 import io
 import json
 import logging
+import re
 import time
 import uuid
 from pathlib import Path
@@ -17,6 +18,7 @@ from discord.ext import commands
 
 from bot import chat, dashboard_auth
 from core.discord_invite import DISCORD_INVITE_PERMISSIONS, discord_invite_url
+from core.llm_adapters import bifrost_base_url
 from core import (
     config,
     credentials,
@@ -628,6 +630,11 @@ def _media_provider_gallery(service: str) -> list[discord.Embed]:
     label = "Imagine" if service == "image" else "Great Sage Voice"
     embeds: list[discord.Embed] = []
     for key, spec in registry.items():
+        if key == "bifrost":
+            try:
+                bifrost_base_url()
+            except ValueError:
+                continue
         model_lines = "\n".join(
             f"• **{model}** — {description}"
             for model, description in spec.models[:4]
@@ -663,11 +670,24 @@ class MediaCredentialModal(discord.ui.Modal):
             "zhipu": "Zhipu BigModel",
             "aihorde": "AI Horde",
             "deepgram": "Deepgram",
+            "bifrost": "Bifrost",
         }[provider]
         super().__init__(title=f"{label}: {provider_name}"[:45])
         self.account_id = None
         self.api_key = None
-        if provider == "cloudflare":
+        self.model_input = None
+        if provider == "bifrost":
+            self.model_input = discord.ui.TextInput(
+                label="Exact Bifrost image model ID", min_length=1, max_length=160,
+                placeholder="openai/dall-e-3",
+            )
+            self.api_key = discord.ui.TextInput(
+                label="Bifrost virtual key", min_length=8, max_length=4000,
+                placeholder="sk-bf-… · use a user virtual key, never a management key",
+            )
+            self.add_item(self.model_input)
+            self.add_item(self.api_key)
+        elif provider == "cloudflare":
             self.account_id = discord.ui.TextInput(
                 label="Cloudflare Account ID", min_length=32, max_length=32,
                 placeholder="32-character hexadecimal account ID",
@@ -695,6 +715,17 @@ class MediaCredentialModal(discord.ui.Modal):
     async def on_submit(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True, thinking=True)
         uid = interaction.user.id
+        if self.provider == "bifrost":
+            if self.global_default:
+                await interaction.followup.send("Bifrost virtual keys are user-owned; shared Bifrost media defaults are disabled.", ephemeral=True)
+                return
+            self.model = self.model_input.value.strip()
+            if not re.fullmatch(r"[A-Za-z0-9@][A-Za-z0-9@._:/+-]{0,159}", self.model):
+                await interaction.followup.send("Enter a valid exact Bifrost image model ID.", ephemeral=True)
+                return
+            if not self.api_key.value.strip().startswith("sk-bf-"):
+                await interaction.followup.send("Use your own Bifrost sk-bf-* virtual key. Management/admin keys are not accepted.", ephemeral=True)
+                return
         if self.global_default and (not config.OWNER_ID or uid != int(config.OWNER_ID)):
             await interaction.followup.send("Only the configured AshenAI owner can change shared media defaults.", ephemeral=True)
             return
@@ -802,6 +833,26 @@ class MediaModelSelectView(discord.ui.View):
         self.service, self.provider, self.owner_id, self.bot = service, provider, owner_id, bot
         self.global_default = bool(global_default and _is_configured_owner(owner_id))
         choices = MEDIA_MODELS[service][provider]
+        if provider == "bifrost":
+            if self.global_default:
+                raise ValueError("Bifrost virtual keys are per-user and cannot be configured as shared media defaults.")
+            custom_button = discord.ui.Button(
+                label="Enter exact model ID and virtual key",
+                style=discord.ButtonStyle.primary,
+            )
+            async def open_bifrost_modal(interaction: discord.Interaction):
+                if interaction.user.id != self.owner_id:
+                    await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
+                    return
+                await interaction.response.send_modal(
+                    MediaCredentialModal(self.service, provider, "", self.bot)
+                )
+            custom_button.callback = open_bifrost_modal
+            self.add_item(custom_button)
+            key_link = _provider_key_link(provider)
+            if key_link is not None:
+                self.add_item(key_link)
+            return
         if model_names is not None:
             choices = [choice for choice in choices if choice[0] in model_names]
         self.select = discord.ui.Select(
@@ -883,6 +934,7 @@ class MediaProviderPicker(discord.ui.View):
         "deepgram": "◉",
         "zhipu": "✧",
         "aihorde": "🎨",
+        "bifrost": "✦",
     }
 
     def __init__(self, service: str, bot, owner_id: int, providers_list: list[str] | None = None):
@@ -894,11 +946,18 @@ class MediaProviderPicker(discord.ui.View):
             "zhipu": ("Zhipu API", "https://open.bigmodel.cn/usercenter/apikeys"),
             "aihorde": ("AI Horde", "https://aihorde.net/register"),
             "deepgram": ("Deepgram", "https://console.deepgram.com/"),
+            "bifrost": ("Bifrost Virtual Key Guide", "https://docs.getbifrost.ai/features/governance/virtual-keys"),
         }
-        available = [
-            (key, spec) for key, spec in registry.items()
-            if providers_list is None or key in providers_list
-        ]
+        available = []
+        for key, spec in registry.items():
+            if providers_list is not None and key not in providers_list:
+                continue
+            if key == "bifrost":
+                try:
+                    bifrost_base_url()
+                except ValueError:
+                    continue
+            available.append((key, spec))
         for index, (key, spec) in enumerate(available):
             button = discord.ui.Button(
                 label=spec.name[:80],
@@ -978,6 +1037,8 @@ class MediaProviderSearchModal(discord.ui.Modal):
         registry = providers.catalog.IMAGE_PROVIDERS if self.service == "image" else providers.catalog.VOICE_PROVIDERS
         query = self.query.value.strip().lower()
         matches = [key for key, spec in registry.items() if query in key.lower() or query in spec.name.lower() or query in spec.description.lower()]
+        if self.global_default:
+            matches = [key for key in matches if key != "bifrost"]
         candidates = [
             item for item in providers.intelligence.MEDIA_CANDIDATES[self.service]
             if query in item["id"].lower() or query in item["name"].lower() or query in item["description"].lower()
