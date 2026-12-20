@@ -46,13 +46,22 @@ class UniversalProviderContractTests(unittest.IsolatedAsyncioTestCase):
                     "adapter_id": "openai",
                     "adapter_status": "native",
                     "name": "OpenAI",
-                    "models": [],
+                    "models": [{"id": "gpt-test", "name": "GPT Test"}],
                 }
             }
         })
         self.assertTrue(catalog["chat"]["providers"][0]["logoUrl"])
         self.assertTrue(all(item["logoUrl"] for item in catalog["image"]["providers"] if item["connectionStatus"] == "connectable"))
         self.assertTrue(all(item["logoUrl"] for item in catalog["voice"]["providers"] if item["connectionStatus"] == "connectable"))
+        chat_model = catalog["chat"]["providers"][0]["models"][0]
+        self.assertEqual(chat_model["capabilityEvidence"]["textGeneration"], "supported")
+        self.assertEqual(chat_model["capabilityEvidence"]["visionInput"], "not_tested")
+        image_model = catalog["image"]["providers"][0]["models"][0]
+        self.assertEqual(image_model["capabilityEvidence"]["imageGeneration"], "supported")
+        self.assertEqual(image_model["capabilityEvidence"]["imageEditing"], "not_tested")
+        voice_model = catalog["voice"]["providers"][0]["models"][0]
+        self.assertEqual(voice_model["capabilityEvidence"]["textToSpeech"], "supported")
+        self.assertEqual(voice_model["capabilityEvidence"]["speechToText"], "unsupported")
 
     def test_provider_ids_are_isolated_by_service(self):
         self.assertIsNotNone(get_provider("deepgram", ProviderService.VOICE))
