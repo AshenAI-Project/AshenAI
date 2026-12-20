@@ -1,8 +1,13 @@
 """Contract tests for service isolation, branding, and media normalization."""
 import unittest
+from unittest.mock import AsyncMock, patch
 
 from core.providers.universal import (
+    ChatRequest,
+    ChatStreamEvent,
     ProviderService,
+    invoke_chat,
+    stream_chat,
     _detect_audio_type,
     _detect_image_type,
     get_provider,
@@ -61,6 +66,37 @@ class UniversalProviderContractTests(unittest.TestCase):
         for payload, expected in cases:
             with self.subTest(expected=expected):
                 self.assertEqual(_detect_audio_type(payload), expected)
+
+
+    async def test_chat_completion_normalizes_gateway_usage_tuple(self):
+        request = ChatRequest(
+            model="test-model",
+            credential="test-credential",
+            messages=({"role": "user", "content": "hello"},),
+        )
+        with patch("core.gateway.complete", new=AsyncMock(return_value=("hello", (4, 7)))):
+            result = await invoke_chat(None, "openai", request)
+        self.assertEqual(result.text, "hello")
+        self.assertEqual(result.usage, {"input_tokens": 4, "output_tokens": 7})
+
+    async def test_chat_stream_normalizes_deltas_and_usage(self):
+        request = ChatRequest(
+            model="test-model",
+            credential="test-credential",
+            messages=({"role": "user", "content": "hello"},),
+        )
+
+        async def fake_stream(*args, **kwargs):
+            yield ("delta", "Hello")
+            yield ("delta", "")
+            yield ("usage", (2, 3))
+
+        with patch("core.gateway.stream_chat", new=fake_stream):
+            events = [event async for event in stream_chat(None, "openai", request)]
+        self.assertEqual(events, [
+            ChatStreamEvent(kind="delta", text="Hello"),
+            ChatStreamEvent(kind="usage", usage={"input_tokens": 2, "output_tokens": 3}),
+        ])
 
     def test_unknown_media_formats_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "unsupported image format"):
