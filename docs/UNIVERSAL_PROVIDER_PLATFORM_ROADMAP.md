@@ -6,8 +6,8 @@ AI Chat, Imagine image generation, and Great Sage Voice while preserving the
 existing security boundaries and provider-specific transport behavior.
 
 ## Current baseline
-- Chat: 21 registered transport adapters in `core/llm_adapters.py`.
-- Imagine: four native provider dispatchers in `core/providers/image.py`.
+- Chat: 21 direct-provider transport adapters plus an optional owner-configured Bifrost gateway adapter in `core/llm_adapters.py`.
+- Imagine: four direct-provider dispatchers plus optional Bifrost image generation in `core/providers/image.py`.
 - Great Sage: one Deepgram TTS adapter in `core/providers/voice.py`.
 - Discovery catalogs can contain research-only entries; those must never become
   executable adapters automatically.
