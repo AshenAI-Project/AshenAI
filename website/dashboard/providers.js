@@ -417,7 +417,7 @@
   const service=mediaService.value,items=mediaCatalog[service]||[];
   mediaProvider.replaceChildren();
   const empty=document.createElement("option");empty.value="";empty.textContent="Choose provider";mediaProvider.append(empty);
-  for(const item of items){const option=document.createElement("option");option.value=item.id;option.textContent=item.name;mediaProvider.append(option);}
+  for(const item of items){const option=document.createElement("option");option.value=item.id;option.textContent=item.name;option.disabled=item.enabled===false;if(item.disabledReason)option.title=item.disabledReason;mediaProvider.append(option);}
   const saved=mediaConnections[service]||{};
   mediaProvider.value=(preferred&&items.some(item=>item.id===preferred)?preferred:(saved.provider||""));
   renderMediaModelOptions();
@@ -434,6 +434,10 @@
   if(mediaModelCustom)mediaModelCustom.value=(saved.provider===item?.id&&customModel?saved.model||"":"");
   if(mediaKey)mediaKey.placeholder=customModel?"Paste your Bifrost sk-bf-* virtual key":"Paste your provider API key";
   mediaAccountGroup.hidden=mediaProvider.value!=="cloudflare";
+  const providerEnabled=item?.enabled!==false;
+  if(mediaTest)mediaTest.disabled=!providerEnabled;
+  if(mediaSave)mediaSave.disabled=!providerEnabled;
+  if(!providerEnabled)mediaStatus.textContent=item?.disabledReason||"This provider is currently disabled by the server operator. You can still remove its saved credential.";
   mediaBrand.textContent=item?item.description:"";if(mediaLogo){mediaLogo.hidden=!item?.logoUrl;if(item?.logoUrl){mediaLogo.src=item.logoUrl;mediaLogo.alt=item.name+" logo";}else{mediaLogo.removeAttribute("src");mediaLogo.alt="";}}
   const configured=saved.provider===mediaProvider.value&&saved.provider;
   mediaRemove.hidden=!configured;
