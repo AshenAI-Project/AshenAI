@@ -157,10 +157,12 @@ entire phase complete merely because its first integration exists.
 
 ### Validation policy
 - GitHub Actions is the source of truth for repository CI in this workflow.
-- Latest completed validation on commit 44d2ed96db60a3accf16b808f5840d44b357c6f8:
+- Full validation passed on commit 44d2ed96db60a3accf16b808f5840d44b357c6f8:
   812 Python tests passed; TypeScript Worker tests/typecheck and dashboard JS
-  syntax checks passed; Docker image build passed. CodeQL was still running at
-  the time of this update.
+  syntax checks passed; Docker image build and CodeQL passed.
+- A later regression test caught an undefined user-ID variable in the new
+  Bifrost Paid-mode media selection guard. It was corrected in commit
+  0f44b1edfd831568ff07df81cdf88f1f36503dea; rerun CI is pending.
 - Provider smoke tests requiring real keys remain opt-in and must use the
   user's own credentials; never put real keys in fixtures or logs.
 - A successful build is not evidence of provider availability, billing
