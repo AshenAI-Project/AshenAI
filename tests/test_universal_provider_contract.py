@@ -89,6 +89,18 @@ class UniversalProviderContractTests(unittest.IsolatedAsyncioTestCase):
             url, _, _ = build_chat_target("bifrost", "provider/model", "sk-bf-test-key")
             self.assertTrue(url.startswith("http://127.0.0.1:8080/"))
 
+    def test_bifrost_endpoint_rejects_credentials_queries_and_fragments(self):
+        invalid_urls = (
+            "https://user:password@gateway.example.test",
+            "https://gateway.example.test?token=secret",
+            "https://gateway.example.test#fragment",
+            "https://gateway.example.test/../admin",
+        )
+        for url in invalid_urls:
+            with self.subTest(url=url), patch.object(config, "BIFROST_URL", url):
+                with self.assertRaisesRegex(ValueError, "clean HTTP"):
+                    build_chat_target("bifrost", "provider/model", "sk-bf-user-key")
+
     def test_bifrost_is_advertised_only_when_validly_configured(self):
         with patch.object(config, "BIFROST_URL", ""):
             self.assertNotIn("bifrost", {item.provider_id for item in list_providers(ProviderService.CHAT)})
