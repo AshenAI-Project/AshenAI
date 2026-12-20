@@ -39,7 +39,7 @@ A free Discord AI bot with personal BYOK and an optional capped global OpenRoute
 
 **Web dashboard**
 
-- **My AI Providers** — connect personal provider credentials, choose Free/Paid policy mode, manage backup keys, inspect model catalogs, quota signals, credential health and manual alternatives. Optional Bifrost Chat and Imagine are available when the operator configures `BIFROST_URL`; each user supplies their own `sk-bf-*` virtual key.
+- **My AI Providers** — connect personal provider credentials, choose Free/Paid policy mode, manage backup keys, inspect model catalogs, quota signals, credential health and manual alternatives. Optional Bifrost Chat and Imagine are available when the operator configures `BIFROST_URL`; each user supplies their own `sk-bf-*` virtual key and explicitly enables Paid mode.
 - **Usage Insights** — private dashboard Playground and Template Studio request analytics, daily breakdowns and provider-reported token totals. It excludes Discord inference and does not estimate provider charges.
 - **Template Marketplace / Studio and My Servers** — server setup and template workflows are authenticated to the signed-in Discord account. Dashboard AI inference uses the user's own saved credentials; the operator's global OpenRouter route is Discord-only.
 
