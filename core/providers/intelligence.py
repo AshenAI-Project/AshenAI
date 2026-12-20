@@ -134,7 +134,7 @@ def _chat_catalog(snapshot: dict) -> dict:
             "id": "bifrost",
             "name": "Bifrost",
             "logoUrl": provider_logo_url("bifrost"),
-            "description": "Owner-configured OpenAI-compatible gateway. Connect with your own Bifrost virtual key (sk-bf-*).",
+            "description": "Owner-configured OpenAI-compatible gateway. Connect with your own sk-bf-* virtual key; Paid mode is required.",
             "website": "https://getbifrost.ai/",
             "documentationUrl": "https://docs.getbifrost.ai/features/governance/virtual-keys",
             "adapterId": "bifrost",
