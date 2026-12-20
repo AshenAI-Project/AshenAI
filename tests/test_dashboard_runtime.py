@@ -1,8 +1,9 @@
 """Dashboard BYOK always connects directly through AshenAI's built-in gateway."""
 
+import asyncio
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from core import dashboard_runtime, config
 
@@ -23,6 +24,32 @@ class DashboardRuntimeIsolationTests(unittest.TestCase):
         self.assertEqual(url, "https://bifrost.example.test/openai/v1/chat/completions")
         self.assertEqual(headers["Authorization"], "Bearer sk-bf-user-owned")
         self.assertEqual(payload["model"], "openai/gpt-4o-mini")
+
+    def test_bifrost_model_discovery_uses_virtual_key_and_openai_models_path(self):
+        class FakeResponse:
+            status = 200
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *args):
+                return None
+
+            async def json(self, content_type=None):
+                return {"data": [{"id": "provider/model-a"}, {"id": "provider/model-b"}]}
+
+        session = MagicMock()
+        session.get.return_value = FakeResponse()
+        dashboard_runtime.clear_model_discovery_cache()
+        with patch.object(config, "BIFROST_URL", "https://bifrost.example.test"):
+            result = asyncio.run(dashboard_runtime.discover_personal_models(
+                session, "bifrost", "sk-bf-user-owned"
+            ))
+        self.assertTrue(result["supported"])
+        self.assertEqual(result["models"], ["provider/model-a", "provider/model-b"])
+        args, kwargs = session.get.call_args
+        self.assertEqual(args[0], "https://bifrost.example.test/openai/v1/models")
+        self.assertEqual(kwargs["headers"]["Authorization"], "Bearer sk-bf-user-owned")
 
     def test_bifrost_rejects_management_or_provider_keys(self):
         with patch.object(config, "BIFROST_URL", "https://bifrost.example.test"):
