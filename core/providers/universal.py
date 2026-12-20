@@ -76,6 +76,14 @@ class ChatResult:
 
 
 @dataclass(frozen=True, slots=True)
+class ChatStreamEvent:
+    """One normalized event from a provider-neutral chat stream."""
+    kind: str
+    text: str = ""
+    usage: Mapping[str, Any] | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class MediaResult:
     content: bytes
     content_type: str
@@ -121,6 +129,18 @@ def get_provider(provider_id: str, service: ProviderService | str) -> ProviderDe
     return next((item for item in list_providers(selected) if item.provider_id == key), None)
 
 
+def _normalize_usage(usage: Any) -> Mapping[str, Any]:
+    """Normalize gateway token tuples while preserving already-normalized fields."""
+    if isinstance(usage, Mapping):
+        return dict(usage)
+    if isinstance(usage, (tuple, list)) and len(usage) >= 2:
+        input_tokens, output_tokens = usage[0], usage[1]
+        if all(isinstance(value, int) and not isinstance(value, bool) and value >= 0
+               for value in (input_tokens, output_tokens)):
+            return {"input_tokens": input_tokens, "output_tokens": output_tokens}
+    return {}
+
+
 async def invoke_chat(session, provider: str, request: ChatRequest) -> ChatResult:
     """Invoke the existing guarded chat gateway through the shared contract."""
     from core import gateway
@@ -128,7 +148,21 @@ async def invoke_chat(session, provider: str, request: ChatRequest) -> ChatResul
         session, provider, request.model, request.credential,
         list(request.messages), billing_mode=request.billing_mode,
     )
-    return ChatResult(text=text, usage=usage if isinstance(usage, Mapping) else {})
+    return ChatResult(text=text, usage=_normalize_usage(usage))
+
+
+async def stream_chat(session, provider: str, request: ChatRequest):
+    """Yield normalized chat events without bypassing gateway billing or retry policy."""
+    from core import gateway
+    async for kind, value in gateway.stream_chat(
+        session, provider, request.model, request.credential,
+        list(request.messages), billing_mode=request.billing_mode,
+    ):
+        if kind == "delta":
+            if isinstance(value, str) and value:
+                yield ChatStreamEvent(kind="delta", text=value)
+        elif kind == "usage":
+            yield ChatStreamEvent(kind="usage", usage=_normalize_usage(value))
 
 
 async def invoke_image(session, provider: str, request: ImageRequest) -> MediaResult:
