@@ -16,7 +16,7 @@
     workersai:"workersai", meta:"meta", qwen:"qwen", chutes:"chutes", zai:"zai"
   });
   const PROVIDER_ICON_OVERRIDES = Object.freeze({
-    bifrost:"https://mintcdn.com/bifrost/qFMmk8bNSnvgFYDI/media/bifrost-logo.png?fit=max&auto=format&n=qFMmk8bNSnvgFYDI&q=85&s=6af701a560aee4103444fa017b226cf0"
+    bifrost:"https://docs.getbifrost.ai/mintlify-assets/_mintlify/favicons/bifrost/kXIL-Qs6IzN4ZLK4/_generated/favicon/android-chrome-192x192.png"
   });
   const MODEL_ICONS = Object.freeze({
     openai:"openai", gpt:"openai", claude:"claude", anthropic:"anthropic",
