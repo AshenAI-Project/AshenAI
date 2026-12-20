@@ -332,6 +332,62 @@ def normalize_speech_text(text: str) -> str:
     return normalized
 
 
+async def generate_bifrost_image(
+    session: Any, prompt: str, api_key: str, model: str
+) -> bytes:
+    """Generate one image through the owner-configured Bifrost gateway."""
+    if not isinstance(api_key, str) or not api_key.startswith("sk-bf-"):
+        raise MediaError("Bifrost requires your own virtual key.")
+    if not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9@][A-Za-z0-9@._:/+-]{0,159}", model):
+        raise MediaError("The Bifrost image model ID is invalid.")
+    try:
+        from core.llm_adapters import bifrost_base_url
+        endpoint = bifrost_base_url() + "/openai/v1/images/generations"
+        async with session.post(
+            endpoint,
+            headers={
+                "Authorization": "Bearer " + api_key,
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": model,
+                "prompt": prompt,
+                "n": 1,
+                "response_format": "b64_json",
+                "output_format": "png",
+                "size": "1024x1024",
+            },
+            timeout=90,
+            allow_redirects=False,
+        ) as response:
+            body = await _read_bounded(response, 12 * 1024 * 1024)
+            if response.status >= 400:
+                if response.status in (401, 403):
+                    raise MediaError("Bifrost rejected this virtual key or its permissions.", response.status)
+                if response.status == 402:
+                    raise MediaError("Bifrost reports a billing or virtual-key budget issue.", response.status)
+                if response.status == 429:
+                    raise MediaError("Bifrost rate-limited this image request.", response.status)
+                raise MediaError(f"Bifrost image generation failed (HTTP {response.status}).", response.status)
+            try:
+                payload = json.loads(body)
+            except (ValueError, UnicodeDecodeError) as exc:
+                raise MediaError("Bifrost returned an invalid image response.") from exc
+        rows = payload.get("data") if isinstance(payload, dict) else None
+        image = rows[0] if isinstance(rows, list) and rows else None
+        encoded = image.get("b64_json") if isinstance(image, dict) else None
+        if not isinstance(encoded, str) or not encoded:
+            # Deliberately do not fetch provider-returned URLs: the image endpoint
+            # is required to return b64_json so no untrusted URL can become SSRF.
+            raise MediaError("Bifrost did not return a base64 image. Remote image URL fetching is disabled for safety.")
+        return decode_image_response(encoded)
+    except MediaError:
+        raise
+    except Exception as exc:
+        log.warning("Bifrost image request failed error_type=%s", type(exc).__name__)
+        raise MediaError("Bifrost image generation is temporarily unavailable.") from exc
+
+
 async def generate_fal_image(
     session: Any, prompt: str, api_key: str, model: str = "fal-ai/flux/schnell"
 ) -> bytes:
