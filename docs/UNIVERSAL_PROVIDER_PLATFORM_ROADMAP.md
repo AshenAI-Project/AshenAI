@@ -140,3 +140,22 @@ entire phase complete merely because its first integration exists.
 - A successful build is not evidence of provider availability, billing
   eligibility, or complete service support.
 - Do not merge or deploy this branch without explicit owner approval.
+
+### Bifrost integration research and security boundary
+- Official Bifrost documentation describes an OpenAI-compatible inference surface
+  and multimodal operations including image generation, image variation, speech
+  synthesis, and audio transcription. Provider/model support still depends on
+  the configured Bifrost provider and exact model.
+- Bifrost virtual keys are accepted on inference endpoints; management APIs
+  require a separate management credential. The self-service quota endpoint is
+  a documented exception. A user's virtual key must never be treated as an
+  administrator token.
+- AshenAI does not yet accept arbitrary user-supplied Bifrost base URLs. Before
+  that is enabled, requests need DNS/IP pinning and rebinding defenses, strict
+  HTTPS/port validation, private/reserved-address rejection, redirect denial,
+  TLS verification, bounded response sizes/timeouts, and no credential
+  forwarding to a changed origin. A hostname-only check is insufficient.
+- Reference documentation: https://docs.getbifrost.ai/providers/supported-providers/openai
+  https://docs.getbifrost.ai/quickstart/gateway/multimodal
+  https://docs.getbifrost.ai/features/governance/virtual-keys
+  https://docs.getbifrost.ai/api-reference/governance/get-virtual-key-quota
