@@ -172,7 +172,7 @@ class MediaCog(commands.Cog):
                 return selected
             try:
                 bifrost_base_url()
-                if await ai_policy.get_mode(uid) == ai_policy.PAID:
+                if await ai_policy.get_mode(user_id) == ai_policy.PAID:
                     return selected
                 log.warning("Ignoring saved Bifrost image selection because the user is in Free mode.")
             except ValueError:
