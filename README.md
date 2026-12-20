@@ -68,7 +68,7 @@ You need a bot application from the [Discord Developer Portal](https://discord.c
 
 ### Built-in AI gateway
 
-Every AI request goes through AshenAI's in-process gateway. It connects directly to native provider APIs and manages adapters, encrypted credentials, request limits, retries, per-credential circuit breakers, health metrics and safe failover. An optional owner-configured Bifrost gateway can be enabled for Chat and Imagine; each user supplies an individual Bifrost `sk-bf-*` virtual key. The Bifrost management/admin token is never used for inference. See [Bifrost setup](docs/BIFROST_SETUP.md). A user's personal key stays isolated to that user; global defaults are used only where the existing feature policy explicitly allows them.
+Every AI request goes through AshenAI's in-process gateway. It connects directly to native provider APIs and manages adapters, encrypted credentials, request limits, retries, per-credential circuit breakers, health metrics and safe failover. An optional owner-configured Bifrost gateway can be enabled for Chat and Imagine; each user supplies an individual Bifrost `sk-bf-*` virtual key and must explicitly enable Paid mode. The Bifrost management/admin token is never used for inference. See [Bifrost setup](docs/BIFROST_SETUP.md). A user's personal key stays isolated to that user; global defaults are used only where the existing feature policy explicitly allows them.
 
 ## Folder layout
 
