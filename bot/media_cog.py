@@ -6,7 +6,8 @@ from datetime import datetime, timezone
 import discord
 from discord import app_commands
 from discord.ext import commands
-from core import config, db, media, vault, providers, gateway, credentials, provider_branding\nfrom core.providers.universal import ImageRequest, VoiceRequest, invoke_image, invoke_voice
+from core import config, db, media, vault, providers, gateway, credentials, provider_branding
+from core.providers.universal import ImageRequest, VoiceRequest, invoke_image, invoke_voice
 
 log = logging.getLogger("ashen.media")
 
@@ -315,8 +316,9 @@ class MediaCog(commands.Cog):
             if provider == "cloudflare" else "0000000000"
         )
         key_pool = personal or [fallback_credential]
-        generate = lambda credential: providers.image.generate(
-            self.bot.http_session, provider, model, prompt.strip(), credential
+        generate = lambda credential: invoke_image(
+            self.bot.http_session, provider,
+            ImageRequest(model=model, credential=credential, prompt=prompt.strip()),
         )
         try:
             try:
@@ -373,8 +375,9 @@ class MediaCog(commands.Cog):
             if not reserved_day:
                 await interaction.followup.send(self._limit_message("voice"), ephemeral=True)
                 return
-        generate = lambda credential: providers.voice.synthesize(
-            self.bot.http_session, provider, model, text.strip(), credential
+        generate = lambda credential: invoke_voice(
+            self.bot.http_session, provider,
+            VoiceRequest(model=model, credential=credential, text=text.strip()),
         )
         filename = "ashenai-speech.mp3"
         try:
