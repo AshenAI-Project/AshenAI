@@ -28,6 +28,12 @@ class ProviderIconRegistryTests(unittest.TestCase):
         for provider, slug in expected.items():
             self.assertIn(f'{provider}:"{slug}"', source)
 
+    def test_bifrost_uses_its_verified_official_brand_asset_override(self):
+        source = REGISTRY.read_text(encoding="utf-8")
+        self.assertIn("const PROVIDER_ICON_OVERRIDES = Object.freeze({", source)
+        self.assertIn("bifrost:", source)
+        self.assertIn("if (override) return override;", source)
+
     def test_voice_provider_without_catalog_asset_uses_text_fallback(self):
         source = REGISTRY.read_text(encoding="utf-8")
         self.assertIn("Deepgram is intentionally absent", source)
