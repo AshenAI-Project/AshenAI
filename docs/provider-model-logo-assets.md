@@ -56,6 +56,14 @@ Deepgram is the current voice provider and is not present in the verified LobeHu
 
 These URLs are registered in core/provider_branding.py and core/providers/catalog.py. The unified Great Sage Voice setup card displays the icon and brand image; /speak reuses both in its response embed.
 
+
+Bifrost does not use a guessed LobeHub filename. Its Chat provider mark uses
+the official Bifrost logo asset from the official documentation site's
+organization metadata via the explicit `PROVIDER_ICON_OVERRIDES` map in
+`website/dashboard/provider-icons.js`:
+- Official logo: https://mintcdn.com/bifrost/qFMmk8bNSnvgFYDI/media/bifrost-logo.png?fit=max&auto=format&n=qFMmk8bNSnvgFYDI&q=85&s=6af701a560aee4103444fa017b226cf0
+- Official docs: https://docs.getbifrost.ai/
+
 ## Adding a provider or model
 
 1. Search the Mono catalog at https://lobehub.com/icons?type=mono.
