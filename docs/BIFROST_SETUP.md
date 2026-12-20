@@ -30,8 +30,9 @@ connectable provider.
 2. Enable AshenAI Paid mode before selecting Bifrost. AshenAI cannot infer
    whether a Bifrost virtual key's upstream providers or budgets are free.
 3. Open the AshenAI dashboard provider setup or Discord `/setup`.
-4. Choose Bifrost, paste the user's own `sk-bf-*` virtual key, discover models,
-   choose the intended model, and run the connection test.
+4. For Chat, choose Bifrost, paste the user's own `sk-bf-*` virtual key,
+   discover models, choose the intended model, and run the connection test.
+   For Imagine, enter the exact image model ID and run the real generation test.
 5. Save the connection. The key is encrypted and stored under that AshenAI
    user's provider credentials; it is not shared with other users.
 
