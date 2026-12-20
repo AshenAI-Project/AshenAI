@@ -5,8 +5,13 @@ from unittest.mock import AsyncMock, patch
 from core.providers.universal import (
     ChatRequest,
     ChatStreamEvent,
+    ImageRequest,
+    MediaResult,
     ProviderService,
+    VoiceRequest,
     invoke_chat,
+    invoke_image,
+    invoke_voice,
     media_extension,
     stream_chat,
     _detect_audio_type,
@@ -68,6 +73,20 @@ class UniversalProviderContractTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(expected=expected):
                 self.assertEqual(_detect_audio_type(payload), expected)
 
+
+    async def test_image_invocation_normalizes_native_adapter_payload(self):
+        payload = b"\\x89PNG\\r\\n\\x1a\\npng"
+        request = ImageRequest(model="fal-ai/flux/schnell", credential="test-key", prompt="a tree")
+        with patch("core.providers.image.generate", new=AsyncMock(return_value=payload)):
+            result = await invoke_image(None, "fal", request)
+        self.assertEqual(result, MediaResult(content=payload, content_type="image/png"))
+
+    async def test_voice_invocation_normalizes_native_adapter_payload(self):
+        payload = b"ID3mp3-audio"
+        request = VoiceRequest(model="flux-cliff-en", credential="test-key", text="Hello")
+        with patch("core.providers.voice.synthesize", new=AsyncMock(return_value=payload)):
+            result = await invoke_voice(None, "deepgram", request)
+        self.assertEqual(result, MediaResult(content=payload, content_type="audio/mpeg"))
 
     async def test_chat_completion_normalizes_gateway_usage_tuple(self):
         request = ChatRequest(
