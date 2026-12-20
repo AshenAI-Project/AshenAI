@@ -15,6 +15,9 @@
     nvidia:"nvidia", huggingface:"huggingface", elevenlabs:"elevenlabs",
     workersai:"workersai", meta:"meta", qwen:"qwen", chutes:"chutes", zai:"zai"
   });
+  const PROVIDER_ICON_OVERRIDES = Object.freeze({
+    bifrost:"https://mintcdn.com/bifrost/qFMmk8bNSnvgFYDI/media/bifrost-logo.png?fit=max&auto=format&n=qFMmk8bNSnvgFYDI&q=85&s=6af701a560aee4103444fa017b226cf0"
+  });
   const MODEL_ICONS = Object.freeze({
     openai:"openai", gpt:"openai", claude:"claude", anthropic:"anthropic",
     gemini:"gemini", google:"google", deepseek:"deepseek", qwen:"qwen",
@@ -22,7 +25,10 @@
   });
   const normalize = value => String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
   function iconUrl(provider) {
-    const slug = PROVIDER_ICONS[normalize(provider)];
+    const key = normalize(provider);
+    const override = PROVIDER_ICON_OVERRIDES[key];
+    if (override) return override;
+    const slug = PROVIDER_ICONS[key];
     return slug ? BASE_URL + slug + ".svg" : null;
   }
   function modelIconUrl(modelId, provider) {
@@ -88,7 +94,7 @@
   }
   window.AshenProviderIcons = Object.freeze({
     packageVersion: PACKAGE_VERSION, catalogUrl: CATALOG_URL,
-    providerIcons: PROVIDER_ICONS, iconUrl, modelIconUrl, createImage, refresh
+    providerIcons: PROVIDER_ICONS, providerIconOverrides: PROVIDER_ICON_OVERRIDES, iconUrl, modelIconUrl, createImage, refresh
   });
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initialize, { once: true });
