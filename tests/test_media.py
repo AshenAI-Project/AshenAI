@@ -286,6 +286,7 @@ class BifrostImageProviderTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(url, "https://bifrost.example.test/openai/v1/images/generations")
         self.assertEqual(kwargs["headers"]["Authorization"], "Bearer sk-bf-user-key")
         self.assertEqual(kwargs["json"]["response_format"], "b64_json")
+        self.assertNotIn("output_format", kwargs["json"])
         self.assertFalse(kwargs["allow_redirects"])
 
     async def test_bifrost_remote_image_urls_are_rejected_without_fetching(self):
