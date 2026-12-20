@@ -210,6 +210,27 @@ def _detect_audio_type(content: bytes) -> str:
         return "audio/ogg"
     if content.startswith(b"fLaC"):
         return "audio/flac"
-    if len(content) >= 12 and content[4:8] == b"ftyp":
+    if len(content) >= 12 and content[4:8] == b"ftyp" and content[8:12] in {
+        b"M4A ", b"M4B ", b"M4P ", b"F4A ", b"F4B ", b"mp4a"
+    }:
         return "audio/mp4"
     raise ValueError("Voice adapter returned an unsupported audio format.")
+
+
+def media_extension(content_type: str) -> str:
+    """Return a safe filename extension for a normalized media MIME type."""
+    extensions = {
+        "image/png": "png",
+        "image/jpeg": "jpg",
+        "image/gif": "gif",
+        "image/webp": "webp",
+        "audio/mpeg": "mp3",
+        "audio/wav": "wav",
+        "audio/ogg": "ogg",
+        "audio/flac": "flac",
+        "audio/mp4": "m4a",
+    }
+    try:
+        return extensions[content_type.lower().split(";", 1)[0].strip()]
+    except (AttributeError, KeyError):
+        raise ValueError("Unsupported normalized media content type.") from None
