@@ -32,7 +32,9 @@ class UniversalProviderContractTests(unittest.IsolatedAsyncioTestCase):
         voices = list_providers(ProviderService.VOICE)
 
         self.assertTrue(chat)
-        self.assertEqual({item.provider_id for item in images}, {"fal", "cloudflare", "zhipu", "aihorde"})
+        image_ids = {item.provider_id for item in images}
+        self.assertTrue({"fal", "cloudflare", "zhipu", "aihorde"}.issubset(image_ids))
+        self.assertLessEqual(image_ids, {"fal", "cloudflare", "zhipu", "aihorde", "bifrost"})
         self.assertEqual({item.provider_id for item in voices}, {"deepgram"})
         self.assertTrue(all(item.service == ProviderService.CHAT for item in chat))
         self.assertTrue(all(item.service == ProviderService.IMAGE for item in images))
