@@ -160,6 +160,8 @@ def _chat_catalog(snapshot: dict) -> dict:
 def _media_catalog(service: str, registry: dict) -> dict:
     rows = []
     for key, spec in registry.items():
+        if key == "bifrost" and not _bifrost_is_configured():
+            continue
         rows.append({
             "id": key,
             "name": spec.name,
