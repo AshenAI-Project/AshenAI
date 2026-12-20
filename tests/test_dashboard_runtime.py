@@ -50,6 +50,7 @@ class DashboardRuntimeIsolationTests(unittest.TestCase):
         args, kwargs = session.get.call_args
         self.assertEqual(args[0], "https://bifrost.example.test/openai/v1/models")
         self.assertEqual(kwargs["headers"]["Authorization"], "Bearer sk-bf-user-owned")
+        self.assertFalse(kwargs["allow_redirects"])
 
     def test_bifrost_rejects_management_or_provider_keys(self):
         with patch.object(config, "BIFROST_URL", "https://bifrost.example.test"):
