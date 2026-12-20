@@ -20,6 +20,7 @@ from bot import chat, dashboard_auth
 from core.discord_invite import DISCORD_INVITE_PERMISSIONS, discord_invite_url
 from core.llm_adapters import bifrost_base_url
 from core import (
+    ai_policy,
     config,
     credentials,
     db,
@@ -726,6 +727,9 @@ class MediaCredentialModal(discord.ui.Modal):
             if not self.api_key.value.strip().startswith("sk-bf-"):
                 await interaction.followup.send("Use your own Bifrost sk-bf-* virtual key. Management/admin keys are not accepted.", ephemeral=True)
                 return
+            if await ai_policy.get_mode(uid) != ai_policy.PAID:
+                await interaction.followup.send("Bifrost image generation may incur provider charges. Switch to Paid mode before connecting it.", ephemeral=True)
+                return
         if self.global_default and (not config.OWNER_ID or uid != int(config.OWNER_ID)):
             await interaction.followup.send("Only the configured AshenAI owner can change shared media defaults.", ephemeral=True)
             return
@@ -843,6 +847,9 @@ class MediaModelSelectView(discord.ui.View):
             async def open_bifrost_modal(interaction: discord.Interaction):
                 if interaction.user.id != self.owner_id:
                     await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
+                    return
+                if await ai_policy.get_mode(interaction.user.id) != ai_policy.PAID:
+                    await interaction.response.send_message("Bifrost image generation may incur provider charges. Switch to Paid mode first.", ephemeral=True)
                     return
                 await interaction.response.send_modal(
                     MediaCredentialModal(self.service, provider, "", self.bot)
