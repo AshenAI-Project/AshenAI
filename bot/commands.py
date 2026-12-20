@@ -169,6 +169,7 @@ _PROVIDER_KEY_URLS = {
     "zhipu": "https://open.bigmodel.cn/usercenter/apikeys",
     "aihorde": "https://aihorde.net/register",
     "deepgram": "https://console.deepgram.com/",
+    "bifrost": "https://docs.getbifrost.ai/features/governance/virtual-keys",
 }
 
 
