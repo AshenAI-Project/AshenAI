@@ -29,7 +29,13 @@ class DashboardMediaProviderContractTests(unittest.TestCase):
 
     def test_bifrost_image_provider_requires_owner_endpoint_and_user_virtual_key(self):
         with patch("core.config.BIFROST_URL", ""):
-            self.assertNotIn("bifrost", provider_api._media_registry("image"))
+            self.assertIn("bifrost", provider_api._media_registry("image"))
+            with self.assertRaisesRegex(ValueError, "not enabled"):
+                provider_api._validate_media_setup("image", {
+                    "provider": "bifrost",
+                    "model": "openai/dall-e-3",
+                    "apiKey": "sk-bf-user-owned",
+                })
         with patch("core.config.BIFROST_URL", "https://bifrost.example.test"):
             self.assertIn("bifrost", provider_api._media_registry("image"))
             result = provider_api._validate_media_setup("image", {
