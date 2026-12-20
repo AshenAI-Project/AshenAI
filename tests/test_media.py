@@ -244,7 +244,7 @@ class BifrostImageProviderTests(unittest.IsolatedAsyncioTestCase):
         from core import config
         from core.media import generate_bifrost_image
 
-        png = b"\\x89PNG\\r\\n\\x1a\\npng-data"
+        png = b"\x89PNG\r\n\x1a\npng-data"
         encoded = base64.b64encode(png).decode()
         response = FakeResponse(
             json.dumps({"data": [{"b64_json": encoded}]}).encode(),
