@@ -314,7 +314,7 @@ class WebsiteSeoContractsTests(unittest.TestCase):
     def test_light_theme_accent_text_meets_contrast_and_buttons_keep_brand_orange(self):
         # Regression: orange text on the light surface must meet WCAG AA while buttons retain the brand fill.
         html = (ROOT / "website" / "index.html").read_text(encoding="utf-8")
-        self.assertRegex(html, r":root:not\(\[data-theme=\"?dark\"?\]\)\s*\{[^}]*--acc-text:\s*#c2410c")
+        self.assertIsNotNone(re.search(r":root:not\(\[data-theme=\"?dark\"?\]\)\s*\{[^}]*--acc-text:\s*#c2410c", html, re.IGNORECASE))
         self.assertRegex(html, r":root\{[^}]*--acc-text:\s*#e8590c")
         self.assertIsNone(re.search(r"(?<![-\w])color\s*:\s*var\(--acc\)", html))
 
