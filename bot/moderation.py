@@ -120,6 +120,74 @@ async def finish_case(
     )
 
 
+async def publish_case(
+    guild: discord.Guild,
+    *,
+    case_id: int,
+    action: str,
+    target: discord.abc.User | None,
+    moderator: discord.abc.User,
+    reason: str,
+    status: str,
+    metadata: dict[str, Any] | None = None,
+) -> bool:
+    """Send a best-effort audit embed to the guild's configured moderation log channel."""
+    try:
+        settings = await db.fetchone(
+            "SELECT log_channel_id FROM moderation_settings WHERE guild_id=?",
+            (guild.id,),
+        )
+        channel_id = settings["log_channel_id"] if settings else None
+        if not channel_id:
+            return False
+        channel = guild.get_channel(int(channel_id))
+        if channel is None:
+            channel = await guild.fetch_channel(int(channel_id))
+        if not isinstance(channel, discord.TextChannel):
+            log.warning("moderation log channel %s is missing or is not a text channel", channel_id)
+            return False
+        bot_member = getattr(guild, "me", None)
+        if bot_member is None:
+            return False
+        permissions = channel.permissions_for(bot_member)
+        if not (permissions.view_channel and permissions.send_messages and permissions.embed_links):
+            log.warning("AshenAI lacks view/send/embed permissions in moderation log channel %s", channel_id)
+            return False
+
+        embed = discord.Embed(
+            title=f"Moderation case #{case_id} · {action.title()}",
+            description=clean_reason(reason),
+            color=BRAND_ORANGE if status == "completed" else 0xD64545,
+        )
+        embed.add_field(name="Status", value=status.title(), inline=True)
+        embed.add_field(name="Moderator", value=f"{moderator} (`{moderator.id}`)", inline=True)
+        embed.add_field(
+            name="Target",
+            value=f"{target} (`{target.id}`)" if target else "Server/channel action",
+            inline=True,
+        )
+        details = metadata or {}
+        if "deleted_count" in details:
+            channel_label = f"<#{int(details['channel_id'])}>" if details.get("channel_id") else "channel"
+            embed.add_field(
+                name="Messages deleted",
+                value=f"{int(details['deleted_count'])} in {channel_label}",
+                inline=False,
+            )
+        elif "new_seconds" in details:
+            channel_label = f"<#{int(details['channel_id'])}>" if details.get("channel_id") else "channel"
+            embed.add_field(
+                name="Slowmode",
+                value=f"{int(details.get('previous_seconds', 0))} → {int(details['new_seconds'])} seconds in {channel_label}",
+                inline=False,
+            )
+        await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+        return True
+    except (discord.Forbidden, discord.HTTPException, KeyError, TypeError, ValueError):
+        log.exception("could not publish moderation case %s to the configured log channel", case_id)
+        return False
+
+
 async def execute_case(
     *,
     guild_id: int,
@@ -128,6 +196,7 @@ async def execute_case(
     action: str,
     reason: str,
     operation: Callable[[str], Any],
+    guild: discord.Guild | None = None,
     duration_seconds: int | None = None,
     expires_at: int | None = None,
     metadata_factory: Callable[[Any], dict[str, Any]] | None = None,
@@ -150,6 +219,16 @@ async def execute_case(
             await finish_case(case_id, status="failed", error_type=type(exc).__name__)
         except Exception:
             log.exception("could not mark moderation case %s as failed", case_id)
+        if guild is not None:
+            await publish_case(
+                guild,
+                case_id=case_id,
+                action=action,
+                target=target,
+                moderator=moderator,
+                reason=reason,
+                status="failed",
+            )
         raise
     metadata = metadata_factory(result) if metadata_factory else {}
     try:
@@ -158,6 +237,17 @@ async def execute_case(
         # The Discord action already succeeded. Keep the durable pending case
         # and report the action accurately instead of claiming it failed.
         log.exception("moderation action succeeded but case %s could not be finalized", case_id)
+    if guild is not None:
+        await publish_case(
+            guild,
+            case_id=case_id,
+            action=action,
+            target=target,
+            moderator=moderator,
+            reason=reason,
+            status="completed",
+            metadata=metadata,
+        )
     return case_id, result
 
 
@@ -207,6 +297,15 @@ class ModerationCog(commands.Cog):
             reason=reason,
         )
         await finish_case(case_id, status="completed")
+        await publish_case(
+            interaction.guild,
+            case_id=case_id,
+            action="warn",
+            target=member,
+            moderator=interaction.user,
+            reason=reason,
+            status="completed",
+        )
         delivered = await notify_member(member, title="AshenAI moderation warning", reason=reason, case_id=case_id)
         status = "A DM was sent." if delivered else "The member's DMs are closed, so no DM was sent."
         await interaction.followup.send(
@@ -243,6 +342,7 @@ class ModerationCog(commands.Cog):
         try:
             case_id, _ = await execute_case(
                 guild_id=interaction.guild.id,
+                guild=interaction.guild,
                 target=member,
                 moderator=interaction.user,
                 action="timeout",
@@ -289,6 +389,7 @@ class ModerationCog(commands.Cog):
         try:
             case_id, _ = await execute_case(
                 guild_id=interaction.guild.id,
+                guild=interaction.guild,
                 target=member,
                 moderator=interaction.user,
                 action="untimeout",
@@ -324,6 +425,7 @@ class ModerationCog(commands.Cog):
         try:
             case_id, _ = await execute_case(
                 guild_id=interaction.guild.id,
+                guild=interaction.guild,
                 target=member,
                 moderator=interaction.user,
                 action="kick",
@@ -356,6 +458,7 @@ class ModerationCog(commands.Cog):
         try:
             case_id, _ = await execute_case(
                 guild_id=interaction.guild.id,
+                guild=interaction.guild,
                 target=member,
                 moderator=interaction.user,
                 action="ban",
@@ -392,6 +495,7 @@ class ModerationCog(commands.Cog):
         try:
             case_id, _ = await execute_case(
                 guild_id=interaction.guild.id,
+                guild=interaction.guild,
                 target=entry.user,
                 moderator=interaction.user,
                 action="unban",
@@ -431,6 +535,7 @@ class ModerationCog(commands.Cog):
         try:
             case_id, deleted = await execute_case(
                 guild_id=interaction.guild.id,
+                guild=interaction.guild,
                 target=None,
                 moderator=interaction.user,
                 action="purge",
@@ -472,6 +577,7 @@ class ModerationCog(commands.Cog):
         try:
             case_id, _ = await execute_case(
                 guild_id=interaction.guild.id,
+                guild=interaction.guild,
                 target=None,
                 moderator=interaction.user,
                 action="slowmode",
