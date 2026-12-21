@@ -598,6 +598,60 @@ class ModerationCog(commands.Cog):
             return await interaction.followup.send("Discord could not change slowmode.", ephemeral=True)
         await interaction.followup.send(f"Slowmode set to {int(seconds)} second(s). Case #{case_id}.", ephemeral=True)
 
+
+    @app_commands.command(name="modlogchannel", description="Set or disable this server's moderation log channel")
+    @app_commands.guild_only()
+    @app_commands.default_permissions(manage_guild=True)
+    @app_commands.describe(channel="Choose a text channel, or leave empty to disable case logging")
+    async def modlogchannel(
+        self,
+        interaction: discord.Interaction,
+        channel: discord.TextChannel | None = None,
+    ):
+        error = permission_error(interaction, "manage_guild")
+        if error:
+            return await interaction.response.send_message(error, ephemeral=True)
+        if channel is None:
+            await db.execute(
+                "DELETE FROM moderation_settings WHERE guild_id=?",
+                (interaction.guild.id,),
+            )
+            return await interaction.response.send_message(
+                "Moderation case logging is disabled for this server.",
+                ephemeral=True,
+            )
+        if channel.guild.id != interaction.guild.id:
+            return await interaction.response.send_message(
+                "Choose a text channel from this server.",
+                ephemeral=True,
+            )
+        bot_member = getattr(interaction.guild, "me", None)
+        if bot_member is None:
+            return await interaction.response.send_message(
+                "AshenAI could not verify its channel permissions.",
+                ephemeral=True,
+            )
+        permissions = channel.permissions_for(bot_member)
+        if not (permissions.view_channel and permissions.send_messages and permissions.embed_links):
+            return await interaction.response.send_message(
+                "AshenAI needs View Channel, Send Messages and Embed Links in that channel.",
+                ephemeral=True,
+            )
+        await db.execute(
+            """INSERT INTO moderation_settings(guild_id, log_channel_id, updated_by, updated_at)
+               VALUES(?,?,?,?)
+               ON CONFLICT(guild_id) DO UPDATE SET
+                 log_channel_id=excluded.log_channel_id,
+                 updated_by=excluded.updated_by,
+                 updated_at=excluded.updated_at""",
+            (interaction.guild.id, channel.id, interaction.user.id, int(time.time())),
+        )
+        await interaction.response.send_message(
+            f"Moderation case logs will be sent to {channel.mention}.",
+            ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+
     @app_commands.command(name="modhistory", description="View recent moderation cases for a member")
     @app_commands.guild_only()
     @app_commands.default_permissions(moderate_members=True)
