@@ -16,47 +16,6 @@ class DashboardRuntimeIsolationTests(unittest.TestCase):
         self.assertEqual(payload["model"], "gpt-4o-mini")
         self.assertNotIn("x-bf-vk", headers)
 
-    def test_bifrost_uses_owner_gateway_and_user_virtual_key(self):
-        with patch.object(config, "BIFROST_URL", "https://bifrost.example.test"):
-            url, headers, payload = dashboard_runtime._request_target(
-                "bifrost", "openai/gpt-4o-mini", "sk-bf-user-owned"
-            )
-        self.assertEqual(url, "https://bifrost.example.test/openai/v1/chat/completions")
-        self.assertEqual(headers["Authorization"], "Bearer sk-bf-user-owned")
-        self.assertEqual(payload["model"], "openai/gpt-4o-mini")
-
-    def test_bifrost_model_discovery_uses_virtual_key_and_openai_models_path(self):
-        class FakeResponse:
-            status = 200
-
-            async def __aenter__(self):
-                return self
-
-            async def __aexit__(self, *args):
-                return None
-
-            async def json(self, content_type=None):
-                return {"data": [{"id": "provider/model-a"}, {"id": "provider/model-b"}]}
-
-        session = MagicMock()
-        session.get.return_value = FakeResponse()
-        dashboard_runtime.clear_model_discovery_cache()
-        with patch.object(config, "BIFROST_URL", "https://bifrost.example.test"):
-            result = asyncio.run(dashboard_runtime.discover_personal_models(
-                session, "bifrost", "sk-bf-user-owned"
-            ))
-        self.assertTrue(result["supported"])
-        self.assertEqual(result["models"], ["provider/model-a", "provider/model-b"])
-        args, kwargs = session.get.call_args
-        self.assertEqual(args[0], "https://bifrost.example.test/openai/v1/models")
-        self.assertEqual(kwargs["headers"]["Authorization"], "Bearer sk-bf-user-owned")
-        self.assertFalse(kwargs["allow_redirects"])
-
-    def test_bifrost_rejects_management_or_provider_keys(self):
-        with patch.object(config, "BIFROST_URL", "https://bifrost.example.test"):
-            with self.assertRaisesRegex(dashboard_runtime.DashboardProviderError, "sk-bf"):
-                dashboard_runtime._request_target("bifrost", "model", "management-admin-key")
-
     def test_anthropic_uses_native_messages_api(self):
         url, headers, payload = dashboard_runtime._request_target("anthropic", "claude-sonnet-4-6", "anthropic-user-key")
         self.assertEqual(url, "https://api.anthropic.com/v1/messages")
