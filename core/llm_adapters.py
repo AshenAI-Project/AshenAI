@@ -52,7 +52,8 @@ _specs["anthropic"] = AdapterSpec(
 _specs["cloudflare"] = AdapterSpec(
     "cloudflare", "Cloudflare Workers AI", "cloudflare_openai_compatible_chat",
     None, "/chat/completions", None, "account_id_and_bearer_token", _TEXT_STREAM
-)ADAPTERS: Mapping[str, AdapterSpec] = MappingProxyType(_specs)
+)
+ADAPTERS: Mapping[str, AdapterSpec] = MappingProxyType(_specs)
 NATIVE_ADAPTER_IDS = frozenset(ADAPTERS)
 OPENAI_COMPAT_BASES: Mapping[str, str] = MappingProxyType({
     key: spec.base_url for key, spec in ADAPTERS.items()
