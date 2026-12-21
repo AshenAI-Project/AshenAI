@@ -166,5 +166,66 @@ class ServerApiWriteGuardTests(unittest.IsolatedAsyncioTestCase):
         execute.assert_not_awaited()
 
 
+    async def _run_template_apply_with_failed_resource_cleanup(self, *, retry_snapshot_fails=False):
+        guild = SimpleNamespace(id=456, create_role=AsyncMock())
+        resource = SimpleNamespace(id=777, delete=AsyncMock(side_effect=RuntimeError("Discord delete unavailable")))
+        guild.create_role.return_value = resource
+        session = {"discord_user_id": "123"}
+        template = {
+            "ai": {
+                "personality": "friendly",
+                "systemPrompt": "Be helpful",
+                "lore": "",
+                "channelPersonas": {},
+                "features": [],
+                "provider": "",
+                "model": "",
+            },
+            "server": {"roles": [{"name": "Member", "permissions": [], "color": "#5865F2"}], "channels": []},
+        }
+        request = SimpleNamespace(
+            match_info={"guild_id": "456", "template_id": "template-1"},
+            json=AsyncMock(return_value={"confirm": True}),
+        )
+        execute_results = [1, 1, 1, 1, RuntimeError("snapshot write failed")]
+        execute_results.append(
+            RuntimeError("snapshot retry failed") if retry_snapshot_fails else 1
+        )
+        with (
+            patch.object(server_api, "_write_guild", new=AsyncMock(return_value=(session, guild))),
+            patch.object(server_api, "_template_for_user", new=AsyncMock(return_value=("template-1", template))),
+            patch.object(server_api, "_ensure_structure_permissions"),
+            patch.object(server_api, "_build_structure_plan", return_value={
+                "rolesToCreate": [{"name": "Member", "permissions": [], "color": "#5865F2"}],
+                "categoriesToCreate": [], "channelsToCreate": [], "matchingPersonas": 0, "warnings": [],
+            }),
+            patch.object(server_api.db, "fetchone", new=AsyncMock(side_effect=[None, None])),
+            patch.object(server_api.db, "fetchall", new=AsyncMock(return_value=[])),
+            patch.object(server_api.db, "execute", new=AsyncMock(side_effect=execute_results)),
+        ):
+            response = await server_api.apply_template_ai(request)
+        return response, resource
+
+    async def test_template_apply_retains_untracked_resource_id_for_retryable_rollback(self):
+        response, resource = await self._run_template_apply_with_failed_resource_cleanup()
+        payload = json.loads(response.text)
+        self.assertEqual(response.status, 502)
+        self.assertEqual(payload["created"]["roleIds"], ["777"])
+        self.assertTrue(payload["rollbackAvailable"])
+        self.assertFalse(payload["manualCleanupRequired"])
+        resource.delete.assert_awaited_once()
+
+    async def test_template_apply_does_not_claim_rollback_when_snapshot_cannot_be_saved(self):
+        response, resource = await self._run_template_apply_with_failed_resource_cleanup(
+            retry_snapshot_fails=True
+        )
+        payload = json.loads(response.text)
+        self.assertEqual(response.status, 502)
+        self.assertEqual(payload["created"]["roleIds"], ["777"])
+        self.assertFalse(payload["rollbackAvailable"])
+        self.assertTrue(payload["manualCleanupRequired"])
+        resource.delete.assert_awaited_once()
+
+
 if __name__ == "__main__":
     unittest.main()
