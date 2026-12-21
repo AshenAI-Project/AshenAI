@@ -8,7 +8,6 @@ from __future__ import annotations
 from typing import Any
 from urllib.parse import urlparse
 
-from core import config
 from core.llm_adapters import NATIVE_ADAPTER_IDS
 from .catalog import IMAGE_PROVIDERS, VOICE_PROVIDERS
 from core.provider_branding import logo_url as provider_logo_url
