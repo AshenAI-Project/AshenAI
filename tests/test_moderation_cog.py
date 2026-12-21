@@ -270,5 +270,26 @@ class ModerationCasePersistenceTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(interaction.followup.send.await_args.kwargs["ephemeral"])
 
 
+    async def test_case_finalization_failure_does_not_misreport_successful_discord_action(self):
+        async def operation(_reason):
+            return "Discord action succeeded"
+
+        with (
+            patch.object(moderation.db, "insert_id", new=AsyncMock(return_value=43)),
+            patch.object(moderation.db, "execute", new=AsyncMock(side_effect=RuntimeError("database busy"))),
+        ):
+            with self.assertLogs("ashen.moderation", level="ERROR"):
+                case_id, result = await moderation.execute_case(
+                    guild_id=123,
+                    target=None,
+                    moderator=SimpleNamespace(id=10),
+                    action="purge",
+                    reason="cleanup",
+                    operation=operation,
+                )
+        self.assertEqual(case_id, 43)
+        self.assertEqual(result, "Discord action succeeded")
+
+
 if __name__ == "__main__":
     unittest.main()
