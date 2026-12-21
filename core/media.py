@@ -331,14 +331,7 @@ def normalize_speech_text(text: str) -> str:
         normalized = normalized.rstrip(",;: ") + "."
     return normalized
 
-
-async def generate_bifrost_image(
-    session: Any, prompt: str, api_key: str, model: str
-) -> bytes:
-    """Generate one image through the owner-configured Bifrost gateway."""
-    if not isinstance(api_key, str) or not api_key.startswith("sk-bf-"):
-        raise MediaError("Bifrost requires your own virtual key.")
-    if not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9@][A-Za-z0-9@._:/+-]{0,159}", model):
+Za-z0-9@][A-Za-z0-9@._:/+-]{0,159}", model):
         raise MediaError("The Bifrost image model ID is invalid.")
     try:
         from core.llm_adapters import bifrost_base_url
