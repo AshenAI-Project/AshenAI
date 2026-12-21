@@ -881,6 +881,186 @@ async def discover_models(request: web.Request) -> web.Response:
         raise web.HTTPBadRequest(text="Unsupported provider.")
     if not isinstance(api_key, str) or not 8 <= len(api_key) <= 4096:
         raise web.HTTPBadRequest(text="Enter a valid provider API key.")
+    timeout = aiohttp.ClientTimeout(total=10)
+    async with aiohttp.ClientSession(timeout=timeout) as client:
+        try:
+            discovered = await dashboard_runtime.discover_personal_models(client, provider, api_key)
+        except dashboard_runtime.DashboardProviderError as exc:
+            return web.json_response({
+                "ok": False,
+                "error": str(exc),
+                "diagnostic": dashboard_runtime.failure_diagnostic(provider, "model-list", exc.status),
+            }, status=400)
+
+    from core import models as model_catalog
+    live_ids = discovered.get("models", []) if discovered.get("supported") else []
+    merged: list[dict] = []
+    seen: set[str] = set()
+    for model_id in live_ids:
+        if model_id in seen:
+            continue
+        seen.add(model_id)
+        merged.append({
+            "id": model_id, "source": "live",
+            "freeEligible": model_catalog.is_free_model(provider, model_id),
+        })
+    for model_id in model_catalog.catalog(provider):
+        if model_id in seen:
+            continue
+        seen.add(model_id)
+        merged.append({
+            "id": model_id, "source": "curated",
+            "freeEligible": model_catalog.is_free_model(provider, model_id),
+        })
+    merged.sort(key=lambda item: (not item["freeEligible"], item["id"].casefold()))
+    return web.json_response({
+        "ok": True, "provider": provider,
+        "supported": bool(discovered.get("supported")),
+        "source": discovered.get("source", "curated"),
+        "cached": bool(discovered.get("cached", False)),
+        "billingVerified": False,
+        "message": discovered.get("message") or (
+            "Live provider model IDs loaded. Billing and free-tier eligibility are not verified."
+            if discovered.get("supported") else
+            "Live listing is unavailable; showing the curated catalog."
+        ),
+        "models": merged,
+    })
+
+
+async def delete_key(request: web.Request) -> web.Response:
+    session = await _write_session(request)
+    provider = request.match_info["provider"]
+    if provider not in (*gateway.OPENAI_COMPAT.keys(), "anthropic", "cloudflare"):
+        raise web.HTTPBadRequest(text="Unsupported provider.")
+    changed = await credentials.remove_provider(int(session["discord_user_id"]), provider)
+    if not changed:
+        raise web.HTTPNotFound(text="Saved provider connection not found.")
+    await db.execute(
+        "UPDATE users SET provider=NULL, model=NULL WHERE user_id=? AND provider=?",
+        (int(session["discord_user_id"]), provider),
+    )
+    return web.json_response({"ok": True, "deleted": True})
+
+
+async def delete_credential(request: web.Request) -> web.Response:
+    session = await _write_session(request)
+    provider = request.match_info["provider"]
+    credential_id = request.match_info["credential_id"]
+    if provider not in (*gateway.OPENAI_COMPAT.keys(), "anthropic", "cloudflare"):
+        raise web.HTTPBadRequest(text="Unsupported provider.")
+    changed = await credentials.remove_key(int(session["discord_user_id"]), provider, credential_id)
+    if not changed:
+        raise web.HTTPNotFound(text="Saved provider credential not found.")
+    return web.json_response({"ok": True, "deleted": True})
+
+
+
+async def configure_credential(request: web.Request) -> web.Response:
+    """Enable/disable a single owned key or move it to the front of its provider order."""
+    session = await _write_session(request)
+    provider = request.match_info["provider"]
+    credential_id = request.match_info["credential_id"]
+    if provider not in (*gateway.OPENAI_COMPAT.keys(), "anthropic", "cloudflare"):
+        raise web.HTTPBadRequest(text="Unsupported provider.")
+    try:
+        payload = await request.json()
+    except (ValueError, web.HTTPException):
+        raise web.HTTPBadRequest(text="A valid JSON request is required.")
+    if not isinstance(payload, dict):
+        raise web.HTTPBadRequest(text="A credential update is required.")
+    entry = await credentials.get_key(int(session["discord_user_id"]), provider, credential_id)
+    if not entry:
+        raise web.HTTPNotFound(text="Saved provider credential not found.")
+    if credential_id == "legacy":
+        raise web.HTTPConflict(text="This legacy credential must be reconnected before its priority or enabled state can be changed.")
+    enabled = payload.get("enabled", entry["enabled"])
+    make_primary = payload.get("makePrimary", False)
+    if not isinstance(enabled, bool) or not isinstance(make_primary, bool):
+        raise web.HTTPBadRequest(text="Enabled and makePrimary must be boolean values.")
+    priority = int(entry["priority"])
+    if make_primary:
+        row = await db.fetchone(
+            "SELECT COALESCE(MAX(priority),0)+1 AS next_priority FROM provider_credentials WHERE user_id=? AND provider=?",
+            (int(session["discord_user_id"]), provider),
+        )
+        priority = int(row["next_priority"] or 1)
+        enabled = True
+    changed = await credentials.configure_key(
+        int(session["discord_user_id"]), provider, credential_id,
+        enabled=enabled, priority=priority,
+    )
+    if not changed:
+        raise web.HTTPNotFound(text="Saved provider credential not found.")
+    return web.json_response({
+        "ok": True, "provider": provider, "credentialId": credential_id,
+        "enabled": enabled, "priority": priority,
+    })
+
+
+async def test_saved_credential(request: web.Request) -> web.Response:
+    """Test exactly one saved credential; never falls back to another key."""
+    session = await _write_session(request)
+    provider = request.match_info["provider"]
+    credential_id = request.match_info["credential_id"]
+    if provider not in (*gateway.OPENAI_COMPAT.keys(), "anthropic", "cloudflare"):
+        raise web.HTTPBadRequest(text="Unsupported provider.")
+    user_id = int(session["discord_user_id"])
+    entry = await credentials.get_key(user_id, provider, credential_id)
+    if not entry:
+        raise web.HTTPNotFound(text="Saved provider credential not found.")
+    mode = await ai_policy.get_mode(user_id)
+    settings = await db.fetchone("SELECT provider, model FROM users WHERE user_id=?", (user_id,))
+    model = settings["model"] if settings and settings["provider"] == provider else ai_policy.fallback_model(mode, provider)
+    if not model or not ai_policy.model_allowed(mode, provider, model):
+        raise web.HTTPBadRequest(text="No model is eligible for this credential in your current billing mode. Choose an eligible model first.")
+    timeout = aiohttp.ClientTimeout(total=22)
+    try:
+        async with aiohttp.ClientSession(timeout=timeout) as client:
+            diagnostic = await dashboard_runtime.test_personal_key(
+                client, provider, model, entry["key"], billing_mode=mode
+            )
+    except dashboard_runtime.DashboardProviderError as exc:
+        if credential_id == "legacy":
+            await db.execute(
+                "UPDATE user_keys SET last_error=? WHERE user_id=? AND provider=?",
+                (str(exc)[:240], user_id, provider),
+            )
+        else:
+            await db.execute(
+                "UPDATE provider_credentials SET last_error=? WHERE user_id=? AND provider=? AND credential_id=?",
+                (str(exc)[:240], user_id, provider, credential_id),
+            )
+        failure = dashboard_runtime.failure_diagnostic(provider, model, exc.status)
+        return web.json_response({"ok": False, "error": str(exc), "diagnostic": failure}, status=400)
+    if credential_id == "legacy":
+        await db.execute(
+            "UPDATE user_keys SET last_used=?,last_error=NULL WHERE user_id=? AND provider=?",
+            (int(time.time()), user_id, provider),
+        )
+    else:
+        await db.execute(
+            "UPDATE provider_credentials SET last_used=?,last_error=NULL WHERE user_id=? AND provider=? AND credential_id=?",
+            (int(time.time()), user_id, provider, credential_id),
+        )
+    return web.json_response({
+        "ok": True, "provider": provider, "credentialId": credential_id,
+        "model": model, "tested": True, "diagnostic": diagnostic,
+    })
+
+
+async def playground(request: web.Request) -> web.Response:
+    """Execute a dashboard Playground turn using only the signed-in user's saved key."""
+    session = await _write_session(request)
+    try:
+        payload = await request.json()
+    except (ValueError, web.HTTPException):
+        raise web.HTTPBadRequest(text="A valid JSON request is required.")
+    if not isinstance(payload, dict):
+        raise web.HTTPBadRequest(text="A Playground request is required.")
+    provider, model = payload.get("provider"), payload.get("model")
+    if not isinstance(provider, str) or provider not in (*gateway.OPENAI_COMPAT.keys(), "anthropic", "cloudflare"):
+        raise web.HTTPBadRequest(text="Unsupported provider.")
     if not isinstance(model, str) or not model.strip() or len(model) > 160:
         raise web.HTTPBadRequest(text="Enter a valid model name.")
     user_id = int(session["discord_user_id"])
@@ -975,6 +1155,14 @@ def _media_registry(service: str):
     raise ValueError("Choose image or voice.")
 
 
+def _media_provider_enabled(provider: str) -> bool:
+    return True
+
+
+def _media_provider_available(provider: str, billing_mode: str) -> bool:
+    return True
+
+
 def _media_storage_provider(service: str, provider: str) -> str:
     return f"media_{service}_{provider}"
 
@@ -992,9 +1180,9 @@ def _validate_media_setup(service: str, payload: dict) -> tuple[str, str, str]:
     model = payload.get("model")
     if not isinstance(provider, str) or provider not in registry:
         raise ValueError("Choose a supported provider.")
-    elif not isinstance(model, str) or model not in {item[0] for item in registry[provider].models}:
+    if not isinstance(model, str) or model not in {item[0] for item in registry[provider].models}:
         raise ValueError("Choose a model listed for this provider.")
-    elif provider == "cloudflare":
+    if provider == "cloudflare":
         account_id = payload.get("accountId")
         token = payload.get("apiKey")
         if not isinstance(account_id, str):
@@ -1169,7 +1357,9 @@ async def get_media_provider_settings(request: web.Request) -> web.Response:
             "name": spec.name,
             "description": spec.description,
             "logoUrl": spec.logo_url,
-            "enabled": True,
+            "enabled": (
+                _media_provider_available(key, billing_mode)
+            ),
             "disabledReason": None,
             "models": [{"id": model, "label": label} for model, label in spec.models],
         } for key, spec in registry.items()]
@@ -1268,6 +1458,8 @@ async def save_media_provider_setup(request: web.Request) -> web.Response:
         raise web.HTTPBadRequest(
             text="Invalid media setup. Choose a supported provider and model and enter the required credential."
         )
+    if provider == "bifrost" and await ai_policy.get_mode(user_id) != ai_policy.PAID:
+        raise web.HTTPForbidden(text="Bifrost image generation may incur provider charges. Switch to Paid mode first.")
     ticket = payload.get("testTicket", "")
     test_already_passed = await _consume_media_test_ticket(
         user_id, service, provider, model, secret, ticket
