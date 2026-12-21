@@ -9,7 +9,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from core import config
-from core.llm_adapters import NATIVE_ADAPTER_IDS, bifrost_base_url
+from core.llm_adapters import NATIVE_ADAPTER_IDS
 from .catalog import IMAGE_PROVIDERS, VOICE_PROVIDERS
 from core.provider_branding import logo_url as provider_logo_url
 
@@ -40,7 +40,6 @@ MEDIA_CANDIDATES = {
 }
 
 DOCS = {
-    "bifrost": "https://docs.getbifrost.ai/providers/supported-providers/openai",
     "fal": "https://fal.ai/models/fal-ai/flux/schnell/api",
     "cloudflare": "https://developers.cloudflare.com/workers-ai/",
     "zhipu": "https://open.bigmodel.cn/dev/api",
@@ -68,16 +67,6 @@ def _count(value: Any) -> int:
         return 0
 
 
-def _bifrost_is_configured() -> bool:
-    if not config.BIFROST_URL:
-        return False
-    try:
-        bifrost_base_url()
-        return True
-    except ValueError:
-        return False
-
-
 def _chat_catalog(snapshot: dict) -> dict:
     rows = []
     discovered = snapshot.get("providers", {})
@@ -91,7 +80,6 @@ def _chat_catalog(snapshot: dict) -> dict:
             item.get("adapter_status") == "native"
             and isinstance(adapter_id, str)
             and adapter_id in NATIVE_ADAPTER_IDS
-            and (adapter_id != "bifrost" or _bifrost_is_configured())
         )
         raw_models = item.get("models", [])
         models = []
@@ -129,22 +117,6 @@ def _chat_catalog(snapshot: dict) -> dict:
             "models": models,
             "source": "community_chat_catalog",
         })
-    if _bifrost_is_configured() and not any(row["id"] == "bifrost" for row in rows):
-        rows.append({
-            "id": "bifrost",
-            "name": "Bifrost",
-            "logoUrl": provider_logo_url("bifrost"),
-            "description": "Owner-configured OpenAI-compatible gateway. Connect with your own sk-bf-* virtual key; Paid mode is required.",
-            "website": "https://getbifrost.ai/",
-            "documentationUrl": "https://docs.getbifrost.ai/features/governance/virtual-keys",
-            "adapterId": "bifrost",
-            "adapterStatus": "native",
-            "connectionStatus": "connectable",
-            "billingClassification": "user_managed_virtual_key",
-            "modelCount": 0,
-            "models": [],
-            "source": "ashenai_owner_configured_gateway",
-        })
     rows.sort(key=lambda row: row["name"].casefold())
     return {
         "status": str(snapshot.get("refresh_status") or "unknown"),
@@ -161,8 +133,6 @@ def _chat_catalog(snapshot: dict) -> dict:
 def _media_catalog(service: str, registry: dict) -> dict:
     rows = []
     for key, spec in registry.items():
-        if key == "bifrost" and not _bifrost_is_configured():
-            continue
         rows.append({
             "id": key,
             "name": spec.name,
