@@ -8,7 +8,7 @@ class UniversalAdapterRegistryTests(unittest.TestCase):
         expected = {"openai", "groq", "deepseek", "openrouter", "mistral", "together",
                     "cerebras", "gemini", "cohere", "xai", "fireworks", "deepinfra",
                     "sambanova", "nvidia", "huggingface", "chutes", "siliconflow",
-                    "zai", "llm7", "anthropic", "cloudflare", "bifrost"}
+                    "zai", "llm7", "anthropic", "cloudflare"}
         self.assertEqual(NATIVE_ADAPTER_IDS, expected)
         self.assertEqual(len(ADAPTERS), 22)
 
