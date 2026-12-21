@@ -127,7 +127,8 @@ PROVIDER_LOGO_URLS = {
     "nvidia": "https://cdn.simpleicons.org/nvidia",
     "huggingface": "https://cdn.simpleicons.org/huggingface",
     "cohere": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/cohere-color.png",
-    "openrouter": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/openrouter-color.png",    "groq": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/dark/groq.png",
+    "openrouter": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/openrouter-color.png",
+    "groq": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/dark/groq.png",
     "together": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/together-color.png",
     "cerebras": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/cerebras-color.png",
     "cloudflare": "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/light/cloudflare-color.png",
@@ -161,7 +162,8 @@ PROVIDER_DETAILS = {
     "nvidia": ("NVIDIA NIM", "Hosted NVIDIA inference microservices · account billing applies"),
     "huggingface": ("Hugging Face", "Inference Providers router · provider billing applies"),
     "zhipu": ("Zhipu BigModel", "BigModel API and CogView image generation"),
-    "aihorde": ("AI Horde", "Volunteer-run community image generation queue"),}
+    "aihorde": ("AI Horde", "Volunteer-run community image generation queue"),
+}
 
 def logo_url(provider: str) -> str | None:
     """Direct static provider logo URL used in setup embeds and search results."""
