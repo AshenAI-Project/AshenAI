@@ -93,6 +93,40 @@ def backup_database(
     return destination_path
 
 
+def _sqlite_sidecars(database: Path) -> tuple[Path, Path, Path]:
+    return (
+        Path(f"{database}-wal"),
+        Path(f"{database}-shm"),
+        Path(f"{database}-journal"),
+    )
+
+
+def _validate_restore_sidecars(database: Path) -> tuple[Path, Path]:
+    wal_path, shm_path, journal_path = _sqlite_sidecars(database)
+    for sidecar in (wal_path, shm_path, journal_path):
+        if sidecar.is_symlink():
+            raise ValueError(f"Symlink SQLite sidecar is not supported: {sidecar}")
+    if journal_path.exists():
+        raise RuntimeError(
+            f"SQLite rollback journal exists beside {database}; allow SQLite to recover it before restoring."
+        )
+    if not database.exists() and (wal_path.exists() or shm_path.exists()):
+        raise RuntimeError(
+            f"Orphaned SQLite WAL/SHM sidecars exist without {database}; inspect them before restoring."
+        )
+    return wal_path, shm_path
+
+
+def _remove_sqlite_sidecars(database: Path) -> None:
+    wal_path, shm_path, journal_path = _sqlite_sidecars(database)
+    if journal_path.exists():
+        raise RuntimeError(f"SQLite rollback journal appeared during restore: {journal_path}")
+    for sidecar in (wal_path, shm_path):
+        if sidecar.is_symlink():
+            raise ValueError(f"Symlink SQLite sidecar is not supported: {sidecar}")
+        sidecar.unlink(missing_ok=True)
+
+
 def restore_database(
     source: str | Path,
     destination: str | Path,
@@ -103,8 +137,9 @@ def restore_database(
     if not confirm_offline:
         raise ValueError("Restore requires --confirm-offline after stopping AshenAI.")
     source_path, destination_path = _validate_paths(Path(source), Path(destination))
-    if destination_path.exists() and destination_path.is_symlink():
-        raise ValueError("Symlink database paths are not supported.")
+    if destination_path.exists() and not destination_path.is_file():
+        raise ValueError(f"Restore destination is not a regular file: {destination_path}")
+    _validate_restore_sidecars(destination_path)
 
     # Validate the source before backing up or touching the destination.
     verify_database(source_path)
@@ -131,15 +166,38 @@ def restore_database(
     try:
         _copy_database(source_path, temporary_path)
         os.chmod(temporary_path, 0o600)
-        os.replace(temporary_path, destination_path)
+        try:
+            # The pre-restore backup is self-contained, including committed WAL
+            # frames. Remove old sidecars before replacing the main database so
+            # they cannot be replayed against the restored file.
+            _remove_sqlite_sidecars(destination_path)
+            os.replace(temporary_path, destination_path)
+            verify_database(destination_path)
+        except Exception as restore_error:
+            if previous_backup is not None:
+                rollback_handle, rollback_name = tempfile.mkstemp(
+                    prefix=f".{destination_path.name}.",
+                    suffix=".rollback",
+                    dir=destination_path.parent,
+                )
+                os.close(rollback_handle)
+                rollback_path = Path(rollback_name)
+                try:
+                    _remove_sqlite_sidecars(destination_path)
+                    _copy_database(previous_backup, rollback_path)
+                    os.chmod(rollback_path, 0o600)
+                    os.replace(rollback_path, destination_path)
+                    verify_database(destination_path)
+                except Exception as rollback_error:
+                    raise RuntimeError(
+                        "Restore failed and automatic rollback also failed; "
+                        f"the pre-restore backup is available at {previous_backup}"
+                    ) from rollback_error
+                finally:
+                    rollback_path.unlink(missing_ok=True)
+            raise restore_error
     finally:
         temporary_path.unlink(missing_ok=True)
-
-    restored_db = sqlite3.connect(_database_uri(destination_path), uri=True, timeout=30)
-    try:
-        _integrity_check(restored_db)
-    finally:
-        restored_db.close()
     return destination_path, previous_backup
 
 
