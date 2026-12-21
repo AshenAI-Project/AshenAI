@@ -238,3 +238,287 @@ class MediaPayloadTests(unittest.TestCase):
         with self.assertRaises(MediaError):
             validate_audio(b"x" * (8 * 1024 * 1024 + 1))
 
+
+class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
+    async def test_ai_horde_routes_selected_model_in_generation_payload(self):
+        from core.media import generate_ai_horde_image
+
+        png = b"\x89PNG\r\n\x1a\n" + b"image-data"
+        image_b64 = base64.b64encode(png).decode()
+        class HordeSession:
+            def __init__(self):
+                self.calls = []
+                self.responses = [
+                    FakeResponse(b'{"id":"job-123"}', content_type="application/json"),
+                    FakeResponse(b'{"done":true}', content_type="application/json"),
+                    FakeResponse(
+                        json.dumps({"generations": [{"img": image_b64}]}).encode(),
+                        content_type="application/json",
+                    ),
+                ]
+            def post(self, url, **kwargs):
+                self.calls.append(("POST", url, kwargs))
+                return self.responses.pop(0)
+            def get(self, url, **kwargs):
+                self.calls.append(("GET", url, kwargs))
+                return self.responses.pop(0)
+
+        session = HordeSession()
+        with patch("asyncio.sleep", new=AsyncMock()):
+            result = await generate_ai_horde_image(
+                session, "orange dragon", "test-key", model="Deliberate"
+            )
+        self.assertEqual(result, png)
+        self.assertEqual(session.calls[0][2]["json"]["models"], ["Deliberate"])
+
+    async def test_image_provider_returns_valid_png(self):
+        png = b"\x89PNG\r\n\x1a\n" + b"image-data"
+        session = FakeSession(FakeResponse(png))
+        result = await generate_image(session, "a small orange dragon", "a" * 32, "token")
+        self.assertEqual(result, png)
+        self.assertIn("/ai/run/@cf/black-forest-labs/flux-1-schnell", session.calls[0][0])
+        self.assertEqual(session.calls[0][1]["json"]["steps"], 4)
+
+    async def test_image_provider_json_error_and_invalid_payload_are_safe(self):
+        error = FakeSession(FakeResponse(b'{"success":false}', content_type="application/json"))
+        with self.assertRaisesRegex(MediaError, "could not generate"):
+            await generate_image(error, "prompt", "a" * 32, "token")
+
+        invalid = FakeSession(FakeResponse(b'{"result":{"image":"not-base64"}}', content_type="application/json"))
+        with self.assertRaises(MediaError):
+            await generate_image(invalid, "prompt", "a" * 32, "token")
+
+    async def test_cloudflare_image_url_uses_only_fixed_model_and_valid_account_id(self):
+        png = b"\x89PNG\r\n\x1a\n" + b"x" * 64
+        session = FakeSession(response=FakeResponse(png, content_type="image/png"))
+        account_id = "a" * 32
+        result = await generate_image(
+            session, "A small orange flame", account_id, "cloudflare-test-key"
+        )
+        self.assertEqual(result, png)
+        url, kwargs = session.calls[0]
+        self.assertEqual(
+            url,
+            "https://api.cloudflare.com/client/v4/accounts/"
+            + account_id
+            + "/ai/run/@cf/black-forest-labs/flux-1-schnell",
+        )
+        self.assertFalse(kwargs["allow_redirects"])
+
+    async def test_cloudflare_image_rejects_untrusted_account_and_model_before_request(self):
+        session = FakeSession(response=FakeResponse(b"unused", content_type="image/png"))
+        with self.assertRaisesRegex(MediaError, "32-character hexadecimal"):
+            await generate_image(session, "prompt", "../attacker", "cloudflare-test-key")
+        with self.assertRaisesRegex(MediaError, "only the configured FLUX Schnell"):
+            await generate_image(
+                session, "prompt", "a" * 32, "cloudflare-test-key",
+                model="@cf/attacker/redirect",
+            )
+        self.assertEqual(session.calls, [])
+
+    async def test_fal_queue_image_generation_polls_and_downloads_safe_result(self):
+        request_id = "764cabcf-b745-4b3e-ae38-1200304cf45b"
+        status_url = f"https://queue.fal.run/fal-ai/flux/schnell/requests/{request_id}/status"
+        response_url = f"https://queue.fal.run/fal-ai/flux/schnell/requests/{request_id}"
+        session = FakeFalSession([
+            FakeResponse(json.dumps({
+                "request_id": request_id, "status_url": status_url, "response_url": response_url,
+                "cancel_url": f"https://queue.fal.run/fal-ai/flux/schnell/requests/{request_id}/cancel",
+            }).encode(), content_type="application/json"),
+            FakeResponse(b'{"status":"IN_QUEUE"}', content_type="application/json"),
+            FakeResponse(b'{"status":"COMPLETED"}', content_type="application/json"),
+            FakeResponse(b'{"images":[{"url":"https://v3.fal.media/files/example.jpg"}]}', content_type="application/json"),
+        ])
+        png = b"\x89PNG\r\n\x1a\n" + b"x" * 64
+        with patch("core.media._validate_public_https_url", new=AsyncMock(side_effect=lambda url, _domains: urlparse(url))), patch(
+            "core.media._fetch_remote_image", new=AsyncMock(return_value=png)
+        ) as fetch_image, patch("core.media.asyncio.sleep", new=AsyncMock()):
+            result = await generate_fal_image(session, "A small orange flame", "fal-test-key")
+        self.assertEqual(result, png)
+        self.assertEqual(session.calls[0][0], "POST")
+        self.assertEqual(session.calls[0][1], "https://queue.fal.run/fal-ai/flux/schnell")
+        self.assertEqual(session.calls[0][2]["headers"]["Authorization"], "Key fal-test-key")
+        self.assertFalse(session.calls[0][2]["allow_redirects"])
+        self.assertEqual(session.calls[0][2]["json"]["enable_safety_checker"], True)
+        fetch_image.assert_awaited_once_with(
+            session, "https://v3.fal.media/files/example.jpg",
+            timeout=45, allowed_domains=("fal.media",),
+        )
+
+    async def test_fal_queue_rejects_untrusted_status_urls(self):
+        request_id = "764cabcf-b745-4b3e-ae38-1200304cf45b"
+        session = FakeFalSession([
+            FakeResponse(json.dumps({
+                "request_id": request_id,
+                "status_url": f"https://attacker.invalid/fal-ai/flux/schnell/requests/{request_id}/status",
+                "response_url": f"https://queue.fal.run/fal-ai/flux/schnell/requests/{request_id}",
+                "cancel_url": f"https://queue.fal.run/fal-ai/flux/schnell/requests/{request_id}/cancel",
+            }).encode(), content_type="application/json"),
+        ])
+        with self.assertRaisesRegex(MediaError, "untrusted image URL"):
+            await generate_fal_image(session, "prompt", "fal-test-key")
+
+    async def test_image_provider_http_and_timeout_failures_are_normalized(self):
+        http_error = FakeSession(FakeResponse(b"unavailable", status=503))
+        with self.assertRaisesRegex(MediaError, "HTTP 503"):
+            await generate_image(http_error, "prompt", "a" * 32, "token")
+
+        timeout = FakeSession(error=asyncio.TimeoutError())
+        with self.assertRaisesRegex(MediaError, "temporarily unavailable"):
+            await generate_image(timeout, "prompt", "a" * 32, "token")
+
+    def test_great_sage_speech_normalization_adds_clear_pauses(self):
+        self.assertEqual(
+            normalize_speech_text(" Hello   there\nI am AshenAI "),
+            "Hello there. I am AshenAI.",
+        )
+        self.assertEqual(normalize_speech_text("Hello!"), "Hello!")
+        self.assertEqual(
+            normalize_speech_text("First sentence.\nSecond sentence"),
+            "First sentence. Second sentence.",
+        )
+        self.assertEqual(
+            normalize_speech_text("First clause,\nsecond clause"),
+            "First clause, second clause.",
+        )
+        with self.assertRaisesRegex(MediaError, "Enter text"):
+            normalize_speech_text("   ")
+
+    async def test_speech_provider_returns_mp3_and_uses_fixed_voice(self):
+        mp3 = fake_mp3()
+        session = FakeSession(FakeResponse(mp3, content_type="audio/mpeg"))
+        result = await synthesize_speech(session, "Hello there", "deepgram-key")
+        self.assertEqual(result, mp3)
+        self.assertIn("/v2/speak?", session.calls[0][0])
+        self.assertIn("model=flux-cliff-en", session.calls[0][0])
+        self.assertIn("encoding=mp3", session.calls[0][0])
+        self.assertIn("speed=0.65", session.calls[0][0])
+        self.assertIn("expressivity=0", session.calls[0][0])
+        self.assertIn("normalize_volume=true", session.calls[0][0])
+        self.assertNotIn("aura-", session.calls[0][0])
+        self.assertEqual(session.calls[0][1]["json"], {"text": "Hello there."})
+
+
+    async def test_provider_streams_are_drained_across_partial_reads(self):
+        png = b"\x89PNG\r\n\x1a\n" + b"x" * 200_000
+        image_response = FakeResponse(png)
+        image_response.content = FakeContent(png, chunk_size=137)
+        image_result = await generate_image(
+            FakeSession(image_response), "prompt", "a" * 32, "token"
+        )
+        self.assertEqual(image_result, png)
+
+        mp3 = fake_mp3() + bytes(200_000)
+        audio_response = FakeResponse(mp3, content_type="audio/mpeg")
+        audio_response.content = FakeContent(mp3, chunk_size=113)
+        audio_result = await synthesize_speech(
+            FakeSession(audio_response), "hello", "key"
+        )
+        self.assertEqual(audio_result, mp3)
+
+    async def test_provider_responses_are_bounded_before_full_read(self):
+        from core.media import MAX_IMAGE_BYTES, MAX_AUDIO_BYTES
+
+        oversized_png = b"x" * (MAX_IMAGE_BYTES + 1)
+        image_response = FakeResponse(oversized_png)
+        image_session = FakeSession(image_response)
+        with self.assertRaisesRegex(MediaError, "too large"):
+            await generate_image(image_session, "prompt", "a" * 32, "token")
+        self.assertEqual(image_response.content.requested, [])
+
+        oversized_mp3 = fake_mp3() + b"x" * MAX_AUDIO_BYTES
+        audio_response = FakeResponse(oversized_mp3, content_type="audio/mpeg")
+        audio_session = FakeSession(audio_response)
+        with self.assertRaisesRegex(MediaError, "too large"):
+            await synthesize_speech(audio_session, "text", "key")
+        self.assertEqual(audio_response.content.requested, [])
+
+    async def test_speech_provider_http_invalid_and_timeout_failures(self):
+        http_error = FakeSession(FakeResponse(b"error", status=429))
+        with self.assertRaisesRegex(MediaError, "rate-limited") as raised:
+            await synthesize_speech(http_error, "Hello", "key")
+        self.assertEqual(raised.exception.status, 429)
+
+        invalid = FakeSession(FakeResponse(b"<html>error</html>", content_type="audio/mpeg"))
+        with self.assertRaisesRegex(MediaError, "incomplete audio|playable speech"):
+            await synthesize_speech(invalid, "Hello", "key")
+
+        timeout = FakeSession(error=asyncio.TimeoutError())
+        with self.assertRaisesRegex(MediaError, "temporarily unavailable"):
+            await synthesize_speech(timeout, "Hello", "key")
+
+    async def test_deepgram_bad_audio_format_has_safe_actionable_error(self):
+        body = json.dumps({
+            "err_code": "INVALID_QUERY_PARAMETER",
+            "err_msg": "Unsupported audio format: sample_rate is not applicable when encoding=mp3",
+            "request_id": "request-test-123",
+        }).encode()
+        session = FakeSession(FakeResponse(body, status=400, content_type="application/json"))
+        with self.assertRaisesRegex(MediaError, "Deepgram rejected the speech request"):
+            await synthesize_speech(session, "Hello", "key")
+
+    async def test_deepgram_auth_error_identifies_project_access(self):
+        body = json.dumps({"err_code": "INVALID_AUTH", "err_msg": "Invalid credentials"}).encode()
+        session = FakeSession(FakeResponse(body, status=401, content_type="application/json"))
+        with self.assertRaisesRegex(MediaError, "Deepgram rejected the API key") as raised:
+            await synthesize_speech(session, "Hello", "key")
+        self.assertEqual(raised.exception.status, 401)
+
+    async def test_deepgram_pins_great_sage_model_and_uses_provider_defaults(self):
+        session = FakeSession(FakeResponse(fake_mp3(), content_type="audio/mpeg"))
+        await synthesize_speech(session, "Hello", "key", model="retired-model-id")
+        self.assertIn("/v2/speak?", session.calls[0][0])
+        self.assertIn("model=flux-cliff-en", session.calls[0][0])
+        self.assertNotIn("retired-model-id", session.calls[0][0])
+        self.assertIn("speed=0.65", session.calls[0][0])
+        self.assertIn("expressivity=0", session.calls[0][0])
+        self.assertIn("normalize_volume=true", session.calls[0][0])
+        self.assertIn("encoding=mp3", session.calls[0][0])
+
+    async def test_deepgram_400_exposes_provider_reason_not_key_blame(self):
+        body = json.dumps({
+            "err_code": "Bad Request",
+            "err_msg": "No such model/language/tier combination found.",
+            "request_id": "dg-request-400",
+        }).encode()
+        session = FakeSession(FakeResponse(body, status=400, content_type="application/json"))
+        with self.assertRaisesRegex(MediaError, "No such model/language/tier combination"):
+            await synthesize_speech(session, "Hello", "key")
+
+    async def test_deepgram_403_identifies_model_access(self):
+        body = json.dumps({
+            "err_code": "INSUFFICIENT_PERMISSIONS",
+            "err_msg": "Project does not have access to the requested model.",
+        }).encode()
+        session = FakeSession(FakeResponse(body, status=403, content_type="application/json"))
+        with self.assertRaisesRegex(MediaError, "project does not have access"):
+            await synthesize_speech(session, "Hello", "key")
+
+
+class MediaCredentialFailureTests(unittest.IsolatedAsyncioTestCase):
+    async def test_unreadable_personal_key_fails_closed_instead_of_looking_missing(self):
+        from bot.media_cog import MediaCog
+
+        cog = MediaCog(object())
+        from core.credentials import CredentialDecryptionError
+
+        with patch(
+            "bot.media_cog.credentials.list_keys",
+            new=AsyncMock(side_effect=CredentialDecryptionError("credential cannot be decrypted")),
+        ):
+            with self.assertRaisesRegex(MediaError, "saved media API key could not be decrypted"):
+                await cog._personal_secret(123, "media_image_cloudflare")
+
+    async def test_unreadable_shared_key_allows_environment_fallback(self):
+        from bot.media_cog import MediaCog
+
+        cog = MediaCog(object())
+        row = {"ciphertext": b"unreadable", "nonce": b"nonce"}
+        with patch("bot.media_cog.config.OWNER_ID", 987), \
+             patch("bot.media_cog.db.fetchone", new=AsyncMock(return_value=row)), \
+             patch("bot.media_cog.vault.decrypt", side_effect=ValueError("invalid tag")):
+            self.assertIsNone(await cog._global_secret("voice", "deepgram"))
+
+
+if __name__ == "__main__":
+    unittest.main()
