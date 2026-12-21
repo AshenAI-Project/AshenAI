@@ -152,7 +152,12 @@ async def execute_case(
             log.exception("could not mark moderation case %s as failed", case_id)
         raise
     metadata = metadata_factory(result) if metadata_factory else {}
-    await finish_case(case_id, status="completed", metadata=metadata)
+    try:
+        await finish_case(case_id, status="completed", metadata=metadata)
+    except Exception:
+        # The Discord action already succeeded. Keep the durable pending case
+        # and report the action accurately instead of claiming it failed.
+        log.exception("moderation action succeeded but case %s could not be finalized", case_id)
     return case_id, result
 
 
