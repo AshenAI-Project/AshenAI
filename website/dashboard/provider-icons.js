@@ -16,7 +16,6 @@
     workersai:"workersai", meta:"meta", qwen:"qwen", chutes:"chutes", zai:"zai"
   });
   const PROVIDER_ICON_OVERRIDES = Object.freeze({
-    bifrost:"https://docs.getbifrost.ai/mintlify-assets/_mintlify/favicons/bifrost/kXIL-Qs6IzN4ZLK4/_generated/favicon/android-chrome-192x192.png"
   });
   const MODEL_ICONS = Object.freeze({
     openai:"openai", gpt:"openai", claude:"claude", anthropic:"anthropic",
