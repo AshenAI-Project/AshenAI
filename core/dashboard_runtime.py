@@ -6,7 +6,7 @@ import asyncio
 import time
 import hashlib
 
-from core import gateway, config
+from core import gateway
 from core.gateway import OPENAI_COMPAT, ANTHROPIC_URL, GatewayError
 from core.llm_adapters import NATIVE_ADAPTER_IDS, build_chat_target, capability_report, get_adapter, protocol_for
 
