@@ -40,10 +40,14 @@ This is the current architecture and delivery roadmap. For the only active task 
 The active phase checklist is tasks/plan.md; it supersedes the older PR #73 release snapshot below.
 
 - PR #81 is the current canonical provider-platform cleanup, based on main. It removes the Bifrost integration while retaining the native in-process gateway and provider adapters. Exact-head Python tests, TypeScript checks and Docker build passed; CodeQL was still running at the latest check.
-- PR #82 is a draft test-only phase stacked on PR #81. It adds coverage for Discord Manage Server authorization, bot membership, CSRF-protected guild writes and safe template-role permissions. One missing test import was fixed; the corrected exact head is awaiting CI.
+- PR #82 is a draft security/template-recovery phase stacked on PR #81. Its exact-head 813 Python tests, TypeScript, Docker, CodeQL and Workers checks passed; it includes a rollback snapshot persistence fix and personal-key/Free-mode suggestion tests.
+- PR #83 is a draft provider-logo fallback stacked on PR #81. Its exact-head 795 Python tests, TypeScript, Docker, CodeQL and Workers checks passed.
+- PR #84 is a draft manual Discord moderation core stacked on PR #81. Its exact-head 809 Python tests, TypeScript, Docker, CodeQL and Workers checks passed; live owner-server acceptance and moderation-case retention review remain release gates.
+- PR #76's accessibility/responsive slice has green exact-head checks; its template-studio changes must be combined with PR #82 and revalidated.
 - Website PR #5 removes Bifrost provider UI from the website mirror. Its website validation and Docker smoke test passed; it remains unmerged.
 - PR #80 is the older Bifrost-containing provider-platform proposal and is superseded by PR #81. PRs #76–#79 require separate diff reconciliation before integration.
-- The Wispbyte deployed SHA, authenticated dashboard journeys, real provider-key behavior, Discord media delivery and restart/backup acceptance are not verified by these source checks.
+- Website PR #5 validation and Docker smoke test passed, but its separate Cloudflare Workers preview failed because the configured wrangler preview command lacks a previews block; no Cloudflare deployment was attempted.
+- The Wispbyte deployed SHA, authenticated dashboard journeys, real provider-key behavior, live Discord moderation/media and restart/backup acceptance are not verified by these source checks.
 
 ## Implementation phases
 
