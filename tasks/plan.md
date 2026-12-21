@@ -30,6 +30,7 @@ This section supersedes the older PR #73 and deployment snapshots below. Histori
 - **PR #82 — dashboard/server security and template recovery:** draft, stacked on #81, head `debe68034ef2ee744ab1e1357d14e4b0ed1acd46`. 813 Python tests, TypeScript, Docker, CodeQL and Workers checks passed. Includes Discord guild authorization/CSRF coverage, safe template permissions, preview/apply/rollback tests, a rollback snapshot persistence fix, and personal-key/Free-mode suggestion tests.
 - **PR #83 — provider logo fallback:** draft, stacked on #81, head `257bb9cea4b583df69fae550ba5262a81055c0ed`. 795 Python tests, TypeScript, Docker, CodeQL and Workers checks passed. Uses the shared provider icon registry with accessible alt text and safe image-loading defaults.
 - **PR #84 — Discord moderation core:** draft, stacked on #81, head `00774be2b9f197003d3dd446b47b36b05c46e30c`. 809 Python tests, TypeScript, Docker, CodeQL and Workers checks passed. Adds ten manual moderation commands and persistent guild-scoped case history; privacy/retention review and live owner-server acceptance remain release gates.
+- **PR #85 — operational backup/restore and site staging:** draft, stacked on #84, head `d22ce51fe1d7c0f6e67131800188113ef0507a95`. Adds WAL-aware SQLite backup, verify and offline restore commands, pre-restore safety copy, site-staging failure/symlink tests and an operations runbook. Exact-head CI is running; no production database was touched.
 - **PR #76 — website accessibility/responsive slice:** open draft; its corrected exact-head Python, TypeScript, Docker, CodeQL and Workers checks passed. It overlaps PR #82 in `template-studio.html` in separate areas and must be combined/rechecked during integration.
 - **PR #77 — provider-intelligence workflow fallback:** open draft; its exact-head validation passed. It is a workflow-only change and is independent of the provider/UI work.
 - **PR #78 — legal readiness:** open draft, not legal approval. It overlaps README and website contract tests; owner identity, privacy contact, subprocessors, retention schedule and transfer safeguards remain unresolved.
@@ -83,7 +84,7 @@ This section supersedes the older PR #73 and deployment snapshots below. Histori
 - [ ] Keep dashboard OAuth and all dashboard AI calls same-host; no Vercel or external production deployment.
 
 ### Phase 6 — reliability, operations and release
-- [x] Add a WAL-aware SQLite backup helper using the SQLite online backup API, integrity checks and owner-only backup file permissions.
+- [x] Add a WAL-aware SQLite backup helper and standalone verify command using SQLite's online backup API, integrity checks and owner-only backup file permissions.
 - [x] Add offline-only restore with mandatory confirmation, source validation, automatic pre-restore backup and atomic replacement.
 - [x] Add tests for WAL data capture, overwrite protection, corrupt-source safety, symlink rejection and pre-restore preservation.
 - [x] Extend site-staging tests for failed-refresh preservation and symlink filtering.
