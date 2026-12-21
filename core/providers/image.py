@@ -2,8 +2,6 @@
 from core import media
 
 async def generate(session, provider: str, model: str, prompt: str, credential: str) -> bytes:
-    if provider == "bifrost":
-        return await media.generate_bifrost_image(session, prompt, credential, model=model)
     if provider == "fal":
         return await media.generate_fal_image(session, prompt, credential, model=model)
     if provider == "cloudflare":
