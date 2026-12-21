@@ -36,7 +36,7 @@ python scripts/db_maintenance.py restore \
   --confirm-offline
 ```
 
-The explicit `--confirm-offline` flag is required. Before replacing an existing database, the tool creates and verifies a timestamped `.pre-restore-*.bak` copy. It validates the source before touching the live destination, restores through a temporary file, checks the restored database, and atomically replaces the destination.
+The explicit `--confirm-offline` flag is required. Before replacing an existing database, the tool creates and verifies a timestamped `.pre-restore-*.bak` copy. It validates the source before touching the live destination, restores through a temporary file, removes stale `-wal`/`-shm` sidecars so they cannot be replayed against the new database, checks the restored database, and atomically replaces the destination. It refuses hot rollback journals and orphaned sidecars rather than guessing how to recover them.
 
 If restore fails before replacement, the existing database remains in place. Keep the pre-restore backup until the application has started and the owner has verified the restored state.
 
