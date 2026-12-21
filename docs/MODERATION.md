@@ -51,7 +51,7 @@ Moderation cases contain Discord user IDs, user/moderator names, reasons and act
 Run the offline regression tests:
 
 ```bash
-python -m unittest tests.test_moderation_cog -v
+python -m unittest discover -s tests -p 'test_moderation_cog.py' -v
 python -m unittest discover -s tests -v
 ```
 
