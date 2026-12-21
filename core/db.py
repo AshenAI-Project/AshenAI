@@ -147,8 +147,10 @@ CREATE TABLE IF NOT EXISTS moderation_cases(
   created_at INTEGER NOT NULL,
   expires_at INTEGER
 );
-CREATE INDEX IF NOT EXISTS idx_moderation_cases_guild_target_created
-  ON moderation_cases(guild_id, target_user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_moderation_cases_guild_target_case
+  ON moderation_cases(guild_id, target_user_id, case_id DESC);
+CREATE INDEX IF NOT EXISTS idx_moderation_cases_guild_case
+  ON moderation_cases(guild_id, case_id DESC);
 CREATE TABLE IF NOT EXISTS favorite_models(
   user_id INTEGER NOT NULL,
   provider TEXT NOT NULL,
