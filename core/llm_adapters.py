@@ -4,8 +4,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Mapping
 import re
-from urllib.parse import quote, urlsplit, urlunsplit
-from core import config
+from urllib.parse import quote
 
 @dataclass(frozen=True, slots=True)
 class AdapterSpec:
@@ -60,6 +59,14 @@ OPENAI_COMPAT_BASES: Mapping[str, str] = MappingProxyType({
     if spec.protocol == "openai_compatible_chat_completions" and spec.base_url
 })
 ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages"
+
+
+def get_adapter(provider_id: str) -> AdapterSpec | None:
+    return ADAPTERS.get(provider_id.strip().lower()) if isinstance(provider_id, str) else None
+
+def protocol_for(provider_id: str) -> str:
+    spec = get_adapter(provider_id)
+    return spec.protocol if spec else "unsupported"
 
 def build_chat_target(provider_id: str, model: str, api_key: str) -> tuple[str, str, dict[str, str]]:
     spec = get_adapter(provider_id)
