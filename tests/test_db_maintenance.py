@@ -1,0 +1,119 @@
+"""Offline tests for SQLite backup and restore safety."""
+
+import sqlite3
+import stat
+import tempfile
+import unittest
+from pathlib import Path
+
+from scripts import db_maintenance
+
+
+def create_database(path: Path, value: str) -> sqlite3.Connection:
+    connection = sqlite3.connect(path)
+    connection.execute("PRAGMA journal_mode=WAL")
+    connection.execute("CREATE TABLE records(value TEXT)")
+    connection.execute("INSERT INTO records(value) VALUES(?)", (value,))
+    connection.commit()
+    return connection
+
+
+def read_value(path: Path) -> str:
+    with sqlite3.connect(path) as connection:
+        return connection.execute("SELECT value FROM records").fetchone()[0]
+
+
+class DatabaseMaintenanceTests(unittest.TestCase):
+    def test_backup_captures_committed_wal_data_and_is_private(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "live.db"
+            destination = root / "backups" / "snapshot.db"
+            writer = create_database(source, "committed-in-wal")
+            try:
+                result = db_maintenance.backup_database(source, destination)
+                self.assertEqual(result, destination.resolve())
+                self.assertEqual(read_value(destination), "committed-in-wal")
+                self.assertEqual(stat.S_IMODE(destination.stat().st_mode), 0o600)
+            finally:
+                writer.close()
+
+    def test_backup_refuses_to_overwrite_existing_snapshot_without_flag(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "live.db"
+            destination = root / "snapshot.db"
+            connection = create_database(source, "source")
+            connection.close()
+            db_maintenance.backup_database(source, destination)
+            with self.assertRaises(FileExistsError):
+                db_maintenance.backup_database(source, destination)
+            self.assertEqual(read_value(destination), "source")
+
+    def test_restore_requires_offline_confirmation_and_preserves_current_database(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "backup.db"
+            destination = root / "live.db"
+            source_connection = create_database(source, "backup-value")
+            source_connection.close()
+            destination_connection = create_database(destination, "current-value")
+            destination_connection.close()
+
+            with self.assertRaisesRegex(ValueError, "confirm-offline"):
+                db_maintenance.restore_database(source, destination)
+            self.assertEqual(read_value(destination), "current-value")
+
+            restored, previous = db_maintenance.restore_database(
+                source,
+                destination,
+                confirm_offline=True,
+            )
+            self.assertEqual(restored, destination.resolve())
+            self.assertIsNotNone(previous)
+            self.assertEqual(read_value(destination), "backup-value")
+            self.assertEqual(read_value(previous), "current-value")
+            self.assertEqual(stat.S_IMODE(destination.stat().st_mode), 0o600)
+
+    def test_corrupt_restore_source_never_replaces_live_database(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "corrupt.db"
+            destination = root / "live.db"
+            source.write_text("not a SQLite database", encoding="utf-8")
+            connection = create_database(destination, "keep-this")
+            connection.close()
+
+            with self.assertRaises(sqlite3.DatabaseError):
+                db_maintenance.restore_database(
+                    source,
+                    destination,
+                    confirm_offline=True,
+                )
+            self.assertEqual(read_value(destination), "keep-this")
+
+    def test_source_and_destination_must_be_distinct(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "live.db"
+            connection = create_database(source, "same-file")
+            connection.close()
+            with self.assertRaisesRegex(ValueError, "different files"):
+                db_maintenance.backup_database(source, source)
+
+    def test_symlink_database_paths_are_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "live.db"
+            link = root / "live-link.db"
+            connection = create_database(source, "source")
+            connection.close()
+            try:
+                link.symlink_to(source)
+            except (OSError, NotImplementedError):
+                self.skipTest("Symlinks are not supported on this runner.")
+            with self.assertRaisesRegex(ValueError, "Symlink"):
+                db_maintenance.backup_database(link, root / "backup.db")
+
+
+if __name__ == "__main__":
+    unittest.main()
