@@ -421,7 +421,10 @@ async def apply_template_ai(request: web.Request) -> web.Response:
     warnings = list(plan["warnings"])
     category_map = {category.name.casefold(): category for category in guild.categories}
 
+    snapshot_has_unpersisted_resource = False
+
     async def persist_created(field: str, resource) -> None:
+        nonlocal snapshot_has_unpersisted_resource
         snapshot[field].append(str(resource.id))
         try:
             await db.execute(
@@ -429,11 +432,16 @@ async def apply_template_ai(request: web.Request) -> web.Response:
                 (json.dumps(snapshot, separators=(",", ":")), installation_id),
             )
         except Exception:
-            snapshot[field].pop()
             try:
                 await resource.delete(reason=f"AshenAI template {installation_id} snapshot persistence failed")
             except Exception:
-                pass
+                # Keep the resource ID in the in-memory snapshot. The outer
+                # partial-installation handler gets one more chance to persist
+                # it so installation history can still roll it back.
+                snapshot_has_unpersisted_resource = True
+                raise
+            else:
+                snapshot[field].pop()
             raise
 
     try:
@@ -485,20 +493,28 @@ async def apply_template_ai(request: web.Request) -> web.Response:
         )
     except Exception as exc:
         snapshot["status"] = "partial"
+        rollback_available = True
         try:
             await db.execute(
                 "UPDATE template_installations SET snapshot_json=? WHERE installation_id=?",
                 (json.dumps(snapshot, separators=(",", ":")), installation_id),
             )
         except Exception:
-            pass
+            # If a resource could not be deleted after its ID failed to persist,
+            # do not promise that the database-backed rollback can find it.
+            rollback_available = not snapshot_has_unpersisted_resource
         return web.json_response({
             "ok": False,
             "error": "partial_installation",
-            "message": "Discord installation stopped after a partial failure. Use the installation history to roll back created resources.",
+            "message": (
+                "Discord installation stopped after a partial failure. Use installation history to roll back created resources."
+                if rollback_available else
+                "Discord installation stopped after a partial failure and its rollback snapshot could not be saved. Manually remove the listed resources."
+            ),
             "installationId": installation_id,
             "created": {"roleIds": snapshot["createdRoleIds"], "categoryIds": snapshot["createdCategoryIds"], "channelIds": snapshot["createdChannelIds"]},
-            "rollbackAvailable": True,
+            "rollbackAvailable": rollback_available,
+            "manualCleanupRequired": not rollback_available,
         }, status=502)
 
     if ai.get("features"):
