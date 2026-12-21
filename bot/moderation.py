@@ -193,6 +193,7 @@ class ModerationCog(commands.Cog):
         error = target_error(interaction, member)
         if error:
             return await interaction.response.send_message(error, ephemeral=True)
+        await interaction.response.defer(ephemeral=True, thinking=True)
         case_id = await create_case(
             guild_id=interaction.guild.id,
             target=member,
@@ -203,7 +204,7 @@ class ModerationCog(commands.Cog):
         await finish_case(case_id, status="completed")
         delivered = await notify_member(member, title="AshenAI moderation warning", reason=reason, case_id=case_id)
         status = "A DM was sent." if delivered else "The member's DMs are closed, so no DM was sent."
-        await interaction.response.send_message(
+        await interaction.followup.send(
             f"Warning recorded as case #{case_id} for {member.mention}. {status}",
             ephemeral=True,
             allowed_mentions=discord.AllowedMentions.none(),
@@ -450,6 +451,7 @@ class ModerationCog(commands.Cog):
         error = permission_error(interaction, "moderate_members")
         if error:
             return await interaction.response.send_message(error, ephemeral=True)
+        await interaction.response.defer(ephemeral=True, thinking=True)
         rows = await db.fetchall(
             """SELECT case_id, action, reason, moderator_user_id, status, created_at,
                       duration_seconds, expires_at, metadata_json
@@ -459,7 +461,7 @@ class ModerationCog(commands.Cog):
             (interaction.guild.id, member.id),
         )
         if not rows:
-            return await interaction.response.send_message(f"No moderation cases found for {member}.", ephemeral=True)
+            return await interaction.followup.send(f"No moderation cases found for {member}.", ephemeral=True)
         embed = discord.Embed(title=f"Moderation history · {member}", color=BRAND_ORANGE)
         for row in rows:
             reason = discord.utils.escape_markdown(str(row["reason"]))[:280]
@@ -471,7 +473,7 @@ class ModerationCog(commands.Cog):
                 value=value[:1024],
                 inline=False,
             )
-        await interaction.response.send_message(
+        await interaction.followup.send(
             embed=embed,
             ephemeral=True,
             allowed_mentions=discord.AllowedMentions.none(),
