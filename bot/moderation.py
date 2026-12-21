@@ -563,11 +563,13 @@ class ModerationCog(commands.Cog):
                 metadata = {}
             detail = ""
             if "deleted_count" in metadata:
-                detail = f"\nDeleted messages: {int(metadata['deleted_count'])}"
+                channel = f" in <#{int(metadata['channel_id'])}>" if metadata.get("channel_id") else ""
+                detail = f"\nDeleted messages: {int(metadata['deleted_count'])}{channel}"
             elif "new_seconds" in metadata:
+                channel = f" in <#{int(metadata['channel_id'])}>" if metadata.get("channel_id") else ""
                 detail = (
                     f"\nSlowmode: {int(metadata.get('previous_seconds', 0))} "
-                    f"→ {int(metadata['new_seconds'])} seconds"
+                    f"→ {int(metadata['new_seconds'])} seconds{channel}"
                 )
             value = (
                 f"Target: {target}\nStatus: {row['status']} · Moderator: <@{row['moderator_user_id']}> "
