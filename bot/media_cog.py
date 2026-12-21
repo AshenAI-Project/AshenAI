@@ -8,7 +8,6 @@ from discord import app_commands
 from discord.ext import commands
 from core import config, db, media, vault, providers, gateway, credentials, provider_branding, ai_policy
 from core.providers.universal import ImageRequest, VoiceRequest, invoke_image, invoke_voice, media_extension
-from core.llm_adapters import bifrost_base_url
 
 log = logging.getLogger("ashen.media")
 
@@ -168,24 +167,14 @@ class MediaCog(commands.Cog):
         )
         if row and row["value"] in registry:
             selected = str(row["value"])
-            if selected != "bifrost":
-                return selected
-            try:
-                bifrost_base_url()
-                if await ai_policy.get_mode(user_id) == ai_policy.PAID:
-                    return selected
-                log.warning("Ignoring saved Bifrost image selection because the user is in Free mode.")
-            except ValueError:
-                log.warning("Ignoring saved Bifrost image selection because the owner gateway is unavailable.")
+            return selected
         shared = await db.fetchone(
             "SELECT value FROM meta WHERE key=?",
             (f"media_global_provider:{service}",),
         )
         if shared and shared["value"] in registry:
             selected = str(shared["value"])
-            if selected != "bifrost":
-                return selected
-            log.warning("Ignoring shared Bifrost image defaults because Bifrost virtual keys are user-owned.")
+            return selected
         return "deepgram" if service == "voice" else "cloudflare"
 
     async def _selected_model(self, user_id: int, service: str, provider: str) -> str:
@@ -229,7 +218,6 @@ class MediaCog(commands.Cog):
         app_commands.Choice(name="Image · Cloudflare Workers AI", value="media_image_cloudflare"),
         app_commands.Choice(name="Image · Zhipu CogView-3-Flash", value="media_image_zhipu"),
         app_commands.Choice(name="Image · AI Horde", value="media_image_aihorde"),
-        app_commands.Choice(name="Image · Bifrost", value="media_image_bifrost"),
         app_commands.Choice(name="Voice · Deepgram Flux Cliff (Great Sage)", value="media_voice_deepgram"),
         app_commands.Choice(name="Legacy voice key · Cloudflare (remove only)", value="media_voice_cloudflare"),
         app_commands.Choice(name="Legacy voice key · Google (remove only)", value="media_voice_google"),
