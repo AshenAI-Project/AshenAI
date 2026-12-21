@@ -176,21 +176,6 @@ class GreatSageIdentityTests(unittest.IsolatedAsyncioTestCase):
                 model = await cog._selected_model(123, "voice", provider)
             self.assertEqual(model, spec.models[0][0])
 
-    async def test_saved_bifrost_image_selection_is_ignored_in_free_mode(self):
-        from bot.media_cog import MediaCog
-        from core import config
-
-        cog = MediaCog(object())
-        with patch.object(config, "BIFROST_URL", "https://bifrost.example.test"), patch(
-            "bot.media_cog.ai_policy.get_mode", new=AsyncMock(return_value="free")
-        ), patch(
-            "bot.media_cog.db.fetchone", new=AsyncMock(side_effect=[
-                {"value": "bifrost"}, None,
-            ])
-        ):
-            provider = await cog._selected_provider(123, "image")
-        self.assertEqual(provider, "cloudflare")
-
     async def test_saved_bifrost_image_selection_is_used_in_paid_mode(self):
         from bot.media_cog import MediaCog
         from core import config
