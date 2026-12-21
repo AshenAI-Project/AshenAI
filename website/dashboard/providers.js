@@ -427,12 +427,12 @@
   const empty=document.createElement("option");empty.value="";empty.textContent="Choose model";mediaModel.append(empty);
   for(const model of item?.models||[]){const option=document.createElement("option");option.value=model.id;option.textContent=model.label+" ("+model.id+")";mediaModel.append(option);}
   const saved=mediaConnections[mediaService.value]||{};
-  const customModel=item?.id==="bifrost";
+  const customModel=false;
   mediaModel.hidden=customModel;
   if(mediaModelCustomGroup)mediaModelCustomGroup.hidden=!customModel;
   mediaModel.value=(preferred&&item?.models?.some(model=>model.id===preferred)?preferred:(saved.provider===item?.id&&!customModel?saved.model||"":""));
   if(mediaModelCustom)mediaModelCustom.value=(saved.provider===item?.id&&customModel?saved.model||"":"");
-  if(mediaKey)mediaKey.placeholder=customModel?"Paste your Bifrost sk-bf-* virtual key":"Paste your provider API key";
+  if(mediaKey)mediaKey.placeholder="Paste your provider API key";
   mediaAccountGroup.hidden=mediaProvider.value!=="cloudflare";
   const providerEnabled=item?.enabled!==false;
   if(mediaTest)mediaTest.disabled=!providerEnabled;
@@ -455,7 +455,7 @@
   try{const data=await request("/api/v1/dashboard/media-providers");mediaCatalog=data.providers||mediaCatalog;mediaConnections=data.connections||{};renderMediaProviderOptions();}
   catch(e){mediaStatus.textContent="Media provider settings unavailable: "+e.message;}
  }
- function selectedMediaModel(){return mediaProvider.value==="bifrost"?(mediaModelCustom?.value||"").trim():mediaModel.value;}
+ function selectedMediaModel(){return mediaModel.value;}
  function mediaPayload(){return {provider:mediaProvider.value,model:selectedMediaModel(),apiKey:mediaKey.value,accountId:mediaAccount.value};}
  async function testMediaProvider(){
   if(!mediaProvider.value||!selectedMediaModel()){mediaStatus.textContent="Choose a provider and enter its model first.";return;}
