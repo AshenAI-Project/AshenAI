@@ -151,6 +151,12 @@ CREATE INDEX IF NOT EXISTS idx_moderation_cases_guild_target_case
   ON moderation_cases(guild_id, target_user_id, case_id DESC);
 CREATE INDEX IF NOT EXISTS idx_moderation_cases_guild_case
   ON moderation_cases(guild_id, case_id DESC);
+CREATE TABLE IF NOT EXISTS moderation_settings(
+  guild_id INTEGER PRIMARY KEY,
+  log_channel_id INTEGER,
+  updated_by INTEGER,
+  updated_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS favorite_models(
   user_id INTEGER NOT NULL,
   provider TEXT NOT NULL,
