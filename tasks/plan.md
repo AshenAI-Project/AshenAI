@@ -83,20 +83,24 @@ This section supersedes the older PR #73 and deployment snapshots below. Histori
 - [ ] Keep dashboard OAuth and all dashboard AI calls same-host; no Vercel or external production deployment.
 
 ### Phase 6 — reliability, operations and release
+- [x] Add a WAL-aware SQLite backup helper using the SQLite online backup API, integrity checks and owner-only backup file permissions.
+- [x] Add offline-only restore with mandatory confirmation, source validation, automatic pre-restore backup and atomic replacement.
+- [x] Add tests for WAL data capture, overwrite protection, corrupt-source safety, symlink rejection and pre-restore preservation.
+- [x] Extend site-staging tests for failed-refresh preservation and symlink filtering.
 - [ ] Verify structured logs and health/readiness indicators without exposing secrets or user message content.
-- [ ] Test SQLite migrations, restart persistence and backup/restore against an isolated database copy.
+- [ ] Run backup/restore against an isolated Wispbyte-like database copy; production backup scheduling, off-host storage and retention remain owner decisions.
 - [ ] Confirm Wispbyte deployed SHA and successful deployment using read-only deployment metadata before describing production as current.
 - [ ] Review CodeQL findings, dependencies, asset licenses/provenance and legal placeholders.
 - [ ] Retire legacy Cloudflare Workers/D1/KV only after callback traffic, consumers and credential migration/revocation are proven and the owner approves.
 
 ## Current acceptance gates
 
-- [ ] PR #81 exact-head CodeQL completes successfully.
-- [ ] PR #82 corrected exact-head Python tests, Docker build and CodeQL complete successfully.
+- [x] PR #81 exact-head Python, TypeScript, Docker, CodeQL and Workers checks are green.
+- [x] PR #82 exact-head Python, TypeScript, Docker, CodeQL and Workers checks are green.
 - [ ] Website PR #5 is reconciled and validated against canonical website source.
 - [ ] Owner-controlled Discord OAuth and dashboard account-isolation journeys pass.
 - [ ] Owner-controlled provider-key tests, image generation and Great Sage audio listening acceptance pass.
-- [ ] Wispbyte deployed SHA, restart persistence and isolated backup/restore are verified.
+- [ ] Wispbyte deployed SHA, restart persistence and isolated backup/restore are verified; no live Wispbyte connection was available for this pass.
 - [ ] Legal and privacy readiness items are reviewed by the owner; no placeholder details or legal claims are invented.
 
 ## Legacy infrastructure retirement — do not delete yet
