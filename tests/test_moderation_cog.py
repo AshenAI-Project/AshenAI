@@ -37,6 +37,7 @@ def make_interaction(*, actor_id=10, actor_role=5, actor_permission=True, bot_ro
             ban_members=actor_permission,
             manage_messages=actor_permission,
             manage_channels=actor_permission,
+            manage_guild=actor_permission,
         ),
     )
     response = SimpleNamespace(
@@ -189,6 +190,7 @@ class ModerationCasePersistenceTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch.object(moderation.db, "insert_id", new=AsyncMock(return_value=7)),
             patch.object(moderation.db, "execute", new=AsyncMock()),
+            patch.object(moderation, "publish_case", new=AsyncMock()),
         ):
             await moderation.ModerationCog.warn.callback(cog, interaction, member, "Repeated spam")
 
@@ -212,6 +214,7 @@ class ModerationCasePersistenceTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch.object(moderation.db, "insert_id", new=AsyncMock(return_value=8)),
             patch.object(moderation.db, "execute", new=AsyncMock()),
+            patch.object(moderation, "publish_case", new=AsyncMock()),
         ):
             await moderation.ModerationCog.timeout.callback(cog, interaction, member, 5, "Repeated spam")
 
@@ -300,7 +303,7 @@ class ModerationCasePersistenceTests(unittest.IsolatedAsyncioTestCase):
         readme = (root / "README.md").read_text(encoding="utf-8")
         command_source = (root / "bot" / "commands.py").read_text(encoding="utf-8")
         moderation_guide = (root / "docs" / "MODERATION.md").read_text(encoding="utf-8")
-        for command in ("/warn", "/timeout", "/untimeout", "/kick", "/ban", "/unban", "/purge", "/slowmode", "/modhistory", "/modlogs"):
+        for command in ("/warn", "/timeout", "/untimeout", "/kick", "/ban", "/unban", "/purge", "/slowmode", "/modhistory", "/modlogs", "/modlogchannel"):
             self.assertIn(command, website)
             self.assertIn(command, readme)
             self.assertIn(command, command_source)
@@ -311,7 +314,7 @@ class ModerationCasePersistenceTests(unittest.IsolatedAsyncioTestCase):
     def test_moderation_cog_registers_all_public_commands(self):
         names = {command.name for command in moderation.ModerationCog.__cog_app_commands__}
         self.assertTrue({
-            "warn", "timeout", "untimeout", "kick", "ban", "unban",
+            "warn", "timeout", "untimeout", "kick", "ban", "unban", "modlogchannel",
             "purge", "slowmode", "modhistory", "modlogs",
         }.issubset(names))
 
