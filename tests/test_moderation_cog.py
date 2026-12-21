@@ -246,5 +246,29 @@ class ModerationCasePersistenceTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(interaction.followup.send.await_args.kwargs["ephemeral"])
 
 
+    async def test_modlogs_is_scoped_to_the_current_guild(self):
+        interaction = make_interaction()
+        row = {
+            "case_id": 6,
+            "action": "purge",
+            "target_user_id": None,
+            "target_name": "",
+            "reason": "Spam cleanup",
+            "moderator_user_id": 10,
+            "status": "completed",
+            "created_at": 123,
+            "metadata_json": json.dumps({"deleted_count": 4, "channel_id": 456}),
+        }
+        cog = moderation.ModerationCog(SimpleNamespace())
+        with patch.object(moderation.db, "fetchall", new=AsyncMock(return_value=[row])) as fetchall:
+            await moderation.ModerationCog.modlogs.callback(cog, interaction)
+        self.assertIn("WHERE guild_id=?", fetchall.await_args.args[0])
+        self.assertEqual(fetchall.await_args.args[1], (123,))
+        self.assertIn("LIMIT 15", fetchall.await_args.args[0])
+        interaction.response.defer.assert_awaited_once()
+        interaction.followup.send.assert_awaited_once()
+        self.assertTrue(interaction.followup.send.await_args.kwargs["ephemeral"])
+
+
 if __name__ == "__main__":
     unittest.main()
