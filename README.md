@@ -199,7 +199,7 @@ AshenAI uses the official ember logo from `website/brand/` (mirrored to `assets/
 
 ## Known gaps, tracked rather than hidden:
 
-- The built-in gateway requires provider API credentials but no separate gateway host, service, or virtual key. Set `GATEWAY_AUTH_SECRET` only if enabling the local OpenRouter OAuth route.
+- The built-in gateway requires provider API credentials but no separate gateway host or service. Set `GATEWAY_AUTH_SECRET` only if enabling the local OpenRouter OAuth route.
 - Image generation and text-to-speech are implemented as optional commands. Users can connect their own image/voice credentials in `/setup`; the operator can configure shared Cloudflare image and Deepgram voice defaults. Live provider generation still requires a production smoke test, and provider free quotas/prices can change. Video generation is intentionally out of scope.
 - The Docker image is immutable and starts `python main.py` directly. Rebuild and redeploy the image to update code; mount `/data` persistently for SQLite.
 - Hosting/domain for og:image absolutization, `#welcome`/#`faq` lines, legal second-person review remain with the user.
