@@ -72,6 +72,7 @@ class ModerationGuardTests(unittest.TestCase):
         member.top_role = 5
         self.assertIn("below your highest role", moderation.target_error(interaction, member))
         member.top_role = 11
+        interaction.user.top_role = 15
         self.assertIn("AshenAI's highest role", moderation.target_error(interaction, member))
 
     def test_target_guard_rejects_self_owner_bot_and_cross_guild_targets(self):
