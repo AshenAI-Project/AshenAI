@@ -46,7 +46,7 @@
 <main id="main">
   <h1>AshenAI commands</h1>
   <p class="intro">A reference to the commands currently implemented in the bot. The exact options shown by Discord can vary with your permissions, server context, and bot-owner access.</p>
-  <p class="notice"><strong>Privacy:</strong> Commands marked as personal are designed to reply privately where supported. Messages sent into a public channel remain visible to members who can view that channel. Server-management commands require the appropriate Discord permissions; owner controls are restricted to the bot owner.</p>
+  <p class="notice"><strong>Privacy:</strong> Commands marked as personal are designed to reply privately where supported. Messages sent into a public channel remain visible to members who can view that channel. Server-management and moderation commands require the matching Discord permissions and bot role hierarchy; moderation cases are recorded per server. Owner controls are restricted to the bot owner.</p>
 
   <div class="command-search" role="search" hidden>
     <label for="commandSearch">Find a command or feature</label>
@@ -112,6 +112,14 @@
     <article><h3>/qotd set · /qotd off</h3><p>Configure or stop the daily question-of-the-day post.</p></article>
   </div></section>
 
+  <section><h2>Moderation</h2><div class="grid">
+    <article><h3>/warn · /modhistory</h3><p>Record a member warning and review that member's recent moderation cases.</p></article>
+    <article><h3>/timeout · /untimeout</h3><p>Apply a timeout for up to 28 days or remove an active timeout.</p></article>
+    <article><h3>/kick · /ban · /unban</h3><p>Remove a member, ban a member, or lift a ban by Discord user ID.</p></article>
+    <article><h3>/purge</h3><p>Bulk-delete up to 100 recent messages in a text channel or thread.</p></article>
+    <article><h3>/slowmode</h3><p>Set this text channel's slowmode from 0 to 21,600 seconds.</p></article>
+    <article><h3>/modlogs</h3><p>Review the latest 15 moderation cases recorded in the current server.</p></article>
+  </div></section>
   <section><h2>Insights, help, and owner tools</h2><div class="grid">
     <article><h3>/status</h3><p>View uptime, request activity, in-flight replies, gateway health, your current model, and recent failure hints. Global Discord route details are visible only to the bot owner.</p></article>
     <article><h3>/usage · /topmodels · /insights</h3><p>Review daily limits, model usage, and your personal activity insights.</p></article>
