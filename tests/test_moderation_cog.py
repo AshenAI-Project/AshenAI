@@ -3,6 +3,7 @@
 import json
 import sqlite3
 import unittest
+from pathlib import Path
 from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -289,6 +290,15 @@ class ModerationCasePersistenceTests(unittest.IsolatedAsyncioTestCase):
                 )
         self.assertEqual(case_id, 43)
         self.assertEqual(result, "Discord action succeeded")
+
+ 
+    def test_discord_and_website_help_references_include_moderation_commands(self):
+        root = Path(__file__).resolve().parents[1]
+        website = (root / "website" / "commands.html").read_text(encoding="utf-8")
+        command_source = (root / "bot" / "commands.py").read_text(encoding="utf-8")
+        for command in ("/warn", "/timeout", "/untimeout", "/kick", "/ban", "/unban", "/purge", "/slowmode", "/modhistory", "/modlogs"):
+            self.assertIn(command, website)
+            self.assertIn(command, command_source)
 
 
 if __name__ == "__main__":
