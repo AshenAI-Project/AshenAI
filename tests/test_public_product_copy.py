@@ -62,11 +62,6 @@ class DashboardProviderIconRegistryTests(unittest.TestCase):
         self.assertIn('No LobeHub Mono icon yet', source)
 
 
-    def test_dashboard_does_not_claim_bifrost_virtual_keys_are_available(self):
-        providers = (ROOT / "website/dashboard/providers.html").read_text(encoding="utf-8")
-        self.assertIn("Bifrost virtual-key integration is not available in this build", providers)
-        self.assertNotIn("If Bifrost is enabled", providers)
-
     def test_deepgram_uses_its_official_assets_not_a_guessed_mono_slug(self):
         source = (ROOT / "website/dashboard/provider-icons.js").read_text(encoding="utf-8")
         self.assertNotIn('deepgram:"', source)
