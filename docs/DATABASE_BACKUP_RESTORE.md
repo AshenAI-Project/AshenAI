@@ -17,6 +17,14 @@ python scripts/db_maintenance.py backup \
 - Keep backups in protected storage. The database contains encrypted credentials and personal data; the encryption key is not included in the backup.
 - Store an encrypted off-host copy before destructive changes. Choose and document a retention period with the owner; this helper does not delete old backups automatically.
 
+## Verify an existing backup
+
+```bash
+python scripts/db_maintenance.py verify --source /data/backups/ashenai-YYYYMMDDTHHMMSSZ.db
+```
+
+This runs SQLite's `PRAGMA integrity_check` without replacing or modifying the source database.
+
 ## Restore
 
 **Stop AshenAI first.** Do not replace the database while the bot/API process is running or while another process may write to it.
