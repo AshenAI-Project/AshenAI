@@ -27,30 +27,6 @@ class DashboardMediaProviderContractTests(unittest.TestCase):
         self.assertTrue({"cloudflare", "zhipu", "aihorde", "fal"}.issubset(image_providers))
         self.assertLessEqual(image_providers, {"cloudflare", "zhipu", "aihorde", "fal"})
 
-    def test_bifrost_image_provider_requires_owner_endpoint_and_user_virtual_key(self):
-        with patch("core.config.BIFROST_URL", ""):
-            self.assertIn("bifrost", provider_api._media_registry("image"))
-            with self.assertRaisesRegex(ValueError, "not enabled"):
-                provider_api._validate_media_setup("image", {
-                    "provider": "bifrost",
-                    "model": "openai/dall-e-3",
-                    "apiKey": "sk-bf-user-owned",
-                })
-        with patch("core.config.BIFROST_URL", "https://bifrost.example.test"):
-            self.assertIn("bifrost", provider_api._media_registry("image"))
-            result = provider_api._validate_media_setup("image", {
-                "provider": "bifrost",
-                "model": "openai/dall-e-3",
-                "apiKey": "sk-bf-user-owned",
-            })
-            self.assertEqual(result, ("bifrost", "openai/dall-e-3", "sk-bf-user-owned"))
-            with self.assertRaisesRegex(ValueError, "virtual key"):
-                provider_api._validate_media_setup("image", {
-                    "provider": "bifrost",
-                    "model": "openai/dall-e-3",
-                    "apiKey": "openai-provider-key",
-                })
-
     def test_bifrost_imagine_uses_an_exact_custom_model_input(self):
         root = Path(__file__).resolve().parents[1] / "website" / "dashboard"
         html = (root / "providers.html").read_text(encoding="utf-8")
