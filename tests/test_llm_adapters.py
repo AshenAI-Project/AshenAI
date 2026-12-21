@@ -10,7 +10,7 @@ class UniversalAdapterRegistryTests(unittest.TestCase):
                     "sambanova", "nvidia", "huggingface", "chutes", "siliconflow",
                     "zai", "llm7", "anthropic", "cloudflare"}
         self.assertEqual(NATIVE_ADAPTER_IDS, expected)
-        self.assertEqual(len(ADAPTERS), 22)
+        self.assertEqual(len(ADAPTERS), 21)
 
     def test_openai_compatible_target(self):
         url, model, headers = build_chat_target("groq", "model-x", "secret-key")
