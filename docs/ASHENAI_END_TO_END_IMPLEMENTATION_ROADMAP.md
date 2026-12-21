@@ -1,9 +1,9 @@
 # AshenAI end-to-end implementation roadmap
 
-**Updated:** 19 December 2026  
+**Updated:** 21 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main:** `0435696cd9a3a8b9b38fc764ef5f078c0411d2f5`
+**Current main:** `d3af6b68fca285686b167ee2613df4b516e2f012`
 
 This is the current architecture and delivery roadmap. For the only active task list, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
@@ -34,6 +34,28 @@ This is the current architecture and delivery roadmap. For the only active task 
 `worker_gateway.ts`, `wrangler.toml`, `.github/workflows/deploy-worker.yml`, `gateway_oauth.py` and `migrations/20261207_oauth_credentials.sql` describe an older Cloudflare OAuth Worker path. They are not part of the active Wispbyte runtime. Earlier read-only audits confirmed deployed legacy Workers and D1/KV bindings still exist, so these files must not be deleted until callback traffic, external consumers, stored credentials and migration/revocation paths are reviewed and explicitly retired.
 
 `website/ashenai-assets.zip` is not an obsolete website export: Docker, CI and `main.py` use it to extract Discord emoji assets. The redundant website bundle ZIP exports are removed by PR #67. The same PR corrected `.dockerignore`: the real website source is now included in the Docker context while prototypes/docs and non-runtime archives stay excluded; the Docker build asserts the required public pages exist.
+
+## Current phase and pull-request status — 21 December 2026
+
+The active phase checklist is tasks/plan.md; it supersedes the older PR #73 release snapshot below.
+
+- PR #81 is the current canonical provider-platform cleanup, based on main. It removes the Bifrost integration while retaining the native in-process gateway and provider adapters. Exact-head Python tests, TypeScript checks and Docker build passed; CodeQL was still running at the latest check.
+- PR #82 is a draft test-only phase stacked on PR #81. It adds coverage for Discord Manage Server authorization, bot membership, CSRF-protected guild writes and safe template-role permissions. One missing test import was fixed; the corrected exact head is awaiting CI.
+- Website PR #5 removes Bifrost provider UI from the website mirror. Its website validation and Docker smoke test passed; it remains unmerged.
+- PR #80 is the older Bifrost-containing provider-platform proposal and is superseded by PR #81. PRs #76–#79 require separate diff reconciliation before integration.
+- The Wispbyte deployed SHA, authenticated dashboard journeys, real provider-key behavior, Discord media delivery and restart/backup acceptance are not verified by these source checks.
+
+## Implementation phases
+
+1. **Provider foundation:** finish PR #81, reconcile website PR #5, remove duplicate/superseded provider work, preserve native provider routing and BYOK.
+2. **Dashboard/server security:** expand OAuth, CSRF, guild authorization, bot permission, ownership and cross-account regression coverage.
+3. **Template reliability:** test preview, explicit confirmation, selective apply, partial-failure recovery, installation snapshots and rollback.
+4. **Provider integrity:** verify service-scoped capabilities, credential lifecycle, Free/Paid boundaries, quota evidence, retry/failover behavior and dashboard personal-key isolation.
+5. **Discord quality:** audit command registration, permissions, moderation, setup flows, interaction timeouts and real media acceptance.
+6. **Website/dashboard polish:** reconcile canonical source, mobile/accessibility, Marketplace, Template Studio, My Servers, server settings and provider logos.
+7. **Operations/release:** migrations, backups, restart persistence, observability, CodeQL/dependency/license review, Wispbyte SHA verification and owner legal review.
+
+Live production checks remain owner-controlled and are not substituted by offline CI. The production host remains Wispbyte only; do not deploy to Vercel, Cloudflare Pages/Workers or another host.
 
 ## Delivery status
 
