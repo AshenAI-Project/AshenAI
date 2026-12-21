@@ -1,4 +1,5 @@
 """CSRF regression tests for guild-management write endpoints."""
+import json
 import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -93,6 +94,76 @@ class ServerApiWriteGuardTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(plan["categoriesToCreate"], ["community"])
         self.assertEqual([item["name"] for item in plan["channelsToCreate"]], ["general"])
         self.assertTrue(any("unsafe permissions" in warning for warning in plan["warnings"]))
+
+
+    async def test_template_preview_is_read_only_and_returns_confirmation_plan(self):
+        guild = SimpleNamespace(id=456, name="Test Guild")
+        session = {"discord_user_id": "123"}
+        template = {
+            "server": {"roles": [], "channels": []},
+            "ai": {
+                "personality": "friendly",
+                "systemPrompt": "Be helpful",
+                "lore": "",
+                "channelPersonas": {},
+                "features": [],
+                "provider": "",
+                "model": "",
+            },
+        }
+        request = SimpleNamespace(match_info={"guild_id": "456", "template_id": "template-1"})
+        with (
+            patch.object(server_api, "_write_guild", new=AsyncMock(return_value=(session, guild))),
+            patch.object(server_api, "_template_for_user", new=AsyncMock(return_value=("template-1", template))),
+            patch.object(server_api, "_ensure_structure_permissions") as permissions,
+            patch.object(server_api, "_build_structure_plan", return_value={
+                "rolesToCreate": [], "categoriesToCreate": [],
+                "channelsToCreate": [], "matchingPersonas": 0, "warnings": [],
+            }),
+            patch.object(server_api.db, "execute", new=AsyncMock()) as execute,
+        ):
+            response = await server_api.preview_template_ai(request)
+        payload = json.loads(response.text)
+        self.assertEqual(response.status, 200)
+        self.assertTrue(payload["requiresConfirmation"])
+        self.assertEqual(payload["server"]["id"], "456")
+        permissions.assert_called_once_with(guild, template)
+        execute.assert_not_awaited()
+
+    async def test_template_apply_rejects_missing_explicit_confirmation_before_writes(self):
+        guild = SimpleNamespace(id=456)
+        session = {"discord_user_id": "123"}
+        request = SimpleNamespace(
+            match_info={"guild_id": "456", "template_id": "template-1"},
+            json=AsyncMock(return_value={"confirm": False}),
+        )
+        with (
+            patch.object(server_api, "_write_guild", new=AsyncMock(return_value=(session, guild))),
+            patch.object(server_api, "_template_for_user", new=AsyncMock()) as load_template,
+            patch.object(server_api.db, "execute", new=AsyncMock()) as execute,
+        ):
+            with self.assertRaises(web.HTTPBadRequest):
+                await server_api.apply_template_ai(request)
+        load_template.assert_not_awaited()
+        execute.assert_not_awaited()
+
+    async def test_template_rollback_is_scoped_to_the_authorized_guild(self):
+        guild = SimpleNamespace(id=456)
+        session = {"discord_user_id": "123"}
+        request = SimpleNamespace(
+            match_info={"guild_id": "456", "installation_id": "install-1"}
+        )
+        with (
+            patch.object(server_api, "_write_guild", new=AsyncMock(return_value=(session, guild))),
+            patch.object(server_api.db, "fetchone", new=AsyncMock(return_value=None)) as fetchone,
+            patch.object(server_api.db, "execute", new=AsyncMock()) as execute,
+        ):
+            with self.assertRaises(web.HTTPNotFound):
+                await server_api.rollback_template_ai(request)
+        query, params = fetchone.await_args.args
+        self.assertIn("WHERE installation_id=? AND guild_id=?", query)
+        self.assertEqual(params, ("install-1", 456))
+        execute.assert_not_awaited()
 
 
 if __name__ == "__main__":
