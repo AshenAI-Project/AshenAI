@@ -227,5 +227,62 @@ class ServerApiWriteGuardTests(unittest.IsolatedAsyncioTestCase):
         resource.delete.assert_awaited_once()
 
 
+    async def test_template_rollback_deletes_only_recorded_resources_and_restores_snapshot(self):
+        channel = SimpleNamespace(delete=AsyncMock())
+        category = SimpleNamespace(delete=AsyncMock())
+        role = SimpleNamespace(delete=AsyncMock())
+        guild = SimpleNamespace(
+            id=456,
+            get_channel=MagicMock(side_effect=[channel, category]),
+            get_role=MagicMock(return_value=role),
+        )
+        session = {"discord_user_id": "123"}
+        snapshot = {
+            "createdChannelIds": ["101"],
+            "createdCategoryIds": ["102"],
+            "createdRoleIds": ["103"],
+            "settings": {
+                "allowed_channel_id": 111,
+                "keyguard": 1,
+                "auto_thread": 0,
+                "default_personality": "friendly",
+                "system_prompt": "original system prompt",
+                "ai_provider": "openai",
+                "ai_model": "gpt-test",
+                "ai_owner_id": 123,
+                "allow_personal_fallback": 1,
+                "allow_global_free": 0,
+            },
+            "lore": None,
+            "personas": {"201": "original channel persona"},
+            "personaChannelIds": ["201"],
+            "status": "partial",
+        }
+        row = {"snapshot_json": json.dumps(snapshot), "rolled_back_at": None}
+        request = SimpleNamespace(
+            match_info={"guild_id": "456", "installation_id": "install-1"}
+        )
+        with (
+            patch.object(server_api, "_write_guild", new=AsyncMock(return_value=(session, guild))),
+            patch.object(server_api.db, "fetchone", new=AsyncMock(return_value=row)),
+            patch.object(server_api.db, "execute", new=AsyncMock(return_value=1)) as execute,
+        ):
+            response = await server_api.rollback_template_ai(request)
+        payload = json.loads(response.text)
+        self.assertEqual(payload, {"ok": True, "rolledBack": True})
+        channel.delete.assert_awaited_once()
+        category.delete.assert_awaited_once()
+        role.delete.assert_awaited_once()
+        self.assertEqual(guild.get_channel.call_args_list[0].args, (101,))
+        self.assertEqual(guild.get_channel.call_args_list[1].args, (102,))
+        self.assertEqual(guild.get_role.call_args.args, (103,))
+        self.assertEqual(execute.await_count, 5)
+        final_query, final_params = execute.await_args_list[-1].args
+        self.assertIn("rolled_back_at=?", final_query)
+        saved_snapshot = json.loads(final_params[0])
+        self.assertEqual(saved_snapshot["status"], "rolled_back")
+        self.assertEqual(saved_snapshot["createdChannelIds"], ["101"])
+
+
 if __name__ == "__main__":
     unittest.main()
