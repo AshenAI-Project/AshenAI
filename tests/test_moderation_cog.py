@@ -269,6 +269,8 @@ class ModerationCasePersistenceTests(unittest.IsolatedAsyncioTestCase):
         interaction.response.defer.assert_awaited_once()
         interaction.followup.send.assert_awaited_once()
         self.assertTrue(interaction.followup.send.await_args.kwargs["ephemeral"])
+        embed = interaction.followup.send.await_args.kwargs["embed"]
+        self.assertIn("<#456>", embed.fields[0].value)
 
 
     async def test_case_finalization_failure_does_not_misreport_successful_discord_action(self):
