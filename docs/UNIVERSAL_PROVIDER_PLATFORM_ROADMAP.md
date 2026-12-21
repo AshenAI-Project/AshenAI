@@ -6,8 +6,8 @@ AI Chat, Imagine image generation, and Great Sage Voice while preserving the
 existing security boundaries and provider-specific transport behavior.
 
 ## Current baseline
-- Chat: 21 direct-provider transport adapters plus an optional owner-configured Bifrost gateway adapter in `core/llm_adapters.py`.
-- Imagine: four direct-provider dispatchers plus optional Bifrost image generation in `core/providers/image.py`.
+- Chat: 21 direct-provider transport adapters plus an optional owner-configured AshenAI Gateway gateway adapter in `core/llm_adapters.py`.
+- Imagine: four direct-provider dispatchers plus optional AshenAI Gateway image generation in `core/providers/image.py`.
 - Great Sage: one Deepgram TTS adapter in `core/providers/voice.py`.
 - Discovery catalogs can contain research-only entries; those must never become
   executable adapters automatically.
@@ -18,11 +18,11 @@ existing security boundaries and provider-specific transport behavior.
 
 | Service | Executable adapters | Verified integration scope | Explicit gaps |
 |---|---|---|---|
-| Chat | 21 direct-provider adapters; optional owner-configured Bifrost | Text chat, streaming, normalized usage; Bifrost user virtual keys and model discovery; Anthropic native Messages transport; Gemini through Google's official OpenAI-compatible endpoint | Native-only Gemini features and broader protocol-specific regression matrix |
-| Imagine | Fal, Cloudflare Workers AI, Zhipu, AI Horde; optional Bifrost | Image generation through native adapters; Bifrost exact-model generation test and base64-only response handling | Cross-provider image editing, parameter negotiation, provider polling, and broader model-level verification |
+| Chat | 21 direct-provider adapters; optional owner-configured AshenAI Gateway | Text chat, streaming, normalized usage; AshenAI Gateway user virtual keys and model discovery; Anthropic native Messages transport; Gemini through Google's official OpenAI-compatible endpoint | Native-only Gemini features and broader protocol-specific regression matrix |
+| Imagine | Fal, Cloudflare Workers AI, Zhipu, AI Horde; optional AshenAI Gateway | Image generation through native adapters; AshenAI Gateway exact-model generation test and base64-only response handling | Cross-provider image editing, parameter negotiation, provider polling, and broader model-level verification |
 | Great Sage Voice | Deepgram Flux Cliff | Fixed-identity TTS with normalized audio MIME and attachment delivery | STT, realtime audio, alternate TTS engines, and alternate voice profiles |
 
-Billing is independent of protocol compatibility. Bifrost is never part of the
+Billing is independent of protocol compatibility. AshenAI Gateway is never part of the
 verified Free allow-list and requires explicit Paid mode. Unknown model features
 remain `not_tested`; a successful connection test does not certify billing,
 image editing, vision, tools, or audio capabilities.
@@ -125,20 +125,20 @@ entire phase complete merely because its first integration exists.
   payloads are not mislabeled as audio.
 - Contract tests cover service isolation, provider branding, MIME detection,
   extension mapping, chat usage normalization, streaming event normalization,
-  Bifrost endpoint/key validation, Bifrost base64-only Imagine delivery, and
+  AshenAI Gateway endpoint/key validation, AshenAI Gateway base64-only Imagine delivery, and
   dashboard/Discord setup behavior.
-- Bifrost Chat and Imagine are optional behind the operator's BIFROST_URL. Each
-  user supplies an sk-bf-* virtual key; Paid mode is mandatory. Dashboard Chat
+- AshenAI Gateway Chat and Imagine are optional behind the operator's AshenAI Gateway_URL. Each
+  user supplies an personal provider API key virtual key; Paid mode is mandatory. Dashboard Chat
   discovers models; Discord Chat accepts a manual model ID. Imagine accepts a
   manual exact model ID and verifies it with a real generation test. The
   gateway endpoint cannot be changed by a dashboard user.
 - Dashboard service discovery displays provider brand assets; Imagine setup has
-  an exact-model input for Bifrost, and disabled saved Bifrost credentials stay
+  an exact-model input for AshenAI Gateway, and disabled saved AshenAI Gateway credentials stay
   visible for removal. Discord /setup supports the same user-owned Imagine key.
 
 ### Still open
 - Chat orchestration now crosses the shared contract, but protocol-specific transports and gateway policy remain in the existing gateway; a later extraction of those transports is still open.
-- No generic user-supplied custom-host OpenAI-compatible endpoint is enabled. The Bifrost exception is owner-configured only and must not be generalized until DNS rebinding, private/reserved IP, redirect, port, TLS, and credential-forwarding protections are independently tested.
+- No generic user-supplied custom-host OpenAI-compatible endpoint is enabled. The AshenAI Gateway exception is owner-configured only and must not be generalized until DNS rebinding, private/reserved IP, redirect, port, TLS, and credential-forwarding protections are independently tested.
 - Native Gemini and Anthropic request/response behavior remains in the existing
   gateway; a complete adapter-by-adapter normalization and protocol test suite
   is still required.
@@ -148,7 +148,7 @@ entire phase complete merely because its first integration exists.
 - STT, realtime audio, and additional TTS engines are not implemented. Great
   Sage remains Deepgram Flux Cliff; no alternate voice is silently selected.
 - Service discovery now attaches model-level capability evidence. Chat text/stream and registered image/TTS adapter support are identified; exact model availability, vision, tool calling, image editing and other untested features remain explicitly not_tested. Great Sage STT is marked unsupported in this build.
-- The canonical dashboard and Discord setup now expose the Bifrost Chat/Imagine
+- The canonical dashboard and Discord setup now expose the AshenAI Gateway Chat/Imagine
   paths conditionally on operator configuration and user Paid mode. Disabled
   saved media credentials remain removable. Live authenticated browser
   workflows and real provider-key smoke tests remain unverified.
@@ -161,7 +161,7 @@ entire phase complete merely because its first integration exists.
   812 Python tests passed; TypeScript Worker tests/typecheck and dashboard JS
   syntax checks passed; Docker image build and CodeQL passed.
 - A later regression test caught an undefined user-ID variable in the new
-  Bifrost Paid-mode media selection guard. It was corrected in commit
+  AshenAI Gateway Paid-mode media selection guard. It was corrected in commit
   0f44b1edfd831568ff07df81cdf88f1f36503dea; rerun CI is pending.
 - Provider smoke tests requiring real keys remain opt-in and must use the
   user's own credentials; never put real keys in fixtures or logs.
@@ -169,27 +169,27 @@ entire phase complete merely because its first integration exists.
   eligibility, or complete service support.
 - Do not merge or deploy this branch without explicit owner approval.
 
-### Bifrost integration research and security boundary
-- Official Bifrost documentation describes an OpenAI-compatible inference surface
+### AshenAI Gateway integration research and security boundary
+- Official AshenAI Gateway documentation describes an OpenAI-compatible inference surface
   and multimodal operations including image generation, image variation, speech
   synthesis, and audio transcription. Provider/model support still depends on
-  the configured Bifrost provider and exact model.
-- Bifrost virtual keys are accepted on inference endpoints; management APIs
+  the configured AshenAI Gateway provider and exact model.
+- AshenAI Gateway virtual keys are accepted on inference endpoints; management APIs
   require a separate management credential. The self-service quota endpoint is
   a documented exception. A user's virtual key must never be treated as an
   administrator token.
 - Chat and Imagine image generation now support an optional owner-configured
-  Bifrost endpoint through BIFROST_URL; users supply their own sk-bf-* virtual
+  AshenAI Gateway endpoint through AshenAI Gateway_URL; users supply their own personal provider API key virtual
   keys, and Paid mode is required. The endpoint is not user-editable, public HTTP
   is rejected, and image responses must be base64 (provider-returned URLs are
-  never fetched). Bifrost image editing and Voice operations are not yet
+  never fetched). AshenAI Gateway image editing and Voice operations are not yet
   connected to Great Sage.
 - Arbitrary user-supplied gateway URLs remain disabled. Before that is enabled,
   requests need DNS/IP pinning and rebinding defenses, strict HTTPS/port
   validation, private/reserved-address rejection, redirect denial, TLS
   verification, bounded response sizes/timeouts, and no credential forwarding
   to a changed origin. A hostname-only check is insufficient.
-- Reference documentation: https://docs.getbifrost.ai/providers/supported-providers/openai
-  https://docs.getbifrost.ai/quickstart/gateway/multimodal
-  https://docs.getbifrost.ai/features/governance/virtual-keys
-  https://docs.getbifrost.ai/api-reference/governance/get-virtual-key-quota
+- Reference documentation: https://docs.getAshenAI Gateway.ai/providers/supported-providers/openai
+  https://docs.getAshenAI Gateway.ai/quickstart/gateway/multimodal
+  https://docs.getAshenAI Gateway.ai/features/governance/virtual-keys
+  https://docs.getAshenAI Gateway.ai/api-reference/governance/get-virtual-key-quota
