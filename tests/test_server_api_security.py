@@ -167,7 +167,7 @@ class ServerApiWriteGuardTests(unittest.IsolatedAsyncioTestCase):
 
 
     async def _run_template_apply_with_failed_resource_cleanup(self, *, retry_snapshot_fails=False):
-        guild = SimpleNamespace(id=456, create_role=AsyncMock())
+        guild = SimpleNamespace(id=456, categories=[], create_role=AsyncMock())
         resource = SimpleNamespace(id=777, delete=AsyncMock(side_effect=RuntimeError("Discord delete unavailable")))
         guild.create_role.return_value = resource
         session = {"discord_user_id": "123"}
