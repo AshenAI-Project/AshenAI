@@ -115,5 +115,22 @@ class DatabaseMaintenanceTests(unittest.TestCase):
                 db_maintenance.backup_database(link, root / "backup.db")
 
 
+    def test_verify_checks_valid_database_without_mutating_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "backup.db"
+            connection = create_database(source, "verified")
+            connection.close()
+            verified = db_maintenance.verify_database(source)
+            self.assertEqual(verified, source.resolve())
+            self.assertEqual(read_value(source), "verified")
+
+    def test_verify_rejects_corrupt_database(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "corrupt.db"
+            source.write_text("not sqlite", encoding="utf-8")
+            with self.assertRaises(sqlite3.DatabaseError):
+                db_maintenance.verify_database(source)
+
+
 if __name__ == "__main__":
     unittest.main()
