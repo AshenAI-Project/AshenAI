@@ -295,6 +295,7 @@ class AshenBot(commands.Bot):
             games.ArenaBtn,
         )
         await self.load_extension("bot.commands")
+        await self.load_extension("bot.moderation")
         await self.load_extension("bot.community")
         await self.load_extension("bot.games")
         await self.load_extension("bot.reminders")
