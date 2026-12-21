@@ -23,7 +23,7 @@ python scripts/db_maintenance.py backup \
 python scripts/db_maintenance.py verify --source /data/backups/ashenai-YYYYMMDDTHHMMSSZ.db
 ```
 
-This runs SQLite's `PRAGMA integrity_check` without replacing or modifying the source database.
+This runs SQLite's `PRAGMA integrity_check` without replacing or changing database contents. SQLite may create its normal `-wal`/`-shm` sidecar files when opening a WAL-mode database.
 
 ## Restore
 
