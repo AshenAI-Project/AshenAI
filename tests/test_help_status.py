@@ -160,7 +160,7 @@ class AboutFeaturePageTests(unittest.TestCase):
         self.assertTrue(next(option for option in select.options if option.value == "credits").default)
 
 
-class SetupComponentsV2Tests(unittest.TestCase):
+class SetupComponentsV2Tests(unittest.IsolatedAsyncioTestCase):
     def _view(self, category=None, **kwargs):
         from bot.commands import UnifiedSetupView
         return UnifiedSetupView(object(), owner_id=123, mode="category" if category else "overview", category=category, **kwargs)
