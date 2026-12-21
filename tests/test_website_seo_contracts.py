@@ -315,7 +315,7 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         # Regression: orange text on the light surface must meet WCAG AA while buttons retain the brand fill.
         html = (ROOT / "website" / "index.html").read_text(encoding="utf-8")
         self.assertIsNotNone(re.search(r":root:not\(\[data-theme=\"?dark\"?\]\)\s*\{[^}]*--acc-text:\s*#c2410c", html, re.IGNORECASE))
-        self.assertRegex(html, r":root\{[^}]*--acc-text:\s*#e8590c")
+        self.assertRegex(html, r":root\{[^}]*--acc-text:\s*#e8590c", re.IGNORECASE)
         self.assertIsNone(re.search(r"(?<![-\w])color\s*:\s*var\(--acc\)", html))
 
     def test_dashboard_form_inputs_show_visible_keyboard_focus(self):
