@@ -11,6 +11,13 @@ class PublicProductCopyTests(unittest.TestCase):
     def read(self, relative: str) -> str:
         return (ROOT / relative).read_text(encoding="utf-8").lower()
 
+    def test_readme_dashboard_provider_bullets_remain_separate_and_complete(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("manage backup keys, inspect model catalogs", readme)
+        self.assertIn("\n- **Usage Insights** —", readme)
+        self.assertNotIn("manage back- **Usage Insights**", readme)
+        self.assertIn("No external gateway service or sidecar is required.", readme)
+
     def test_homepage_does_not_advertise_a_live_starter_allowance(self):
         home = self.read("website/index.html")
         self.assertNotIn("small daily starter allowance", home)
