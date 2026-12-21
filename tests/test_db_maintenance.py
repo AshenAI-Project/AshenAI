@@ -132,5 +132,58 @@ class DatabaseMaintenanceTests(unittest.TestCase):
                 db_maintenance.verify_database(source)
 
 
+    def test_restore_removes_stale_wal_and_shm_sidecars_after_prebackup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "backup.db"
+            destination = root / "live.db"
+            for path, value in ((source, "backup-value"), (destination, "current-value")):
+                connection = sqlite3.connect(path)
+                connection.execute("CREATE TABLE records(value TEXT)")
+                connection.execute("INSERT INTO records(value) VALUES(?)", (value,))
+                connection.commit()
+                connection.close()
+
+            real_backup = db_maintenance.backup_database
+
+            def backup_then_leave_old_sidecars(src, dest, *, overwrite=False):
+                result = real_backup(src, dest, overwrite=overwrite)
+                Path(f"{destination}-wal").write_bytes(b"stale WAL from old database")
+                Path(f"{destination}-shm").write_bytes(b"stale shared memory from old database")
+                return result
+
+            with patch.object(
+                db_maintenance,
+                "backup_database",
+                side_effect=backup_then_leave_old_sidecars,
+            ):
+                restored, previous = db_maintenance.restore_database(
+                    source,
+                    destination,
+                    confirm_offline=True,
+                )
+
+            self.assertEqual(read_value(restored), "backup-value")
+            self.assertEqual(read_value(previous), "current-value")
+            self.assertFalse(Path(f"{destination}-wal").exists())
+            self.assertFalse(Path(f"{destination}-shm").exists())
+
+    def test_restore_refuses_orphaned_wal_sidecar_without_database(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "backup.db"
+            destination = root / "missing-live.db"
+            connection = create_database(source, "backup")
+            connection.close()
+            Path(f"{destination}-wal").write_bytes(b"orphaned")
+            with self.assertRaisesRegex(RuntimeError, "Orphaned SQLite WAL"):
+                db_maintenance.restore_database(
+                    source,
+                    destination,
+                    confirm_offline=True,
+                )
+            self.assertFalse(destination.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
