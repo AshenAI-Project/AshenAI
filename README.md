@@ -39,7 +39,8 @@ A free Discord AI bot with personal BYOK and an optional capped global OpenRoute
 
 **Web dashboard**
 
-- **My AI Providers** — connect personal provider credentials, choose Free/Paid policy mode, manage back- **Usage Insights** — private dashboard Playground and Template Studio request analytics, daily breakdowns and provider-reported token totals. It excludes Discord inference and does not estimate provider charges.
+- **My AI Providers** — connect personal provider credentials, choose Free/Paid policy mode, manage backup keys, inspect model catalogs, quota signals, credential health and manual alternatives. Provider changes always require the user's action.
+- **Usage Insights** — private dashboard Playground and Template Studio request analytics, daily breakdowns and provider-reported token totals. It excludes Discord inference and does not estimate provider charges.
 - **Template Marketplace / Studio and My Servers** — server setup and template workflows are authenticated to the signed-in Discord account. Dashboard AI inference uses the user's own saved credentials; the operator's global OpenRouter route is Discord-only.
 
 **Privacy controls** — `/privacy` (see and export what is stored, delete it), `/revoke`, `/deletedata`, `/export`, `/keyguard` (removes messages that look like pasted API keys).
@@ -67,7 +68,8 @@ You need a bot application from the [Discord Developer Portal](https://discord.c
 
 ### Built-in AI gateway
 
-Every AI request goes through AshenAI's in-process gateway. It connects directly to native provider APIs and manages adapters, encrypted credentials, request limits, retries, per-credential circuit breakers, health metrics and safe failover. Dashboard AI connections use each user's own provider credentials; the shared global OpenRouter route is reserved for Discord.
+Every AI request goes through AshenAI's in-process gateway. It connects directly to native provider APIs and manages adapters, encrypted credentials, request limits, retries, per-credential circuit breakers, health metrics and safe failover. Dashboard AI connections use each user's own provider credentials; the shared global OpenRouter route is reserved for Discord. No external gateway service or sidecar is required.
+
 ## Folder layout
 
 ```
