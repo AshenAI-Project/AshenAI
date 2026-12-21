@@ -301,5 +301,13 @@ class ModerationCasePersistenceTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn(command, command_source)
 
 
+    def test_moderation_cog_registers_all_public_commands(self):
+        names = {command.name for command in moderation.ModerationCog.__cog_app_commands__}
+        self.assertTrue({
+            "warn", "timeout", "untimeout", "kick", "ban", "unban",
+            "purge", "slowmode", "modhistory", "modlogs",
+        }.issubset(names))
+
+
 if __name__ == "__main__":
     unittest.main()
