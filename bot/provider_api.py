@@ -1458,8 +1458,6 @@ async def save_media_provider_setup(request: web.Request) -> web.Response:
         raise web.HTTPBadRequest(
             text="Invalid media setup. Choose a supported provider and model and enter the required credential."
         )
-    if provider == "bifrost" and await ai_policy.get_mode(user_id) != ai_policy.PAID:
-        raise web.HTTPForbidden(text="Bifrost image generation may incur provider charges. Switch to Paid mode first.")
     ticket = payload.get("testTicket", "")
     test_already_passed = await _consume_media_test_ticket(
         user_id, service, provider, model, secret, ticket
