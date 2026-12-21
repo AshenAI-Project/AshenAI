@@ -185,5 +185,39 @@ class DatabaseMaintenanceTests(unittest.TestCase):
             self.assertFalse(destination.exists())
 
 
+    def test_failed_restore_replace_rolls_back_previous_database(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "backup.db"
+            destination = root / "live.db"
+            for path, value in ((source, "backup-value"), (destination, "current-value")):
+                connection = sqlite3.connect(path)
+                connection.execute("CREATE TABLE records(value TEXT)")
+                connection.execute("INSERT INTO records(value) VALUES(?)", (value,))
+                connection.commit()
+                connection.close()
+
+            real_replace = db_maintenance.os.replace
+            replace_calls = 0
+
+            def fail_restore_replace(source_path, destination_path):
+                nonlocal replace_calls
+                replace_calls += 1
+                if replace_calls == 2:
+                    raise OSError("simulated atomic replace failure")
+                return real_replace(source_path, destination_path)
+
+            with patch.object(db_maintenance.os, "replace", side_effect=fail_restore_replace):
+                with self.assertRaisesRegex(OSError, "simulated atomic replace failure"):
+                    db_maintenance.restore_database(
+                        source,
+                        destination,
+                        confirm_offline=True,
+                    )
+
+            self.assertEqual(read_value(destination), "current-value")
+            self.assertGreaterEqual(replace_calls, 3)
+
+
 if __name__ == "__main__":
     unittest.main()
