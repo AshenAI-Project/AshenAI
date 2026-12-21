@@ -191,9 +191,10 @@ class ModerationCasePersistenceTests(unittest.IsolatedAsyncioTestCase):
         ):
             await moderation.ModerationCog.warn.callback(cog, interaction, member, "Repeated spam")
 
-        interaction.response.send_message.assert_awaited_once()
-        self.assertTrue(interaction.response.send_message.await_args.kwargs["ephemeral"])
-        self.assertIn("case #7", interaction.response.send_message.await_args.args[0].lower())
+        interaction.response.defer.assert_awaited_once()
+        interaction.followup.send.assert_awaited_once()
+        self.assertTrue(interaction.followup.send.await_args.kwargs["ephemeral"])
+        self.assertIn("case #7", interaction.followup.send.await_args.args[0].lower())
         member.send.assert_awaited_once()
 
     async def test_timeout_command_uses_bounded_duration_and_audit_case(self):
@@ -217,6 +218,30 @@ class ModerationCasePersistenceTests(unittest.IsolatedAsyncioTestCase):
         duration, = member.timeout.await_args.args
         self.assertEqual(duration, timedelta(minutes=5))
         self.assertIn("case #8", member.timeout.await_args.kwargs["reason"].lower())
+        interaction.followup.send.assert_awaited_once()
+        self.assertTrue(interaction.followup.send.await_args.kwargs["ephemeral"])
+
+ 
+    async def test_modhistory_is_scoped_to_the_current_guild_and_member(self):
+        interaction = make_interaction()
+        member = SimpleNamespace(id=20, guild=interaction.guild)
+        row = {
+            "case_id": 5,
+            "action": "warn",
+            "reason": "Repeated spam",
+            "moderator_user_id": 10,
+            "status": "completed",
+            "created_at": 123,
+            "duration_seconds": None,
+            "expires_at": None,
+            "metadata_json": "{}",
+        }
+        cog = moderation.ModerationCog(SimpleNamespace())
+        with patch.object(moderation.db, "fetchall", new=AsyncMock(return_value=[row])) as fetchall:
+            await moderation.ModerationCog.modhistory.callback(cog, interaction, member)
+        self.assertIn("WHERE guild_id=? AND target_user_id=?", fetchall.await_args.args[0])
+        self.assertEqual(fetchall.await_args.args[1], (123, 20))
+        interaction.response.defer.assert_awaited_once()
         interaction.followup.send.assert_awaited_once()
         self.assertTrue(interaction.followup.send.await_args.kwargs["ephemeral"])
 
