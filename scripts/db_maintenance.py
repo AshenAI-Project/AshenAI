@@ -26,12 +26,14 @@ def _integrity_check(connection: sqlite3.Connection) -> None:
 
 
 def _validate_paths(source: Path, destination: Path) -> tuple[Path, Path]:
-    source = source.expanduser().resolve()
-    destination = destination.expanduser().resolve()
-    if source == destination:
-        raise ValueError("Source and destination must be different files.")
+    source = source.expanduser()
+    destination = destination.expanduser()
     if source.is_symlink() or destination.is_symlink():
         raise ValueError("Symlink database paths are not supported.")
+    source = source.resolve()
+    destination = destination.resolve()
+    if source == destination:
+        raise ValueError("Source and destination must be different files.")
     if not source.is_file():
         raise FileNotFoundError(f"SQLite source does not exist: {source}")
     return source, destination
@@ -39,10 +41,14 @@ def _validate_paths(source: Path, destination: Path) -> tuple[Path, Path]:
 
 def _copy_database(source: Path, destination: Path) -> None:
     """Copy a consistent SQLite snapshot into a new destination file."""
-    with sqlite3.connect(_database_uri(source), uri=True, timeout=30) as source_db:
-        with sqlite3.connect(destination, timeout=30) as destination_db:
-            source_db.backup(destination_db)
-            _integrity_check(destination_db)
+    source_db = sqlite3.connect(_database_uri(source), uri=True, timeout=30)
+    destination_db = sqlite3.connect(destination, timeout=30)
+    try:
+        source_db.backup(destination_db)
+        _integrity_check(destination_db)
+    finally:
+        destination_db.close()
+        source_db.close()
 
 
 def backup_database(
@@ -86,8 +92,11 @@ def restore_database(
         raise ValueError("Symlink database paths are not supported.")
 
     # Validate the source before backing up or touching the destination.
-    with sqlite3.connect(_database_uri(source_path), uri=True, timeout=30) as source_db:
+    source_db = sqlite3.connect(_database_uri(source_path), uri=True, timeout=30)
+    try:
         _integrity_check(source_db)
+    finally:
+        source_db.close()
 
     destination_path.parent.mkdir(parents=True, exist_ok=True)
     previous_backup: Path | None = None
@@ -115,8 +124,11 @@ def restore_database(
     finally:
         temporary_path.unlink(missing_ok=True)
 
-    with sqlite3.connect(_database_uri(destination_path), uri=True, timeout=30) as restored_db:
+    restored_db = sqlite3.connect(_database_uri(destination_path), uri=True, timeout=30)
+    try:
         _integrity_check(restored_db)
+    finally:
+        restored_db.close()
     return destination_path, previous_backup
 
 
