@@ -51,6 +51,21 @@ def _copy_database(source: Path, destination: Path) -> None:
         source_db.close()
 
 
+def verify_database(path: str | Path) -> Path:
+    database_path = Path(path).expanduser()
+    if database_path.is_symlink():
+        raise ValueError("Symlink database paths are not supported.")
+    database_path = database_path.resolve()
+    if not database_path.is_file():
+        raise FileNotFoundError(f"SQLite database does not exist: {database_path}")
+    connection = sqlite3.connect(_database_uri(database_path), uri=True, timeout=30)
+    try:
+        _integrity_check(connection)
+    finally:
+        connection.close()
+    return database_path
+
+
 def backup_database(
     source: str | Path,
     destination: str | Path,
@@ -92,11 +107,7 @@ def restore_database(
         raise ValueError("Symlink database paths are not supported.")
 
     # Validate the source before backing up or touching the destination.
-    source_db = sqlite3.connect(_database_uri(source_path), uri=True, timeout=30)
-    try:
-        _integrity_check(source_db)
-    finally:
-        source_db.close()
+    verify_database(source_path)
 
     destination_path.parent.mkdir(parents=True, exist_ok=True)
     previous_backup: Path | None = None
@@ -141,6 +152,9 @@ def build_parser() -> argparse.ArgumentParser:
     backup.add_argument("--destination", required=True)
     backup.add_argument("--overwrite", action="store_true")
 
+    verify = subparsers.add_parser("verify", help="Integrity-check an existing database or backup.")
+    verify.add_argument("--source", required=True)
+
     restore = subparsers.add_parser("restore", help="Restore a backup while AshenAI is stopped.")
     restore.add_argument("--source", required=True)
     restore.add_argument("--destination", default=os.getenv("DB_PATH", "data/ashen.db"))
@@ -159,6 +173,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.action == "backup":
             path = backup_database(args.source, args.destination, overwrite=args.overwrite)
             print(f"Backup created and integrity-checked: {path}")
+            return 0
+        if args.action == "verify":
+            path = verify_database(args.source)
+            print(f"SQLite integrity check passed: {path}")
             return 0
         restored, previous = restore_database(
             args.source,
