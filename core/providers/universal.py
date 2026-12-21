@@ -12,7 +12,7 @@ from enum import StrEnum
 from typing import Any, Mapping
 
 from core import config
-from core.llm_adapters import ADAPTERS, bifrost_base_url
+from core.llm_adapters import ADAPTERS
 from core.providers.catalog import IMAGE_PROVIDERS, VOICE_PROVIDERS
 from core.provider_branding import logo_url as provider_logo_url
 
@@ -100,11 +100,6 @@ def list_providers(service: ProviderService | str | None = None) -> tuple[Provid
     requested = ProviderService(service) if service else None
     entries: list[ProviderDescriptor] = []
     for key, spec in ADAPTERS.items():
-        if key == "bifrost":
-            try:
-                bifrost_base_url()
-            except ValueError:
-                continue
         entries.append(ProviderDescriptor(
             provider_id=key, display_name=spec.display_name,
             service=ProviderService.CHAT, adapter_kind=spec.protocol,
