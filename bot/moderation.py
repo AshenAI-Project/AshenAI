@@ -465,9 +465,55 @@ class ModerationCog(commands.Cog):
         embed = discord.Embed(title=f"Moderation history · {member}", color=BRAND_ORANGE)
         for row in rows:
             reason = discord.utils.escape_markdown(str(row["reason"]))[:280]
-            value = f"Status: {row['status']} · Moderator: <@{row['moderator_user_id']}>\n{reason}"
+            value = f"Status: {row['status']} · Moderator: <@{row['moderator_user_id']}> · <t:{int(row['created_at'])}:R>\n{reason}"
             if row["duration_seconds"]:
                 value += f"\nDuration: {int(row['duration_seconds']) // 60} minute(s)"
+            embed.add_field(
+                name=f"Case #{row['case_id']} · {row['action'].title()}",
+                value=value[:1024],
+                inline=False,
+            )
+        await interaction.followup.send(
+            embed=embed,
+            ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+
+
+    @app_commands.command(name="modlogs", description="View recent moderation cases in this server")
+    @app_commands.guild_only()
+    @app_commands.default_permissions(moderate_members=True)
+    async def modlogs(self, interaction: discord.Interaction):
+        error = permission_error(interaction, "moderate_members")
+        if error:
+            return await interaction.response.send_message(error, ephemeral=True)
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        rows = await db.fetchall(
+            """SELECT case_id, action, target_user_id, target_name, reason,
+                      moderator_user_id, status, created_at, metadata_json
+               FROM moderation_cases WHERE guild_id=?
+               ORDER BY case_id DESC LIMIT 15""",
+            (interaction.guild.id,),
+        )
+        if not rows:
+            return await interaction.followup.send("No moderation cases have been recorded in this server.", ephemeral=True)
+        embed = discord.Embed(title="Recent moderation cases", color=BRAND_ORANGE)
+        for row in rows:
+            target = f"<@{row['target_user_id']}>" if row["target_user_id"] else (row["target_name"] or "Server/channel")
+            reason = discord.utils.escape_markdown(str(row["reason"]))[:220]
+            try:
+                metadata = json.loads(row["metadata_json"] or "{}")
+            except (TypeError, ValueError):
+                metadata = {}
+            detail = ""
+            if "deleted_count" in metadata:
+                detail = f"\nDeleted messages: {int(metadata['deleted_count'])}"
+            elif "new_seconds" in metadata:
+                detail = f"\nSlowmode: {int(metadata.get('previous_seconds', 0))} → {int(metadata['new_seconds'])} seconds"
+            value = (
+                f"Target: {target}\nStatus: {row['status']} · Moderator: <@{row['moderator_user_id']}> "
+                f"· <t:{int(row['created_at'])}:R>\n{reason}{detail}"
+            )
             embed.add_field(
                 name=f"Case #{row['case_id']} · {row['action'].title()}",
                 value=value[:1024],
