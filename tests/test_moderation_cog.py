@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from datetime import timedelta
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from bot import moderation
 from core import db
@@ -317,6 +317,106 @@ class ModerationCasePersistenceTests(unittest.IsolatedAsyncioTestCase):
             "warn", "timeout", "untimeout", "kick", "ban", "unban", "modlogchannel",
             "purge", "slowmode", "modhistory", "modlogs",
         }.issubset(names))
+
+
+    async def test_publish_case_sends_a_non_ping_audit_embed_to_configured_channel(self):
+        channel = MagicMock(spec=moderation.discord.TextChannel)
+        channel.permissions_for.return_value = SimpleNamespace(
+            view_channel=True,
+            send_messages=True,
+            embed_links=True,
+        )
+        channel.send = AsyncMock()
+        guild = SimpleNamespace(
+            id=123,
+            me=SimpleNamespace(id=777),
+            get_channel=MagicMock(return_value=channel),
+            fetch_channel=AsyncMock(),
+        )
+        with patch.object(
+            moderation.db,
+            "fetchone",
+            new=AsyncMock(return_value={"log_channel_id": 456}),
+        ):
+            published = await moderation.publish_case(
+                guild,
+                case_id=19,
+                action="ban",
+                target=SimpleNamespace(id=20),
+                moderator=SimpleNamespace(id=10),
+                reason="@everyone repeated spam",
+                status="completed",
+            )
+        self.assertTrue(published)
+        channel.send.assert_awaited_once()
+        embed = channel.send.await_args.kwargs["embed"]
+        self.assertIn("case #19", embed.title.lower())
+        self.assertEqual(channel.send.await_args.kwargs["allowed_mentions"], moderation.discord.AllowedMentions.none())
+
+    async def test_publish_case_skips_when_no_log_channel_or_bot_permissions(self):
+        guild = SimpleNamespace(id=123, me=SimpleNamespace(id=777), get_channel=MagicMock())
+        with patch.object(moderation.db, "fetchone", new=AsyncMock(return_value=None)):
+            published = await moderation.publish_case(
+                guild,
+                case_id=20,
+                action="warn",
+                target=None,
+                moderator=SimpleNamespace(id=10),
+                reason="reason",
+                status="completed",
+            )
+        self.assertFalse(published)
+        guild.get_channel.assert_not_called()
+
+        channel = MagicMock(spec=moderation.discord.TextChannel)
+        channel.permissions_for.return_value = SimpleNamespace(
+            view_channel=True,
+            send_messages=False,
+            embed_links=True,
+        )
+        channel.send = AsyncMock()
+        guild.get_channel.return_value = channel
+        with patch.object(
+            moderation.db,
+            "fetchone",
+            new=AsyncMock(return_value={"log_channel_id": 456}),
+        ):
+            published = await moderation.publish_case(
+                guild,
+                case_id=21,
+                action="warn",
+                target=None,
+                moderator=SimpleNamespace(id=10),
+                reason="reason",
+                status="completed",
+            )
+        self.assertFalse(published)
+        channel.send.assert_not_awaited()
+
+    async def test_modlogchannel_sets_and_disables_guild_configuration(self):
+        interaction = make_interaction()
+        channel = MagicMock(spec=moderation.discord.TextChannel)
+        channel.id = 456
+        channel.guild = interaction.guild
+        channel.mention = "<#456>"
+        channel.permissions_for.return_value = SimpleNamespace(
+            view_channel=True,
+            send_messages=True,
+            embed_links=True,
+        )
+        cog = moderation.ModerationCog(SimpleNamespace())
+        with patch.object(moderation.db, "execute", new=AsyncMock()) as execute:
+            await moderation.ModerationCog.modlogchannel.callback(cog, interaction, channel)
+        self.assertIn("INSERT INTO moderation_settings", execute.await_args.args[0])
+        self.assertEqual(execute.await_args.args[1][:3], (123, 456, 10))
+        self.assertTrue(interaction.response.send_message.await_args.kwargs["ephemeral"])
+
+        interaction = make_interaction()
+        with patch.object(moderation.db, "execute", new=AsyncMock()) as execute:
+            await moderation.ModerationCog.modlogchannel.callback(cog, interaction, None)
+        self.assertIn("DELETE FROM moderation_settings", execute.await_args.args[0])
+        self.assertEqual(execute.await_args.args[1], (123,))
+
 
 
 if __name__ == "__main__":
