@@ -438,7 +438,7 @@
   if(mediaTest)mediaTest.disabled=!providerEnabled;
   if(mediaSave)mediaSave.disabled=!providerEnabled;
   if(!providerEnabled)mediaStatus.textContent=item?.disabledReason||"This provider is currently disabled by the server operator. You can still remove its saved credential.";
-  mediaBrand.textContent=item?item.description:"";if(mediaLogo){const registry=window.AshenProviderIcons;const logoUrl=item?.logoUrl||(registry&&(registry.iconUrl(item?.id)||registry.iconUrl(item?.name)))||"";mediaLogo.hidden=!logoUrl;if(logoUrl){mediaLogo.src=logoUrl;mediaLogo.alt=(item?.name||item?.id||"Provider")+" logo";}else{mediaLogo.removeAttribute("src");mediaLogo.alt="";}}
+  mediaBrand.textContent=item?item.description:"";if(mediaLogo){const registry=window.AshenProviderIcons;const logoUrl=item?.logoUrl||(registry&&(registry.iconUrl(item?.id)||registry.iconUrl(item?.name)))||"";mediaLogo.hidden=!logoUrl;if(logoUrl){mediaLogo.src=logoUrl;mediaLogo.alt=(item?.name||item?.id||"Provider")+" logo";mediaLogo.referrerPolicy="no-referrer";mediaLogo.loading="lazy";mediaLogo.decoding="async";mediaLogo.onerror=()=>{mediaLogo.hidden=true;};}else{mediaLogo.onerror=null;mediaLogo.removeAttribute("src");mediaLogo.alt="";}}
   const configured=saved.provider===mediaProvider.value&&saved.provider;
   mediaRemove.hidden=!configured;
   if(!providerEnabled){
