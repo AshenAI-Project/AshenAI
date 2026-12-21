@@ -297,9 +297,11 @@ class ModerationCasePersistenceTests(unittest.IsolatedAsyncioTestCase):
     def test_discord_and_website_help_references_include_moderation_commands(self):
         root = Path(__file__).resolve().parents[1]
         website = (root / "website" / "commands.html").read_text(encoding="utf-8")
+        readme = (root / "README.md").read_text(encoding="utf-8")
         command_source = (root / "bot" / "commands.py").read_text(encoding="utf-8")
         for command in ("/warn", "/timeout", "/untimeout", "/kick", "/ban", "/unban", "/purge", "/slowmode", "/modhistory", "/modlogs"):
             self.assertIn(command, website)
+            self.assertIn(command, readme)
             self.assertIn(command, command_source)
 
 
