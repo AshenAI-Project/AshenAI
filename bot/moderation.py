@@ -218,7 +218,11 @@ class ModerationCog(commands.Cog):
     @app_commands.command(name="timeout", description="Temporarily timeout a server member")
     @app_commands.guild_only()
     @app_commands.default_permissions(moderate_members=True)
-    @app_commands.describe(member="Member to timeout", duration_minutes="1 to 40,320 minutes (28 days)", reason="Why this timeout is being issued")
+    @app_commands.describe(
+        member="Member to timeout",
+        duration_minutes="1 to 40,320 minutes (28 days)",
+        reason="Why this timeout is being issued",
+    )
     async def timeout(
         self,
         interaction: discord.Interaction,
@@ -248,18 +252,33 @@ class ModerationCog(commands.Cog):
                 operation=lambda audit: member.timeout(timedelta(seconds=duration), reason=audit),
             )
         except discord.Forbidden:
-            return await interaction.followup.send("Discord denied the timeout. Check role hierarchy and bot permissions.", ephemeral=True)
+            return await interaction.followup.send(
+                "Discord denied the timeout. Check role hierarchy and bot permissions.",
+                ephemeral=True,
+            )
         except discord.HTTPException:
-            return await interaction.followup.send("Discord could not complete the timeout. No successful case was recorded.", ephemeral=True)
+            return await interaction.followup.send(
+                "Discord could not complete the timeout. No successful case was recorded.",
+                ephemeral=True,
+            )
         delivered = await notify_member(member, title="AshenAI timeout", reason=reason, case_id=case_id)
         dm_status = " A DM was sent." if delivered else " The member's DMs are closed."
-        await interaction.followup.send(f"{member.mention} was timed out for {duration_minutes} minute(s). Case #{case_id}.{dm_status}", ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+        await interaction.followup.send(
+            f"{member.mention} was timed out for {duration_minutes} minute(s). Case #{case_id}.{dm_status}",
+            ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
 
     @app_commands.command(name="untimeout", description="Remove a member's active timeout")
     @app_commands.guild_only()
     @app_commands.default_permissions(moderate_members=True)
     @app_commands.describe(member="Member whose timeout should be removed", reason="Why the timeout is being removed")
-    async def untimeout(self, interaction: discord.Interaction, member: discord.Member, reason: str = "Timeout reviewed by a moderator"):
+    async def untimeout(
+        self,
+        interaction: discord.Interaction,
+        member: discord.Member,
+        reason: str = "Timeout reviewed by a moderator",
+    ):
         error = permission_error(interaction, "moderate_members", bot_permission="moderate_members")
         if error:
             return await interaction.response.send_message(error, ephemeral=True)
@@ -277,10 +296,17 @@ class ModerationCog(commands.Cog):
                 operation=lambda audit: member.timeout(None, reason=audit),
             )
         except discord.Forbidden:
-            return await interaction.followup.send("Discord denied the timeout removal. Check role hierarchy and bot permissions.", ephemeral=True)
+            return await interaction.followup.send(
+                "Discord denied the timeout removal. Check role hierarchy and bot permissions.",
+                ephemeral=True,
+            )
         except discord.HTTPException:
             return await interaction.followup.send("Discord could not remove the timeout.", ephemeral=True)
-        await interaction.followup.send(f"Timeout removed for {member.mention}. Case #{case_id}.", ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+        await interaction.followup.send(
+            f"Timeout removed for {member.mention}. Case #{case_id}.",
+            ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
 
     @app_commands.command(name="kick", description="Kick a member from this server")
     @app_commands.guild_only()
@@ -305,7 +331,10 @@ class ModerationCog(commands.Cog):
                 operation=lambda audit: member.kick(reason=audit),
             )
         except discord.Forbidden:
-            return await interaction.followup.send("Discord denied the kick. Check role hierarchy and bot permissions.", ephemeral=True)
+            return await interaction.followup.send(
+                "Discord denied the kick. Check role hierarchy and bot permissions.",
+                ephemeral=True,
+            )
         except discord.HTTPException:
             return await interaction.followup.send("Discord could not complete the kick.", ephemeral=True)
         await notify_member(member, title="AshenAI server removal", reason=reason, case_id=case_id)
@@ -334,7 +363,10 @@ class ModerationCog(commands.Cog):
                 operation=lambda audit: interaction.guild.ban(member, reason=audit),
             )
         except discord.Forbidden:
-            return await interaction.followup.send("Discord denied the ban. Check role hierarchy and bot permissions.", ephemeral=True)
+            return await interaction.followup.send(
+                "Discord denied the ban. Check role hierarchy and bot permissions.",
+                ephemeral=True,
+            )
         except discord.HTTPException:
             return await interaction.followup.send("Discord could not complete the ban.", ephemeral=True)
         await notify_member(member, title="AshenAI server ban", reason=reason, case_id=case_id)
@@ -375,7 +407,10 @@ class ModerationCog(commands.Cog):
     @app_commands.command(name="purge", description="Bulk-delete recent messages in this channel")
     @app_commands.guild_only()
     @app_commands.default_permissions(manage_messages=True)
-    @app_commands.describe(amount="Number of recent messages to delete (1–100)", reason="Why messages are being removed")
+    @app_commands.describe(
+        amount="Number of recent messages to delete (1–100)",
+        reason="Why messages are being removed",
+    )
     async def purge(
         self,
         interaction: discord.Interaction,
@@ -387,7 +422,10 @@ class ModerationCog(commands.Cog):
             return await interaction.response.send_message(error, ephemeral=True)
         channel = interaction.channel
         if not isinstance(channel, (discord.TextChannel, discord.Thread)):
-            return await interaction.response.send_message("Purge is available only in text channels and threads.", ephemeral=True)
+            return await interaction.response.send_message(
+                "Purge is available only in text channels and threads.",
+                ephemeral=True,
+            )
         reason = clean_reason(reason)
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
@@ -424,7 +462,10 @@ class ModerationCog(commands.Cog):
             return await interaction.response.send_message(error, ephemeral=True)
         channel = interaction.channel
         if not isinstance(channel, discord.TextChannel):
-            return await interaction.response.send_message("Slowmode can be changed only in a text channel.", ephemeral=True)
+            return await interaction.response.send_message(
+                "Slowmode can be changed only in a text channel.",
+                ephemeral=True,
+            )
         reason = clean_reason(reason)
         before = int(channel.slowmode_delay)
         await interaction.response.defer(ephemeral=True, thinking=True)
@@ -443,7 +484,10 @@ class ModerationCog(commands.Cog):
                 },
             )
         except discord.Forbidden:
-            return await interaction.followup.send("Discord denied the slowmode change. Check channel permissions.", ephemeral=True)
+            return await interaction.followup.send(
+                "Discord denied the slowmode change. Check channel permissions.",
+                ephemeral=True,
+            )
         except discord.HTTPException:
             return await interaction.followup.send("Discord could not change slowmode.", ephemeral=True)
         await interaction.followup.send(f"Slowmode set to {int(seconds)} second(s). Case #{case_id}.", ephemeral=True)
@@ -470,7 +514,10 @@ class ModerationCog(commands.Cog):
         embed = discord.Embed(title=f"Moderation history · {member}", color=BRAND_ORANGE)
         for row in rows:
             reason = discord.utils.escape_markdown(str(row["reason"]))[:280]
-            value = f"Status: {row['status']} · Moderator: <@{row['moderator_user_id']}> · <t:{int(row['created_at'])}:R>\n{reason}"
+            value = (
+                f"Status: {row['status']} · Moderator: <@{row['moderator_user_id']}> "
+                f"· <t:{int(row['created_at'])}:R>\n{reason}"
+            )
             if row["duration_seconds"]:
                 value += f"\nDuration: {int(row['duration_seconds']) // 60} minute(s)"
             embed.add_field(
@@ -504,7 +551,11 @@ class ModerationCog(commands.Cog):
             return await interaction.followup.send("No moderation cases have been recorded in this server.", ephemeral=True)
         embed = discord.Embed(title="Recent moderation cases", color=BRAND_ORANGE)
         for row in rows:
-            target = f"<@{row['target_user_id']}>" if row["target_user_id"] else (row["target_name"] or "Server/channel")
+            target = (
+                f"<@{row['target_user_id']}>"
+                if row["target_user_id"]
+                else (row["target_name"] or "Server/channel")
+            )
             reason = discord.utils.escape_markdown(str(row["reason"]))[:220]
             try:
                 metadata = json.loads(row["metadata_json"] or "{}")
@@ -514,7 +565,10 @@ class ModerationCog(commands.Cog):
             if "deleted_count" in metadata:
                 detail = f"\nDeleted messages: {int(metadata['deleted_count'])}"
             elif "new_seconds" in metadata:
-                detail = f"\nSlowmode: {int(metadata.get('previous_seconds', 0))} → {int(metadata['new_seconds'])} seconds"
+                detail = (
+                    f"\nSlowmode: {int(metadata.get('previous_seconds', 0))} "
+                    f"→ {int(metadata['new_seconds'])} seconds"
+                )
             value = (
                 f"Target: {target}\nStatus: {row['status']} · Moderator: <@{row['moderator_user_id']}> "
                 f"· <t:{int(row['created_at'])}:R>\n{reason}{detail}"
