@@ -9,7 +9,7 @@ existing security boundaries and provider-specific transport behavior.
 The AshenAI AI Gateway is an in-process application component. It owns provider
 selection, credential resolution, policy, quotas, retries, circuit breakers,
 failover, and usage accounting. Provider adapters call provider APIs directly;
-there is no separately hosted Bifrost dependency, gateway URL, or gateway
+there is no separately hosted proxy dependency, gateway URL, or gateway
 virtual-key layer.
 
 ## Current service matrix
