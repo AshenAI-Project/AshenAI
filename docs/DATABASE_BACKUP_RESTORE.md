@@ -9,10 +9,11 @@ Use the repository helper, which calls SQLite's online backup API. It captures c
 ```bash
 python scripts/db_maintenance.py backup \
   --source /data/ashen.db \
-  --destination /data/backups/ashenai-$(date -u +%Y%m%dT%H%M%SZ).db
+  --destination /path/to/protected-backups/ashenai-$(date -u +%Y%m%dT%H%M%SZ).db
 ```
 
 - The destination must not already exist unless `--overwrite` is explicitly supplied.
+- Replace `/path/to/protected-backups` with an operator-verified writable, persistent, access-controlled backup location. Do not assume Wispbyte's `/data` mount is writable, and do not use an ephemeral application directory as the only backup copy.
 - The backup is integrity-checked before publication and written with owner-only permissions where supported.
 - Keep backups in protected storage. The database contains encrypted credentials and personal data; the encryption key is not included in the backup.
 - Store an encrypted off-host copy before destructive changes. Choose and document a retention period with the owner; this helper does not delete old backups automatically.
@@ -20,7 +21,7 @@ python scripts/db_maintenance.py backup \
 ## Verify an existing backup
 
 ```bash
-python scripts/db_maintenance.py verify --source /data/backups/ashenai-YYYYMMDDTHHMMSSZ.db
+python scripts/db_maintenance.py verify --source /path/to/protected-backups/ashenai-YYYYMMDDTHHMMSSZ.db
 ```
 
 This runs SQLite's `PRAGMA integrity_check` without replacing or changing database contents. SQLite may create its normal `-wal`/`-shm` sidecar files when opening a WAL-mode database.
@@ -31,7 +32,7 @@ This runs SQLite's `PRAGMA integrity_check` without replacing or changing databa
 
 ```bash
 python scripts/db_maintenance.py restore \
-  --source /data/backups/ashenai-YYYYMMDDTHHMMSSZ.db \
+  --source /path/to/protected-backups/ashenai-YYYYMMDDTHHMMSSZ.db \
   --destination /data/ashen.db \
   --confirm-offline
 ```
@@ -46,7 +47,7 @@ Keep the exact existing `MASTER_KEY` used by the database. Changing it makes exi
 
 ## Website staging
 
-The bundled public website is copied from `website/` to `.ashenai/site` beside the application by default. `ASHENAI_SITE_DIR` can override this location. The Wispbyte `/data` mount is reserved for persistent application data and may be read-only; keep SQLite at `/data/ashen.db` and do not assume generated website assets can be written under `/data/site`.
+The bundled public website is copied from `website/` to `.ashenai/site` beside the application by default. `ASHENAI_SITE_DIR` can override this location. The Wispbyte `/data` mount is reserved for persistent application data and may be read-only; keep SQLite at `/data/ashen.db` and do not assume generated website assets can be written under `/data/site`. Backup destination writability and persistence must be verified separately before any operator uses the backup command.
 
 The site stager fingerprints the public allowlist, refreshes only when public content changes, excludes private/reference files and preserves the last known-good site if a refresh fails.
 
