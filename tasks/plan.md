@@ -1,9 +1,9 @@
 # AshenAI — active engineering and release checklist
 
-**Snapshot:** 19 December 2026  
+**Snapshot:** 23 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production host:** Wispbyte only  
-**Current main:** `0435696cd9a3a8b9b38fc764ef5f078c0411d2f5`
+**Current main:** `e2d881637c02d3c35e5c14257ac7ea5d26b7dd56`
 
 This is the single active checklist. Historical phase plans, old test totals and prior release snapshots remain in Git history and dated audit reports; they are not current acceptance evidence.
 
@@ -82,3 +82,33 @@ This is the single active checklist. Historical phase plans, old test totals and
 - Never alter the production database path or data, rotate `MASTER_KEY`, or expose secrets.
 - Do not inspect or share Wispbyte console output.
 - Do not claim live provider behavior from offline tests or public HTTP 200 checks.
+
+## Current run evidence — 23 December 2026 (supersedes older status snapshots above)
+
+- Live main: `e2d881637c02d3c35e5c14257ac7ea5d26b7dd56` (full recursive tree: 522 entries; `truncated=false`). Latest commit reverts an unreviewed backup guide. The backup tool/runbook remain in draft PR #85.
+- All nine open PRs were individually fetched and their exact-head Tests, Docker build and CodeQL workflow runs checked. All three workflows completed successfully on each current PR head at this checkpoint:
+  - #85 `0b9b39a0e33b1fa929d1bd1c2ff26518b961841c`
+  - #84 `b0dff66a6c2c58191ed74dacc881b31822ca7f2d`
+  - #83 `257bb9cea4b583df69fae550ba5262a81055c0ed`
+  - #82 `debe68034ef2ee744ab1e1357d14e4b0ed1acd46`
+  - #81 `1e6c69b158fb87a40a8abaac19456bc1490c9f9e`
+  - #80 `e811bf696647d27e3cdd6555b178d9ed89760558` (superseded by #81)
+  - #79 `4573946ac19adecd3aa4a84644d809833c4656ad` (superseded by #83)
+  - #78 `2a5338583c8a14fe593f11b932d9ed91c227f196`
+  - #76 `aabbeef7fd7a02668031acad2b190c3e58ab1e9a`
+- PR #85's latest head CI passed; the older test count and older head in its PR description are not current evidence. Its operational Wispbyte-volume acceptance remains open.
+- Wispbyte AI pass is inactive; read-only deployment history/status is unavailable. Production deployed SHA remains unknown.
+- Fresh public homepage fetch on 23 December 2026 returned HTTP 200. This is not proof of authenticated dashboard or media behavior.
+- The Cloudflare OAuth Worker deployment workflow is still manual-only (`workflow_dispatch`); it was not invoked. The Docker workflow's PR event builds without pushing; main pushes can publish and trigger the Wispbyte release path.
+- No merge, main push, deployment, restart, production setting change, database access/migration or secret/MASTER_KEY change occurred.
+
+### Immediate next actions
+
+1. Review #81 native gateway diff and provider policy, then reconcile stacked #82–#85 bases/diffs.
+2. Add moderation case retention/deletion/export requirements before #84 can be accepted.
+3. Validate #85 backup and restore in an isolated environment and confirm persistent writable volume semantics without touching production.
+4. Rebase/reconcile #76 and #78 against current main; complete legal identity/contact/subprocessor/retention/transfer and asset-provenance review.
+5. Restore Wispbyte read-only deployment visibility before claiming the live deployed SHA.
+6. Complete owner-controlled `/imagine` attachment and `/speak` audio listening tests; Deepgram Flux Cliff remains the sole Great Sage voice.
+
+No merge is pre-authorized. Obtain explicit approval for each main merge because it is a Wispbyte production release action.
