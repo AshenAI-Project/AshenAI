@@ -217,7 +217,7 @@ Live production checks remain owner-controlled and are not substituted by offlin
 - [x] Preserve the old answer on provider failure or cancellation; publish only after successful generation.
 - [x] Map each new public reply to its exact assistant-history row; Regenerate/Shorter use that turn even when newer replies exist.
 - [x] Add nullable SQLite `answer_meta.history_id` and `message_ids` migrations; legacy messages are backfilled only when timestamp matching finds exactly one assistant row in the same user/scope.
-- [x] Persist complete streamed answer message groups; replace the first message and remove old continuation chunks only after the new response publishes successfully.
+- [x] Persist complete streamed answer message groups; resolve all known chunks and verify bot authorship before replacement; remove old continuation chunks only after the new response publishes successfully.
 - [x] Clean private staging chunks on provider failure, fallback, cancellation and success; retain the previous public group if publishing fails.
 - [x] Regenerate without deleting the previous assistant history row before success.
 - [x] Keep the Shorter instruction transient and replace only the mapped assistant history row in place.
