@@ -240,3 +240,16 @@ PR: https://github.com/resheeruu/AshenAI/pull/110
 - PR #109 is a docs-only snapshot now superseded by this branch's roadmap/checklist reconciliation; close it only after this PR contains the full current-main release record.
 - PR #106 remains a draft legal-readiness change on a stale base. It is not mergeable and is blocked on verified operator identity/contact/jurisdiction/subprocessor facts and qualified legal review.
 - PR #110 remains draft until its exact latest head passes all CI and receives owner-controlled Discord acceptance.
+
+
+## Active phase — legal readiness and privacy/terms signoff
+
+- [x] Apache-2.0 repository code license merged; third-party dependencies/assets remain separately licensed.
+- [x] Draft Privacy Notice with controller identity placeholders, processing purposes, recipients, international processing, rights, retention, children and incident response.
+- [x] Preserve moderation retention/deletion disclosure.
+- [x] Draft Terms for user content, AI output, mandatory consumer rights, service changes and non-invented governing-law placeholders.
+- [x] Add legal-readiness checklist and contract tests.
+- [ ] Owner supplies verified legal identity, service address, privacy contact and operating jurisdiction.
+- [ ] Verify enabled provider/hosting subprocessors, processing countries, contracts and transfer safeguards.
+- [ ] Review configured moderation retention, age policy, cookies, marketplace/IP obligations and local consumer law with qualified counsel.
+- [ ] Keep legal pages draft until owner facts and legal signoff are supplied; do not claim legal compliance.
