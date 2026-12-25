@@ -656,7 +656,8 @@ async def build_system(bot, user_id: int, scope: str, setup: dict) -> tuple[str,
 
 
 async def stream_to_discord(
-    first, send, agen, footer: str, view, stop: asyncio.Event | None = None
+    first, send, agen, footer: str, view, stop: asyncio.Event | None = None,
+    sent_messages_out: list | None = None,
 ):
     """Edits `first` as text arrives; starts new messages when one fills up.
 
@@ -703,6 +704,8 @@ async def stream_to_discord(
                 await cur.edit(content=buf + " " + icons.custom("cursor", "▌"))
                 last = now
     finally:
+        if sent_messages_out is not None:
+            sent_messages_out.extend(sent_messages)
         await (
             agen.aclose()
         )  # leaving the HTTP request makes the provider stop generating
@@ -714,7 +717,7 @@ async def stream_to_discord(
                 await message.delete()
             except (discord.HTTPException, AttributeError):
                 pass
-        return "", usage, None, sent_messages
+        return "", usage, None
 
     final = buf.strip() or (
         "(The model returned an empty reply.)"
@@ -723,7 +726,7 @@ async def stream_to_discord(
     )
     footer_text = footer() if callable(footer) else footer
     await cur.edit(content=final + footer_text, view=view)
-    return "".join(full), usage, cur, sent_messages
+    return "".join(full), usage, cur
 
 
 # ---------- the main entry point ----------
@@ -817,6 +820,7 @@ async def _answer(
         return await send(content, **kwargs)
 
     stream_send = stage_send if replace_mode else send
+    staged_messages = [] if replace_mode else None
     if thinking is None:
         thinking = await stage_send("Regenerating your answer…") if replace_mode else await send(
             icons.custom("ai_dots", "<:ai_dots:1580214565113692170>") + " Thinking"
@@ -855,8 +859,8 @@ async def _answer(
             return value
         async with bot.sem:
             stream = stream_chat_chain(bot.http_session, route_list, msgs, route_state)
-            text, usage, last, staged_messages = await stream_to_discord(
-                thinking, stream_send, stream, routed_footer, None, stop
+            text, usage, last = await stream_to_discord(
+                thinking, stream_send, stream, routed_footer, None, stop, staged_messages
             )
         provider, model = route_state.get("provider", provider), route_state.get("model", model)
     except gateway.GatewayError as e:
@@ -903,8 +907,8 @@ async def _answer(
                     fb_stream = stream_chat_chain(
                         bot.http_session, fb_routes, msgs, fb_route_state
                     )
-                    text, usage, last, staged_messages = await stream_to_discord(
-                        thinking, stream_send, fb_stream, fb_footer, None, stop
+                    text, usage, last = await stream_to_discord(
+                        thinking, stream_send, fb_stream, fb_footer, None, stop, staged_messages
                     )
             except gateway.GatewayError as fb_error:
                 if added_user:
