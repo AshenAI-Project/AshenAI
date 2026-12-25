@@ -227,3 +227,14 @@ Live production checks remain owner-controlled and are not substituted by offlin
 - [ ] Wispbyte deployment verification requires an active Wispbyte AI pass; no non-Wispbyte hosting is permitted.
 
 PR: https://github.com/resheeruu/AshenAI/pull/110
+
+
+## Follow-up — multi-message reply replacement
+
+- [x] Persist ordered public Discord message IDs for each streamed answer.
+- [x] Resolve all chunks from persistent final-message controls.
+- [x] Edit the original first chunk and replace continuation chunks without stale leading text.
+- [x] Fail closed when a known chunk cannot be fetched; preserve legacy single-message behavior.
+- [x] Add an idempotent SQLite column migration and regression tests.
+- [ ] Exact-head Python, TypeScript, CodeQL and Docker checks.
+- [ ] Live Discord acceptance for one-part and multi-part Regenerate/Shorter, failure/cancel paths, and post-restart controls.
