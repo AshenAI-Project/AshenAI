@@ -40,7 +40,7 @@
           "Run the appropriate AshenAI checks and summarize the evidence."
         ],
         "brandColor": "#E8590C",
-        "logo": "./assets/logo.svg",
+        "logo": "./assets/logo-light.svg",
         "composerIcon": "./assets/icon.svg",
         "websiteURL": "https://ashenai.freesrv.com/",
         "customerSupportURL": "https://github.com/AshenAI-Project/AshenAI/issues"
