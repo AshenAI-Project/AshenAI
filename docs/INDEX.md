@@ -24,6 +24,10 @@
 - [Dashboard Usage Insights](DASHBOARD_USAGE_INSIGHTS.md) — analytics data scope, retention, privacy and UI behavior.
 - [Provider model/logo asset notes](provider-model-logo-assets.md) — source and usage notes for provider marks.
 
+## Dashboard and templates
+
+- [Template Studio installation safety](TEMPLATE_INSTALLATION_SAFETY.md) — guild authorization, CSRF, preview/apply confirmation, partial-install recovery and rollback boundaries.
+
 ## Discord features
 - [Discord Components V2 implementation guide](DISCORD_COMPONENTS_V2.md) — card layout rules, interaction privacy, editing constraints and regression tests.
 

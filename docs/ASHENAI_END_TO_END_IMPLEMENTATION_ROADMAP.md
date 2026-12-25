@@ -3,7 +3,7 @@
 **Updated:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main:** `eda9e48700ee4911fefd99ea75f3622ebde8aa0e`
+**Current main:** `34b685919999c787b7847578d06f35efaa7a006f`
 
 This is the current architecture and delivery roadmap. For the only active task list, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
@@ -39,8 +39,8 @@ This is the current architecture and delivery roadmap. For the only active task 
 
 The active phase checklist is tasks/plan.md; it supersedes the older PR #73 release snapshot below.
 
-- PR #81 is the current canonical provider-platform cleanup, based on main. It removes the Bifrost integration while retaining the native in-process gateway and provider adapters. Exact-head Python tests, TypeScript checks and Docker build passed; CodeQL was still running at the latest check.
-- PR #82 is a draft test-only phase stacked on PR #81. It adds coverage for Discord Manage Server authorization, bot membership, CSRF-protected guild writes and safe template-role permissions. One missing test import was fixed; the corrected exact head is awaiting CI.
+- PR #81 merged as `eda9e48700ee4911fefd99ea75f3622ebde8aa0e`; it removes Bifrost and retains the native in-process gateway. Exact-head Python (794 tests), TypeScript, Docker build and CodeQL passed; Wispbyte deployment succeeded.
+- PR #82's dashboard authorization and template recovery changes are being rebased onto current main as a focused follow-up; exact-head CI is pending.
 - Website PR #5 removes Bifrost provider UI from the website mirror. Its website validation and Docker smoke test passed; it remains unmerged.
 - PR #80 is the older Bifrost-containing provider-platform proposal and is superseded by PR #81. PRs #76–#79 require separate diff reconciliation before integration.
 - The Wispbyte deployed SHA, authenticated dashboard journeys, real provider-key behavior, Discord media delivery and restart/backup acceptance are not verified by these source checks.
@@ -100,3 +100,14 @@ Live production checks remain owner-controlled and are not substituted by offlin
 - Good/Bad persistent reply-rating callbacks defer before SQLite persistence and send safe ephemeral follow-ups.
 - The screenshot shows an answer delivered alongside Discord's interaction-failed indicator. This is a credible intermittent failure path, not a confirmed root cause for the exact historical click.
 - Do not close this phase until exact-head CI and controlled Discord test-guild checks pass for both buttons, stale metadata, database contention and restart persistence.
+
+
+## Active phase — dashboard guild authorization and Template Studio recovery
+
+- [x] Rebase PR #82's implementation onto current main after the provider and reply-rating releases.
+- [x] Add current guild/Manage Server authorization, malformed-ID and bot-membership regression coverage.
+- [x] Add CSRF rejection/acceptance tests for guild write endpoints.
+- [x] Harden partial template installation when resource deletion and rollback-snapshot persistence both fail.
+- [x] Document read-only preview, explicit apply confirmation, least-privilege resource creation and guild-scoped rollback.
+- [ ] Run exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
+- [ ] Perform owner-controlled test-guild acceptance for Manage Server changes, bot permissions, rollback and manual-cleanup paths.

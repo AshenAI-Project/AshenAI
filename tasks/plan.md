@@ -3,7 +3,7 @@
 **Snapshot:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production host:** Wispbyte only  
-**Current main:** `eda9e48700ee4911fefd99ea75f3622ebde8aa0e`
+**Current main:** `34b685919999c787b7847578d06f35efaa7a006f`
 
 This is the single active checklist. Historical phase plans, old test totals and prior release snapshots remain in Git history and dated audit reports; they are not current acceptance evidence.
 
@@ -115,7 +115,7 @@ This section supersedes the older PR #73 and deployment snapshots below. Histori
 
 ## Current release activity — 25 December 2026
 
-- [x] PR #81 — remove Bifrost and retain the native AshenAI provider gateway; merged as `eda9e48700ee4911fefd99ea75f3622ebde8aa0e` after exact-head Python (794 tests), TypeScript, Docker build and CodeQL passed.
+- [x] PR #81 — remove Bifrost and retain the native AshenAI provider gateway; merged as `eda9e48700ee4911fefd99ea75f3622ebde8aa0e` after exact-head Python (794 tests), TypeScript, Docker build and CodeQL passed; Wispbyte deployment succeeded.
 - [ ] Verify Wispbyte's automatic deployment reaches the merge SHA and perform read-only post-deployment checks. Do not read console output or restart the free server.
 - [ ] Rebase the Discord reply-rating acknowledgement fix on the new main and run exact-head CI before merge.
 - [ ] Complete controlled Discord test-guild acceptance for rating buttons and all persistent reply controls.
@@ -128,3 +128,14 @@ This section supersedes the older PR #73 and deployment snapshots below. Histori
 - [x] Regression tests assert acknowledgement order and safe failure behavior.
 - [ ] Exact-head Python, TypeScript, CodeQL and Docker checks.
 - [ ] Manual test-guild verification, including persistent controls after restart.
+
+
+## Active phase — dashboard authorization and Template Studio recovery (25 December 2026)
+
+- [x] Rebase PR #82's six-file implementation onto current main after releases #81 and #88.
+- [x] Cover current Discord guild membership/Manage Server authorization, malformed IDs, bot membership and CSRF checks.
+- [x] Harden snapshot recovery after a newly created Discord resource cannot be deleted and its first snapshot write fails.
+- [x] Show created resource IDs and require manual cleanup when rollback state cannot be durably saved.
+- [x] Add `docs/TEMPLATE_INSTALLATION_SAFETY.md` and documentation regression coverage.
+- [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
+- [ ] Owner-controlled test-guild acceptance for permissions, installation, rollback and failure recovery.
