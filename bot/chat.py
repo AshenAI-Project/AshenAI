@@ -818,7 +818,7 @@ async def _answer(
                     continue
                 try:
                     fetched[message_id] = await replace_message.channel.fetch_message(message_id)
-                except discord.HTTPException:
+                except discord.NotFound:
                     continue
             ordered_group = [fetched[mid] for mid in group_ids if mid in fetched]
             if ordered_group:
@@ -886,8 +886,6 @@ async def _answer(
         )
 
     async def cleanup_staging(*, keep_placeholder: bool = False):
-        if not replace_mode:
-            return
         pending = answer_messages[1:] if keep_placeholder else answer_messages
         for staged in reversed(pending):
             try:
@@ -1060,7 +1058,7 @@ async def _answer(
                     user_id, scope, target_history_id, text or "(empty)"
                 )
                 if not replaced:
-                    raise discord.HTTPException(response=None, message="Conversation history changed during replacement")
+                    raise RuntimeError("Conversation history changed during replacement")
                 await record_answer_meta(
                     last.id, user_id, provider, model, target_history_id,
                     [replace_message.id] + [message.id for message in published],
@@ -1068,6 +1066,7 @@ async def _answer(
             for old_message in reversed(replace_old_messages):
                 try:
                     await old_message.delete()
+                    await db.execute("DELETE FROM answer_meta WHERE message_id=?", (old_message.id,))
                 except discord.HTTPException:
                     try:
                         await old_message.edit(
@@ -1075,8 +1074,8 @@ async def _answer(
                         )
                     except discord.HTTPException:
                         log.warning("could not remove an old continuation message after replacement")
-        except discord.HTTPException:
-            log.exception("Discord rejected a completed replacement answer")
+        except (discord.HTTPException, RuntimeError):
+            log.exception("Could not complete a reply replacement safely")
             for message in reversed(published):
                 try:
                     await message.delete()
