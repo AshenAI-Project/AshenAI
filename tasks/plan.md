@@ -100,16 +100,16 @@ This file is the authoritative current checklist. Older audit reports and histor
 
 | PR | State | Required action |
 |---|---|---|
-| #112 — legal/privacy readiness baseline | Open, draft | CI passed before the latest documentation correction; remains blocked on verified operator/jurisdiction/contact/subprocessor facts and qualified legal review. |
+| #112 — legal/privacy readiness baseline | Open, draft | Exact-head Python (882), TypeScript, Docker and CodeQL passed; intentionally blocked on verified operator/jurisdiction/contact/subprocessor facts and qualified legal review. |
 | #113 — worker-runtime dependency update | Open | Two dev-only updates (`@cloudflare/workers-types`, TypeScript); exact-head tests, Docker and CodeQL passed. |
-| #117 — stale action v11 update | Open | Upgraded to v11 and pinned to its verified full commit SHA; fresh exact-head CI pending. |
+| #117 — stale action v11 update | Open | Upgraded to v11.0.0 and pinned to verified full SHA `4391f3d`; exact-head Python, TypeScript, Docker and CodeQL passed. |
 | #118 — upload-artifact v7.0.2 update | Open | Pinned SHA matches the official v7.0.2 tag; validate-and-package, tests, Docker and CodeQL passed. |
-| #119 — transactional media quotas and provider discovery | Open | Exact-head Python (889), TypeScript, Docker and CodeQL passed; CodeRabbit review skipped. |
+| #119 — transactional media quotas and provider discovery | Open | Exact-head Python (890), TypeScript, Docker and CodeQL passed; CodeRabbit review skipped. |
 
 ## Release gate
 
 - [ ] All code changes are on reviewed PR branches; never push directly to `main`.
-- [x] Python (889), TypeScript, Docker and CodeQL pass on PR #119 code head `71b1367`; the docs-only checkpoint head `1050c93` also passed Python, TypeScript and Docker, with CodeQL passed on the immediately preceding code head. Rerun required after any subsequent commit.
+- [x] Python (890), TypeScript, Docker and CodeQL pass on exact PR #119 head `2580594`; rerun required after any subsequent commit.
 - [ ] Dependency/security integration scans (SonarQube, GitGuardian, Snyk and CodeRabbit review) are operational and clean.
 - [ ] Owner-controlled Discord, OAuth, provider, media, quota, dashboard and recovery acceptance passes.
 - [ ] Production-impacting merge/restart is explicitly approved; Wispbyte auto-deploy is understood.
