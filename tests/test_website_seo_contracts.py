@@ -343,6 +343,17 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         self.assertIn(".phone{width:min(390px,100%);", html)
         self.assertNotIn(".hero-g{grid-template-columns:1fr!important}", html)
 
+    def test_repository_license_and_package_metadata_match(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        license_text = (root / "LICENSE").read_text(encoding="utf-8")
+        package = json.loads((root / "package.json").read_text(encoding="utf-8"))
+        self.assertIn("Apache License", license_text)
+        self.assertIn("Version 2.0", license_text)
+        self.assertEqual(package.get("license"), "Apache-2.0")
+        readme = (root / "README.md").read_text(encoding="utf-8")
+        self.assertIn("[Apache License, Version 2.0](LICENSE)", readme)
+
 
 if __name__ == "__main__":
     unittest.main()
