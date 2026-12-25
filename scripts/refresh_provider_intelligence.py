@@ -25,6 +25,21 @@ SOURCES = {
     "open_free_status": "https://raw.githubusercontent.com/open-free-llm-api/awesome-freellm-apis/main/status.json",
     "mnfst_catalog": "https://raw.githubusercontent.com/mnfst/awesome-free-llm-apis/main/data.json",
     "mnfst_evidence": "https://raw.githubusercontent.com/mnfst/awesome-free-llm-apis/main/sources.json",
+    "freellm_apis_providers": "https://raw.githubusercontent.com/khushaljethava/freellm-apis/main/data/providers.json",
+    "freellm_apis_models": "https://raw.githubusercontent.com/khushaljethava/freellm-apis/main/data/models.json",
+}
+FREELLMAPI_REFERENCE = {
+    "repository": "https://github.com/tashfeenahmed/freellmapi",
+    "catalog": "https://freellmapi.co/models.html",
+    "policy": "reference_only_no_catalog_ingestion",
+}
+ADAPTER_IDS = {
+    "openrouter": "openrouter", "google_gemini": "gemini",
+    "groq": "groq", "cerebras": "cerebras", "mistral": "mistral",
+    "cohere": "cohere", "cloudflare": "cloudflare", "deepseek": "deepseek",
+    "fireworks": "fireworks", "deepinfra": "deepinfra", "sambanova": "sambanova",
+    "nvidia": "nvidia", "huggingface": "huggingface", "zai": "zai",
+    "llm7": "llm7", "together": "together", "xai": "xai",
 }
 # This mapping describes existing native adapters only. Unknown providers stay
 # discoverable but cannot be connected until an adapter is deliberately added.
@@ -58,7 +73,7 @@ def slugify(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
 
 
-def build_snapshot(open_status, mnfst_data, evidence, generated_at=None, previous=None):
+def build_snapshot(open_status, mnfst_data, evidence, generated_at=None, previous=None, freellm_data=None, freellm_models=None):
     if not isinstance(open_status.get("providers"), list):
         raise ValueError("open-free status has no providers array")
     if not isinstance(mnfst_data.get("providers"), list):
@@ -159,6 +174,88 @@ def build_snapshot(open_status, mnfst_data, evidence, generated_at=None, previou
             },
         }
 
+    # Merge the separately maintained freellm-apis machine-readable directory as
+    # discovery-only metadata. Its free-tier claims and verification dates are
+    # untrusted inputs; this never authorizes routing or Free eligibility.
+    if freellm_data is not None or freellm_models is not None:
+        if not isinstance(freellm_data, list) or not isinstance(freellm_models, list):
+            raise ValueError("freellm-apis providers/models must both be arrays")
+        freellm_models_by_provider = {}
+        for model in freellm_models:
+            if not isinstance(model, dict):
+                continue
+            provider_id = model.get("provider_id")
+            model_id = model.get("model_id")
+            if isinstance(provider_id, str) and isinstance(model_id, str) and model_id.strip():
+                freellm_models_by_provider.setdefault(provider_id, []).append(model)
+        for item in freellm_data:
+            if not isinstance(item, dict):
+                continue
+            provider_id = item.get("id")
+            name = item.get("name")
+            if not isinstance(provider_id, str) or not isinstance(name, str) or not name.strip():
+                continue
+            slug = slugify(provider_id)
+            if not slug:
+                continue
+            adapter_id = ADAPTER_IDS.get(provider_id) or ADAPTERS.get(name.casefold())
+            candidate_models = []
+            seen_ids = set()
+            for model in freellm_models_by_provider.get(provider_id, []):
+                model_id = model.get("model_id")
+                if not isinstance(model_id, str) or not model_id.strip() or model_id in seen_ids:
+                    continue
+                seen_ids.add(model_id)
+                candidate_models.append({
+                    "id": model_id.strip(),
+                    "name": model_id.strip(),
+                    "context": model.get("context_window"),
+                    "modality": model.get("modalities", []),
+                    "rate_limit": {
+                        "rpm": model.get("rpm"), "rpd": model.get("rpd"),
+                        "tpm": model.get("tpm"),
+                    },
+                    "deprecated": model.get("deprecated") is True,
+                    "billing_classification": "unverified",
+                    "free_tier_claim": "claimed_by_external_directory_not_verified",
+                    "routable": False,
+                    "sources": ["freellm_apis"],
+                })
+            existing = providers.get(slug)
+            if existing is None:
+                providers[slug] = {
+                    "id": slug, "name": name.strip(), "category": "discovery_only",
+                    "country": item.get("region"), "website": None,
+                    "base_url": item.get("base_url"),
+                    "description": str(item.get("notes") or "")[:500],
+                    "models": candidate_models, "model_count": len(candidate_models),
+                    "adapter_id": adapter_id,
+                    "adapter_status": "native" if adapter_id in NATIVE_ADAPTER_IDS else "not_implemented",
+                    "billing_classification": "unverified",
+                    "free_tier_claim": "claimed_by_external_directory_not_verified",
+                    "credit_card_required_claim": item.get("credit_card_required"),
+                    "last_verified_claim": item.get("last_verified"),
+                    "evidence": [], "sources": ["freellm_apis"],
+                }
+                continue
+            existing.setdefault("sources", []).append("freellm_apis")
+            existing_ids = {
+                model.get("id") for model in existing.get("models", [])
+                if isinstance(model, dict) and isinstance(model.get("id"), str)
+            }
+            for model in candidate_models:
+                if model["id"] not in existing_ids:
+                    existing.setdefault("models", []).append(model)
+                    existing_ids.add(model["id"])
+            existing["model_count"] = len(existing.get("models", []))
+            existing.setdefault("external_directory_claims", []).append({
+                "source": "freellm_apis",
+                "credit_card_required": item.get("credit_card_required"),
+                "free_type": item.get("free_type"),
+                "last_verified": item.get("last_verified"),
+                "notes": str(item.get("notes") or "")[:500],
+            })
+
     total_models = sum(p["model_count"] for p in providers.values())
     current_generated_at = generated_at or datetime.now(timezone.utc).isoformat()
     previous = previous if isinstance(previous, dict) else {}
@@ -213,6 +310,13 @@ def build_snapshot(open_status, mnfst_data, evidence, generated_at=None, previou
             "open_free_status": {"url": SOURCES["open_free_status"], "updated_at": open_status.get("catalog_updated_at")},
             "mnfst_catalog": {"url": SOURCES["mnfst_catalog"], "updated_at": mnfst_data.get("lastUpdated")},
             "mnfst_evidence": {"url": SOURCES["mnfst_evidence"], "records": len(evidence_rows) if isinstance(evidence_rows, list) else 0},
+            "freellm_apis": {
+                "providers_url": SOURCES["freellm_apis_providers"],
+                "models_url": SOURCES["freellm_apis_models"],
+                "license": "MIT",
+                "repository": "https://github.com/khushaljethava/freellm-apis",
+            },
+            "freellmapi_reference": FREELLMAPI_REFERENCE,
         },
         "summary": {
             "provider_count": len(providers),
@@ -235,6 +339,8 @@ def main():
         snapshot = build_snapshot(
             payloads["open_free_status"], payloads["mnfst_catalog"], payloads["mnfst_evidence"],
             previous=previous,
+            freellm_data=payloads["freellm_apis_providers"],
+            freellm_models=payloads["freellm_apis_models"],
         )
         try:
             registry = json.loads(VERIFICATION_REGISTRY.read_text(encoding="utf-8"))
