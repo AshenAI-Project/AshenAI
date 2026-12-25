@@ -1155,6 +1155,14 @@ def _media_registry(service: str):
     raise ValueError("Choose image or voice.")
 
 
+def _media_provider_enabled(provider: str) -> bool:
+    return True
+
+
+def _media_provider_available(provider: str, billing_mode: str) -> bool:
+    return True
+
+
 def _media_storage_provider(service: str, provider: str) -> str:
     return f"media_{service}_{provider}"
 
@@ -1339,6 +1347,7 @@ async def get_media_provider_settings(request: web.Request) -> web.Response:
     if not session:
         raise web.HTTPUnauthorized(text="Login required.")
     user_id = int(session["discord_user_id"])
+    billing_mode = await ai_policy.get_mode(user_id)
     catalog = {}
     connections = {}
     for service in ("image", "voice"):
@@ -1348,6 +1357,10 @@ async def get_media_provider_settings(request: web.Request) -> web.Response:
             "name": spec.name,
             "description": spec.description,
             "logoUrl": spec.logo_url,
+            "enabled": (
+                _media_provider_available(key, billing_mode)
+            ),
+            "disabledReason": None,
             "models": [{"id": model, "label": label} for model, label in spec.models],
         } for key, spec in registry.items()]
         provider_row = await db.fetchone(
@@ -1392,6 +1405,7 @@ async def get_media_provider_settings(request: web.Request) -> web.Response:
         "providers": catalog,
         "connections": connections,
         "scope": "signed_in_user_media_setup_shared_with_discord",
+        "billingMode": billing_mode,
         "credentialsReturned": False,
     })
 
@@ -1407,7 +1421,8 @@ async def test_media_provider_setup(request: web.Request) -> web.Response:
         raise web.HTTPBadRequest(
             text="Invalid media setup. Choose a supported provider and model and enter the required credential."
         )
-    await _reserve_media_setup_test_slot(int(session["discord_user_id"]), service)
+    user_id = int(session["discord_user_id"])
+    await _reserve_media_setup_test_slot(user_id, service)
     try:
         await _run_media_setup_test(service, provider, model, secret)
     except Exception as exc:

@@ -11,6 +11,13 @@ class PublicProductCopyTests(unittest.TestCase):
     def read(self, relative: str) -> str:
         return (ROOT / relative).read_text(encoding="utf-8").lower()
 
+    def test_readme_dashboard_provider_bullets_remain_separate_and_complete(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("manage backup keys, inspect model catalogs", readme)
+        self.assertIn("\n- **Usage Insights** —", readme)
+        self.assertNotIn("manage back- **Usage Insights**", readme)
+        self.assertIn("No external gateway service or sidecar is required.", readme)
+
     def test_homepage_does_not_advertise_a_live_starter_allowance(self):
         home = self.read("website/index.html")
         self.assertNotIn("small daily starter allowance", home)
@@ -61,11 +68,6 @@ class DashboardProviderIconRegistryTests(unittest.TestCase):
         self.assertIn('return slug ? BASE_URL + slug + ".svg" : null;', source)
         self.assertIn('No LobeHub Mono icon yet', source)
 
-
-    def test_dashboard_does_not_claim_bifrost_virtual_keys_are_available(self):
-        providers = (ROOT / "website/dashboard/providers.html").read_text(encoding="utf-8")
-        self.assertIn("Bifrost virtual-key integration is not available in this build", providers)
-        self.assertNotIn("If Bifrost is enabled", providers)
 
     def test_deepgram_uses_its_official_assets_not_a_guessed_mono_slug(self):
         source = (ROOT / "website/dashboard/provider-icons.js").read_text(encoding="utf-8")

@@ -232,9 +232,8 @@ async def _stream_chat_impl(
                     payload["max_tokens"] = max(1, int(max_tokens))
                 if include_usage:
                     payload["stream_options"] = {"include_usage": True}
-                async with session.post(
-                    url, json=payload, headers=headers, timeout=timeout
-                ) as resp:
+                request_kwargs = {"json": payload, "headers": headers, "timeout": timeout}
+                async with session.post(url, **request_kwargs) as resp:
                     if resp.status != 200:
                         raw_body = await resp.text()
                         if (

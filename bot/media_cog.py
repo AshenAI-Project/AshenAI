@@ -6,7 +6,8 @@ from datetime import datetime, timezone
 import discord
 from discord import app_commands
 from discord.ext import commands
-from core import config, db, media, vault, providers, gateway, credentials, provider_branding
+from core import config, db, media, vault, providers, gateway, credentials, provider_branding, ai_policy
+from core.providers.universal import ImageRequest, VoiceRequest, invoke_image, invoke_voice, media_extension
 
 log = logging.getLogger("ashen.media")
 
@@ -165,13 +166,15 @@ class MediaCog(commands.Cog):
             (f"media_provider:{service}:{user_id}",),
         )
         if row and row["value"] in registry:
-            return str(row["value"])
+            selected = str(row["value"])
+            return selected
         shared = await db.fetchone(
             "SELECT value FROM meta WHERE key=?",
             (f"media_global_provider:{service}",),
         )
         if shared and shared["value"] in registry:
-            return str(shared["value"])
+            selected = str(shared["value"])
+            return selected
         return "deepgram" if service == "voice" else "cloudflare"
 
     async def _selected_model(self, user_id: int, service: str, provider: str) -> str:
@@ -315,18 +318,22 @@ class MediaCog(commands.Cog):
             if provider == "cloudflare" else "0000000000"
         )
         key_pool = personal or [fallback_credential]
-        generate = lambda credential: providers.image.generate(
-            self.bot.http_session, provider, model, prompt.strip(), credential
-        )
+        async def generate(credential):
+            result = await invoke_image(
+                self.bot.http_session, provider,
+                ImageRequest(model=model, credential=credential, prompt=prompt.strip()),
+            )
+            return result
         try:
             try:
                 async with self.bot.sem:
-                    data = await self._run_with_credentials(provider, key_pool, generate)
+                    result = await self._run_with_credentials(provider, key_pool, generate)
             except Exception:
                 if reserved_day:
                     await self._refund_global_use(uid, "image", reserved_day)
                 raise
-            ext = media.image_extension(data)
+            data = result.content
+            ext = media_extension(result.content_type)
             await interaction.followup.send(
                 content=f"**Image generated · {provider.title()}** · {interaction.user.mention}\n{prompt[:900]}",
                 file=discord.File(io.BytesIO(data), filename=f"ashenai-image.{ext}"),
@@ -373,19 +380,22 @@ class MediaCog(commands.Cog):
             if not reserved_day:
                 await interaction.followup.send(self._limit_message("voice"), ephemeral=True)
                 return
-        generate = lambda credential: providers.voice.synthesize(
-            self.bot.http_session, provider, model, text.strip(), credential
-        )
-        filename = "ashenai-speech.mp3"
+        async def generate(credential):
+            result = await invoke_voice(
+                self.bot.http_session, provider,
+                VoiceRequest(model=model, credential=credential, text=text.strip()),
+            )
+            return result
         try:
             try:
                 async with self.bot.sem:
-                    data = await self._run_with_credentials(provider, key_pool, generate)
+                    result = await self._run_with_credentials(provider, key_pool, generate)
             except Exception:
                 if reserved_day:
                     await self._refund_global_use(uid, "voice", reserved_day)
                 raise
-            await interaction.followup.send(embed=_voice_response_embed(provider, model), file=discord.File(io.BytesIO(data), filename=filename))
+            filename = "ashenai-speech." + media_extension(result.content_type)
+            await interaction.followup.send(embed=_voice_response_embed(provider, model), file=discord.File(io.BytesIO(result.content), filename=filename))
         except media.MediaError as exc:
             await interaction.followup.send(str(exc), ephemeral=True)
         except gateway.GatewayError as exc:

@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 
 from core.llm_adapters import NATIVE_ADAPTER_IDS
 from .catalog import IMAGE_PROVIDERS, VOICE_PROVIDERS
+from core.provider_branding import logo_url as provider_logo_url
 
 # Research candidates have public API documentation but no AshenAI adapter.
 # No model IDs or billing claims are invented for them.
@@ -91,11 +92,20 @@ def _chat_catalog(snapshot: dict) -> dict:
                     "context": str(model.get("context") or "")[:40],
                     "modality": str(model.get("modality") or "unknown")[:80],
                     "billingClassification": str(model.get("billing_classification") or "unverified")[:40],
+                    "capabilityEvidence": {
+                        "textGeneration": "supported" if native else "not_tested",
+                        "streaming": "supported" if native else "not_tested",
+                        "visionInput": "not_tested",
+                        "toolCalling": "not_tested",
+                        "modelAvailability": "not_tested",
+                        "source": "native_adapter_registry" if native else "discovery_metadata_only",
+                    },
                     "routable": False,
                 })
         rows.append({
             "id": key[:80],
             "name": str(item.get("name") or key)[:100],
+            "logoUrl": provider_logo_url(adapter_id or key),
             "description": str(item.get("description") or "")[:400],
             "website": _safe_https(item.get("website")),
             "adapterId": adapter_id[:80] if isinstance(adapter_id, str) else None,
@@ -125,6 +135,7 @@ def _media_catalog(service: str, registry: dict) -> dict:
         rows.append({
             "id": key,
             "name": spec.name,
+            "logoUrl": _safe_https(spec.logo_url),
             "description": spec.description,
             "documentationUrl": DOCS.get(key),
             "adapterStatus": "native",
@@ -133,8 +144,19 @@ def _media_catalog(service: str, registry: dict) -> dict:
             "billingEvidenceUrl": "https://fal.ai/models/fal-ai/flux/schnell" if key == "fal" else None,
             "freeEligibility": "not_free_allowlisted" if key == "fal" else "unverified",
             "modelCount": len(spec.models),
-            "models": [{"id": model, "name": label, "routable": False}
-                       for model, label in spec.models],
+            "models": [{
+                "id": model,
+                "name": label,
+                "capabilityEvidence": {
+                    "imageGeneration": "supported" if service == "image" else "not_tested",
+                    "imageEditing": "not_tested",
+                    "textToSpeech": "supported" if service == "voice" else "not_tested",
+                    "speechToText": "unsupported" if service == "voice" else "not_tested",
+                    "modelAvailability": "not_tested",
+                    "source": "native_adapter_registry",
+                },
+                "routable": False,
+            } for model, label in spec.models],
             "source": "ashenai_native_registry",
             "greatSageVoiceLocked": service == "voice",
         })

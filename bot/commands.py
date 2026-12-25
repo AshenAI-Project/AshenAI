@@ -5,6 +5,7 @@ import base64
 import io
 import json
 import logging
+import re
 import time
 import uuid
 from pathlib import Path
@@ -18,6 +19,7 @@ from discord.ext import commands
 from bot import chat, dashboard_auth
 from core.discord_invite import DISCORD_INVITE_PERMISSIONS, discord_invite_url
 from core import (
+    ai_policy,
     config,
     credentials,
     db,
@@ -666,6 +668,7 @@ class MediaCredentialModal(discord.ui.Modal):
         super().__init__(title=f"{label}: {provider_name}"[:45])
         self.account_id = None
         self.api_key = None
+        self.model_input = None
         if provider == "cloudflare":
             self.account_id = discord.ui.TextInput(
                 label="Cloudflare Account ID", min_length=32, max_length=32,
@@ -894,10 +897,11 @@ class MediaProviderPicker(discord.ui.View):
             "aihorde": ("AI Horde", "https://aihorde.net/register"),
             "deepgram": ("Deepgram", "https://console.deepgram.com/"),
         }
-        available = [
-            (key, spec) for key, spec in registry.items()
-            if providers_list is None or key in providers_list
-        ]
+        available = []
+        for key, spec in registry.items():
+            if providers_list is not None and key not in providers_list:
+                continue
+            available.append((key, spec))
         for index, (key, spec) in enumerate(available):
             button = discord.ui.Button(
                 label=spec.name[:80],

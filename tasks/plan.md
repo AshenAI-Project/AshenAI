@@ -1,9 +1,9 @@
 # AshenAI — active engineering and release checklist
 
-**Snapshot:** 19 December 2026  
+**Snapshot:** 21 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production host:** Wispbyte only  
-**Current main:** `0435696cd9a3a8b9b38fc764ef5f078c0411d2f5`
+**Current main:** `d3af6b68fca285686b167ee2613df4b516e2f012`
 
 This is the single active checklist. Historical phase plans, old test totals and prior release snapshots remain in Git history and dated audit reports; they are not current acceptance evidence.
 
@@ -22,41 +22,71 @@ This is the single active checklist. Historical phase plans, old test totals and
 - [x] Website and dashboard source are bundled in this repository and staged locally by `core/site_runtime.py`.
 - [x] Video generation is out of scope. Great Sage remains one fixed masculine voice; no voice picker.
 
-## Verification evidence
+## Current delivery snapshot — 21 December 2026
 
-- PR #64 exact-head checks: 724 Python tests, TypeScript typecheck/tests, Docker build and CodeQL passed.
-- PR #67 exact-head and subsequent `main` push: Tests, Docker image build and CodeQL passed. PR #68 was documentation-only and merged at `0435696cd9a3a8b9b38fc764ef5f078c0411d2f5`.
-- The latest completed `main` push evidence is recorded in PR #69's consistency checkpoint; do not reuse older run totals as evidence for the current feature branch.
-- A Vercel preview status has failed due to external preview infrastructure/rate limits. Vercel is not a production target and this is not evidence of Wispbyte deployment failure.
-- Wispbyte read-only deployment history showed `07370ba` queued. Do not describe it as live until the deployed SHA and success status match.
+This section supersedes the older PR #73 and deployment snapshots below. Historical notes remain for provenance and are not current release evidence.
 
-## Branch review and consistency
+- **PR #81 — native gateway / Bifrost removal:** open, not merged, base `main`, head `d969febc2ef29a997c98b7acecb2baaf0f0f71d7`. Exact-head Python tests, TypeScript checks and Docker build passed. CodeQL was still running at the latest check; the legacy Cloudflare Workers build check completed successfully. The PR includes the provider-platform work previously proposed in PR #80, with Bifrost removed.
+- **PR #82 — dashboard/server authorization tests:** draft, stacked on PR #81. It covers fresh Discord Manage Server authorization, bot membership, CSRF-protected guild writes and safe template-role permissions. TypeScript checks passed; Python, Docker and CodeQL were running after correcting one test-only missing import. Do not treat it as green until the corrected exact head completes.
+- **Website PR #5:** open, not merged, targeting the existing website sync branch. Website validation and Docker smoke test passed. It removes the Bifrost provider UI from the website mirror.
+- **PR #80:** older provider-platform proposal containing Bifrost. PR #81 supersedes it; do not merge #80 independently.
+- **PRs #76–#79:** remain separate open work and require overlap/diff review before any integration. PR #78 legal copy is a readiness draft, not legal approval; owner identity, privacy contact, subprocessors, retention schedule and transfer safeguards remain unresolved.
+- **Production:** no Wispbyte deployed SHA or successful deployment state has been verified in this session. No authenticated dashboard, real provider-key, Discord media, restart-persistence or backup/restore acceptance is claimed. Vercel is not a production target.
 
-- Guide-route and writable-site-runtime branches are superseded by current source.
-- The media-reset branch is superseded by current implementation and regression tests.
-- Provider-intelligence snapshots remain informational and must not grant Free eligibility or routing.
-- Branch deletion requires a separate cleanup action after unique commits and deployed dependencies are reviewed.
+## Phased implementation plan
 
-## Current implementation PR
+### Phase 0 — stabilize the provider foundation
+- [ ] Complete exact-head CI and review for PR #81.
+- [ ] Reconcile the website mirror PR #5 with the canonical website source.
+- [ ] Confirm PR #80 is superseded and review PR #79 for provider-logo work already present in #81.
+- [ ] Keep the native in-process gateway, personal BYOK isolation, encrypted credentials, quotas, retries, circuit breakers and failover. Do not restore Bifrost or LocalAI.
 
-- PR #73 consolidates the #71 adapter foundation with the new service-aware provider catalog, Discord/dashboard discovery, provider pagination, native fal.ai FLUX Schnell image adapter, Great Sage speech normalization, exact-input media test tickets, billable-test rate limits, dashboard API timeout handling and Docker login-action v4.
-- PR #73 is not merged or deployed. Its exact-head CI and live owner-controlled media/OAuth acceptance are required before release.
-- PR #73 implementation commit `41d6ac33c05f46da283bd4662f212c721f73a9ca`: 775 Python tests, TypeScript tests, Docker build and CodeQL passed. The isolated Cloudflare OAuth Worker preview deployed and `/health` returned HTTP 200. Vercel website preview was skipped because the account reached its daily deployment quota.
-- PRs #69, #70, #71 and #72 contain work incorporated into PR #73; keep their status unchanged until the consolidated PR has passed validation and the replacement relationship is confirmed.
+### Phase 1 — dashboard and server-management security
+- [ ] Complete PR #82 exact-head tests for OAuth guild authorization, bot membership, CSRF and template structure permission boundaries.
+- [ ] Expand account-isolation tests across provider keys, media credentials, templates, marketplace actions and server settings.
+- [ ] Verify session expiry, OAuth state single-use/expiry, CSRF rejection, permission-denied behavior and safe error responses.
+- [ ] Keep all tests offline and deterministic; use owner-controlled accounts only for live acceptance.
 
-## Active acceptance gates
+### Phase 2 — Template Studio and server-management reliability
+- [ ] Add regression tests for template preview, explicit apply confirmation, partial-installation recovery and rollback.
+- [ ] Verify snapshots preserve pre-existing guild settings, lore, channel personas and only resources created by the installation.
+- [ ] Verify role/channel permission checks, cross-guild isolation, ownership, optimistic version conflicts and failed Discord API operations.
+- [ ] Verify AI suggestions use only the signed-in user's saved provider credentials and require explicit selective approval before applying.
 
-- [ ] Confirm Wispbyte's deployed commit SHA and successful status using read-only deployment history.
-- [ ] Run an owner-controlled `/speak` test and listen to the actual Discord audio attachment for clarity, pace and audible output.
-- [ ] Run an owner-controlled `/imagine` test and inspect the actual Discord image attachment and returned file type.
-- [ ] Complete authenticated Discord OAuth and dashboard journeys: provider-key add/test/remove, Playground, Usage Insights, Template Studio, Marketplace, My Servers and server settings.
-- [ ] Verify session expiry, CSRF rejection, account isolation and permission-denied guild actions with owner-controlled test accounts.
-- [ ] Verify reminders, credentials, profiles, notes and website staging survive restart; perform backup/restore only against an isolated database copy.
-- [ ] Review legal date placeholders and privacy/terms language with the owner; do not invent legal dates or publish unapproved claims.
-- [ ] Review pre-existing default-branch CodeQL alerts and run an independent security scan when Daybreak access is available.
-- [ ] Review provider-intelligence snapshots manually. Discovery metadata is informational only; no unverified provider may become routable or be described as free without evidence.
-- [ ] Complete real owner-controlled fal.ai, Cloudflare, Zhipu, and AI Horde image delivery tests, plus Great Sage audio listening acceptance. The source tests do not replace provider credentials or live Discord verification.
-- [ ] Complete authenticated dashboard timeout, media setup, and account-isolation acceptance after a preview is available.
+### Phase 3 — provider platform and usage integrity
+- [ ] Verify every Chat, Imagine and Great Sage provider has an accurate service-scoped capability, native adapter state and branding fallback.
+- [ ] Test per-user credential add/test/rotate/disable/delete, encrypted storage, key isolation and fail-closed behavior.
+- [ ] Test Free/Paid model allowlists, provider-reported billing/quota evidence, retries, circuit breakers and ambiguous billable failures.
+- [ ] Keep the global OpenRouter route Discord-only; dashboard inference must use the signed-in user's own credentials.
+
+### Phase 4 — Discord feature quality
+- [ ] Audit slash-command registration, setup flows, permissions, cooldowns, interaction timeouts and private error handling.
+- [ ] Verify moderation and server-configuration commands are permission-gated and have safe audit behavior.
+- [ ] Verify Great Sage remains the fixed Deepgram Flux Cliff voice; no voice picker or LocalAI fallback.
+- [ ] Run real /imagine and /speak tests only with owner-controlled provider credentials and inspect the actual Discord attachments.
+
+### Phase 5 — website and dashboard polish
+- [ ] Reconcile all website source changes and provider logos against the canonical repository before syncing the mirror.
+- [ ] Complete mobile-width, keyboard, focus, contrast, reduced-motion, accessible-name and no-JavaScript fallback checks.
+- [ ] Verify Marketplace, Template Studio, My Servers, server settings, provider setup and Usage Insights end to end.
+- [ ] Keep dashboard OAuth and all dashboard AI calls same-host; no Vercel or external production deployment.
+
+### Phase 6 — reliability, operations and release
+- [ ] Verify structured logs and health/readiness indicators without exposing secrets or user message content.
+- [ ] Test SQLite migrations, restart persistence and backup/restore against an isolated database copy.
+- [ ] Confirm Wispbyte deployed SHA and successful deployment using read-only deployment metadata before describing production as current.
+- [ ] Review CodeQL findings, dependencies, asset licenses/provenance and legal placeholders.
+- [ ] Retire legacy Cloudflare Workers/D1/KV only after callback traffic, consumers and credential migration/revocation are proven and the owner approves.
+
+## Current acceptance gates
+
+- [ ] PR #81 exact-head CodeQL completes successfully.
+- [ ] PR #82 corrected exact-head Python tests, Docker build and CodeQL complete successfully.
+- [ ] Website PR #5 is reconciled and validated against canonical website source.
+- [ ] Owner-controlled Discord OAuth and dashboard account-isolation journeys pass.
+- [ ] Owner-controlled provider-key tests, image generation and Great Sage audio listening acceptance pass.
+- [ ] Wispbyte deployed SHA, restart persistence and isolated backup/restore are verified.
+- [ ] Legal and privacy readiness items are reviewed by the owner; no placeholder details or legal claims are invented.
 
 ## Legacy infrastructure retirement — do not delete yet
 

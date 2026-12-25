@@ -23,6 +23,8 @@ from core import (
     credentials,
 )
 
+from core.providers.universal import ChatStreamEvent, stream_chat_chain
+
 log = logging.getLogger("ashen.chat")
 
 LIMIT = 1850  # stay under Discord's 2000-character message cap
@@ -528,7 +530,11 @@ async def record_usage(
     if provider == "starter":
         request_source = "starter"
 
-    inp, out = usage if usage else (None, None)
+    if isinstance(usage, dict):
+        inp = usage.get("input_tokens", usage.get("inputTokens"))
+        out = usage.get("output_tokens", usage.get("outputTokens"))
+    else:
+        inp, out = usage if usage else (None, None)
     await db.execute(
         "INSERT INTO usage(user_id, provider, model, input_tokens, output_tokens, status, latency_ms, request_source, created_at, error_status) "
         "VALUES(?,?,?,?,?,?,?,?,?,?)",
@@ -661,7 +667,12 @@ async def stream_to_discord(
     cur, buf, full, usage, last, stopped = first, "", [], None, 0.0, False
     sent_messages = [first]
     try:
-        async for kind, val in agen:
+        async for event in agen:
+            if isinstance(event, ChatStreamEvent):
+                kind = event.kind
+                val = event.text if kind == "delta" else event.usage
+            else:
+                kind, val = event
             if stop is not None and stop.is_set():
                 stopped = True
                 break
@@ -829,7 +840,7 @@ async def _answer(
                 value += f"\n-# {warning}"
             return value
         async with bot.sem:
-            stream = gateway.stream_chat_chain(bot.http_session, route_list, msgs, route_state)
+            stream = stream_chat_chain(bot.http_session, route_list, msgs, route_state)
             text, usage, last = await stream_to_discord(
                 thinking, send, stream, routed_footer, None, stop
             )
@@ -875,7 +886,7 @@ async def _answer(
                         "request_source": fallback.get("request_source", "global_free"),
                         "user_id": user_id,
                     }]
-                    fb_stream = gateway.stream_chat_chain(
+                    fb_stream = stream_chat_chain(
                         bot.http_session, fb_routes, msgs, fb_route_state
                     )
                     text, usage, last = await stream_to_discord(
@@ -969,13 +980,13 @@ async def simple_reply(bot, user_id, scope, user_text, system) -> str:
         }] + setup.get("fallbacks", [])
         parts, usage = [], None
         async with bot.sem:
-            async for kind, value in gateway.stream_chat_chain(
+            async for event in stream_chat_chain(
                 bot.http_session, routes, msgs, route_state
             ):
-                if kind == "delta":
-                    parts.append(value)
-                elif kind == "usage":
-                    usage = value
+                if event.kind == "delta":
+                    parts.append(event.text)
+                elif event.kind == "usage":
+                    usage = event.usage
         text = "".join(parts)
     except gateway.GatewayError as e:
         await history.pop_last(user_id, scope, "user")

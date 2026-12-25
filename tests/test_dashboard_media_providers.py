@@ -2,6 +2,7 @@
 import json
 import time
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -22,10 +23,9 @@ def test_media_mac(token):
 
 class DashboardMediaProviderContractTests(unittest.TestCase):
     def test_image_catalog_matches_native_media_adapters(self):
-        self.assertEqual(
-            set(provider_api._media_registry("image")),
-            {"cloudflare", "zhipu", "aihorde", "fal"},
-        )
+        image_providers = set(provider_api._media_registry("image"))
+        self.assertTrue({"cloudflare", "zhipu", "aihorde", "fal"}.issubset(image_providers))
+        self.assertLessEqual(image_providers, {"cloudflare", "zhipu", "aihorde", "fal"})
 
     def test_voice_catalog_keeps_one_great_sage_engine(self):
         registry = provider_api._media_registry("voice")

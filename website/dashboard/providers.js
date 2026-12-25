@@ -41,10 +41,14 @@
    for(const item of visibleProviders){
     const row=document.createElement("article");row.className="provider-catalog-row";
     const head=document.createElement("div");head.className="provider-catalog-head";
-    const name=document.createElement("strong");name.textContent=String(item.name||item.id||"Unnamed provider");
+    const identity=document.createElement("div");identity.style.display="flex";identity.style.alignItems="center";identity.style.gap="10px";identity.style.minWidth="0";
+    if(typeof item.logoUrl==="string"&&item.logoUrl.startsWith("https://")){
+     const logo=document.createElement("img");logo.src=item.logoUrl;logo.alt=String(item.name||item.id||"Provider")+" logo";logo.width=28;logo.height=28;logo.loading="lazy";logo.decoding="async";logo.referrerPolicy="no-referrer";logo.style.objectFit="contain";logo.style.flex="0 0 28px";identity.append(logo);
+    }
+    const name=document.createElement("strong");name.textContent=String(item.name||item.id||"Unnamed provider");identity.append(name);
     const state=document.createElement("span");state.className="provider-catalog-state";
     state.textContent=item.connectionStatus==="connectable"?"Native adapter · connectable":"Discovery only · adapter needed";
-    head.append(name,state);row.append(head);
+    head.append(identity,state);row.append(head);
     if(item.description){const description=document.createElement("p");description.className="form-hint";description.textContent=item.description;row.append(description);}
     const detail=document.createElement("p");detail.className="form-hint";
     detail.textContent=(item.modelCount||0)+" listed models · billing "+String(item.billingClassification||"unverified").replaceAll("_"," ");
@@ -406,14 +410,14 @@
  async function request(path,options={}){const r=await fetch(api+path,{...options,credentials:"include",cache:"no-store",headers:{...(options.headers||{}),...(options.body?{"Content-Type":"application/json"}:{})}});const text=await r.text();let data={};try{data=JSON.parse(text)}catch{}if(!r.ok)throw Object.assign(new Error(data.error||data.message||text||"Request failed"),{status:r.status,data});return data;}
  function updateProviderMode(){const isOpenRouter=provider.value==="openrouter";oauthPanel.hidden=!isOpenRouter;window.AshenProviderIcons?.refresh(provider);if(isOpenRouter){oauthStatus.textContent=oauthState==="connected"?"OpenRouter is authorized for this Discord account.":oauthState==="unavailable"?"OAuth status is temporarily unavailable. You can retry or use a manual API key.":"Authorize your OpenRouter account with one click.";oauthButton.textContent=oauthState==="connected"?"Reconnect OpenRouter":"Authorize with OpenRouter";}}
 
- const mediaService=document.getElementById("media-service"),mediaProvider=document.getElementById("media-provider"),mediaModel=document.getElementById("media-model"),mediaKey=document.getElementById("media-api-key"),mediaAccount=document.getElementById("media-account-id"),mediaAccountGroup=document.getElementById("media-account-group"),mediaBrand=document.getElementById("media-provider-brand"),mediaLogo=document.getElementById("media-provider-logo"),mediaStatus=document.getElementById("media-provider-status"),mediaTest=document.getElementById("media-test"),mediaSave=document.getElementById("media-save"),mediaRemove=document.getElementById("media-remove");
+ const mediaService=document.getElementById("media-service"),mediaProvider=document.getElementById("media-provider"),mediaModel=document.getElementById("media-model"),mediaModelCustomGroup=document.getElementById("media-model-custom-group"),mediaModelCustom=document.getElementById("media-model-custom"),mediaKey=document.getElementById("media-api-key"),mediaAccount=document.getElementById("media-account-id"),mediaAccountGroup=document.getElementById("media-account-group"),mediaBrand=document.getElementById("media-provider-brand"),mediaLogo=document.getElementById("media-provider-logo"),mediaStatus=document.getElementById("media-provider-status"),mediaTest=document.getElementById("media-test"),mediaSave=document.getElementById("media-save"),mediaRemove=document.getElementById("media-remove");
  let mediaCatalog={image:[],voice:[]},mediaConnections={},mediaTestTicket="";
  function selectedMediaProvider(){return mediaCatalog[mediaService.value]?.find(item=>item.id===mediaProvider.value)||null;}
  function renderMediaProviderOptions(preferred){
   const service=mediaService.value,items=mediaCatalog[service]||[];
   mediaProvider.replaceChildren();
   const empty=document.createElement("option");empty.value="";empty.textContent="Choose provider";mediaProvider.append(empty);
-  for(const item of items){const option=document.createElement("option");option.value=item.id;option.textContent=item.name;mediaProvider.append(option);}
+  for(const item of items){const option=document.createElement("option");option.value=item.id;option.textContent=item.name;option.disabled=item.enabled===false;if(item.disabledReason)option.title=item.disabledReason;mediaProvider.append(option);}
   const saved=mediaConnections[service]||{};
   mediaProvider.value=(preferred&&items.some(item=>item.id===preferred)?preferred:(saved.provider||""));
   renderMediaModelOptions();
@@ -423,12 +427,23 @@
   const empty=document.createElement("option");empty.value="";empty.textContent="Choose model";mediaModel.append(empty);
   for(const model of item?.models||[]){const option=document.createElement("option");option.value=model.id;option.textContent=model.label+" ("+model.id+")";mediaModel.append(option);}
   const saved=mediaConnections[mediaService.value]||{};
-  mediaModel.value=(preferred&&item?.models?.some(model=>model.id===preferred)?preferred:(saved.provider===item?.id?saved.model||"":""));
+  const customModel=false;
+  mediaModel.hidden=customModel;
+  if(mediaModelCustomGroup)mediaModelCustomGroup.hidden=!customModel;
+  mediaModel.value=(preferred&&item?.models?.some(model=>model.id===preferred)?preferred:(saved.provider===item?.id&&!customModel?saved.model||"":""));
+  if(mediaModelCustom)mediaModelCustom.value=(saved.provider===item?.id&&customModel?saved.model||"":"");
+  if(mediaKey)mediaKey.placeholder="Paste your provider API key";
   mediaAccountGroup.hidden=mediaProvider.value!=="cloudflare";
+  const providerEnabled=item?.enabled!==false;
+  if(mediaTest)mediaTest.disabled=!providerEnabled;
+  if(mediaSave)mediaSave.disabled=!providerEnabled;
+  if(!providerEnabled)mediaStatus.textContent=item?.disabledReason||"This provider is currently disabled by the server operator. You can still remove its saved credential.";
   mediaBrand.textContent=item?item.description:"";if(mediaLogo){mediaLogo.hidden=!item?.logoUrl;if(item?.logoUrl){mediaLogo.src=item.logoUrl;mediaLogo.alt=item.name+" logo";}else{mediaLogo.removeAttribute("src");mediaLogo.alt="";}}
   const configured=saved.provider===mediaProvider.value&&saved.provider;
   mediaRemove.hidden=!configured;
-  if(configured){
+  if(!providerEnabled){
+   mediaStatus.textContent=item?.disabledReason||"This provider is currently disabled by the server operator. You can still remove its saved credential.";
+  }else if(configured){
    mediaStatus.textContent=(saved.credentialConfigured?"Encrypted credential saved. ":"")+
     (saved.requestTestPassed?"Last exact-model generation test passed. ":"No successful test recorded. ")+
     (saved.verifiedAt?"Last test: "+new Date(saved.verifiedAt*1000).toLocaleString()+". ":"")+
@@ -440,9 +455,10 @@
   try{const data=await request("/api/v1/dashboard/media-providers");mediaCatalog=data.providers||mediaCatalog;mediaConnections=data.connections||{};renderMediaProviderOptions();}
   catch(e){mediaStatus.textContent="Media provider settings unavailable: "+e.message;}
  }
- function mediaPayload(){return {provider:mediaProvider.value,model:mediaModel.value,apiKey:mediaKey.value,accountId:mediaAccount.value};}
+ function selectedMediaModel(){return mediaModel.value;}
+ function mediaPayload(){return {provider:mediaProvider.value,model:selectedMediaModel(),apiKey:mediaKey.value,accountId:mediaAccount.value};}
  async function testMediaProvider(){
-  if(!mediaProvider.value||!mediaModel.value){mediaStatus.textContent="Choose a provider and model first.";return;}
+  if(!mediaProvider.value||!selectedMediaModel()){mediaStatus.textContent="Choose a provider and enter its model first.";return;}
   mediaTest.disabled=true;mediaStatus.textContent="Sending one real test generation request. This may consume quota…";
   try{const result=await request("/api/v1/dashboard/media-providers/"+encodeURIComponent(mediaService.value)+"/test",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(mediaPayload())});mediaTestTicket=result.testTicket||"";mediaStatus.textContent="Test passed for "+result.provider+" / "+result.model+". You can save this exact setup for three minutes without another generation request. Billing remains unverified.";}
   catch(e){mediaStatus.textContent="Test failed; nothing was saved. "+e.message;}
@@ -466,6 +482,7 @@
  mediaService?.addEventListener("change",()=>{mediaTestTicket="";renderMediaProviderOptions();});
  mediaProvider?.addEventListener("change",()=>{mediaTestTicket="";renderMediaModelOptions();});
  mediaModel?.addEventListener("change",()=>{mediaTestTicket="";});
+ mediaModelCustom?.addEventListener("input",()=>{mediaTestTicket="";});
  mediaKey?.addEventListener("input",()=>{mediaTestTicket="";});
  mediaAccount?.addEventListener("input",()=>{mediaTestTicket="";});
  mediaTest?.addEventListener("click",testMediaProvider);

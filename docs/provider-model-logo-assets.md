@@ -55,7 +55,6 @@ Deepgram is the current voice provider and is not present in the verified LobeHu
 - Source homepage: https://deepgram.com/
 
 These URLs are registered in core/provider_branding.py and core/providers/catalog.py. The unified Great Sage Voice setup card displays the icon and brand image; /speak reuses both in its response embed.
-
 ## Adding a provider or model
 
 1. Search the Mono catalog at https://lobehub.com/icons?type=mono.

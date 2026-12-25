@@ -191,7 +191,8 @@ async def discover_personal_models(
     session: aiohttp.ClientSession, provider: str, api_key: str
 ) -> dict:
     """List models using only the supplied personal credential; never infer billing."""
-    if provider not in (*OPENAI_COMPAT.keys(), "anthropic", "cloudflare"):
+    allowed_providers = set(OPENAI_COMPAT) | {"anthropic", "cloudflare"}
+    if provider not in allowed_providers:
         raise DashboardProviderError("This provider does not support dashboard model discovery.")
     if not isinstance(api_key, str) or not 8 <= len(api_key) <= 4096:
         raise DashboardProviderError("Enter a valid provider API key.")
@@ -201,7 +202,8 @@ async def discover_personal_models(
     spec = get_adapter(provider)
     if spec is None:
         raise DashboardProviderError("This provider does not have a registered native adapter.")
-    if not spec.model_list_path or not spec.base_url:
+    model_list_base = spec.base_url
+    if not spec.model_list_path or not model_list_base:
         return {"supported": False, "source": "curated", "models": [],
                 "message": "Live model listing is not enabled for this provider. Use the curated catalog."}
 
@@ -214,7 +216,7 @@ async def discover_personal_models(
                 "cached": True, "billingVerified": False}
 
     timeout = aiohttp.ClientTimeout(total=8, sock_connect=4)
-    url = spec.base_url.rstrip("/") + spec.model_list_path
+    url = model_list_base.rstrip("/") + spec.model_list_path
     headers = (
         {"x-api-key": api_key, "anthropic-version": "2023-06-01"}
         if spec.credential_scheme == "x_api_key"
@@ -224,7 +226,8 @@ async def discover_personal_models(
         url += "?limit=100"
 
     try:
-        async with session.get(url, headers=headers, timeout=timeout) as response:
+        request_kwargs = {"headers": headers, "timeout": timeout}
+        async with session.get(url, **request_kwargs) as response:
             if response.status in (401, 403):
                 raise DashboardProviderError("The provider rejected this key. Check the credential and try again.", response.status)
             if response.status in (404, 405, 501):

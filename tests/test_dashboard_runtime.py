@@ -1,10 +1,11 @@
 """Dashboard BYOK always connects directly through AshenAI's built-in gateway."""
 
+import asyncio
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
-from core import dashboard_runtime
+from core import dashboard_runtime, config
 
 
 class DashboardRuntimeIsolationTests(unittest.TestCase):
