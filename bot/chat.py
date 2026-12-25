@@ -554,13 +554,14 @@ async def record_usage(
 
 
 async def record_answer_meta(
-    message_id: int, user_id: int, provider: str, model: str
+    message_id: int, user_id: int, provider: str, model: str, history_id: int | None = None
 ) -> None:
-    """Remember which model wrote a message so the rating buttons know (guide A7)."""
+    """Map a public reply to its exact conversation-history row."""
     await db.execute(
-        "INSERT INTO answer_meta(message_id, user_id, provider, model, created_at) VALUES(?,?,?,?,?) "
-        "ON CONFLICT(message_id) DO UPDATE SET provider=excluded.provider, model=excluded.model",
-        (message_id, user_id, provider, model, int(time.time())),
+        "INSERT INTO answer_meta(message_id, user_id, provider, model, created_at, history_id) "
+        "VALUES(?,?,?,?,?,?) ON CONFLICT(message_id) DO UPDATE SET "
+        "provider=excluded.provider, model=excluded.model, history_id=excluded.history_id",
+        (message_id, user_id, provider, model, int(time.time()), history_id),
     )
 
 
@@ -791,16 +792,35 @@ async def _answer(
     added_user = False
     replace_mode = replace_message is not None and edit_mode in ("regenerate", "shorter")
     previous_content = getattr(replace_message, "content", None) if replace_mode else None
+    target_history_id = None
+    if replace_mode:
+        mapped = await db.fetchone(
+            "SELECT history_id FROM answer_meta WHERE message_id=? AND user_id=?",
+            (replace_message.id, user_id),
+        )
+        target_history_id = mapped["history_id"] if mapped else None
+        if not target_history_id:
+            await send(
+                "This older reply cannot be regenerated because it predates reply-to-history tracking. New replies support in-place editing.",
+                ephemeral=True,
+            )
+            return
     if one_shot:
         msgs = [
             {"role": "system", "content": setup["system"]},
             {"role": "user", "content": user_text},
         ]
     else:
-        past = await history.recent(user_id, scope, history_limit(setup))
-        if replace_mode and edit_mode == "regenerate" and past and past[-1]["role"] == "assistant":
-            # Do not mutate stored history until the replacement succeeds.
-            past.pop()
+        if replace_mode:
+            past = await history.context_for_assistant(
+                user_id, scope, target_history_id, history_limit(setup),
+                include_assistant=(edit_mode == "shorter"),
+            )
+            if past is None:
+                await send("This reply is no longer in your saved conversation history. Start a new reply to continue.", ephemeral=True)
+                return
+        else:
+            past = await history.recent(user_id, scope, history_limit(setup))
         if user_text and not (replace_mode and edit_mode == "shorter"):
             await history.add(user_id, scope, "user", user_text)
             added_user = True
@@ -945,8 +965,9 @@ async def _answer(
     if stop.is_set():
         return
 
+    assistant_history_id = None
     if not one_shot and not replace_mode:
-        await history.add(user_id, scope, "assistant", text or "(empty)")
+        assistant_history_id = await history.add(user_id, scope, "assistant", text or "(empty)")
     await record_usage(
         user_id, provider, model, usage, "success", int((time.monotonic() - t0) * 1000),
         request_source=route_state.get("request_source", setup.get("request_source", "personal_byok")),
@@ -981,8 +1002,8 @@ async def _answer(
             )
             await last.edit(view=view)
             if not one_shot:
-                await history.replace_last_assistant(user_id, scope, text or "(empty)")
-                await record_answer_meta(last.id, user_id, provider, model)
+                await history.replace_assistant(user_id, scope, target_history_id, text or "(empty)")
+                await record_answer_meta(last.id, user_id, provider, model, target_history_id)
         except discord.HTTPException:
             log.exception("Discord rejected a completed replacement answer")
             for message in reversed(published):
@@ -1004,7 +1025,7 @@ async def _answer(
                 pass
     else:
         if not one_shot:
-            await record_answer_meta(last.id, user_id, provider, model)
+            await record_answer_meta(last.id, user_id, provider, model, assistant_history_id)
         view = ReplyView(
             bot, user_id, scope, delete_only=one_shot, msg_id=0 if one_shot else last.id
         )
