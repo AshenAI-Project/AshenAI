@@ -3,6 +3,7 @@
 **Status: implementation baseline; not legal certification or launch approval.**
 **Repository:** AshenAI-Project/AshenAI
 **Review baseline:** 25 December 2026
+**Operator input confirmed:** individual project; Philippines selected as the jurisdiction for review; privacy-request contact supplied: xhykelshy@gmail.com.
 
 ## Changes in this pass
 - Expanded the Privacy Notice with operator identity requirements, processing purposes, conditional lawful-basis language, recipient categories, international transfers, retention gaps, rights/request handling, cookies, children and incident response.
@@ -19,7 +20,7 @@
 - Current public documentation does not identify the operator's legal name/address, dedicated privacy contact, complete verified subprocessor list, per-category retention schedule, age threshold or transfer-mechanism register.
 
 ## Pseudonymous public operation
-The project may present itself publicly as **AshenAI**, with **xykel** as a maintainer alias, without publishing the maintainer's personal home address or private contact details on public project pages. This is a public-facing privacy choice, not legal anonymity. The alias must not be described as a company, registered entity, controller legal name or substitute for legally required disclosures. Keep private account, billing, identity-verification and recovery details out of public repositories and Discord channels. Where applicable law or a service provider requires verified identity, provide accurate information through the appropriate private channel. Before the public Privacy Notice is final, establish a lawful service address and a dedicated, monitored private privacy-request channel; do not invent an email address or route sensitive requests to public GitHub issues or Discord channels.
+The project may present itself publicly as **AshenAI**, with **xykel** as a maintainer alias, without publishing the maintainer's personal home address or other private identity details on public project pages. The operator has confirmed an individual-project model and selected the Philippines for legal review. A privacy-request email, **xhykelshy@gmail.com**, has been designated for publication. This is a public-facing privacy choice, not legal anonymity. The alias must not be described as a company, registered entity, controller legal name or substitute for legally required disclosures. Keep private account, billing, identity-verification and recovery details out of public repositories and Discord channels. Where applicable law or a service provider requires verified identity, provide accurate information through the appropriate private channel. Before the public Privacy Notice is final, verify whether a lawful service address, legal-name disclosure, DPO or representative details are required and establish a process to monitor and respond to requests sent to the designated privacy email. Do not route sensitive requests to public GitHub issues or Discord channels.
 
 ## Mandatory operator decisions before legal sign-off
 1. Privately confirm the actual operator/controller, operating country and legal status. Determine what identity disclosures, service address, privacy contact, DPO or local representative are legally required. Publish only the disclosures required for users; keep non-required personal details private.
