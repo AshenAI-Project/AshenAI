@@ -3,7 +3,7 @@
 **Snapshot:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production host:** Wispbyte only  
-**Current main:** `8cf549e959948958018f833da0b12609ba3de3a8`
+**Current main:** `271bac7d83565f0fc4742798afec9953e4ac2a43`
 
 This is the single active checklist. Historical phase plans, old test totals and prior release snapshots remain in Git history and dated audit reports; they are not current acceptance evidence.
 
@@ -132,3 +132,15 @@ This is the single active checklist. Historical phase plans, old test totals and
 - [x] Keep Free eligibility and routability manual-review only.
 - [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker.
 - [ ] Verify the next scheduled refresh.
+
+
+## Active phase — license and legal readiness (25 December 2026)
+
+- [x] Add Apache-2.0 license and package metadata.
+- [x] Expand Privacy Notice and Terms without inventing operator identity, jurisdiction or subprocessors.
+- [x] Preserve moderation retention and deletion disclosures.
+- [x] Add legal-readiness checklist and contract tests for placeholders and mandatory consumer rights.
+- [ ] Owner supplies verified legal name, service address, privacy contact and jurisdiction.
+- [ ] Verify provider/hosting subprocessors, data locations, transfer mechanisms and retention schedule.
+- [ ] Obtain qualified legal review of privacy, terms, age policy, marketplace/IP and consumer obligations.
+- [ ] Keep this PR draft until owner facts and legal signoff are supplied; do not claim legal compliance.
