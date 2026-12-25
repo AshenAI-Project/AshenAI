@@ -469,15 +469,21 @@ class ReplaceReplyActionTests(unittest.IsolatedAsyncioTestCase):
         from bot import chat
         message = SimpleNamespace(id=123, edit=AsyncMock())
         interaction = SimpleNamespace(
-            client=SimpleNamespace(), message=message,
+            client=SimpleNamespace(), message=message, user=SimpleNamespace(id=42),
             response=SimpleNamespace(defer=AsyncMock()),
+            followup=SimpleNamespace(send=AsyncMock()),
         )
-        with patch.object(chat, "answer", AsyncMock()) as answer:
+        with (
+            patch.object(chat, "resolve_replacement_messages", AsyncMock(return_value=[message])) as resolve,
+            patch.object(chat, "answer", AsyncMock()) as answer,
+        ):
             await button_type(42, "ch:123").callback(interaction)
         interaction.response.defer.assert_awaited_once_with()
+        resolve.assert_awaited_once_with(interaction)
         answer.assert_awaited_once()
         kwargs = answer.await_args.kwargs
         self.assertIs(kwargs["replace_message"], message)
+        self.assertEqual(kwargs["replace_messages"], [message])
         self.assertEqual(kwargs["edit_mode"], expected_mode)
         for key, value in expected_kwargs.items():
             self.assertEqual(kwargs[key], value)
