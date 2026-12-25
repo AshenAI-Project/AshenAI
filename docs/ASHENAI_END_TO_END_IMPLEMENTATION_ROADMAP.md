@@ -215,8 +215,10 @@ Live production checks remain owner-controlled and are not substituted by offlin
 - [x] Regenerate and Shorter target the clicked assistant message rather than creating a second public answer.
 - [x] Keep the old public answer visible while generation runs in a private ephemeral staging response.
 - [x] Preserve the old answer on provider failure or cancellation; publish only after successful generation.
+- [x] Map each new public reply to its exact assistant-history row; Regenerate/Shorter use that turn even when newer replies exist.
+- [x] Add a nullable SQLite `answer_meta.history_id` migration; legacy messages without a mapping fail privately and safely rather than targeting the wrong turn.
 - [x] Regenerate without deleting the previous assistant history row before success.
-- [x] Keep the Shorter instruction transient and replace the latest assistant history row in place.
+- [x] Keep the Shorter instruction transient and replace only the mapped assistant history row in place.
 - [x] Refresh answer metadata and persistent rating controls against the final public message ID.
 - [x] Keep Continue as a separate follow-up action.
 - [x] Add scoped history and persistent-button regression tests; document behavior in the Components guide.
