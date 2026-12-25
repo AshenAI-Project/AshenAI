@@ -3,7 +3,7 @@
 **Updated:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main:** `537b04555f06c27e2dcc9e554c12536a093039b4`
+**Current main:** `8cf549e959948958018f833da0b12609ba3de3a8`
 
 This is the current architecture and delivery roadmap. For the only active task list, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
@@ -47,7 +47,7 @@ This is the current verified release state. Historical PR snapshots below are re
 - PR #78 legal readiness remains draft: Apache-2.0 is proposed, but operator legal identity, privacy contact, verified subprocessors, retention schedule and jurisdiction-specific signoff remain unresolved.
 - PR #85 backup/restore tooling remains stacked on the older moderation branch. Review found a concrete stale SQLite sidecar overwrite/symlink edge case; isolated fix commit `a6e57d7094b5d55c6695156e41bf71ce9b331717` is prepared but not yet rebased or PR-reviewed.
 - PRs #74 and #75 are stale roadmap/provider-intelligence snapshots and must not be merged without refresh. PRs #79, #80, #82, #84, #86, #87 and #89 were closed as superseded; no duplicate changes were merged.
-- Current main `537b04555f06c27e2dcc9e554c12536a093039b4` is undergoing exact-main CI and Wispbyte automatic deployment; previous main `c410f32` was deployed successfully.
+- Current main `8cf549e959948958018f833da0b12609ba3de3a8` is undergoing exact-main CI and Wispbyte automatic deployment; previous main `537b045` was deployed successfully.
 - Wispbyte is the only production host. Cloudflare Workers preview checks are not production deployments; the OAuth Worker workflow remains manual-only. No Vercel, Cloudflare Pages/Workers, Render or other host is a production target.
 
 ## Implementation phases
@@ -143,3 +143,16 @@ Live production checks remain owner-controlled and are not substituted by offlin
 - [x] Add optional deterministic desktop/mobile screenshot capture tooling.
 - [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
 - [ ] Review screenshots at desktop/mobile widths, keyboard-only navigation, contrast and reduced-motion behavior.
+
+
+## Active phase — SQLite backup/restore and site staging safety (rebased after PR #95)
+
+- [x] Add WAL-aware SQLite online backup with integrity verification and restrictive output permissions.
+- [x] Require explicit offline confirmation for restore and create a pre-restore backup when a destination exists.
+- [x] Verify restored database integrity and preserve rollback copy on failure.
+- [x] Reject source-sidecar symlinks and refuse backup writes when destination WAL/SHM/journal sidecars exist.
+- [x] Add regression tests for committed WAL data, permissions, overwrite safety, symlink sidecars, restore rollback and site-staging failure preservation.
+- [x] Document protected backup storage and offline restore; do not assume Wispbyte's data mount is a backup destination.
+- [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
+- [ ] Run a backup/restore drill only against temporary database files and an isolated site directory.
+- [ ] Owner selects an encrypted, access-controlled backup destination and retention policy before production backups are enabled.
