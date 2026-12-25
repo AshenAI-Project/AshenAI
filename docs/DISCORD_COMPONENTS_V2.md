@@ -81,3 +81,20 @@ After deferring, the bot sends the result or a safe failure through an ephemeral
 follow-up. Database exception details remain server-side. Regression coverage is
 in `tests/test_discord_reliability.py` for both controls, acknowledgement order,
 missing metadata and database failures.
+
+
+## Regenerate and Shorter replace the existing answer
+
+Regenerate and Shorter edit the message they are attached to instead of
+creating a second public reply. Generation runs in an ephemeral staging
+response so the current answer remains visible and survives provider failures
+or cancellation. Each new public reply group is linked to its exact assistant-history row and the ordered Discord message IDs that form the complete streamed answer.
+Regenerate and Shorter build context from that specific turn, even when newer
+messages exist in the same channel; only that row is replaced. Legacy replies
+created before turn-link metadata existed are matched only when their Discord
+timestamp identifies exactly one assistant row in that user's same conversation;
+ambiguous or expired history receives a private explanation instead of risking
+edits to the wrong turn. The Shorter instruction is
+transient and is not stored as a separate user turn.
+Continue intentionally remains a new reply. Regression coverage lives in
+ tests/test_discord_reliability.py and tests/test_core.py.

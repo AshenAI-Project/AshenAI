@@ -554,14 +554,48 @@ async def record_usage(
 
 
 async def record_answer_meta(
-    message_id: int, user_id: int, provider: str, model: str
+    message_id: int, user_id: int, provider: str, model: str,
+    history_id: int | None = None, message_ids: list[int] | None = None,
 ) -> None:
-    """Remember which model wrote a message so the rating buttons know (guide A7)."""
+    """Map a public reply group to its exact conversation-history row."""
+    group = json.dumps([int(value) for value in (message_ids or [message_id])])
     await db.execute(
-        "INSERT INTO answer_meta(message_id, user_id, provider, model, created_at) VALUES(?,?,?,?,?) "
-        "ON CONFLICT(message_id) DO UPDATE SET provider=excluded.provider, model=excluded.model",
-        (message_id, user_id, provider, model, int(time.time())),
+        "INSERT INTO answer_meta(message_id, user_id, provider, model, created_at, history_id, message_ids) "
+        "VALUES(?,?,?,?,?,?,?) ON CONFLICT(message_id) DO UPDATE SET "
+        "provider=excluded.provider, model=excluded.model, history_id=excluded.history_id, "
+        "message_ids=excluded.message_ids",
+        (message_id, user_id, provider, model, int(time.time()), history_id, group),
     )
+
+
+async def resolve_replacement_messages(interaction: discord.Interaction) -> list:
+    """Resolve every known chunk for a persistent reply; fail closed on partial groups."""
+    clicked = interaction.message
+    row = await db.fetchone(
+        "SELECT message_ids FROM answer_meta WHERE message_id=? AND user_id=?",
+        (clicked.id, interaction.user.id),
+    )
+    if not row or not row["message_ids"]:
+        return [clicked]
+    try:
+        ids = json.loads(row["message_ids"])
+        if not isinstance(ids, list):
+            return []
+        ids = [int(value) for value in ids if str(value).isdigit()]
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return []
+    if not ids or clicked.id not in ids:
+        return []
+    resolved = []
+    for message_id in ids:
+        try:
+            message = clicked if message_id == clicked.id else await clicked.channel.fetch_message(message_id)
+        except discord.HTTPException:
+            return []
+        if getattr(getattr(message, "author", None), "id", None) != interaction.client.user.id:
+            return []
+        resolved.append(message)
+    return resolved
 
 
 async def record_rating(
@@ -656,7 +690,8 @@ async def build_system(bot, user_id: int, scope: str, setup: dict) -> tuple[str,
 
 
 async def stream_to_discord(
-    first, send, agen, footer: str, view, stop: asyncio.Event | None = None
+    first, send, agen, footer: str, view, stop: asyncio.Event | None = None,
+    sent_messages_out: list | None = None,
 ):
     """Edits `first` as text arrives; starts new messages when one fills up.
 
@@ -703,6 +738,8 @@ async def stream_to_discord(
                 await cur.edit(content=buf + " " + icons.custom("cursor", "▌"))
                 last = now
     finally:
+        if sent_messages_out is not None:
+            sent_messages_out.extend(sent_messages)
         await (
             agen.aclose()
         )  # leaving the HTTP request makes the provider stop generating
@@ -739,6 +776,9 @@ async def answer(
     regenerate=False,
     one_shot=False,
     thinking=None,
+    replace_message=None,
+    replace_messages=None,
+    edit_mode=None,
 ):
     if user_id in bot.busy:
         await send(
@@ -751,7 +791,8 @@ async def answer(
     bot.stops[user_id] = stop
     try:
         await _answer(
-            bot, user_id, scope, send, user_text, regenerate, one_shot, thinking, stop
+            bot, user_id, scope, send, user_text, regenerate, one_shot, thinking, stop,
+            replace_message, replace_messages, edit_mode,
         )
     except discord.HTTPException:
         log.exception(
@@ -763,7 +804,8 @@ async def answer(
 
 
 async def _answer(
-    bot, user_id, scope, send, user_text, regenerate, one_shot, thinking, stop
+    bot, user_id, scope, send, user_text, regenerate, one_shot, thinking, stop,
+    replace_message=None, replace_messages=None, edit_mode=None,
 ):
     try:
         blocked = await limits.check(user_id)
@@ -782,18 +824,60 @@ async def _answer(
     setup["system"], has_lore = await build_system(bot, user_id, scope, setup)
     provider, model, key = setup["provider"], setup["model"], setup["key"]
     added_user = False
+    replace_mode = replace_message is not None and edit_mode in ("regenerate", "shorter")
+    clicked_message = replace_message if replace_mode else None
+    clicked_message_id = clicked_message.id if replace_mode else None
+    replace_messages = replace_messages or ([replace_message] if replace_mode else [])
+    if replace_mode and replace_messages:
+        replace_message = replace_messages[0]
+    previous_content = None
+    target_history_id = None
+    replace_old_messages = replace_messages[1:] if replace_mode else []
+    if replace_mode:
+        mapped = await db.fetchone(
+            "SELECT history_id FROM answer_meta WHERE message_id=? AND user_id=?",
+            (clicked_message_id, user_id),
+        )
+        target_history_id = mapped["history_id"] if mapped else None
+        if not target_history_id and mapped:
+            # Legacy messages have no explicit row link. Backfill only when one
+            # assistant row uniquely matches the Discord message timestamp.
+            message_time = int(clicked_message.created_at.timestamp())
+            target_history_id = await history.find_assistant_near(
+                user_id, scope, message_time
+            )
+            if target_history_id:
+                await db.execute(
+                    "UPDATE answer_meta SET history_id=?, message_ids=COALESCE(message_ids, ?) "
+                    "WHERE message_id=? AND user_id=? AND history_id IS NULL",
+                    (target_history_id, json.dumps([clicked_message_id]), clicked_message_id, user_id),
+                )
+        previous_content = getattr(replace_message, "content", None)
+        if not target_history_id:
+            await send(
+                "This older reply cannot be matched safely to saved conversation history. Newer replies support in-place editing.",
+                ephemeral=True,
+            )
+            return
     if one_shot:
         msgs = [
             {"role": "system", "content": setup["system"]},
             {"role": "user", "content": user_text},
         ]
     else:
-        if regenerate:
-            await history.pop_last(user_id, scope, "assistant")
-        if user_text:
+        if replace_mode:
+            past = await history.context_for_assistant(
+                user_id, scope, target_history_id, history_limit(setup),
+                include_assistant=(edit_mode == "shorter"),
+            )
+            if past is None:
+                await send("This reply is no longer in your saved conversation history. Start a new reply to continue.", ephemeral=True)
+                return
+        else:
+            past = await history.recent(user_id, scope, history_limit(setup))
+        if user_text and not (replace_mode and edit_mode == "shorter"):
             await history.add(user_id, scope, "user", user_text)
             added_user = True
-        past = await history.recent(user_id, scope, history_limit(setup))
         if not past:
             await send(
                 icons.custom("warn", "⚠️")
@@ -802,11 +886,28 @@ async def _answer(
             )
             return
         msgs = [{"role": "system", "content": setup["system"]}] + past
+        if replace_mode and edit_mode == "shorter" and user_text:
+            msgs.append({"role": "user", "content": user_text})  # transient instruction
 
+    async def stage_send(content, **kwargs):
+        kwargs["ephemeral"] = True
+        return await send(content, **kwargs)
+
+    stream_send = stage_send if replace_mode else send
+    answer_messages = []
     if thinking is None:
-        thinking = await send(
+        thinking = await stage_send("Regenerating your answer…") if replace_mode else await send(
             icons.custom("ai_dots", "<:ai_dots:1580214565113692170>") + " Thinking"
         )
+
+    async def cleanup_staging(*, keep_placeholder: bool = False):
+        pending = answer_messages[1:] if keep_placeholder else answer_messages
+        for staged in reversed(pending):
+            try:
+                await staged.delete()
+            except (discord.HTTPException, AttributeError):
+                pass
+        answer_messages.clear()
     footer = f"\n-# {provider_branding.provider_label(provider)} / {model}"
     if has_lore:
         footer += (
@@ -842,7 +943,7 @@ async def _answer(
         async with bot.sem:
             stream = stream_chat_chain(bot.http_session, route_list, msgs, route_state)
             text, usage, last = await stream_to_discord(
-                thinking, send, stream, routed_footer, None, stop
+                thinking, stream_send, stream, routed_footer, None, stop, answer_messages
             )
         provider, model = route_state.get("provider", provider), route_state.get("model", model)
     except gateway.GatewayError as e:
@@ -865,6 +966,7 @@ async def _answer(
         if setup.get("billing_mode", "free") == "free" and e.status in (401, 402, 403, 408, 429, 500, 502, 503, 504):
             fallback = await fallback_free_setup(user_id, provider)
         if fallback:
+            await cleanup_staging(keep_placeholder=True)
             fb_provider = fallback["provider"]
             fb_model = fallback["model"]
             fb_key = fallback["key"]
@@ -890,7 +992,7 @@ async def _answer(
                         bot.http_session, fb_routes, msgs, fb_route_state
                     )
                     text, usage, last = await stream_to_discord(
-                        thinking, send, fb_stream, fb_footer, None, stop
+                        thinking, stream_send, fb_stream, fb_footer, None, stop, answer_messages
                     )
             except gateway.GatewayError as fb_error:
                 if added_user:
@@ -904,6 +1006,7 @@ async def _answer(
                     error_status=fb_error.status,
                     request_source=fallback.get("request_source", "global_free"),
                 )
+                await cleanup_staging()
                 await report_gateway_error(send, thinking, fb_error.user_message)
                 return
             provider, model, key = fb_provider, fb_model, fb_key
@@ -921,14 +1024,17 @@ async def _answer(
         else:
             if added_user:
                 await history.pop_last(user_id, scope, "user")
+            await cleanup_staging()
             await report_gateway_error(send, thinking, e.user_message)
             return
 
     if stop.is_set():
+        await cleanup_staging()
         return
 
-    if not one_shot:
-        await history.add(user_id, scope, "assistant", text or "(empty)")
+    assistant_history_id = None
+    if not one_shot and not replace_mode:
+        assistant_history_id = await history.add(user_id, scope, "assistant", text or "(empty)")
     await record_usage(
         user_id, provider, model, usage, "success", int((time.monotonic() - t0) * 1000),
         request_source=route_state.get("request_source", setup.get("request_source", "personal_byok")),
@@ -941,15 +1047,76 @@ async def _answer(
             )  # multi-part answer: clear the Stop button from the parent
         except discord.HTTPException:
             pass
-    if not one_shot:
-        await record_answer_meta(last.id, user_id, provider, model)
-    view = ReplyView(
-        bot, user_id, scope, delete_only=one_shot, msg_id=0 if one_shot else last.id
-    )
-    try:
-        await last.edit(view=view)
-    except discord.HTTPException:
-        pass
+    if replace_mode:
+        # Stage privately, then replace the original public response only after success.
+        footer_text = routed_footer()
+        chunks = splitter.split_message(text or "(empty)", max(100, LIMIT - len(footer_text)))
+        published = []
+        try:
+            await replace_message.edit(
+                content=chunks[0] if len(chunks) > 1 else chunks[0] + footer_text,
+                view=None,
+            )
+            last = replace_message
+            if len(chunks) > 1:
+                for chunk in chunks[1:-1]:
+                    last = await send(chunk)
+                    published.append(last)
+                last = await send(chunks[-1] + footer_text)
+                published.append(last)
+            view = ReplyView(
+                bot, user_id, scope, delete_only=one_shot, msg_id=0 if one_shot else last.id
+            )
+            await last.edit(view=view)
+            if not one_shot:
+                replaced = await history.replace_assistant(
+                    user_id, scope, target_history_id, text or "(empty)"
+                )
+                if not replaced:
+                    raise RuntimeError("Conversation history changed during replacement")
+                await record_answer_meta(
+                    last.id, user_id, provider, model, target_history_id,
+                    [replace_message.id] + [message.id for message in published],
+                )
+            for old_message in reversed(replace_old_messages):
+                try:
+                    await old_message.delete()
+                    await db.execute("DELETE FROM answer_meta WHERE message_id=?", (old_message.id,))
+                except discord.HTTPException:
+                    try:
+                        await old_message.edit(
+                            content="(This answer was replaced; see the updated response.)", view=None
+                        )
+                    except discord.HTTPException:
+                        log.warning("could not remove an old continuation message after replacement")
+        except (discord.HTTPException, RuntimeError):
+            log.exception("Could not complete a reply replacement safely")
+            for message in reversed(published):
+                try:
+                    await message.delete()
+                except discord.HTTPException:
+                    pass
+            try:
+                await replace_message.edit(
+                    content=previous_content,
+                    view=ReplyView(bot, user_id, scope, msg_id=replace_message.id),
+                )
+            except discord.HTTPException:
+                pass
+        await cleanup_staging()
+    else:
+        if not one_shot:
+            await record_answer_meta(
+                last.id, user_id, provider, model, assistant_history_id,
+                [message.id for message in answer_messages] or [last.id],
+            )
+        view = ReplyView(
+            bot, user_id, scope, delete_only=one_shot, msg_id=0 if one_shot else last.id
+        )
+        try:
+            await last.edit(view=view)
+        except discord.HTTPException:
+            pass
 
 
 async def simple_reply(bot, user_id, scope, user_text, system) -> str:
@@ -1057,12 +1224,22 @@ class RegenBtn(
 
     async def callback(self, interaction: discord.Interaction):
         await interaction.response.defer()
+        messages = await resolve_replacement_messages(interaction)
+        if not messages:
+            await interaction.followup.send(
+                "I couldn't safely locate every part of that answer. Nothing was changed.",
+                ephemeral=True,
+            )
+            return
         await answer(
             interaction.client,
             self.owner,
             self.scope,
             followup_sender(interaction),
             regenerate=True,
+            replace_message=interaction.message,
+            replace_messages=messages,
+            edit_mode="regenerate",
         )
 
 
@@ -1089,12 +1266,22 @@ class ShorterBtn(
 
     async def callback(self, interaction: discord.Interaction):
         await interaction.response.defer()
+        messages = await resolve_replacement_messages(interaction)
+        if not messages:
+            await interaction.followup.send(
+                "I couldn't safely locate every part of that answer. Nothing was changed.",
+                ephemeral=True,
+            )
+            return
         await answer(
             interaction.client,
             self.owner,
             self.scope,
             followup_sender(interaction),
             user_text="Please rewrite your previous answer more briefly.",
+            replace_message=interaction.message,
+            replace_messages=messages,
+            edit_mode="shorter",
         )
 
 

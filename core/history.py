@@ -6,8 +6,8 @@ from . import db
 MAX_STORED = 200  # per user per scope; older rows are pruned to protect your 1 GB disk
 
 
-async def add(user_id: int, scope: str, role: str, content: str) -> None:
-    await db.execute(
+async def add(user_id: int, scope: str, role: str, content: str) -> int:
+    message_id = await db.insert_id(
         "INSERT INTO messages(user_id, scope, role, content, created_at) VALUES(?,?,?,?,?)",
         (user_id, scope, role, content, int(time.time())),
     )
@@ -16,6 +16,7 @@ async def add(user_id: int, scope: str, role: str, content: str) -> None:
         "(SELECT id FROM messages WHERE user_id=? AND scope=? ORDER BY id DESC LIMIT ?)",
         (user_id, scope, user_id, scope, MAX_STORED),
     )
+    return message_id
 
 
 async def recent(user_id: int, scope: str, limit: int) -> list[dict]:
@@ -27,6 +28,65 @@ async def recent(user_id: int, scope: str, limit: int) -> list[dict]:
     while out and out[0]["role"] != "user":  # some providers require the first turn to be 'user'
         out.pop(0)
     return out
+
+
+async def context_for_assistant(
+    user_id: int, scope: str, assistant_id: int, limit: int, *, include_assistant: bool
+) -> list[dict] | None:
+    """Return history ending at one exact assistant row, never a newer turn."""
+    target = await db.fetchone(
+        "SELECT id FROM messages WHERE id=? AND user_id=? AND scope=? AND role='assistant'",
+        (assistant_id, user_id, scope),
+    )
+    if not target:
+        return None
+    rows = await db.fetchall(
+        "SELECT role, content FROM messages WHERE user_id=? AND scope=? AND id<=? "
+        "ORDER BY id DESC LIMIT ?",
+        (user_id, scope, assistant_id, max(1, limit + (0 if include_assistant else 1))),
+    )
+    out = [{ "role": r["role"], "content": r["content"] } for r in reversed(rows)]
+    while out and out[0]["role"] != "user":
+        out.pop(0)
+    if not include_assistant and out and out[-1]["role"] == "assistant":
+        out.pop()
+    return out
+
+
+async def find_assistant_near(
+    user_id: int, scope: str, created_at: int, tolerance: int = 30
+) -> int | None:
+    """Resolve a legacy reply only when one assistant row uniquely matches its timestamp."""
+    rows = await db.fetchall(
+        "SELECT id FROM messages WHERE user_id=? AND scope=? AND role='assistant' "
+        "AND created_at BETWEEN ? AND ? ORDER BY ABS(created_at-?) LIMIT 2",
+        (user_id, scope, created_at - tolerance, created_at + tolerance, created_at),
+    )
+    return rows[0]["id"] if len(rows) == 1 else None
+
+
+async def replace_assistant(
+    user_id: int, scope: str, assistant_id: int, content: str
+) -> bool:
+    """Replace one mapped assistant turn, scoped to its owner and conversation."""
+    changed = await db.execute(
+        "UPDATE messages SET content=? "
+        "WHERE id=? AND user_id=? AND scope=? AND role='assistant'",
+        (content, assistant_id, user_id, scope),
+    )
+    return changed == 1
+
+
+async def replace_last_assistant(user_id: int, scope: str, content: str) -> None:
+    """Compatibility helper for callers that intentionally target the latest turn."""
+    row = await db.fetchone(
+        "SELECT id FROM messages WHERE user_id=? AND scope=? AND role='assistant' ORDER BY id DESC LIMIT 1",
+        (user_id, scope),
+    )
+    if row:
+        await replace_assistant(user_id, scope, row["id"], content)
+    else:
+        await add(user_id, scope, "assistant", content)
 
 
 async def clear(user_id: int, scope: str) -> int:

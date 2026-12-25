@@ -296,6 +296,81 @@ class DbTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(got[0]["role"], "user")
         self.assertEqual(got[-1]["content"], "m5")
 
+    async def test_replace_last_assistant_preserves_user_prompt(self):
+        await history.add(8, "s", "user", "original question")
+        await history.add(8, "s", "assistant", "old answer")
+        await history.replace_last_assistant(8, "s", "replacement answer")
+        self.assertEqual(await history.recent(8, "s", 10), [
+            {"role": "user", "content": "original question"},
+            {"role": "assistant", "content": "replacement answer"},
+        ])
+
+    async def test_replace_last_assistant_is_scoped(self):
+        await history.add(9, "scope-a", "user", "question")
+        await history.add(9, "scope-a", "assistant", "answer A")
+        await history.add(9, "scope-b", "user", "other question")
+        await history.add(9, "scope-b", "assistant", "answer B")
+        await history.replace_last_assistant(9, "scope-a", "updated A")
+        self.assertEqual((await history.recent(9, "scope-a", 10))[-1]["content"], "updated A")
+        self.assertEqual((await history.recent(9, "scope-b", 10))[-1]["content"], "answer B")
+
+    async def test_reply_context_targets_exact_historical_turn(self):
+        await history.add(12, "scope", "user", "first question")
+        first_answer = await history.add(12, "scope", "assistant", "first answer")
+        await history.add(12, "scope", "user", "second question")
+        await history.add(12, "scope", "assistant", "second answer")
+        regenerate = await history.context_for_assistant(
+            12, "scope", first_answer, 20, include_assistant=False
+        )
+        shorter = await history.context_for_assistant(
+            12, "scope", first_answer, 20, include_assistant=True
+        )
+        self.assertEqual(regenerate, [{"role": "user", "content": "first question"}])
+        self.assertEqual(shorter, [
+            {"role": "user", "content": "first question"},
+            {"role": "assistant", "content": "first answer"},
+        ])
+
+    async def test_reply_context_rejects_wrong_user_or_scope(self):
+        await history.add(13, "scope-a", "user", "question")
+        answer_id = await history.add(13, "scope-a", "assistant", "answer")
+        self.assertIsNone(await history.context_for_assistant(
+            14, "scope-a", answer_id, 10, include_assistant=True
+        ))
+        self.assertIsNone(await history.context_for_assistant(
+            13, "scope-b", answer_id, 10, include_assistant=True
+        ))
+
+    async def test_legacy_reply_timestamp_resolves_only_unique_assistant_row(self):
+        answer_id = await history.add(16, "legacy-scope", "assistant", "old answer")
+        await db.execute("UPDATE messages SET created_at=123456 WHERE id=?", (answer_id,))
+        self.assertEqual(
+            await history.find_assistant_near(16, "legacy-scope", 123456), answer_id
+        )
+        another_id = await history.add(16, "legacy-scope", "assistant", "ambiguous answer")
+        await db.execute("UPDATE messages SET created_at=123456 WHERE id=?", (another_id,))
+        self.assertIsNone(await history.find_assistant_near(16, "legacy-scope", 123456))
+
+    async def test_replace_assistant_updates_only_target_row(self):
+        await history.add(15, "scope", "user", "first question")
+        first_answer = await history.add(15, "scope", "assistant", "first answer")
+        await db.execute("UPDATE messages SET created_at=123456 WHERE id=?", (first_answer,))
+        await history.add(15, "scope", "user", "second question")
+        await history.add(15, "scope", "assistant", "second answer")
+        self.assertTrue(await history.replace_assistant(15, "scope", first_answer, "revised first"))
+        got = await history.recent(15, "scope", 10)
+        self.assertEqual([m["content"] for m in got], [
+            "first question", "revised first", "second question", "second answer"
+        ])
+        timestamp = await db.fetchone("SELECT created_at FROM messages WHERE id=?", (first_answer,))
+        self.assertEqual(timestamp["created_at"], 123456)
+
+    async def test_answer_meta_migration_adds_history_link(self):
+        columns = await db.fetchall("PRAGMA table_info(answer_meta)")
+        names = {row["name"] for row in columns}
+        self.assertIn("history_id", names)
+        self.assertIn("message_ids", names)
+
     async def test_pop_and_clear(self):
         await history.add(7, "s", "user", "q")
         await history.add(7, "s", "assistant", "a")

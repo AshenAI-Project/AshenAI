@@ -3,7 +3,7 @@
 **Updated:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main:** `cade9a7c3640c7c8b49aaccf8215ed7babd86cdc`
+**Current main:** `da9e9bd053972686e50926237f6337b5a11cc2c6`
 
 This is the current architecture and delivery roadmap. For the only active task list, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
@@ -208,3 +208,35 @@ Live production checks remain owner-controlled and are not substituted by offlin
 - [x] Document the official source and preserve the no-picker/no-video product boundary.
 - [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
 - [ ] Live credential-backed Discord playback acceptance remains required.
+
+
+## Discord response editing — PR #110
+
+- [x] Regenerate and Shorter target the clicked assistant message rather than creating a second public answer.
+- [x] Keep the old public answer visible while generation runs in a private ephemeral staging response.
+- [x] Preserve the old answer on provider failure or cancellation; publish only after successful generation.
+- [x] Map each new public reply to its exact assistant-history row; Regenerate/Shorter use that turn even when newer replies exist.
+- [x] Add nullable SQLite `answer_meta.history_id` and `message_ids` migrations; legacy messages are backfilled only when timestamp matching finds exactly one assistant row in the same user/scope.
+- [x] Persist complete streamed answer message groups; resolve all known chunks and verify bot authorship before replacement; remove old continuation chunks only after the new response publishes successfully.
+- [x] Clean private staging chunks on provider failure, fallback, cancellation and success; retain the previous public group if publishing fails.
+- [x] Regenerate without deleting the previous assistant history row before success.
+- [x] Keep the Shorter instruction transient and replace only the mapped assistant history row in place.
+- [x] Refresh answer metadata and persistent rating controls against the final public message ID.
+- [x] Keep Continue as a separate follow-up action.
+- [x] Add scoped history and persistent-button regression tests; document behavior in the Components guide.
+- [ ] Exact latest-head Python, TypeScript, CodeQL and Docker checks must all pass before merge.
+- [ ] Owner-controlled Discord acceptance: regenerate, shorter, failure preservation, long answers, double-click behavior, and old messages after bot restart.
+- [ ] Wispbyte deployment verification requires an active Wispbyte AI pass; no non-Wispbyte hosting is permitted.
+
+PR: https://github.com/resheeruu/AshenAI/pull/110
+
+
+## Current release snapshot — PR #108 on main
+
+- PR #108 merged to main as da9e9bd053972686e50926237f6337b5a11cc2c6; its exact-head Python, TypeScript, CodeQL and Docker checks passed before merge.
+- Current main exact-head Python unit tests, TypeScript tests, CodeQL and Docker build are all green.
+- The public homepage was fetched live and returned HTTP 200. This confirms page availability only, not bot or provider functionality.
+- Wispbyte is the only production host. The read-only Wispbyte connector currently reports its AI pass inactive, so the deployed SHA and deployment history cannot be verified. No console output was read.
+- PR #109 is a docs-only snapshot now superseded by this branch's roadmap/checklist reconciliation; close it only after this PR contains the full current-main release record.
+- PR #106 remains a draft legal-readiness change on a stale base. It is not mergeable and is blocked on verified operator identity/contact/jurisdiction/subprocessor facts and qualified legal review.
+- PR #110 remains draft until its exact latest head passes all CI and receives owner-controlled Discord acceptance.
