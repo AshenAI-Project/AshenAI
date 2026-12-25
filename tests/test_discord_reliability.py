@@ -435,7 +435,7 @@ class AnswerRatingInteractionTests(unittest.IsolatedAsyncioTestCase):
         send = AsyncMock()
         interaction = SimpleNamespace(
             response=SimpleNamespace(defer=AsyncMock()),
-            followup=SimpleMock() if False else SimpleNamespace(send=send),
+            followup=SimpleNamespace(send=send),
         )
         with (
             patch.object(chat, "record_rating", AsyncMock(side_effect=RuntimeError("private database detail"))),
