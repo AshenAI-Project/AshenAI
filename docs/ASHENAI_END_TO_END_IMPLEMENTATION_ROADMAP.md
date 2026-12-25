@@ -3,7 +3,7 @@
 **Updated:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main:** `537b04555f06c27e2dcc9e554c12536a093039b4`
+**Current main:** `8cf549e959948958018f833da0b12609ba3de3a8`
 
 This is the current architecture and delivery roadmap. For the only active task list, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
@@ -143,3 +143,15 @@ Live production checks remain owner-controlled and are not substituted by offlin
 - [x] Add optional deterministic desktop/mobile screenshot capture tooling.
 - [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
 - [ ] Review screenshots at desktop/mobile widths, keyboard-only navigation, contrast and reduced-motion behavior.
+
+
+## Active phase — license and legal readiness
+
+- [x] Add Apache License 2.0 text and package metadata; third-party dependencies/assets remain subject to their own terms.
+- [x] Expand Privacy Notice with controller identity placeholders, purposes, recipients, international processing, rights, retention, children and incident response.
+- [x] Improve Terms for user content, AI output, mandatory consumer rights, service changes and non-invented governing-law disclosure.
+- [x] Keep explicit legal-readiness warnings where facts remain unverified; do not present drafts as legal approval.
+- [ ] Owner supplies verified legal identity, service address, privacy contact and operating jurisdiction.
+- [ ] Verify complete provider/hosting/subprocessor list, processing countries, contracts and transfer safeguards.
+- [ ] Review configured moderation retention, age policy, cookies, marketplace/IP obligations, consumer terms and local law with qualified counsel.
+- [ ] Do not remove legal placeholders or publish a final legal certification before these facts and reviews are complete.
