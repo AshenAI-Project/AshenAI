@@ -70,9 +70,9 @@ async def replace_assistant(
 ) -> bool:
     """Replace one mapped assistant turn, scoped to its owner and conversation."""
     changed = await db.execute(
-        "UPDATE messages SET content=?, created_at=? "
+        "UPDATE messages SET content=? "
         "WHERE id=? AND user_id=? AND scope=? AND role='assistant'",
-        (content, int(time.time()), assistant_id, user_id, scope),
+        (content, assistant_id, user_id, scope),
     )
     return changed == 1
 
