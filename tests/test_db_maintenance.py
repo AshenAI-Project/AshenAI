@@ -219,6 +219,39 @@ class DatabaseMaintenanceTests(unittest.TestCase):
             self.assertEqual(read_value(destination), "current-value")
             self.assertGreaterEqual(replace_calls, 3)
 
+    def test_backup_refuses_overwrite_when_destination_sidecars_exist(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source.db"
+            destination = root / "existing.db"
+            source_connection = create_database(source, "new-snapshot")
+            source_connection.close()
+            destination_connection = create_database(destination, "existing-snapshot")
+            destination_connection.close()
+            original_bytes = destination.read_bytes()
+            Path(f"{destination}-wal").write_bytes(b"stale wal")
+            with self.assertRaisesRegex(RuntimeError, "destination has SQLite sidecars"):
+                db_maintenance.backup_database(source, destination, overwrite=True)
+            self.assertEqual(destination.read_bytes(), original_bytes)
+
+    def test_backup_and_verify_reject_symlinked_source_sidecars(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source.db"
+            outside = root / "outside"
+            connection = create_database(source, "source")
+            connection.close()
+            outside.write_bytes(b"external sidecar")
+            sidecar = Path(f"{source}-wal")
+            try:
+                sidecar.symlink_to(outside)
+            except (OSError, NotImplementedError):
+                self.skipTest("Symlinks are not supported on this runner.")
+            with self.assertRaisesRegex(ValueError, "Symlink SQLite source sidecar"):
+                db_maintenance.backup_database(source, root / "backup.db")
+            with self.assertRaisesRegex(ValueError, "Symlink SQLite sidecar"):
+                db_maintenance.verify_database(source)
+
 
 if __name__ == "__main__":
     unittest.main()

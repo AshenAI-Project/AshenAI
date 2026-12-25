@@ -32,6 +32,9 @@ def _validate_paths(source: Path, destination: Path) -> tuple[Path, Path]:
         raise ValueError("Symlink database paths are not supported.")
     source = source.resolve()
     destination = destination.resolve()
+    for sidecar in _sqlite_sidecars(source):
+        if sidecar.is_symlink():
+            raise ValueError(f"Symlink SQLite source sidecar is not supported: {sidecar}")
     if source == destination:
         raise ValueError("Source and destination must be different files.")
     if not source.is_file():
@@ -58,6 +61,9 @@ def verify_database(path: str | Path) -> Path:
     database_path = database_path.resolve()
     if not database_path.is_file():
         raise FileNotFoundError(f"SQLite database does not exist: {database_path}")
+    for sidecar in _sqlite_sidecars(database_path):
+        if sidecar.is_symlink():
+            raise ValueError(f"Symlink SQLite sidecar is not supported: {sidecar}")
     connection = sqlite3.connect(_database_uri(database_path), uri=True, timeout=30)
     try:
         _integrity_check(connection)
@@ -76,6 +82,11 @@ def backup_database(
     destination_path.parent.mkdir(parents=True, exist_ok=True)
     if destination_path.exists() and not overwrite:
         raise FileExistsError(f"Backup already exists: {destination_path}")
+    # Replacing a database while stale WAL/SHM/journal files remain can cause
+    # SQLite to replay sidecar data against the new snapshot. Refuse rather
+    # than silently deleting potentially meaningful database state.
+    if any(path.exists() or path.is_symlink() for path in _sqlite_sidecars(destination_path)):
+        raise RuntimeError("Backup destination has SQLite sidecars; inspect and remove them before writing.")
 
     handle, temporary_name = tempfile.mkstemp(
         prefix=f".{destination_path.name}.",

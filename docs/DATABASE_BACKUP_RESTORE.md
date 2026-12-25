@@ -12,9 +12,9 @@ python scripts/db_maintenance.py backup \
   --destination /path/to/protected-backups/ashenai-$(date -u +%Y%m%dT%H%M%SZ).db
 ```
 
-- The destination must not already exist unless `--overwrite` is explicitly supplied.
+- The destination must not already exist unless `--overwrite` is explicitly supplied. Existing destination WAL/SHM/journal sidecars are rejected even with overwrite; inspect and remove them deliberately before replacing a backup.
 - Replace `/path/to/protected-backups` with an operator-verified writable, persistent, access-controlled backup location. Do not assume Wispbyte's `/data` mount is writable, and do not use an ephemeral application directory as the only backup copy.
-- The backup is integrity-checked before publication and written with owner-only permissions where supported.
+- The source is checked for symlinked SQLite sidecars; the backup is integrity-checked before publication and written with owner-only permissions where supported.
 - Keep backups in protected storage. The database contains encrypted credentials and personal data; the encryption key is not included in the backup.
 - Store an encrypted off-host copy before destructive changes. Choose and document a retention period with the owner; this helper does not delete old backups automatically.
 
