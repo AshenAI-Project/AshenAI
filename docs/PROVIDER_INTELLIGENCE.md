@@ -229,3 +229,8 @@ These are observations from recent requests, not guaranteed live balances, compl
 ## Recovery-aware health state
 
 Health observations are process-memory-only and are reset when the bot process restarts. The current health state is based on the latest credential condition rather than lifetime failure totals: a successful request resets consecutive failures and cooldown, so a recovered credential returns to `healthy` while its historical failure counter remains available for diagnostics. For providers with multiple saved credentials, the aggregate provider state is `healthy` when at least one observed credential is healthy; individual cooling credentials remain visible in the per-credential view.
+
+
+## Scheduled refresh PR fallback
+
+The provider-intelligence workflow pushes a snapshot branch and attempts to open a review PR. If the repository's GitHub Actions token is not permitted to create pull requests, the job emits a warning and a compare URL in the workflow summary, then still dispatches exact-branch validation. This fallback must never auto-merge the snapshot or grant Free eligibility/routability; provider and model policy remains manual-review only.

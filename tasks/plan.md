@@ -3,7 +3,7 @@
 **Snapshot:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production host:** Wispbyte only  
-**Current main:** `537b04555f06c27e2dcc9e554c12536a093039b4`
+**Current main:** `8cf549e959948958018f833da0b12609ba3de3a8`
 
 This is the single active checklist. Historical phase plans, old test totals and prior release snapshots remain in Git history and dated audit reports; they are not current acceptance evidence.
 
@@ -122,3 +122,13 @@ This is the single active checklist. Historical phase plans, old test totals and
 - [x] Add optional deterministic desktop/mobile visual baseline capture.
 - [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker.
 - [ ] Manual keyboard, reduced-motion, contrast and mobile screenshot acceptance.
+
+
+## Active phase — provider-intelligence automation reliability (25 December 2026)
+
+- [x] Handle PR creation permission failures without failing the snapshot refresh.
+- [x] Emit a workflow-summary compare URL and branch name.
+- [x] Dispatch validation against the exact snapshot branch.
+- [x] Keep Free eligibility and routability manual-review only.
+- [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker.
+- [ ] Verify the next scheduled refresh.
