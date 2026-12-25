@@ -100,7 +100,7 @@ This file is the authoritative current checklist. Older audit reports and histor
 | #112 — legal readiness | Open, draft | Gather missing operator facts and legal review; do not merge as final terms. |
 | #113 — worker-runtime dependency update | Open | Exact-head Python/TypeScript tests, Docker build and CodeQL passed; review the narrow dependency diff before any release merge. |
 | #115 — roadmap/status reconciliation | Closed | Superseded by PR #119. |
-| #119 — current checkpoint, quota tests and provider discovery | Open | Previous code head passed Python (886), TypeScript, Docker and CodeQL; provider-discovery additions are undergoing fresh exact-head CI. |
+| #119 — current checkpoint, transactional quotas and provider discovery | Open | Exact-head Python (889), TypeScript, Docker and CodeQL passed; CodeRabbit automatic review skipped by its repository-star threshold. |
 
 ## Release gate
 
