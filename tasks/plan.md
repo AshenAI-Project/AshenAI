@@ -16,6 +16,8 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [x] GitHub main-branch Python tests, TypeScript tests, CodeQL and Docker image build passed on `a6ee20b`.
 - [x] Wispbyte GitHub deployment is enabled for `AshenAI-Project/AshenAI`, branch `main`, repository root; install step is `pip install -r requirements.txt`.
 - [x] Wispbyte deployment of `a6ee20b` completed successfully. Runtime startup logs confirmed the website/API started, Discord gateway connected, 73 slash commands synced, and 114 application emojis available.
+- [x] Live public homepage and dashboard routes load; `/healthz` returns `ok` and `/readyz` returns `ready` with bot and gateway ready.
+- [ ] Complete a real browser-based Discord OAuth sign-in. A remote fetch of `/auth/discord` ended in HTTP 403; confirm the exact redirect URI in the Discord Developer Portal and test the full callback/session flow.
 - [x] Active runtime uses the in-process Python gateway. Bifrost/Render is not required.
 - [x] Video generation remains out of scope. Great Sage remains one fixed masculine Deepgram Flux Cliff voice.
 - [x] AI/TTS architecture remains hosted-provider/API-only; no local model runtime or model files are installed or planned.
@@ -23,6 +25,7 @@ This file is the authoritative current checklist. Older audit reports and histor
 ## Priority 0 — verify third-party integrations
 
 - [ ] Confirm each of the six installed apps is enabled for the AshenAI repository, not merely installed on the organization.
+- [ ] Confirm `main` is protected by a branch rule requiring pull requests and passing checks. The repository rulesets API currently returns an empty list; branch-protection details could not be read with the connected GitHub permissions, so do not assume direct pushes are blocked.
 - [ ] Complete any required service-side onboarding, organization binding, project creation, and repository import.
 - [ ] Verify CodeRabbit review runs on a test PR. The bot reports automatic reviews are unavailable for this repository because it has fewer than 10 stars; a manual `@coderabbitai review` request did not produce a review. CodeRabbit Verify also reports that a billing admin must review Agent access. Keep the repo's existing `drafts: false` policy; do not claim a completed review until a review result is visible. Confirm its review policy does not auto-merge.
 - [ ] Verify SonarQube Cloud project binding and first analysis; resolve quality-gate failures.
