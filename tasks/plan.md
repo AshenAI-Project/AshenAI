@@ -204,7 +204,7 @@ This is the single active checklist. Historical phase plans, old test totals and
 - [x] In-place Regenerate and Shorter implementation with ephemeral staging.
 - [x] Exact message-to-history mapping; older-message context cannot overwrite a newer turn.
 - [x] Add nullable history-row and message-group metadata; unique-only timestamp backfill for legacy messages; ambiguous/expired turns fail safely.
-- [x] Track and replace complete multi-message answers; preserve old chunks on publish failure and clean ephemeral staging on all exits.
+- [x] Track and resolve complete multi-message answers; fail closed if a known chunk is missing or not authored by the bot; preserve old chunks on publish failure and clean ephemeral staging on all exits.
 - [x] Scoped assistant-history replacement; transient Shorter instruction.
 - [x] Regression tests and Components V2 guide update.
 - [ ] Exact latest PR-head CI (Python, TypeScript, CodeQL, Docker) green.
