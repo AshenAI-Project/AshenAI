@@ -1,5 +1,19 @@
 # AshenAI — active engineering and release checklist
 
+> **Latest reconciliation — 25 December 2026 (after PR #114)**
+>
+> - Canonical repository: `AshenAI-Project/AshenAI`; current main after merge: `07061f3ec48161061a28d808ce28ae57e8eec8db`.
+> - PR #114 merged: `ashenai-devtools` skills-only ChatGPT/Codex plugin, local marketplace metadata, branded assets, and Autopilot validation/package workflow. PR CI passed Python tests, TypeScript tests, CodeQL, Docker build, and plugin validation/package. The validated ZIP artifact was uploaded.
+> - Post-merge main CI: Python/TypeScript tests, Docker build-and-push, and plugin validation/package passed. The post-merge CodeQL run was still in progress at this snapshot; refresh before treating it as complete.
+> - The main-branch Docker workflow successfully logged in and built/pushed the single-host image after PR #114 merged. This is an image publication, not proof of a Wispbyte deployment.
+> - Wispbyte AI Pass is inactive, so deployment history and live SHA cannot currently be checked through the connected Wispbyte service. Do not infer that production is updated; renew access and verify deployment metadata before claiming it.
+> - Open PR #112 (legal readiness) remains draft. It is 16 commits ahead and 1 behind current main; legal operator/contact/jurisdiction/subprocessor facts and qualified review remain unresolved. Do not merge or publish legal terms as final.
+> - Open PR #113 (worker-runtime dev dependencies) is 1 commit ahead and 1 behind current main. Its historical PR CI passed, but rebase/refresh and exact-head CI are required before merge.
+> - Live Discord command, provider image, Great Sage audio, OAuth, dashboard mutation, test-guild, and backup/restore acceptance remain owner-controlled and unverified. Production database, encryption key, secrets, and Wispbyte configuration have not been changed.
+>
+> This reconciliation supersedes older repository/commit/deployment snapshots below where they conflict. Historical notes remain for audit context.
+
+
 **Snapshot:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production host:** Wispbyte only  
