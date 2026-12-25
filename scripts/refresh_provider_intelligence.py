@@ -13,6 +13,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -71,6 +72,18 @@ def fetch_json(url: str):
 
 def slugify(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
+
+
+def safe_https_url(value):
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = urlparse(value.strip())
+    except ValueError:
+        return None
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+        return None
+    return value.strip()
 
 
 def build_snapshot(open_status, mnfst_data, evidence, generated_at=None, previous=None, freellm_data=None, freellm_models=None):
@@ -201,7 +214,7 @@ def build_snapshot(open_status, mnfst_data, evidence, generated_at=None, previou
             adapter_id = ADAPTER_IDS.get(provider_id) or ADAPTERS.get(name.casefold())
             candidate_models = []
             seen_ids = set()
-            for model in freellm_models_by_provider.get(provider_id, []):
+            for model in freellm_models_by_provider.get(provider_id, [])[:500]:
                 model_id = model.get("model_id")
                 if not isinstance(model_id, str) or not model_id.strip() or model_id in seen_ids:
                     continue
@@ -225,8 +238,8 @@ def build_snapshot(open_status, mnfst_data, evidence, generated_at=None, previou
             if existing is None:
                 providers[slug] = {
                     "id": slug, "name": name.strip(), "category": "discovery_only",
-                    "country": item.get("region"), "website": None,
-                    "base_url": item.get("base_url"),
+                    "country": str(item.get("region") or "")[:80] or None, "website": safe_https_url(item.get("signup_url")),
+                    "base_url": safe_https_url(item.get("base_url")),
                     "description": str(item.get("notes") or "")[:500],
                     "models": candidate_models, "model_count": len(candidate_models),
                     "adapter_id": adapter_id,
@@ -330,7 +343,17 @@ def build_snapshot(open_status, mnfst_data, evidence, generated_at=None, previou
 
 def main():
     try:
-        payloads = {key: fetch_json(url) for key, url in SOURCES.items()}
+        required_sources = ("open_free_status", "mnfst_catalog", "mnfst_evidence")
+        payloads = {key: fetch_json(SOURCES[key]) for key in required_sources}
+        try:
+            freellm_providers = fetch_json(SOURCES["freellm_apis_providers"])
+            freellm_models = fetch_json(SOURCES["freellm_apis_models"])
+            if not isinstance(freellm_providers, list) or not isinstance(freellm_models, list):
+                raise ValueError("freellm-apis providers/models must both be arrays")
+        except (OSError, ValueError, urllib.error.URLError, json.JSONDecodeError) as exc:
+            # The third-party directory is additive, not a single point of failure.
+            print(f"Optional freellm-apis source unavailable: {type(exc).__name__}: {exc}", file=sys.stderr)
+            freellm_providers, freellm_models = [], []
         previous = {}
         try:
             previous = json.loads(OUTPUT.read_text(encoding="utf-8"))
@@ -339,8 +362,8 @@ def main():
         snapshot = build_snapshot(
             payloads["open_free_status"], payloads["mnfst_catalog"], payloads["mnfst_evidence"],
             previous=previous,
-            freellm_data=payloads["freellm_apis_providers"],
-            freellm_models=payloads["freellm_apis_models"],
+            freellm_data=freellm_providers,
+            freellm_models=freellm_models,
         )
         try:
             registry = json.loads(VERIFICATION_REGISTRY.read_text(encoding="utf-8"))
