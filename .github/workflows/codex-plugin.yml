@@ -1,0 +1,48 @@
+name: ChatGPT and Codex Plugin
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "plugins/ashenai-devtools/**"
+      - ".agents/plugins/marketplace.json"
+      - ".github/workflows/codex-plugin.yml"
+  pull_request:
+    paths:
+      - "plugins/ashenai-devtools/**"
+      - ".agents/plugins/marketplace.json"
+      - ".github/workflows/codex-plugin.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codex-plugin-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-and-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Validate and package AshenAI Dev Tools
+        id: plugin
+        uses: imMamdouhaboammar/chatgpt-codex-plugin-autopilot@d1b504a1dc7b8afd49167b7b800da39aeabbd794
+        with:
+          path: plugins/ashenai-devtools
+          action: package
+          output-dir: dist
+          fail-on-error: "true"
+          summary: "true"
+
+      - name: Upload validated plugin archive
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: ashenai-devtools-plugin
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 14
