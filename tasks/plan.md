@@ -24,7 +24,7 @@ This file is the authoritative current checklist. Older audit reports and histor
 
 - [ ] Confirm each of the six installed apps is enabled for the AshenAI repository, not merely installed on the organization.
 - [ ] Complete any required service-side onboarding, organization binding, project creation, and repository import.
-- [ ] Verify CodeRabbit review runs on a test PR. The bot posted that draft PRs are skipped under the current `drafts: false` setting; this branch changes it to `drafts: true`. CodeRabbit Verify separately reports that a billing admin must review Agent access. Do not claim a completed review until a review result is visible. Confirm its review policy does not auto-merge.
+- [ ] Verify CodeRabbit review runs on a test PR. The bot reports automatic reviews are unavailable for this repository because it has fewer than 10 stars; a manual `@coderabbitai review` request did not produce a review. CodeRabbit Verify also reports that a billing admin must review Agent access. Keep the repo's existing `drafts: false` policy; do not claim a completed review until a review result is visible. Confirm its review policy does not auto-merge.
 - [ ] Verify SonarQube Cloud project binding and first analysis; resolve quality-gate failures.
 - [ ] Verify GitGuardian repository/history scan and secret-alert routing.
 - [ ] Verify Snyk repository import, dependency scan and actionable alert routing.
