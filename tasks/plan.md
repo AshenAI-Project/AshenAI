@@ -50,7 +50,7 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [ ] Verify audio size/format validation and graceful provider/Discord delivery errors.
 - [ ] Verify shared media allowance: 10 image and 10 voice generations per user per UTC day, plus aggregate operator safety ceilings; personal keys must use the user's own provider quota and must not consume shared counters.
 - [x] Add unit regression coverage for shared quota reservations, aggregate/per-user caps and refund behavior in `tests/test_media_quota.py`.
-- [ ] Stress-test concurrent quota reservations, failed requests/refunds, UTC rollover and restart persistence.
+- [x] Add transactional reservation/refund regression tests, including concurrent reservations, failed-request rollback and UTC-day behavior; exact-head Python suite passed (886 tests).\n- [ ] Complete live provider-backed quota acceptance and restart-persistence verification.
 
 ## Priority 3 — Discord interaction and command quality
 
@@ -91,21 +91,21 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [ ] Review third-party image, font, icon, emoji, GIF and source-code licenses; preserve attribution and required notices.
 - [ ] Obtain jurisdiction-appropriate legal review of Privacy Notice, Terms, cookies/analytics and age policy.
 - [ ] Preserve the public maintainer alias `xykel`; do not publish private identity or personal contact details.
-- [ ] Select and apply a repository license only after confirming ownership and compatibility of all bundled assets and dependencies.
+- [x] Apache-2.0 license file and package metadata are present for repository code.\n- [ ] Review third-party asset/dependency licensing and confirm ownership/compatibility before treating the entire bundled distribution as cleared.
 
 ## Open pull requests at this checkpoint
 
 | PR | State | Required action |
 |---|---|---|
 | #112 — legal readiness | Open, draft | Gather missing operator facts and legal review; do not merge as final terms. |
-| #113 — worker-runtime dependency update | Open | CI passed; review the exact TypeScript/Workers types dependency diff before merging. |
+| #113 — worker-runtime dependency update | Open | Exact-head Python/TypeScript tests, Docker build and CodeQL passed; review the narrow dependency diff before any release merge. |
 | #115 — roadmap/status reconciliation | Closed | Superseded by PR #119. |
-| #119 — current checkpoint and quota tests | Open | Exact-head CI is running; review before merge. |
+| #119 — current checkpoint and transactional quota tests | Open | Exact-head Python (886), TypeScript, Docker and CodeQL all passed; review before release merge. |
 
 ## Release gate
 
 - [ ] All code changes are on reviewed PR branches; never push directly to `main`.
-- [ ] Python, TypeScript, Docker, CodeQL and dependency/security checks pass on exact PR head.
+- [x] Python, TypeScript, Docker and CodeQL pass on the exact head of PR #119; rerun required after any subsequent commit.\n- [ ] Dependency/security integration scans (SonarQube, GitGuardian, Snyk and CodeRabbit review) are operational and clean.
 - [ ] Owner-controlled Discord, OAuth, provider, media, quota, dashboard and recovery acceptance passes.
 - [ ] Production-impacting merge/restart is explicitly approved; Wispbyte auto-deploy is understood.
 - [ ] After release, verify deployed SHA and health using deployment metadata and safe health endpoints.
