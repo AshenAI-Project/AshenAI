@@ -354,6 +354,7 @@ class DbTests(unittest.IsolatedAsyncioTestCase):
     async def test_replace_assistant_updates_only_target_row(self):
         await history.add(15, "scope", "user", "first question")
         first_answer = await history.add(15, "scope", "assistant", "first answer")
+        await db.execute("UPDATE messages SET created_at=123456 WHERE id=?", (first_answer,))
         await history.add(15, "scope", "user", "second question")
         await history.add(15, "scope", "assistant", "second answer")
         self.assertTrue(await history.replace_assistant(15, "scope", first_answer, "revised first"))
@@ -361,6 +362,8 @@ class DbTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([m["content"] for m in got], [
             "first question", "revised first", "second question", "second answer"
         ])
+        timestamp = await db.fetchone("SELECT created_at FROM messages WHERE id=?", (first_answer,))
+        self.assertEqual(timestamp["created_at"], 123456)
 
     async def test_answer_meta_migration_adds_history_link(self):
         columns = await db.fetchall("PRAGMA table_info(answer_meta)")
