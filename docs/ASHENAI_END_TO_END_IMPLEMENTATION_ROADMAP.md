@@ -1,5 +1,18 @@
 # AshenAI end-to-end implementation roadmap
 
+> **Repository reconciliation — 25 December 2026, after PR #114**
+>
+> - Canonical repository is now `AshenAI-Project/AshenAI` (not the former personal-owner path). Current main: `07061f3ec48161061a28d808ce28ae57e8eec8db`.
+> - PR #114 merged the isolated skills-only `ashenai-devtools` ChatGPT/Codex plugin, repository marketplace metadata, branded assets, and pinned Autopilot package-validation workflow. PR CI passed; the post-merge plugin workflow and Python/TypeScript tests passed. The post-merge CodeQL run was still running at this snapshot.
+> - The post-merge Docker workflow successfully published the image to Docker Hub. This does not establish that Wispbyte is running the new SHA.
+> - Wispbyte AI Pass is inactive; deployment history/live SHA cannot be checked through the connected Wispbyte service until access is renewed. Keep production deployment status unverified.
+> - PR #112 remains a legal-readiness draft, 16 commits ahead/1 behind; do not merge until operator contact, jurisdiction, subprocessors, retention and qualified legal review are complete.
+> - PR #113 remains a development-dependency update, 1 ahead/1 behind; rebase and run exact-head CI before merge.
+> - All live acceptance gates (Discord test guild, real image/audio delivery, OAuth/dashboard account isolation, backup/restore drill, and production deployment verification) remain open until directly tested.
+>
+> This addendum supersedes older owner-path, commit, PR, CI and deployment snapshots below where they conflict; older entries are retained as historical records.
+
+
 **Updated:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
