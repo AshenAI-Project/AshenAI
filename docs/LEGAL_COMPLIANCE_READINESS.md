@@ -35,6 +35,23 @@ The project may present itself publicly as **AshenAI**, with **xykel** as a main
 11. Review marketplace IP/content moderation, reporting/appeals, illegal content handling, transparency and recommender/advertising obligations against platform laws, including the EU DSA where in scope.
 12. Confirm consumer terms, refunds if monetized, pricing, renewal, suspension, complaint handling, governing law and dispute process before paid features launch.
 
+## Philippines — conditional working-law assessment (not a jurisdiction finding)
+The Philippines is included as a priority jurisdiction for legal review, but the operator's establishment, legal status and actual operating location have not been verified. Do not state that Philippine law governs AshenAI solely because a maintainer or user may be located there.
+
+If the operator is established in the Philippines, or the territorial-scope rules otherwise bring the relevant processing within the Data Privacy Act of 2012 (Republic Act No. 10173), assess the following before launch:
+- Identify the personal information controller (PIC) and any personal information processors (PIPs); document the purpose and lawful basis for each processing activity. Do not rely on consent as a universal basis.
+- Give the required transparency information, including the data collected, purposes, processing method, recipients, controller identity/contact, retention period and data-subject rights. The published notice must match the real system and provider contracts.
+- Apply proportionality, legitimate purpose, transparency, security and retention limitation; implement appropriate organizational, physical and technical safeguards.
+- Establish a workable process for access, correction, blocking/deletion, objection, portability where applicable, and complaints, subject to statutory conditions and exceptions.
+- Assess cross-border disclosures and transfers, including accountability and appropriate contractual safeguards. NPC Advisory No. 2024-01 is a relevant official starting point, not a blanket approval for any transfer.
+- Determine whether NPC registration or other compliance filings apply. Registration is not automatically required for every small individual operator; assess the current NPC criteria, including employee count, sensitive personal information volume, risk to data-subject rights and government-entity status, and any applicable exemptions or updates.
+- Assess breach notification duties and deadlines under the Act, IRR and current NPC issuances; maintain an incident decision and evidence log.
+- Assess whether a Data Protection Officer or other accountable privacy lead must be designated and how data subjects can reach that person.
+
+The Implementing Rules and Regulations recognize specific lawful criteria beyond consent, including contract necessity, legal obligation, vital interests, public order/safety and legitimate interests, subject to their conditions. Record the chosen basis per purpose and do not describe a generic list as proof that a particular use is lawful.
+
+Separately, assess Republic Act No. 11967 (Internet Transactions Act) only if AshenAI's actual activity falls within its covered internet transactions and the relevant territorial/market-contact rules. A free Discord bot or ordinary online presence is not automatically a covered online merchant/platform transaction. Reassess before introducing paid subscriptions, marketplace sales, commissions or other covered consumer transactions.
+
 ## Applicability approach
 Do not claim every law applies everywhere. Determine territorial scope, establishment, offering/monitoring, thresholds, exemptions and service role first. Assess at minimum:
 - Philippines Data Privacy Act and NPC issuances for the operator and covered processing.
