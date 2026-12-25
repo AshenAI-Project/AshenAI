@@ -165,6 +165,54 @@
         especially if your server may include children.
       </p>
 
+      <h2>Who is responsible for your information</h2>
+      <p>AshenAI is the public-facing project name and is operated as an individual project, with the public maintainer alias “xykel”. The alias is a pseudonym, not a registered legal entity and not a substitute for any operator or controller identity that applicable law requires. For privacy requests, contact <a href="mailto:xhykelshy@gmail.com">xhykelshy@gmail.com</a>. Do not send passwords, API keys or other authentication secrets by email. The operator's verified legal name, lawful service address, and any required representative or Data Protection Officer details must still be assessed and supplied where applicable law requires them. The email address is the designated privacy-request contact; response handling and applicable statutory deadlines must be maintained by the operator.</p>
+
+      <h2>How and why information is used</h2>
+      <p>Depending on the feature, information is processed to provide bot replies and dashboard functions; authenticate Discord accounts and maintain sessions; save settings, keys and content; enforce limits and prevent abuse; secure, troubleshoot and maintain the service; process privacy requests; and operate shared templates, characters, moderation and community features. Information should be limited to what is reasonably needed for these purposes.</p>
+      <p>The legal basis, where required, depends on the user, jurisdiction and purpose. It may be necessary to provide a requested feature, based on legitimate interests subject to a balancing assessment, or based on consent where consent is appropriate. One basis is not asserted for every activity. Where processing relies on consent, it may be withdrawn without affecting processing that was lawful before withdrawal.</p>
+
+      <h2>Who receives information</h2>
+      <p>Information may be processed by Discord for platform and OAuth services; the AI provider selected by you for personal-key requests; OpenRouter for eligible requests using the operator-managed Discord fallback; and hosting, infrastructure, security and operational providers needed to run AshenAI. Providers may process information in other countries and under their own terms. A complete verified subprocessor register, including provider roles, locations, purposes, contracts and retention, remains a requirement before legal sign-off.</p>
+
+      <h2>International processing</h2>
+      <p>AshenAI and its providers may process information outside your country. Where applicable law requires a transfer mechanism or additional safeguards, the operator must put those measures in place before the transfer and make relevant information available. A provider's general privacy policy alone does not establish a lawful international transfer.</p>
+
+      <h2>Retention</h2>
+      <p>Information is kept only as long as needed for the purposes described here, subject to legal obligations, security needs, dispute handling and backup cycles. Dashboard daily usage aggregates are currently documented as retained for up to 90 days. Chat-history retention can be configured using /retention. Category-specific periods and deletion schedules for OAuth/session records, audit and security logs, templates, moderation records, backups and provider-side copies must be verified and documented. Deleting information from AshenAI does not automatically delete copies held by Discord or an AI provider.</p>
+
+      <h2>Your privacy rights</h2>
+      <p>Depending on where you live and which law applies, you may have rights to request access, correction, deletion or a copy of personal information; object to or restrict certain processing; withdraw consent; opt out of certain sale, sharing or targeted advertising; and complain to a data protection authority. AshenAI's current product design states that it does not sell personal information or use cross-context behavioural advertising. Some rights have exceptions and do not apply to every person or data category.</p>
+      <p>Use the privacy controls below or email <a href="mailto:xhykelshy@gmail.com">xhykelshy@gmail.com</a> for a private privacy request. Identify the account concerned and describe the request, but do not send passwords or API keys. The operator may request proportionate verification before disclosing or deleting account data. Requests must be handled within applicable statutory deadlines. You may complain to the relevant supervisory authority.</p>
+
+      <h2>Philippines-specific rights where applicable</h2>
+      <p>
+        If the Philippine Data Privacy Act of 2012 (Republic Act No. 10173) applies
+        to the operator or this processing, you may exercise the rights available
+        under that law, subject to its conditions and exceptions. These include
+        being informed, access, correction, objecting to certain processing,
+        erasure or blocking in qualifying circumstances, damages and filing a
+        complaint with the National Privacy Commission. The lawful basis and
+        available rights can differ by processing purpose. The operator must
+        provide its verified controller identity and any required service-address
+        or representative details before this notice is treated as complete. Privacy
+        requests may be sent privately to
+        <a href="mailto:xhykelshy@gmail.com">xhykelshy@gmail.com</a>. Official information:
+        <a href="https://privacy.gov.ph/" target="_blank" rel="noopener noreferrer">Philippine National Privacy Commission</a>.
+        This paragraph is conditional and does not represent a finding that the
+        operator is established in the Philippines or that Philippine law applies
+        to every user or processing activity.
+      </p>
+
+      <h2>Cookies and similar technologies</h2>
+      <p>The authenticated dashboard uses a session cookie to keep you signed in. The exact cookie name, purpose, lifetime and security attributes, and whether analytics or third-party cookies are active, must be verified and documented. Non-essential tracking must be disclosed and consented to before activation where required by law.</p>
+
+      <h2>Children and age limits</h2>
+      <p>AshenAI is not designed or marketed specifically for children. The operator must set and enforce an age policy appropriate to the jurisdictions served and must not knowingly collect children's information where parental consent or other safeguards are required but not implemented. If you believe a child has provided information in violation of applicable law, contact the operator for review.</p>
+
+      <h2>Security and incidents</h2>
+      <p>AshenAI uses safeguards described in its technical documentation, including encryption for stored provider credentials and OAuth tokens. No internet service can promise perfect security. The operator must assess suspected personal-data breaches, mitigate harm and notify regulators and affected people when and as required by applicable law.</p>
+
       <h2>What we store</h2>
       <div class="card">
         <ul>
@@ -195,7 +243,7 @@
 
       <h2>Where it goes</h2>
       <p>
-        When you use your own key, your message and relevant conversation history are sent to the provider and model you selected; that provider's terms and privacy policy apply after the request leaves AshenAI. Eligible Discord requests may instead use the operator-managed OpenRouter free-only fallback when it is configured and within its daily limits. In that case, the request is processed by OpenRouter under the operator's account and OpenRouter's terms and privacy policy. This shared route is Discord-only; dashboard inference never uses it. The separate optional starter backend is disabled by default and is not currently offered. Typing an API key into Discord's setup modal also means Discord briefly carries that text.
+        When you use your own key, your message and relevant conversation history are sent to the provider and model you selected; that provider's terms and privacy policy apply after the request leaves AshenAI. Some routing services may forward inputs to a separately selected model provider. Provider practices differ: depending on the selected provider, model, account settings and contract, inputs and outputs may be retained or used for model improvement or training. Review the current provider and model terms before sending personal or confidential information. AshenAI's statement that it does not train its own models is not a promise about independent third-party providers. Eligible Discord requests may instead use the operator-managed OpenRouter free-only fallback when it is configured and within its daily limits. In that case, the request is processed by OpenRouter under the operator's account and may be routed to a model provider; the relevant OpenRouter and model-provider practices apply. This shared route is Discord-only; dashboard inference never uses it. The separate optional starter backend is disabled by default and is not currently offered. Typing an API key into Discord's setup modal also means Discord briefly carries that text.
       </p>
 
       <h2>Who can see it</h2>
@@ -294,15 +342,18 @@
         and, where practical, announce it in the support server.
       </p>
 
-      <h2>Contact</h2>
+      <h2>Contact and privacy requests</h2>
       <p>
-        Open an issue on the
-        <a
-          href="https://github.com/resheeruu/AshenAI"
-          target="_blank"
-          rel="noopener"
-          >GitHub repository</a
-        >. Join the <a href="https://discord.gg/q98Cx96pA" target="_blank" rel="noopener noreferrer">AshenAI support server</a> for help.
+        The public project contact is AshenAI; the maintainer uses the alias
+        “xykel”. This is a public-facing pseudonym, not a legal identity. The
+        dedicated privacy contact and designated private privacy-request channel is
+        <a href="mailto:xhykelshy@gmail.com">xhykelshy@gmail.com</a>. The operator
+        must monitor this inbox and handle requests within applicable deadlines.
+        A lawful service address and any verified legal name or representative
+        details required by applicable law must be established before this notice is final. Do not post a privacy request, account identifiers,
+        personal information, passwords or API keys in a public GitHub issue or
+        public Discord channel. For general assistance, use the
+        <a href="https://discord.gg/q98Cx96pA" target="_blank" rel="noopener noreferrer">AshenAI support server</a>.
       </p>
     </main>
     <footer>
