@@ -213,6 +213,8 @@ AshenAI uses the official ember logo from `website/brand/` (mirrored to `assets/
 AshenAI is licensed under the [Apache License, Version 2.0](LICENSE). See the license text for permissions, conditions, patent terms and limitations. Third-party dependencies, provider services and bundled assets may be subject to separate terms; see their respective notices and licenses.
 
 
+**Public project identity:** AshenAI is maintained by **xykel**, a public maintainer alias. The alias is a pseudonym, not a registered company or legal entity. Personal home-address and private contact details are intentionally not published in this repository. Any identity or contact disclosure required by applicable law will be handled through the appropriate private/legal channel; see the [Privacy Notice](website/privacy.html) and [legal readiness checklist](docs/LEGAL_COMPLIANCE_READINESS.md).
+
 ## Contributors
 
 Thanks to everyone who contributes to AshenAI.
