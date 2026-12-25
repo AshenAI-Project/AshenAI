@@ -56,7 +56,7 @@ class ProviderIntelligenceTests(unittest.TestCase):
              "base_url": "https://api.groq.com/openai/v1"},
             {"id": "new_vendor", "name": "New Vendor", "credit_card_required": "unknown",
              "free_type": "trial", "last_verified": "2026-09-29",
-             "base_url": "https://api.example.test/v1"},
+             "base_url": "http://api.example.test/v1"},
         ]
         freellm_models = [
             {"provider_id": "groq", "model_id": "new-groq-model",
@@ -77,10 +77,19 @@ class ProviderIntelligenceTests(unittest.TestCase):
         self.assertEqual(new_vendor["billing_classification"], "unverified")
         self.assertFalse(new_vendor["models"][0]["routable"])
         self.assertEqual(new_vendor["models"][0]["billing_classification"], "unverified")
+        self.assertIsNone(new_vendor["base_url"])
         self.assertEqual(result["sources"]["freellm_apis"]["license"], "MIT")
         self.assertEqual(
             result["sources"]["freellmapi_reference"]["policy"],
             "reference_only_no_catalog_ingestion",
+        )
+
+    def test_external_provider_urls_must_be_https_without_embedded_credentials(self):
+        self.assertIsNone(refresh.safe_https_url("http://api.example.test/v1"))
+        self.assertIsNone(refresh.safe_https_url("https://user:pass@example.test/v1"))
+        self.assertEqual(
+            refresh.safe_https_url("https://api.example.test/v1"),
+            "https://api.example.test/v1",
         )
 
     def test_freellm_directory_rejects_malformed_roots(self):
