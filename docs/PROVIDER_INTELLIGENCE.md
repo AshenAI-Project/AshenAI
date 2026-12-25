@@ -1,6 +1,6 @@
 # Provider Intelligence and Automatic Updates
 
-AshenAI maintains a discovery-only snapshot of provider and model information from two upstream community catalogs.
+AshenAI maintains a discovery-only snapshot of provider and model information from multiple upstream community catalogs. Imported records are untrusted discovery data, not billing authority.
 
 ## Automatic refresh
 
@@ -8,9 +8,9 @@ GitHub Actions runs `.github/workflows/provider-intelligence.yml` every six hour
 
 - [open-free-llm-api status.json](https://github.com/open-free-llm-api/awesome-freellm-apis/blob/main/status.json): provider health observations, protocol claims, aggregate model counts and provider endpoints.
 - [mnfst data.json](https://github.com/mnfst/awesome-free-llm-apis/blob/main/data.json): provider metadata and model IDs, context, modalities and rate-limit descriptions.
-- [mnfst sources.json](https://github.com/mnfst/awesome-free-llm-apis/blob/main/sources.json): links to the evidence cited by that catalog.
+- [mnfst sources.json](https://github.com/mnfst/awesome-free-llm-apis/blob/main/sources.json): links to the evidence cited by that catalog.\n- [freellm-apis providers.json](https://github.com/khushaljethava/freellm-apis/blob/main/data/providers.json) and [models.json](https://github.com/khushaljethava/freellm-apis/blob/main/data/models.json): a third-party structured provider/model directory. Its source repository is MIT-licensed; AshenAI records attribution and preserves its free-tier/card/verification claims as untrusted metadata only.\n- [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) and its [public model catalog](https://freellmapi.co/models.html): tracked as a research reference. Its README describes a signed catalog feed with free-build publication delays and a live-feed paid tier; AshenAI does not scrape or redistribute that feed, install its router, or treat its claims as billing evidence.
 
-The updater writes `data/provider-intelligence.json`. It validates the upstream envelope, de-duplicates model IDs, preserves source links and refuses to replace the snapshot with an empty or malformed catalog. The generated file is committed to `main` only when it changes.
+The updater writes `data/provider-intelligence.json`. The generated `sources` object identifies the MIT-licensed `freellm-apis` repository and the FreeLLMAPI reference policy. Duplicate provider/model records are merged by provider ID and model ID; the existing native adapter mapping is retained. It validates the upstream envelope, de-duplicates model IDs, preserves source links and refuses to replace the snapshot with an empty or malformed catalog. The generated file is committed to `main` only when it changes.
 
 ## Evidence-gated verification
 

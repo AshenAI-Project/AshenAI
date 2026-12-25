@@ -12,7 +12,7 @@ log = logging.getLogger("ashen.webhooks")
 EMBER = 0xE8590C
 WEBHOOK_NAME = "AshenAI"
 DEFAULT_AVATAR_URL = (
-    "https://raw.githubusercontent.com/resheeruu/AshenAI/main/"
+    "https://raw.githubusercontent.com/AshenAI-Project/AshenAI/main/"
     "website/brand/ashenai-icon-on-dark-512.png"
 )
 _WEBHOOK_CACHE: dict[int, discord.Webhook] = {}

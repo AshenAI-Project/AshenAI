@@ -1,11 +1,23 @@
 # AshenAI end-to-end implementation roadmap
 
-**Updated:** 25 December 2026  
-**Repository:** `resheeruu/AshenAI`  
+**Updated:** 25 December 2026 — five-open-PR checkpoint  
+**Repository:** `AshenAI-Project/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main:** `da9e9bd053972686e50926237f6337b5a11cc2c6`
+**Current main / deployed commit:** `b722015d6dd32366c8563d43d0e24b299270a3b0`
 
 This is the current architecture and delivery roadmap. For the only active task list, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
+
+## Verified production checkpoint — 25 December 2026
+
+The authoritative task-by-task status is maintained in [`tasks/plan.md`](../tasks/plan.md). Since older sections in this roadmap preserve earlier delivery snapshots, use this checkpoint when they conflict.
+
+- PR #114 (developer plugin) and PR #116 (GitHub automation/security configuration) are merged.
+- Main commit `b722015d6dd32366c8563d43d0e24b299270a3b0` passed the Python tests, TypeScript tests, CodeQL analysis and Docker image build.
+- Wispbyte successfully deployed that same main commit with the Python requirements install step. Startup logs confirmed the same-host website/API, Discord gateway connection, 73 synced slash commands and 114 application emojis.
+- The six third-party GitHub integrations have been reported installed by the repository owner; repository scope, service onboarding and successful scans/reviews remain to be verified.
+- Five open PRs at this checkpoint: #112 legal/privacy readiness (draft), #113 worker-runtime dependency updates, #117 stale action v11 update, #118 upload-artifact v7.0.2 update, and #119 transactional media quotas/provider discovery. PR #115 is closed as superseded by PR #119. Exact-head Python, TypeScript, Docker and CodeQL checks all pass on #112, #113, #117, #118 and #119. PR #119 head is `baf5e4f4` with 890 passing Python tests. No submitted PR reviews are recorded; CodeRabbit was skipped on the relevant checks. #112 remains a draft because jurisdiction, privacy-contact, processor/data-location, retention and qualified legal-review facts are still missing. See `tasks/plan.md` for the detailed release and legal gates.
+- Live provider/media behavior, OAuth journeys, cross-account isolation, quota concurrency, test-guild Template Studio rollback, backup/restore and legal signoff remain acceptance gates. A successful deployment does not prove these user journeys.
+
 
 ## Product and architecture boundaries
 
@@ -35,9 +47,9 @@ This is the current architecture and delivery roadmap. For the only active task 
 
 `website/ashenai-assets.zip` is not an obsolete website export: Docker, CI and `main.py` use it to extract Discord emoji assets. The redundant website bundle ZIP exports are removed by PR #67. The same PR corrected `.dockerignore`: the real website source is now included in the Docker context while prototypes/docs and non-runtime archives stay excluded; the Docker build asserts the required public pages exist.
 
-## Current phase and pull-request status — 25 December 2026
+## Historical PR snapshot — superseded by the verified checkpoint above
 
-This is the current verified release state. Historical PR snapshots below are retained only where explicitly labelled historical.
+This section preserves an earlier audit snapshot for traceability. It is not current status; use the verified checkpoint at the top and `tasks/plan.md`.
 
 - PR #81 merged: native in-process provider gateway, Bifrost removed. Release SHA `eda9e48700ee4911fefd99ea75f3622ebde8aa0e`; Wispbyte deployment succeeded.
 - PR #88 merged: Good/Bad reply-rating callbacks now acknowledge before SQLite work. Release SHA `34b685919999c787b7847578d06f35efaa7a006f`; Wispbyte deployment succeeded.
@@ -62,7 +74,7 @@ This is the current verified release state. Historical PR snapshots below are re
 
 Live production checks remain owner-controlled and are not substituted by offline CI. The production host remains Wispbyte only; do not deploy to Vercel, Cloudflare Pages/Workers or another host.
 
-## Delivery status
+## Historical delivery snapshot — superseded by the verified checkpoint above
 
 - PR #81 released: native provider gateway, Bifrost removed; Wispbyte deployment succeeded at `eda9e487`.
 - PR #88 released: reply-rating callbacks acknowledge before SQLite work; Wispbyte deployment succeeded at `34b6859`.
@@ -93,8 +105,7 @@ Live production checks remain owner-controlled and are not substituted by offlin
 
 ## Release and safety policy
 
-- The user has authorized squash-merging PRs once exact-head tests, security analysis, build checks and review are clean.
-- Merging to `main` triggers Wispbyte's configured automatic pull/deploy/restart. Do not separately invoke manual deploy or restart without explicit approval.
+- Implementation and review may proceed on PR branches. Do not merge to `main` or trigger a production restart/deploy until the owner explicitly approves that release; a push to `main` triggers Wispbyte auto-deploy.
 - Never change production DB location/data or `MASTER_KEY`; never expose tokens, provider keys, OAuth credentials or Wispbyte console output.
 - Do not deploy to Vercel, Cloudflare Pages/Workers, Render or any other host.
 - Keep offline test results, source-level checks, public website checks and live authenticated/provider acceptance clearly distinguished.

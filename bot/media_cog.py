@@ -50,44 +50,27 @@ class MediaCog(commands.Cog):
         global_limit = self.GLOBAL_DAILY_LIMITS.get(service, 0)
         if global_limit <= 0:
             return None
-        # user_id=0 is the aggregate counter; Discord user IDs are positive.
-        aggregate = await db.execute(
-            "INSERT INTO global_media_usage(user_id, service, usage_date, uses) VALUES(0, ?, ?, 1) "
-            "ON CONFLICT(user_id, service, usage_date) DO UPDATE SET uses=uses+1 "
-            "WHERE global_media_usage.uses < ?",
-            (service, day, global_limit),
+        reserved = await db.reserve_media_usage(
+            user_id, service, day, global_limit, self.USER_DAILY_LIMIT
         )
-        if aggregate != 1:
-            return None
-        personal = await db.execute(
-            "INSERT INTO global_media_usage(user_id, service, usage_date, uses) VALUES(?, ?, ?, 1) "
-            "ON CONFLICT(user_id, service, usage_date) DO UPDATE SET uses=uses+1 "
-            "WHERE global_media_usage.uses < ?",
-            (user_id, service, day, self.USER_DAILY_LIMIT),
-        )
-        if personal != 1:
-            await db.execute(
-                "UPDATE global_media_usage SET uses=MAX(0, uses-1) "
-                "WHERE user_id=0 AND service=? AND usage_date=?",
-                (service, day),
-            )
-            return None
-        return day
+        return day if reserved else None
 
     async def _refund_global_use(
         self, user_id: int, service: str, usage_date: str
     ) -> None:
-        # Refund both counters for the UTC day originally reserved.
-        await db.execute(
-            "UPDATE global_media_usage SET uses=MAX(0, uses-1) "
-            "WHERE user_id=? AND service=? AND usage_date=?",
-            (user_id, service, usage_date),
-        )
-        await db.execute(
-            "UPDATE global_media_usage SET uses=MAX(0, uses-1) "
-            "WHERE user_id=0 AND service=? AND usage_date=?",
-            (service, usage_date),
-        )
+        # Refund both counters atomically against the UTC day originally reserved.
+        await db.execute_transaction([
+            (
+                "UPDATE global_media_usage SET uses=MAX(0, uses-1) "
+                "WHERE user_id=? AND service=? AND usage_date=?",
+                (user_id, service, usage_date),
+            ),
+            (
+                "UPDATE global_media_usage SET uses=MAX(0, uses-1) "
+                "WHERE user_id=0 AND service=? AND usage_date=?",
+                (service, usage_date),
+            ),
+        ])
 
     @staticmethod
     def _limit_message(service: str) -> str:

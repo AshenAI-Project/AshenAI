@@ -67,7 +67,7 @@
   const oldFooter = document.querySelector("body > footer");
   const footer = document.createElement("footer");
   footer.className = "site-shell-footer";
-  footer.innerHTML = '<div class="site-shell-footer-inner"><p>© ' + new Date().getFullYear() + ' AshenAI. Not affiliated with Discord or any AI provider.</p><nav class="site-shell-footer-links" aria-label="Footer navigation"><a href="/commands.html">Commands</a><a href="/guides/">Guides</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/status.html">Status</a><a href="' + invite + '" target="_blank" rel="noopener noreferrer">Support</a><a href="https://github.com/resheeruu/AshenAI" target="_blank" rel="noopener noreferrer">GitHub</a></nav></div>';
+  footer.innerHTML = '<div class="site-shell-footer-inner"><p>© ' + new Date().getFullYear() + ' AshenAI. Not affiliated with Discord or any AI provider.</p><nav class="site-shell-footer-links" aria-label="Footer navigation"><a href="/commands.html">Commands</a><a href="/guides/">Guides</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/status.html">Status</a><a href="' + invite + '" target="_blank" rel="noopener noreferrer">Support</a><a href="https://github.com/AshenAI-Project/AshenAI" target="_blank" rel="noopener noreferrer">GitHub</a></nav></div>';
   if (oldFooter) oldFooter.replaceWith(footer);
   else document.body.append(footer);
   const skip = document.createElement("a");
