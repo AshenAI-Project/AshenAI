@@ -3,7 +3,7 @@
 **Snapshot:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production host:** Wispbyte only  
-**Current main:** `67bd2c12914904a449a8ae9768d812507afebdee`
+**Current main:** `c410f32b0a69636fd2acdaafb74724adc39845c2`
 
 This is the single active checklist. Historical phase plans, old test totals and prior release snapshots remain in Git history and dated audit reports; they are not current acceptance evidence.
 
@@ -99,3 +99,13 @@ This is the single active checklist. Historical phase plans, old test totals and
 - [x] Add `docs/TEMPLATE_INSTALLATION_SAFETY.md` and documentation regression coverage.
 - [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
 - [ ] Owner-controlled test-guild acceptance for permissions, installation, rollback and failure recovery.
+
+
+## Active phase — provider-intelligence automation reliability (25 December 2026)
+
+- [x] Handle PR creation permission failures without failing the snapshot refresh.
+- [x] Print a compare URL and branch name in the workflow summary.
+- [x] Dispatch validation against the exact snapshot branch.
+- [x] Preserve manual review for Free eligibility and routability.
+- [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker.
+- [ ] Verify next scheduled refresh and its review workflow.

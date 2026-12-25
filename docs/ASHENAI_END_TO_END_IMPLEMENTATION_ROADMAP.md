@@ -3,7 +3,7 @@
 **Updated:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main:** `67bd2c12914904a449a8ae9768d812507afebdee`
+**Current main:** `c410f32b0a69636fd2acdaafb74724adc39845c2`
 
 This is the current architecture and delivery roadmap. For the only active task list, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
@@ -120,3 +120,13 @@ Live production checks remain owner-controlled and are not substituted by offlin
 - [x] Document read-only preview, explicit apply confirmation, least-privilege resource creation and guild-scoped rollback.
 - [ ] Run exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
 - [ ] Perform owner-controlled test-guild acceptance for Manage Server changes, bot permissions, rollback and manual-cleanup paths.
+
+
+## Active phase — provider-intelligence automation reliability
+
+- [x] Make scheduled snapshot PR creation failure non-fatal when GitHub Actions token cannot create pull requests.
+- [x] Emit a workflow-summary compare URL and branch name so an operator can open the review PR.
+- [x] Preserve exact-branch validation through `repository_dispatch` without granting `actions:write`.
+- [x] Keep snapshot metadata non-routable and Free enrollment manual-review only.
+- [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
+- [ ] Verify a scheduled refresh creates or exposes a review PR without any automatic merge/routing changes.
