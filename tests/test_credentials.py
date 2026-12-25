@@ -106,6 +106,44 @@ class CredentialManagementTests(unittest.IsolatedAsyncioTestCase):
             ))
         execute.assert_not_awaited()
 
+    async def test_list_keys_can_include_disabled_credentials_for_management(self):
+        row = {
+            "credential_id": "disabled", "ciphertext": b"cipher", "nonce": b"nonce",
+            "created_at": 1, "last_used": None, "last_error": None,
+            "priority": 0, "enabled": 0,
+        }
+        with patch.object(credentials.db, "fetchall", new=AsyncMock(return_value=[row])) as fetch, \
+             patch.object(credentials.db, "fetchone", new=AsyncMock(return_value=None)), \
+             patch.object(credentials.vault, "decrypt", return_value="disabled-secret"):
+            result = await credentials.list_keys(42, "openai", include_disabled=True)
+        self.assertEqual(result[0]["key"], "disabled-secret")
+        self.assertNotIn("enabled=1", fetch.await_args.args[0])
+
+    async def test_add_key_rejects_duplicate_disabled_credential(self):
+        with (
+            patch.object(credentials, "list_keys", new=AsyncMock(return_value=[{"key": "disabled-secret"}])) as list_keys,
+            patch.object(credentials.db, "fetchall", new=AsyncMock()) as fetchall,
+            patch.object(credentials.vault, "encrypt") as encrypt,
+        ):
+            with self.assertRaisesRegex(ValueError, "already saved"):
+                await credentials.add_key(42, "openai", "disabled-secret")
+        self.assertTrue(list_keys.await_args.kwargs["include_disabled"])
+        fetchall.assert_not_awaited()
+        encrypt.assert_not_called()
+
+    async def test_add_key_counts_disabled_credentials_toward_provider_cap(self):
+        rows = [{"ciphertext": f"cipher-{index}".encode()} for index in range(credentials.MAX_KEYS_PER_PROVIDER)]
+        with (
+            patch.object(credentials, "list_keys", new=AsyncMock(return_value=[])),
+            patch.object(credentials.db, "fetchall", new=AsyncMock(return_value=rows)) as fetchall,
+            patch.object(credentials.db, "fetchone", new=AsyncMock(return_value=None)),
+            patch.object(credentials.vault, "encrypt") as encrypt,
+        ):
+            with self.assertRaisesRegex(ValueError, "up to 5 keys"):
+                await credentials.add_key(42, "openai", "sixth-key")
+        self.assertNotIn("enabled=1", fetchall.await_args.args[0])
+        encrypt.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

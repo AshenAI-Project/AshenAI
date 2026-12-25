@@ -144,3 +144,13 @@ This is the single active checklist. Historical phase plans, old test totals and
 - [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker.
 - [ ] Isolated temporary-database restore drill; never use production DB for tests.
 - [ ] Owner chooses protected backup storage and retention before enabling production backups.
+
+
+## Active phase — provider credential storage limits (25 December 2026)
+
+- [x] Count disabled credentials toward the maximum of five saved keys per provider.
+- [x] Reject duplicate disabled keys before encryption/storage.
+- [x] Keep default routing list limited to enabled keys; explicit management reads may include disabled entries.
+- [x] Add regression tests and credential lifecycle guide.
+- [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker.
+- [ ] Verify user key reset/revocation and owner-only shared media key reset in a test account.

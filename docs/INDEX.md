@@ -58,3 +58,6 @@
 ## Dashboard and templates
 
 - [Template Studio installation safety](TEMPLATE_INSTALLATION_SAFETY.md) — guild authorization, CSRF, preview/apply confirmation, partial-install recovery and rollback boundaries.
+
+
+- [Provider credential lifecycle](PROVIDER_CREDENTIAL_LIFECYCLE.md) — encrypted multi-key storage, priority, disable/remove semantics, reset and per-provider limits.
