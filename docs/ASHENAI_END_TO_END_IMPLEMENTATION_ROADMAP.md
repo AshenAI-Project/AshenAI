@@ -3,7 +3,7 @@
 **Updated:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main:** `271bac7d83565f0fc4742798afec9953e4ac2a43`
+**Current main:** `da9e9bd053972686e50926237f6337b5a11cc2c6`
 
 This is the current architecture and delivery roadmap. For the only active task list, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
@@ -176,6 +176,70 @@ Live production checks remain owner-controlled and are not substituted by offlin
 - [x] Document encrypted storage, priority, disable/remove semantics and reset/revocation.
 - [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
 - [ ] Validate dashboard and Discord key management UX for disabled credentials and owner-managed shared-key revocation.
+
+
+## Current verified release snapshot — 25 December 2026
+
+- Main: `d959083d2aa72c42f921bd54a470ed8db7aa9fb9`. Python, TypeScript/dashboard syntax, Docker image build and CodeQL checks passed.
+- Wispbyte: deployment metadata shows `d959083` queued; previous successful deployment is `8cf549e`. The server is running, but latest main is not confirmed live.
+- Released phases: PR #81 native gateway/Bifrost removal; PR #88 rating acknowledgement; PR #90 moderation/privacy retention; PR #91 Template Studio authorization/recovery; PR #92 provider logos; PR #95 accessibility/mobile; PR #98 provider-intelligence workflow fallback; PR #101 SQLite backup/restore; PR #104 Apache-2.0; PR #105 disabled-key cap.
+- Only open PR: #106 legal readiness draft. Exact head `d2a241be46706249abb337120426c653f23d90f2`; all exact-head checks passed. It is intentionally not mergeable until owner legal facts and qualified review are supplied.
+- No production database backup/restore, MASTER_KEY change or non-Wispbyte deployment occurred.
+
+## Remaining end-to-end acceptance gates
+
+1. Confirm Wispbyte auto-deploy reaches main SHA `d959083`; verify live homepage, commands, privacy and bot health through read-only metadata/site checks.
+2. Perform owner-controlled Discord guild tests for Manage Server, bot permissions, Template Studio preview/apply, partial install, rollback and manual cleanup.
+3. Test moderation commands, `/deletedata`, export, retention cleanup and deletion with test accounts.
+4. Test image generation and fixed Great Sage voice (Deepgram Flux TTS `flux-cliff-en`) with valid credentials and verify playable audio attachments.
+5. Test provider discovery refresh, credential rotation/revocation, disabled-key cap and personal/shared isolation.
+6. Complete OAuth/session expiry/account isolation, dashboard Playground, Marketplace, Template Studio and My Servers flows on mobile and desktop.
+7. Run keyboard-only, reduced-motion, focus, contrast and narrow-screen visual acceptance.
+8. Run backup/restore drill only on temporary databases and isolated website directories; owner must choose protected backup storage/retention before production backups.
+9. Complete PR #106 legal gate: verified operator identity/contact/jurisdiction, enabled provider/hosting subprocessors, data locations/transfers, age policy, cookies, marketplace/IP terms and qualified legal review.
+10. Resolve all remaining security/dependency findings before claiming product completion.
+
+
+## Active phase — Great Sage Flux TTS contract coverage
+
+- [x] Verify official Deepgram Flux TTS catalog identifies `flux-cliff-en` as American English, male.
+- [x] Verify current adapter uses `/v2/speak`, MP3, speed 0.65, expressivity 0 and volume normalization.
+- [x] Add a regression test for the exact endpoint, model, request controls and normalized speech text.
+- [x] Document the official source and preserve the no-picker/no-video product boundary.
+- [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
+- [ ] Live credential-backed Discord playback acceptance remains required.
+
+
+## Discord response editing — PR #110
+
+- [x] Regenerate and Shorter target the clicked assistant message rather than creating a second public answer.
+- [x] Keep the old public answer visible while generation runs in a private ephemeral staging response.
+- [x] Preserve the old answer on provider failure or cancellation; publish only after successful generation.
+- [x] Map each new public reply to its exact assistant-history row; Regenerate/Shorter use that turn even when newer replies exist.
+- [x] Add nullable SQLite `answer_meta.history_id` and `message_ids` migrations; legacy messages are backfilled only when timestamp matching finds exactly one assistant row in the same user/scope.
+- [x] Persist complete streamed answer message groups; resolve all known chunks and verify bot authorship before replacement; remove old continuation chunks only after the new response publishes successfully.
+- [x] Clean private staging chunks on provider failure, fallback, cancellation and success; retain the previous public group if publishing fails.
+- [x] Regenerate without deleting the previous assistant history row before success.
+- [x] Keep the Shorter instruction transient and replace only the mapped assistant history row in place.
+- [x] Refresh answer metadata and persistent rating controls against the final public message ID.
+- [x] Keep Continue as a separate follow-up action.
+- [x] Add scoped history and persistent-button regression tests; document behavior in the Components guide.
+- [ ] Exact latest-head Python, TypeScript, CodeQL and Docker checks must all pass before merge.
+- [ ] Owner-controlled Discord acceptance: regenerate, shorter, failure preservation, long answers, double-click behavior, and old messages after bot restart.
+- [ ] Wispbyte deployment verification requires an active Wispbyte AI pass; no non-Wispbyte hosting is permitted.
+
+PR: https://github.com/resheeruu/AshenAI/pull/110
+
+
+## Current release snapshot — PR #108 on main
+
+- PR #108 merged to main as da9e9bd053972686e50926237f6337b5a11cc2c6; its exact-head Python, TypeScript, CodeQL and Docker checks passed before merge.
+- Current main exact-head Python unit tests, TypeScript tests, CodeQL and Docker build are all green.
+- The public homepage was fetched live and returned HTTP 200. This confirms page availability only, not bot or provider functionality.
+- Wispbyte is the only production host. The read-only Wispbyte connector currently reports its AI pass inactive, so the deployed SHA and deployment history cannot be verified. No console output was read.
+- PR #109 is a docs-only snapshot now superseded by this branch's roadmap/checklist reconciliation; close it only after this PR contains the full current-main release record.
+- PR #106 remains a draft legal-readiness change on a stale base. It is not mergeable and is blocked on verified operator identity/contact/jurisdiction/subprocessor facts and qualified legal review.
+- PR #110 remains draft until its exact latest head passes all CI and receives owner-controlled Discord acceptance.
 
 
 ## Active phase — legal readiness and privacy/terms signoff
