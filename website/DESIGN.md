@@ -139,3 +139,12 @@ The homepage and dashboard define matching color roles, so future changes should
 - Every static HTML image must declare an `alt` attribute (empty only for decorative images) and intrinsic width/height to reduce layout shift.
 - Non-decorative content images must opt into lazy loading; decorative brand marks remain eager so the shared navigation does not flash while scrolling.
 - A repository-wide HTML regression test enforces these requirements across public pages and dashboard routes.
+
+
+## Accessibility and responsive acceptance
+
+- Honor `prefers-reduced-motion`; smooth scrolling and decorative motion must not be forced on users who request reduced motion.
+- Every form control must have a visible label or accessible name. Dashboard inputs retain a visible `:focus-visible` outline; do not remove keyboard focus styling.
+- Maintain WCAG AA contrast for text in both light and dark themes. Brand-filled buttons may retain the brand orange fill, but body/label text uses the theme-specific contrast-safe accent token.
+- Validate narrow mobile layouts without horizontal overflow, especially hero grids and fixed-width phone mockups.
+- Use one logical main landmark per page and do not skip heading levels.
