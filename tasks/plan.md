@@ -197,3 +197,15 @@ This is the single active checklist. Historical phase plans, old test totals and
 - [x] Document official voice catalog and fixed single-voice boundary.
 - [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker.
 - [ ] Live credential-backed Discord playback acceptance.
+
+
+## Discord response editing — PR #110
+
+- [x] In-place Regenerate and Shorter implementation with ephemeral staging.
+- [x] Scoped assistant-history replacement; transient Shorter instruction.
+- [x] Regression tests and Components V2 guide update.
+- [ ] Exact latest PR-head CI (Python, TypeScript, CodeQL, Docker) green.
+- [ ] Owner-controlled live Discord acceptance, including failure preservation and post-restart old messages.
+- [ ] Confirm Wispbyte deployment SHA when the AI pass is active.
+
+Draft PR: https://github.com/resheeruu/AshenAI/pull/110

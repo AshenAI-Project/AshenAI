@@ -208,3 +208,20 @@ Live production checks remain owner-controlled and are not substituted by offlin
 - [x] Document the official source and preserve the no-picker/no-video product boundary.
 - [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
 - [ ] Live credential-backed Discord playback acceptance remains required.
+
+
+## Discord response editing — PR #110
+
+- [x] Regenerate and Shorter target the clicked assistant message rather than creating a second public answer.
+- [x] Keep the old public answer visible while generation runs in a private ephemeral staging response.
+- [x] Preserve the old answer on provider failure or cancellation; publish only after successful generation.
+- [x] Regenerate without deleting the previous assistant history row before success.
+- [x] Keep the Shorter instruction transient and replace the latest assistant history row in place.
+- [x] Refresh answer metadata and persistent rating controls against the final public message ID.
+- [x] Keep Continue as a separate follow-up action.
+- [x] Add scoped history and persistent-button regression tests; document behavior in the Components guide.
+- [ ] Exact latest-head Python, TypeScript, CodeQL and Docker checks must all pass before merge.
+- [ ] Owner-controlled Discord acceptance: regenerate, shorter, failure preservation, long answers, double-click behavior, and old messages after bot restart.
+- [ ] Wispbyte deployment verification requires an active Wispbyte AI pass; no non-Wispbyte hosting is permitted.
+
+PR: https://github.com/resheeruu/AshenAI/pull/110
