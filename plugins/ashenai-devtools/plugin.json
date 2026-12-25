@@ -1,0 +1,50 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "ashenai-devtools",
+  "version": "1.0.0",
+  "description": "Repository workflows for maintaining, testing, and safely improving the AshenAI Discord bot and website.",
+  "author": {
+    "name": "xykel",
+    "url": "https://github.com/AshenAI-Project"
+  },
+  "homepage": "https://ashenai.freesrv.com/",
+  "repository": "https://github.com/AshenAI-Project/AshenAI",
+  "license": "Apache-2.0",
+  "keywords": [
+    "ashenai",
+    "discord-bot",
+    "repository-maintenance",
+    "github",
+    "testing",
+    "deployment"
+  ],
+  "extensions": {
+    "com.openai": {
+      "onboardingSkill": "./skills/ashenai-repo-maintainer/SKILL.md",
+      "interface": {
+        "displayName": "AshenAI Dev Tools",
+        "shortDescription": "Maintain the AshenAI project",
+        "longDescription": "Guided workflows for understanding, improving, testing, documenting, and preparing releases of the AshenAI Discord bot and its unified website/dashboard. Uses repository evidence, preserves existing behavior, keeps changes on development branches, and requires explicit approval before production deployment.",
+        "developerName": "xykel",
+        "category": "Developer Tools",
+        "capabilities": [
+          "Inspect and understand the AshenAI repository",
+          "Plan focused changes and safe pull requests",
+          "Review GitHub Actions and project automation",
+          "Run or guide repository tests and validation",
+          "Prepare release and deployment checklists"
+        ],
+        "defaultPrompt": [
+          "Inspect AshenAI and identify the next highest-priority engineering tasks.",
+          "Review this AshenAI change and propose a safe implementation plan.",
+          "Run the appropriate AshenAI checks and summarize the evidence."
+        ],
+        "brandColor": "#E8590C",
+        "logo": "./assets/logo-light.svg",
+        "composerIcon": "./assets/icon.svg",
+        "websiteURL": "https://ashenai.freesrv.com/",
+        "customerSupportURL": "https://github.com/AshenAI-Project/AshenAI/issues"
+      }
+    }
+  }
+}
