@@ -40,6 +40,10 @@ The persistent `/data` volume must retain `/data/ashen.db`. Keep the exact exist
 
 User API keys remain encrypted with AES-256-GCM and bound to the user/provider identity. Each user can save up to five keys per provider; chat, image and voice operations rotate to an eligible backup when an upstream fails before output is delivered. Personal credentials are never silently replaced with another user's key. Shared credentials are used only by the existing explicit global-fallback policies. Great Sage remains the one fixed masculine TTS voice.
 
+## Database backup and restore
+
+Use [the SQLite backup and restore runbook](docs/DATABASE_BACKUP_RESTORE.md) before schema changes or destructive maintenance. The online backup helper includes committed WAL data. Restore only after stopping AshenAI and passing `--confirm-offline`; it preserves a pre-restore copy automatically.
+
 ## Same-host URLs
 
 Set the Discord Developer Portal OAuth2 redirect to:

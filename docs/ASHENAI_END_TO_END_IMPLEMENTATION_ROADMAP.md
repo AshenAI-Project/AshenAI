@@ -3,7 +3,7 @@
 **Updated:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main:** `8cf549e959948958018f833da0b12609ba3de3a8`
+**Current main:** `271bac7d83565f0fc4742798afec9953e4ac2a43`
 
 This is the current architecture and delivery roadmap. For the only active task list, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
@@ -153,3 +153,16 @@ Live production checks remain owner-controlled and are not substituted by offlin
 - [x] Preserve manual-only Free eligibility/routability approval.
 - [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
 - [ ] Verify next scheduled refresh and its review workflow.
+
+
+## Active phase — SQLite backup/restore and site staging safety (rebased after PR #98)
+
+- [x] Add WAL-aware SQLite online backup with integrity verification and restrictive output permissions.
+- [x] Require explicit offline confirmation for restore and create a pre-restore backup when a destination exists.
+- [x] Verify restored database integrity and preserve rollback copy on failure.
+- [x] Reject source-sidecar symlinks and refuse backup writes when destination WAL/SHM/journal sidecars exist.
+- [x] Add regression tests for committed WAL data, permissions, overwrite safety, symlink sidecars, restore rollback and site-staging failure preservation.
+- [x] Document protected backup storage and offline restore; do not assume Wispbyte's data mount is a backup destination.
+- [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
+- [ ] Run a backup/restore drill only against temporary database files and an isolated site directory.
+- [ ] Owner selects an encrypted, access-controlled backup destination and retention policy before production backups are enabled.
