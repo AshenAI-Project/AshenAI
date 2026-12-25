@@ -25,6 +25,7 @@
 - [Provider model/logo asset notes](provider-model-logo-assets.md) — source and usage notes for provider marks.
 
 ## Discord features
+- [Discord moderation](MODERATION.md) — command permissions, role hierarchy, case lifecycle, audit history and privacy/retention release gates.
 - [Discord Components V2 implementation guide](DISCORD_COMPONENTS_V2.md) — card layout rules, interaction privacy, editing constraints and regression tests.
 
 - [Ash action provider matrix](ASH_ACTION_PROVIDER_MATRIX.md) — supported Ash reaction/media actions and provider mapping.

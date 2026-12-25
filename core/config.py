@@ -33,6 +33,10 @@ REQUEST_TIMEOUT = _int("REQUEST_TIMEOUT", 60)
 MAX_INPUT_CHARS = min(_int("MAX_INPUT_CHARS", 4000), 4000)
 MAX_PARALLEL = max(1, _int("MAX_PARALLEL", 3))
 
+# Manual moderation cases contain user IDs, names and moderator-supplied reasons.
+# Default to 90 days and bound operator overrides to a finite retention window.
+MODERATION_CASE_RETENTION_DAYS = max(1, min(3650, _int("MODERATION_CASE_RETENTION_DAYS", 90)))
+
 # --- Starter allowance (DISABLED by default) ---
 # Owner decision required before enabling: never pool free-tier provider keys for
 # the public (see Public Launch Plan, Part A/B and tasks/plan.md).

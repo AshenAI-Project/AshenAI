@@ -1,9 +1,9 @@
 # AshenAI — active engineering and release checklist
 
-**Snapshot:** 25 December 2026  
+**Snapshot:** 21 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production host:** Wispbyte only  
-**Current main:** `eda9e48700ee4911fefd99ea75f3622ebde8aa0e`
+**Current main:** `34b685919999c787b7847578d06f35efaa7a006f`
 
 This is the single active checklist. Historical phase plans, old test totals and prior release snapshots remain in Git history and dated audit reports; they are not current acceptance evidence.
 
@@ -22,50 +22,61 @@ This is the single active checklist. Historical phase plans, old test totals and
 - [x] Website and dashboard source are bundled in this repository and staged locally by `core/site_runtime.py`.
 - [x] Video generation is out of scope. Great Sage remains one fixed masculine voice; no voice picker.
 
-## Current delivery snapshot — 25 December 2026
+## Current delivery snapshot — 21 December 2026
 
 This section supersedes the older PR #73 and deployment snapshots below. Historical notes remain for provenance and are not current release evidence.
 
-- **PR #81 — native gateway / Bifrost removal:** open, not merged, base `main`, head `d969febc2ef29a997c98b7acecb2baaf0f0f71d7`. Exact-head Python tests, TypeScript checks and Docker build passed. CodeQL was still running at the latest check; the legacy Cloudflare Workers build check completed successfully. The PR includes the provider-platform work previously proposed in PR #80, with Bifrost removed.
-- **PR #82 — dashboard/server authorization tests:** draft, stacked on PR #81. It covers fresh Discord Manage Server authorization, bot membership, CSRF-protected guild writes and safe template-role permissions. TypeScript checks passed; Python, Docker and CodeQL were running after correcting one test-only missing import. Do not treat it as green until the corrected exact head completes.
-- **Website PR #5:** open, not merged, targeting the existing website sync branch. Website validation and Docker smoke test passed. It removes the Bifrost provider UI from the website mirror.
+- **PR #81 — native gateway / Bifrost removal:** open, not merged, base `main`, head `1e6c69b158fb87a40a8abaac19456bc1490c9f9e`. Exact-head Python tests, TypeScript checks, Docker build, CodeQL and the connected legacy Workers build all passed. Vercel's separate status was blocked by an account build-rate limit, not a source compilation error. PR #81 carries the native provider platform from #80 with Bifrost removed.
+- **PR #82 — dashboard/server security and template recovery:** draft, stacked on #81, head `debe68034ef2ee744ab1e1357d14e4b0ed1acd46`. 813 Python tests, TypeScript, Docker, CodeQL and Workers checks passed. Includes Discord guild authorization/CSRF coverage, safe template permissions, preview/apply/rollback tests, a rollback snapshot persistence fix, and personal-key/Free-mode suggestion tests.
+- **PR #83 — provider logo fallback:** draft, stacked on #81, head `257bb9cea4b583df69fae550ba5262a81055c0ed`. 795 Python tests, TypeScript, Docker, CodeQL and Workers checks passed. Uses the shared provider icon registry with accessible alt text and safe image-loading defaults.
+- **PR #84 — Discord moderation core:** draft, stacked on #81, head `00774be2b9f197003d3dd446b47b36b05c46e30c`. 809 Python tests, TypeScript, Docker, CodeQL and Workers checks passed. Adds ten manual moderation commands and persistent guild-scoped case history; privacy/retention review and live owner-server acceptance remain release gates.
+- **PR #76 — website accessibility/responsive slice:** open draft; its corrected exact-head Python, TypeScript, Docker, CodeQL and Workers checks passed. It overlaps PR #82 in `template-studio.html` in separate areas and must be combined/rechecked during integration.
+- **PR #77 — provider-intelligence workflow fallback:** open draft; its exact-head validation passed. It is a workflow-only change and is independent of the provider/UI work.
+- **PR #78 — legal readiness:** open draft, not legal approval. It overlaps README and website contract tests; owner identity, privacy contact, subprocessors, retention schedule and transfer safeguards remain unresolved.
+- **PR #79:** original one-line provider-logo fallback is superseded by tested PR #83; do not merge independently.
 - **PR #80:** older provider-platform proposal containing Bifrost. PR #81 supersedes it; do not merge #80 independently.
-- **PRs #76–#79:** remain separate open work and require overlap/diff review before any integration. PR #78 legal copy is a readiness draft, not legal approval; owner identity, privacy contact, subprocessors, retention schedule and transfer safeguards remain unresolved.
-- **Production:** no Wispbyte deployed SHA or successful deployment state has been verified in this session. No authenticated dashboard, real provider-key, Discord media, restart-persistence or backup/restore acceptance is claimed. Vercel is not a production target.
+- **Website PR #5:** open, not merged, targeting the existing website sync branch. Website validation and Docker smoke test passed. Its separate Cloudflare Workers preview build failed because the configured `wrangler preview` command has no `previews` block; no Cloudflare deployment was attempted.
+- **Production:** no Wispbyte deployed SHA or successful deployment state has been verified in this session. No authenticated dashboard, real provider-key, live Discord moderation/media, restart-persistence or backup/restore acceptance is claimed. Vercel and Cloudflare are not production targets.
 
 ## Phased implementation plan
 
 ### Phase 0 — stabilize the provider foundation
+- [x] PR #81 exact-head CI is green; merge/review remains owner-controlled.
 - [ ] Complete exact-head CI and review for PR #81.
 - [ ] Reconcile the website mirror PR #5 with the canonical website source.
 - [ ] Confirm PR #80 is superseded and review PR #79 for provider-logo work already present in #81.
 - [ ] Keep the native in-process gateway, personal BYOK isolation, encrypted credentials, quotas, retries, circuit breakers and failover. Do not restore Bifrost or LocalAI.
 
 ### Phase 1 — dashboard and server-management security
+- [x] PR #82 guild authorization, CSRF, bot-membership and account-boundary regression coverage is implemented and green.
 - [ ] Complete PR #82 exact-head tests for OAuth guild authorization, bot membership, CSRF and template structure permission boundaries.
 - [ ] Expand account-isolation tests across provider keys, media credentials, templates, marketplace actions and server settings.
 - [ ] Verify session expiry, OAuth state single-use/expiry, CSRF rejection, permission-denied behavior and safe error responses.
 - [ ] Keep all tests offline and deterministic; use owner-controlled accounts only for live acceptance.
 
 ### Phase 2 — Template Studio and server-management reliability
+- [x] PR #82 preview/apply/rollback coverage and rollback snapshot recovery fix are implemented and green.
 - [ ] Add regression tests for template preview, explicit apply confirmation, partial-installation recovery and rollback.
 - [ ] Verify snapshots preserve pre-existing guild settings, lore, channel personas and only resources created by the installation.
 - [ ] Verify role/channel permission checks, cross-guild isolation, ownership, optimistic version conflicts and failed Discord API operations.
 - [ ] Verify AI suggestions use only the signed-in user's saved provider credentials and require explicit selective approval before applying.
 
 ### Phase 3 — provider platform and usage integrity
+- [x] PR #83 shared provider-logo fallback and safe image loading are implemented and green.
 - [ ] Verify every Chat, Imagine and Great Sage provider has an accurate service-scoped capability, native adapter state and branding fallback.
 - [ ] Test per-user credential add/test/rotate/disable/delete, encrypted storage, key isolation and fail-closed behavior.
 - [ ] Test Free/Paid model allowlists, provider-reported billing/quota evidence, retries, circuit breakers and ambiguous billable failures.
 - [ ] Keep the global OpenRouter route Discord-only; dashboard inference must use the signed-in user's own credentials.
 
 ### Phase 4 — Discord feature quality
+- [x] PR #84 manual moderation commands, case history and documentation are implemented and green; live acceptance and retention review remain.
 - [ ] Audit slash-command registration, setup flows, permissions, cooldowns, interaction timeouts and private error handling.
 - [ ] Verify moderation and server-configuration commands are permission-gated and have safe audit behavior.
 - [ ] Verify Great Sage remains the fixed Deepgram Flux Cliff voice; no voice picker or LocalAI fallback.
 - [ ] Run real /imagine and /speak tests only with owner-controlled provider credentials and inspect the actual Discord attachments.
 
 ### Phase 5 — website and dashboard polish
+- [x] PR #76 accessibility/responsive slice is implemented and green; combine with PR #82 and revalidate the shared template-studio page.
 - [ ] Reconcile all website source changes and provider logos against the canonical repository before syncing the mirror.
 - [ ] Complete mobile-width, keyboard, focus, contrast, reduced-motion, accessible-name and no-JavaScript fallback checks.
 - [ ] Verify Marketplace, Template Studio, My Servers, server settings, provider setup and Usage Insights end to end.
@@ -113,18 +124,14 @@ This section supersedes the older PR #73 and deployment snapshots below. Histori
 - Do not inspect or share Wispbyte console output.
 - Do not claim live provider behavior from offline tests or public HTTP 200 checks.
 
-## Current release activity — 25 December 2026
+## Active phase — moderation privacy and retention (25 December 2026)
 
-- [x] PR #81 — remove Bifrost and retain the native AshenAI provider gateway; merged as `eda9e48700ee4911fefd99ea75f3622ebde8aa0e` after exact-head Python (794 tests), TypeScript, Docker build and CodeQL passed.
-- [ ] Verify Wispbyte's automatic deployment reaches the merge SHA and perform read-only post-deployment checks. Do not read console output or restart the free server.
-- [ ] Rebase the Discord reply-rating acknowledgement fix on the new main and run exact-head CI before merge.
-- [ ] Complete controlled Discord test-guild acceptance for rating buttons and all persistent reply controls.
-- [ ] Reconcile remaining open PRs individually; merge only after base/head reconciliation, exact-head checks and security/privacy/rollback review. PR #80 is superseded by #81; PR #79 overlaps provider-logo work and needs a clean diff check.
-- [ ] Continue the phase roadmap through dashboard authorization, templates, moderation, backups, privacy, website, supply chain, operations and release acceptance.
-
-### Discord rating fix acceptance
-- [x] Defer Good/Bad callbacks before SQLite rating persistence.
-- [x] Send success, missing metadata and database errors as ephemeral follow-ups.
-- [x] Regression tests assert acknowledgement order and safe failure behavior.
-- [ ] Exact-head Python, TypeScript, CodeQL and Docker checks.
-- [ ] Manual test-guild verification, including persistent controls after restart.
+- [x] Rebase manual moderation foundation onto current main.
+- [x] Keep case history guild-scoped and permission-gated.
+- [x] Add configurable finite retention: 90-day default, bounded to 1–3,650 days.
+- [x] Export associated moderation cases with other participant identity masked.
+- [x] On confirmed data deletion, anonymize affected case participants and clear reason/metadata while retaining limited guild/action/time context.
+- [x] Update public Privacy Notice and moderation runbook.
+- [ ] Exact-head CI: Python, TypeScript/dashboard syntax, CodeQL and Docker.
+- [ ] Owner-controlled test guild acceptance.
+- [ ] Owner legal review of actual retention setting and legal notice before public launch.

@@ -29,7 +29,7 @@ For dashboard OAuth:
 - `DISCORD_CLIENT_ID`
 - `DISCORD_CLIENT_SECRET`
 
-Optional global provider credentials:
+Optional Discord-only shared provider credentials (dashboard inference always uses the signed-in user's own credentials):
 - `OPENROUTER_API_KEY`
 - `CLOUDFLARE_ACCOUNT_ID`
 - `CLOUDFLARE_API_TOKEN`

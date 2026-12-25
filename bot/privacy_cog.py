@@ -287,6 +287,18 @@ class PrivacyView(ui.LayoutView):
             "SELECT guild_id, template_id, snapshot_json, created_at, rolled_back_at "
             "FROM template_installations WHERE installed_by=?", (self.uid,)
         )
+        moderation_case_rows = await db.fetchall(
+            """SELECT guild_id, case_id,
+                      CASE WHEN target_user_id=? THEN target_user_id ELSE NULL END AS target_user_id,
+                      CASE WHEN target_user_id=? THEN target_name ELSE 'Other participant' END AS target_name,
+                      CASE WHEN moderator_user_id=? THEN moderator_user_id ELSE 0 END AS moderator_user_id,
+                      CASE WHEN moderator_user_id=? THEN moderator_name ELSE 'Other moderator' END AS moderator_name,
+                      action, reason, duration_seconds, status, created_at, expires_at
+               FROM moderation_cases
+               WHERE target_user_id=? OR moderator_user_id=?
+               ORDER BY created_at DESC LIMIT 500""",
+            (self.uid, self.uid, self.uid, self.uid, self.uid, self.uid),
+        )
         media_usage_rows = await db.fetchall(
             "SELECT service, usage_date, uses FROM global_media_usage WHERE user_id=?",
             (self.uid,),
@@ -336,6 +348,7 @@ class PrivacyView(ui.LayoutView):
             template_submissions=[dict(r) for r in template_submission_rows],
             template_notifications=[dict(r) for r in template_notification_rows],
             template_installations=[dict(r) for r in installation_rows],
+            moderation_cases=[dict(r) for r in moderation_case_rows],
             shared_media_usage=[dict(r) for r in media_usage_rows],
             shared_route_usage=[dict(r) for r in route_rows],
             dashboard_sessions=[dict(r) for r in session_rows],
@@ -460,6 +473,17 @@ async def delete_user_data(user_id: int, bot=None) -> bool:
         ("UPDATE template_installations SET installed_by=0 WHERE installed_by=?", (user_id,)),
         ("UPDATE template_submissions SET reviewed_by=NULL WHERE reviewed_by=?", (user_id,)),
         ("UPDATE template_reports SET reviewed_by=NULL WHERE reviewed_by=?", (user_id,)),
+        # Preserve guild audit context while removing the deleted user's identity and reason.
+        (
+            """UPDATE moderation_cases
+               SET target_user_id=CASE WHEN target_user_id=? THEN NULL ELSE target_user_id END,
+                   target_name=CASE WHEN target_user_id=? THEN 'Removed user' ELSE target_name END,
+                   moderator_user_id=CASE WHEN moderator_user_id=? THEN 0 ELSE moderator_user_id END,
+                   moderator_name=CASE WHEN moderator_user_id=? THEN 'Removed user' ELSE moderator_name END,
+                   reason='Removed by user request', metadata_json='{}'
+               WHERE target_user_id=? OR moderator_user_id=?""",
+            (user_id, user_id, user_id, user_id, user_id, user_id),
+        ),
     ]
 
     for table, column in (
