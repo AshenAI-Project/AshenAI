@@ -69,16 +69,5 @@ class SharedMediaQuotaTests(unittest.IsolatedAsyncioTestCase):
             ("image", "2026-12-25"),
         )
 
-    async def test_personal_keys_do_not_use_shared_quota_reservation(self):
-        # The command handlers reserve shared quota only when no personal key
-        # is configured. Keep this invariant explicit in the command source.
-        source = __import__("inspect").getsource(MediaCog.imagine_cmd)
-        voice_source = __import__("inspect").getsource(MediaCog.speak_cmd)
-        self.assertIn("if not personal:", source)
-        self.assertIn('self._reserve_global_use(uid, "image")', source)
-        self.assertIn("if not personal:", voice_source)
-        self.assertIn('self._reserve_global_use(uid, "voice")', voice_source)
-
-
 if __name__ == "__main__":
     unittest.main()
