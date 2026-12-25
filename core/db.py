@@ -489,6 +489,57 @@ def _run_transaction(statements: list[tuple[str, tuple]]) -> list[int]:
         raise
 
 
+def _reserve_media_usage(
+    user_id: int, service: str, usage_date: str, global_limit: int, user_limit: int
+) -> bool:
+    """Reserve aggregate and per-user media quota in one SQLite transaction."""
+    if user_id <= 0 or service not in {"image", "voice"}:
+        raise ValueError("Invalid media quota reservation identity.")
+    if global_limit <= 0 or user_limit <= 0:
+        raise ValueError("Media quota limits must be positive.")
+
+    _conn.execute("BEGIN IMMEDIATE")
+    try:
+        aggregate = _conn.execute(
+            """INSERT INTO global_media_usage(user_id, service, usage_date, uses)
+               VALUES(0, ?, ?, 1)
+               ON CONFLICT(user_id, service, usage_date) DO UPDATE SET uses=uses+1
+               WHERE global_media_usage.uses < ?""",
+            (service, usage_date, global_limit),
+        ).rowcount
+        if aggregate != 1:
+            _conn.rollback()
+            return False
+
+        personal = _conn.execute(
+            """INSERT INTO global_media_usage(user_id, service, usage_date, uses)
+               VALUES(?, ?, ?, 1)
+               ON CONFLICT(user_id, service, usage_date) DO UPDATE SET uses=uses+1
+               WHERE global_media_usage.uses < ?""",
+            (user_id, service, usage_date, user_limit),
+        ).rowcount
+        if personal != 1:
+            # Roll back the aggregate increment too; no quota is consumed.
+            _conn.rollback()
+            return False
+
+        _conn.commit()
+        return True
+    except BaseException:
+        _conn.rollback()
+        raise
+
+
+async def reserve_media_usage(
+    user_id: int, service: str, usage_date: str, global_limit: int, user_limit: int
+) -> bool:
+    """Atomically reserve both shared-media quota counters."""
+    async with _lock:
+        return await asyncio.to_thread(
+            _reserve_media_usage, user_id, service, usage_date, global_limit, user_limit
+        )
+
+
 def _one(sql: str, params: tuple):
     return _conn.execute(sql, params).fetchone()
 
