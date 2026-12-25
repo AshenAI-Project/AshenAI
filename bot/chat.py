@@ -794,8 +794,9 @@ async def _answer(
     provider, model, key = setup["provider"], setup["model"], setup["key"]
     added_user = False
     replace_mode = replace_message is not None and edit_mode in ("regenerate", "shorter")
-    clicked_message_id = replace_message.id if replace_mode else None
-    previous_content = getattr(replace_message, "content", None) if replace_mode else None
+    clicked_message = replace_message if replace_mode else None
+    clicked_message_id = clicked_message.id if replace_mode else None
+    previous_content = None
     target_history_id = None
     replace_old_messages = []
     if replace_mode:
@@ -826,7 +827,7 @@ async def _answer(
         if not target_history_id and mapped:
             # Legacy messages have no explicit row link. Backfill only when one
             # assistant row uniquely matches the Discord message timestamp.
-            message_time = int(replace_message.created_at.timestamp())
+            message_time = int(clicked_message.created_at.timestamp())
             target_history_id = await history.find_assistant_near(
                 user_id, scope, message_time
             )
@@ -836,6 +837,7 @@ async def _answer(
                     "WHERE message_id=? AND user_id=? AND history_id IS NULL",
                     (target_history_id, json.dumps([clicked_message_id]), clicked_message_id, user_id),
                 )
+        previous_content = getattr(replace_message, "content", None)
         if not target_history_id:
             await send(
                 "This older reply cannot be matched safely to saved conversation history. Newer replies support in-place editing.",
@@ -877,12 +879,22 @@ async def _answer(
         return await send(content, **kwargs)
 
     stream_send = stage_send if replace_mode else send
-    staged_messages = [] if replace_mode else None
     answer_messages = []
     if thinking is None:
         thinking = await stage_send("Regenerating your answer…") if replace_mode else await send(
             icons.custom("ai_dots", "<:ai_dots:1580214565113692170>") + " Thinking"
         )
+
+    async def cleanup_staging(*, keep_placeholder: bool = False):
+        if not replace_mode:
+            return
+        pending = answer_messages[1:] if keep_placeholder else answer_messages
+        for staged in reversed(pending):
+            try:
+                await staged.delete()
+            except (discord.HTTPException, AttributeError):
+                pass
+        answer_messages.clear()
     footer = f"\n-# {provider_branding.provider_label(provider)} / {model}"
     if has_lore:
         footer += (
@@ -941,6 +953,7 @@ async def _answer(
         if setup.get("billing_mode", "free") == "free" and e.status in (401, 402, 403, 408, 429, 500, 502, 503, 504):
             fallback = await fallback_free_setup(user_id, provider)
         if fallback:
+            await cleanup_staging(keep_placeholder=True)
             fb_provider = fallback["provider"]
             fb_model = fallback["model"]
             fb_key = fallback["key"]
@@ -980,6 +993,7 @@ async def _answer(
                     error_status=fb_error.status,
                     request_source=fallback.get("request_source", "global_free"),
                 )
+                await cleanup_staging()
                 await report_gateway_error(send, thinking, fb_error.user_message)
                 return
             provider, model, key = fb_provider, fb_model, fb_key
@@ -997,10 +1011,12 @@ async def _answer(
         else:
             if added_user:
                 await history.pop_last(user_id, scope, "user")
+            await cleanup_staging()
             await report_gateway_error(send, thinking, e.user_message)
             return
 
     if stop.is_set():
+        await cleanup_staging()
         return
 
     assistant_history_id = None
@@ -1040,11 +1056,25 @@ async def _answer(
             )
             await last.edit(view=view)
             if not one_shot:
-                await history.replace_assistant(user_id, scope, target_history_id, text or "(empty)")
+                replaced = await history.replace_assistant(
+                    user_id, scope, target_history_id, text or "(empty)"
+                )
+                if not replaced:
+                    raise discord.HTTPException(response=None, message="Conversation history changed during replacement")
                 await record_answer_meta(
                     last.id, user_id, provider, model, target_history_id,
                     [replace_message.id] + [message.id for message in published],
                 )
+            for old_message in reversed(replace_old_messages):
+                try:
+                    await old_message.delete()
+                except discord.HTTPException:
+                    try:
+                        await old_message.edit(
+                            content="(This answer was replaced; see the updated response.)", view=None
+                        )
+                    except discord.HTTPException:
+                        log.warning("could not remove an old continuation message after replacement")
         except discord.HTTPException:
             log.exception("Discord rejected a completed replacement answer")
             for message in reversed(published):
@@ -1059,21 +1089,7 @@ async def _answer(
                 )
             except discord.HTTPException:
                 pass
-        for old_message in reversed(replace_old_messages):
-            try:
-                await old_message.delete()
-            except discord.HTTPException:
-                try:
-                    await old_message.edit(
-                        content="(This answer was replaced; see the updated response.)", view=None
-                    )
-                except discord.HTTPException:
-                    log.warning("could not remove an old continuation message after replacement")
-        for staged in reversed(staged_messages):
-            try:
-                await staged.delete()
-            except (discord.HTTPException, AttributeError):
-                pass
+        await cleanup_staging()
     else:
         if not one_shot:
             await record_answer_meta(
