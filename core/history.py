@@ -53,6 +53,18 @@ async def context_for_assistant(
     return out
 
 
+async def find_assistant_near(
+    user_id: int, scope: str, created_at: int, tolerance: int = 30
+) -> int | None:
+    """Resolve a legacy reply only when one assistant row uniquely matches its timestamp."""
+    rows = await db.fetchall(
+        "SELECT id FROM messages WHERE user_id=? AND scope=? AND role='assistant' "
+        "AND created_at BETWEEN ? AND ? ORDER BY ABS(created_at-?) LIMIT 2",
+        (user_id, scope, created_at - tolerance, created_at + tolerance, created_at),
+    )
+    return rows[0]["id"] if len(rows) == 1 else None
+
+
 async def replace_assistant(
     user_id: int, scope: str, assistant_id: int, content: str
 ) -> bool:
