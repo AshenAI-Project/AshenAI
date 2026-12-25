@@ -15,7 +15,7 @@ The authoritative task-by-task status is maintained in [`tasks/plan.md`](../task
 - Main commit `b722015d6dd32366c8563d43d0e24b299270a3b0` passed the Python tests, TypeScript tests, CodeQL analysis and Docker image build.
 - Wispbyte successfully deployed that same main commit with the Python requirements install step. Startup logs confirmed the same-host website/API, Discord gateway connection, 73 synced slash commands and 114 application emojis.
 - The six third-party GitHub integrations have been reported installed by the repository owner; repository scope, service onboarding and successful scans/reviews remain to be verified.
-- Open PRs at this checkpoint: #112 legal readiness (draft), #113 dependency update, and #115 documentation reconciliation. PR #115 is superseded by the refreshed authoritative checklist and should be closed after replacement review.
+- Open PRs at this checkpoint: #112 legal readiness (draft), #113 dependency update, and #119 current checkpoint/quota tests. PR #115 has been closed as superseded by PR #119.
 - Live provider/media behavior, OAuth journeys, cross-account isolation, quota concurrency, test-guild Template Studio rollback, backup/restore and legal signoff remain acceptance gates. A successful deployment does not prove these user journeys.
 
 
