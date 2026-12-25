@@ -554,14 +554,17 @@ async def record_usage(
 
 
 async def record_answer_meta(
-    message_id: int, user_id: int, provider: str, model: str, history_id: int | None = None
+    message_id: int, user_id: int, provider: str, model: str,
+    history_id: int | None = None, message_ids: list[int] | None = None,
 ) -> None:
-    """Map a public reply to its exact conversation-history row."""
+    """Map a public reply group to its exact conversation-history row."""
+    group = json.dumps([int(value) for value in (message_ids or [message_id])])
     await db.execute(
-        "INSERT INTO answer_meta(message_id, user_id, provider, model, created_at, history_id) "
-        "VALUES(?,?,?,?,?,?) ON CONFLICT(message_id) DO UPDATE SET "
-        "provider=excluded.provider, model=excluded.model, history_id=excluded.history_id",
-        (message_id, user_id, provider, model, int(time.time()), history_id),
+        "INSERT INTO answer_meta(message_id, user_id, provider, model, created_at, history_id, message_ids) "
+        "VALUES(?,?,?,?,?,?,?) ON CONFLICT(message_id) DO UPDATE SET "
+        "provider=excluded.provider, model=excluded.model, history_id=excluded.history_id, "
+        "message_ids=excluded.message_ids",
+        (message_id, user_id, provider, model, int(time.time()), history_id, group),
     )
 
 
@@ -791,14 +794,35 @@ async def _answer(
     provider, model, key = setup["provider"], setup["model"], setup["key"]
     added_user = False
     replace_mode = replace_message is not None and edit_mode in ("regenerate", "shorter")
+    clicked_message_id = replace_message.id if replace_mode else None
     previous_content = getattr(replace_message, "content", None) if replace_mode else None
     target_history_id = None
+    replace_old_messages = []
     if replace_mode:
         mapped = await db.fetchone(
-            "SELECT history_id FROM answer_meta WHERE message_id=? AND user_id=?",
-            (replace_message.id, user_id),
+            "SELECT history_id, message_ids FROM answer_meta WHERE message_id=? AND user_id=?",
+            (clicked_message_id, user_id),
         )
         target_history_id = mapped["history_id"] if mapped else None
+        if mapped:
+            try:
+                group_ids = [int(value) for value in json.loads(mapped["message_ids"] or "[]")]
+            except (TypeError, ValueError, json.JSONDecodeError):
+                group_ids = []
+            if replace_message.id not in group_ids:
+                group_ids.append(replace_message.id)
+            fetched = {replace_message.id: replace_message}
+            for message_id in group_ids:
+                if message_id in fetched:
+                    continue
+                try:
+                    fetched[message_id] = await replace_message.channel.fetch_message(message_id)
+                except discord.HTTPException:
+                    continue
+            ordered_group = [fetched[mid] for mid in group_ids if mid in fetched]
+            if ordered_group:
+                replace_message = ordered_group[0]
+                replace_old_messages = ordered_group[1:]
         if not target_history_id and mapped:
             # Legacy messages have no explicit row link. Backfill only when one
             # assistant row uniquely matches the Discord message timestamp.
@@ -808,9 +832,9 @@ async def _answer(
             )
             if target_history_id:
                 await db.execute(
-                    "UPDATE answer_meta SET history_id=? WHERE message_id=? "
-                    "AND user_id=? AND history_id IS NULL",
-                    (target_history_id, replace_message.id, user_id),
+                    "UPDATE answer_meta SET history_id=?, message_ids=COALESCE(message_ids, ?) "
+                    "WHERE message_id=? AND user_id=? AND history_id IS NULL",
+                    (target_history_id, json.dumps([clicked_message_id]), clicked_message_id, user_id),
                 )
         if not target_history_id:
             await send(
@@ -854,6 +878,7 @@ async def _answer(
 
     stream_send = stage_send if replace_mode else send
     staged_messages = [] if replace_mode else None
+    answer_messages = []
     if thinking is None:
         thinking = await stage_send("Regenerating your answer…") if replace_mode else await send(
             icons.custom("ai_dots", "<:ai_dots:1580214565113692170>") + " Thinking"
@@ -893,7 +918,7 @@ async def _answer(
         async with bot.sem:
             stream = stream_chat_chain(bot.http_session, route_list, msgs, route_state)
             text, usage, last = await stream_to_discord(
-                thinking, stream_send, stream, routed_footer, None, stop, staged_messages
+                thinking, stream_send, stream, routed_footer, None, stop, answer_messages
             )
         provider, model = route_state.get("provider", provider), route_state.get("model", model)
     except gateway.GatewayError as e:
@@ -941,7 +966,7 @@ async def _answer(
                         bot.http_session, fb_routes, msgs, fb_route_state
                     )
                     text, usage, last = await stream_to_discord(
-                        thinking, stream_send, fb_stream, fb_footer, None, stop, staged_messages
+                        thinking, stream_send, fb_stream, fb_footer, None, stop, answer_messages
                     )
             except gateway.GatewayError as fb_error:
                 if added_user:
@@ -1016,7 +1041,10 @@ async def _answer(
             await last.edit(view=view)
             if not one_shot:
                 await history.replace_assistant(user_id, scope, target_history_id, text or "(empty)")
-                await record_answer_meta(last.id, user_id, provider, model, target_history_id)
+                await record_answer_meta(
+                    last.id, user_id, provider, model, target_history_id,
+                    [replace_message.id] + [message.id for message in published],
+                )
         except discord.HTTPException:
             log.exception("Discord rejected a completed replacement answer")
             for message in reversed(published):
@@ -1031,6 +1059,16 @@ async def _answer(
                 )
             except discord.HTTPException:
                 pass
+        for old_message in reversed(replace_old_messages):
+            try:
+                await old_message.delete()
+            except discord.HTTPException:
+                try:
+                    await old_message.edit(
+                        content="(This answer was replaced; see the updated response.)", view=None
+                    )
+                except discord.HTTPException:
+                    log.warning("could not remove an old continuation message after replacement")
         for staged in reversed(staged_messages):
             try:
                 await staged.delete()
@@ -1038,7 +1076,10 @@ async def _answer(
                 pass
     else:
         if not one_shot:
-            await record_answer_meta(last.id, user_id, provider, model, assistant_history_id)
+            await record_answer_meta(
+                last.id, user_id, provider, model, assistant_history_id,
+                [message.id for message in answer_messages] or [last.id],
+            )
         view = ReplyView(
             bot, user_id, scope, delete_only=one_shot, msg_id=0 if one_shot else last.id
         )
