@@ -32,7 +32,7 @@
 
 ## Legal and privacy
 
-- [Legal compliance readiness](LEGAL_COMPLIANCE_READINESS.md) — operator identity, subprocessors, transfer safeguards, retention, rights and launch signoff checklist. This is not legal advice.
+- [Legal compliance readiness](LEGAL_COMPLIANCE_READINESS.md) — pseudonymous public operation, required operator disclosures, subprocessors, transfer safeguards, retention, rights and launch signoff checklist. This is not legal advice.
 
 ## Operations and hosting
 
