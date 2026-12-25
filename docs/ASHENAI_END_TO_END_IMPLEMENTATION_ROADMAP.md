@@ -1,11 +1,23 @@
 # AshenAI end-to-end implementation roadmap
 
-**Updated:** 25 December 2026  
-**Repository:** `resheeruu/AshenAI`  
+**Updated:** 25 December 2026 — verified after PR #116  
+**Repository:** `AshenAI-Project/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main:** `da9e9bd053972686e50926237f6337b5a11cc2c6`
+**Current main / deployed commit:** `b722015d6dd32366c8563d43d0e24b299270a3b0`
 
 This is the current architecture and delivery roadmap. For the only active task list, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
+
+## Verified production checkpoint — 25 December 2026
+
+The authoritative task-by-task status is maintained in [`tasks/plan.md`](../tasks/plan.md). Since older sections in this roadmap preserve earlier delivery snapshots, use this checkpoint when they conflict.
+
+- PR #114 (developer plugin) and PR #116 (GitHub automation/security configuration) are merged.
+- Main commit `b722015d6dd32366c8563d43d0e24b299270a3b0` passed the Python tests, TypeScript tests, CodeQL analysis and Docker image build.
+- Wispbyte successfully deployed that same main commit with the Python requirements install step. Startup logs confirmed the same-host website/API, Discord gateway connection, 73 synced slash commands and 114 application emojis.
+- The six third-party GitHub integrations have been reported installed by the repository owner; repository scope, service onboarding and successful scans/reviews remain to be verified.
+- Open PRs at this checkpoint: #112 legal readiness (draft), #113 dependency update, and #115 documentation reconciliation. PR #115 is superseded by the refreshed authoritative checklist and should be closed after replacement review.
+- Live provider/media behavior, OAuth journeys, cross-account isolation, quota concurrency, test-guild Template Studio rollback, backup/restore and legal signoff remain acceptance gates. A successful deployment does not prove these user journeys.
+
 
 ## Product and architecture boundaries
 
