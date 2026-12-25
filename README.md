@@ -51,7 +51,7 @@ A free Discord AI bot with personal BYOK and an optional capped global OpenRoute
 ## Quick start
 
 ```bash
-git clone https://github.com/resheeruu/AshenAI.git
+git clone https://github.com/AshenAI-Project/AshenAI.git
 cd AshenAI
 pip install -r requirements.txt
 
