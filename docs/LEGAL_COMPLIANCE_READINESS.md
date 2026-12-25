@@ -1,7 +1,7 @@
 # AshenAI — Global privacy and legal readiness
 
 **Status: implementation baseline; not legal certification or launch approval.**
-**Repository:** resheeruu/AshenAI
+**Repository:** AshenAI-Project/AshenAI
 **Review baseline:** 25 December 2026
 
 ## Changes in this pass
