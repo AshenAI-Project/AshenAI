@@ -314,6 +314,48 @@ class DbTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await history.recent(9, "scope-a", 10))[-1]["content"], "updated A")
         self.assertEqual((await history.recent(9, "scope-b", 10))[-1]["content"], "answer B")
 
+    async def test_reply_context_targets_exact_historical_turn(self):
+        await history.add(12, "scope", "user", "first question")
+        first_answer = await history.add(12, "scope", "assistant", "first answer")
+        await history.add(12, "scope", "user", "second question")
+        await history.add(12, "scope", "assistant", "second answer")
+        regenerate = await history.context_for_assistant(
+            12, "scope", first_answer, 20, include_assistant=False
+        )
+        shorter = await history.context_for_assistant(
+            12, "scope", first_answer, 20, include_assistant=True
+        )
+        self.assertEqual(regenerate, [{"role": "user", "content": "first question"}])
+        self.assertEqual(shorter, [
+            {"role": "user", "content": "first question"},
+            {"role": "assistant", "content": "first answer"},
+        ])
+
+    async def test_reply_context_rejects_wrong_user_or_scope(self):
+        await history.add(13, "scope-a", "user", "question")
+        answer_id = await history.add(13, "scope-a", "assistant", "answer")
+        self.assertIsNone(await history.context_for_assistant(
+            14, "scope-a", answer_id, 10, include_assistant=True
+        ))
+        self.assertIsNone(await history.context_for_assistant(
+            13, "scope-b", answer_id, 10, include_assistant=True
+        ))
+
+    async def test_replace_assistant_updates_only_target_row(self):
+        await history.add(15, "scope", "user", "first question")
+        first_answer = await history.add(15, "scope", "assistant", "first answer")
+        await history.add(15, "scope", "user", "second question")
+        await history.add(15, "scope", "assistant", "second answer")
+        self.assertTrue(await history.replace_assistant(15, "scope", first_answer, "revised first"))
+        got = await history.recent(15, "scope", 10)
+        self.assertEqual([m["content"] for m in got], [
+            "first question", "revised first", "second question", "second answer"
+        ])
+
+    async def test_answer_meta_migration_adds_history_link(self):
+        columns = await db.fetchall("PRAGMA table_info(answer_meta)")
+        self.assertIn("history_id", {row["name"] for row in columns})
+
     async def test_pop_and_clear(self):
         await history.add(7, "s", "user", "q")
         await history.add(7, "s", "assistant", "a")
