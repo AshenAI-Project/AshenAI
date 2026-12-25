@@ -3,7 +3,7 @@
 **Updated:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main:** `67bd2c12914904a449a8ae9768d812507afebdee`
+**Current main:** `c410f32b0a69636fd2acdaafb74724adc39845c2`
 
 This is the current architecture and delivery roadmap. For the only active task list, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
@@ -47,7 +47,7 @@ This is the current verified release state. Historical PR snapshots below are re
 - PR #78 legal readiness remains draft: Apache-2.0 is proposed, but operator legal identity, privacy contact, verified subprocessors, retention schedule and jurisdiction-specific signoff remain unresolved.
 - PR #85 backup/restore tooling remains stacked on the older moderation branch. Review found a concrete stale SQLite sidecar overwrite/symlink edge case; isolated fix commit `a6e57d7094b5d55c6695156e41bf71ce9b331717` is prepared but not yet rebased or PR-reviewed.
 - PRs #74 and #75 are stale roadmap/provider-intelligence snapshots and must not be merged without refresh. PRs #79, #80, #82, #84, #86, #87 and #89 were closed as superseded; no duplicate changes were merged.
-- Current main `67bd2c12914904a449a8ae9768d812507afebdee` passed Python, TypeScript/dashboard syntax, Docker build and CodeQL checks. The Wispbyte deployment succeeded; the server was running at the latest read-only status check.
+- Current main `c410f32b0a69636fd2acdaafb74724adc39845c2` is awaiting exact-main CI and Wispbyte deployment confirmation; the previous main `67bd2c1` was deployed successfully.
 - Wispbyte is the only production host. Cloudflare Workers preview checks are not production deployments; the OAuth Worker workflow remains manual-only. No Vercel, Cloudflare Pages/Workers, Render or other host is a production target.
 
 ## Implementation phases
@@ -120,3 +120,13 @@ Live production checks remain owner-controlled and are not substituted by offlin
 - [x] Document read-only preview, explicit apply confirmation, least-privilege resource creation and guild-scoped rollback.
 - [ ] Run exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
 - [ ] Perform owner-controlled test-guild acceptance for Manage Server changes, bot permissions, rollback and manual-cleanup paths.
+
+
+## Active phase — dashboard provider branding fallback
+
+- [x] Verify `website/dashboard/providers.html` loads `provider-icons.js` before `providers.js`.
+- [x] Reuse the shared local provider icon registry for provider cards and accessible fallback labels.
+- [x] Add regression tests for provider mark selection, missing icons and safe text fallback.
+- [x] Document local registry usage and avoid untrusted remote image URLs.
+- [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
+- [ ] Review provider logos/attribution and verify the actual dashboard on mobile.

@@ -314,5 +314,14 @@ class MediaTestTicketTests(unittest.IsolatedAsyncioTestCase):
         execute.assert_not_awaited()
 
 
+    def test_media_provider_logo_falls_back_to_shared_registry(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "website" / "dashboard" / "providers.js").read_text(encoding="utf-8")
+        self.assertIn("const registry=window.AshenProviderIcons", script)
+        self.assertIn("registry.iconUrl(item?.id)||registry.iconUrl(item?.name)", script)
+        self.assertIn("mediaLogo.src=logoUrl", script)
+        self.assertIn('(item?.name||item?.id||"Provider")+" logo"', script)
+
+
 if __name__ == "__main__":
     unittest.main()

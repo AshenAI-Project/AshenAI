@@ -3,7 +3,7 @@
 **Snapshot:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production host:** Wispbyte only  
-**Current main:** `67bd2c12914904a449a8ae9768d812507afebdee`
+**Current main:** `c410f32b0a69636fd2acdaafb74724adc39845c2`
 
 This is the single active checklist. Historical phase plans, old test totals and prior release snapshots remain in Git history and dated audit reports; they are not current acceptance evidence.
 
@@ -99,3 +99,13 @@ This is the single active checklist. Historical phase plans, old test totals and
 - [x] Add `docs/TEMPLATE_INSTALLATION_SAFETY.md` and documentation regression coverage.
 - [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
 - [ ] Owner-controlled test-guild acceptance for permissions, installation, rollback and failure recovery.
+
+
+## Active phase — dashboard provider branding fallback (25 December 2026)
+
+- [x] Verify `provider-icons.js` loads before `providers.js` on the provider setup page.
+- [x] Use the shared local provider icon registry with accessible alt text and safe textual fallback.
+- [x] Add regression tests for missing/known provider marks.
+- [x] Document registry and attribution expectations.
+- [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker.
+- [ ] Mobile browser acceptance and asset attribution review.
