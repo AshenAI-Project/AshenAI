@@ -17,13 +17,17 @@ class CredentialDecryptionError(ValueError):
     pass
 
 
-async def list_keys(user_id: int, provider: str) -> list[dict]:
+async def list_keys(
+    user_id: int, provider: str, *, include_disabled: bool = False
+) -> list[dict]:
+    """List usable keys by default; management callers may include disabled keys."""
+    enabled_filter = "" if include_disabled else " AND enabled=1"
     rows = await db.fetchall(
-        """SELECT credential_id, ciphertext, nonce, key_version, created_at,
-                  last_used, last_error, priority, enabled
-           FROM provider_credentials
-           WHERE user_id=? AND provider=? AND enabled=1
-           ORDER BY priority DESC, created_at DESC, credential_id""",
+        f"""SELECT credential_id, ciphertext, nonce, key_version, created_at,
+                   last_used, last_error, priority, enabled
+            FROM provider_credentials
+            WHERE user_id=? AND provider=?{enabled_filter}
+            ORDER BY priority DESC, created_at DESC, credential_id""",
         (user_id, provider),
     )
     result = []
@@ -74,11 +78,12 @@ async def list_keys(user_id: int, provider: str) -> list[dict]:
 
 
 async def add_key(user_id: int, provider: str, api_key: str) -> str:
-    existing = await list_keys(user_id, provider)
+    # Disabled credentials still occupy storage and count toward the per-provider cap.
+    existing = await list_keys(user_id, provider, include_disabled=True)
     if any(item["key"] == api_key for item in existing):
         raise ValueError("That exact provider key is already saved.")
     rows = await db.fetchall(
-        "SELECT ciphertext FROM provider_credentials WHERE user_id=? AND provider=? AND enabled=1",
+        "SELECT ciphertext FROM provider_credentials WHERE user_id=? AND provider=?",
         (user_id, provider),
     )
     legacy = await db.fetchone(

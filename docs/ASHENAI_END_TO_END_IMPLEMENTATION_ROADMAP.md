@@ -166,3 +166,13 @@ Live production checks remain owner-controlled and are not substituted by offlin
 - [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
 - [ ] Run a backup/restore drill only against temporary database files and an isolated site directory.
 - [ ] Owner selects an encrypted, access-controlled backup destination and retention policy before production backups are enabled.
+
+
+## Active phase — provider credential storage limits
+
+- [x] Ensure disabled saved credentials remain included in duplicate detection and the five-key per-provider storage cap.
+- [x] Keep routing lists limited to enabled credentials by default; management callers can explicitly include disabled entries.
+- [x] Add regression tests for duplicate disabled keys and disabled-key capacity accounting.
+- [x] Document encrypted storage, priority, disable/remove semantics and reset/revocation.
+- [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
+- [ ] Validate dashboard and Discord key management UX for disabled credentials and owner-managed shared-key revocation.
