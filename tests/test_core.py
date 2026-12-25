@@ -362,9 +362,11 @@ class DbTests(unittest.IsolatedAsyncioTestCase):
             "first question", "revised first", "second question", "second answer"
         ])
 
-    async def test_answer_meta_migration_adds_history_link(self):
+    async def test_answer_meta_migration_adds_history_and_message_group_links(self):
         columns = await db.fetchall("PRAGMA table_info(answer_meta)")
-        self.assertIn("history_id", {row["name"] for row in columns})
+        names = {row["name"] for row in columns}
+        self.assertIn("history_id", names)
+        self.assertIn("message_ids_json", names)
 
     async def test_pop_and_clear(self):
         await history.add(7, "s", "user", "q")
