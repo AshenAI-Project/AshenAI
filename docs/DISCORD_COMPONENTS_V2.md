@@ -98,3 +98,14 @@ edits to the wrong turn. The Shorter instruction is
 transient and is not stored as a separate user turn.
 Continue intentionally remains a new reply. Regression coverage lives in
  tests/test_discord_reliability.py and tests/test_core.py.
+
+
+## Multi-message answer replacement
+
+The persistent controls on the final chunk resolve the entire original answer
+from durable answer metadata. Replacement edits the first chunk, publishes new
+continuation chunks, then removes the old continuation chunks. If any known
+chunk cannot be fetched, the operation fails closed and leaves the answer
+unchanged. Legacy replies without group metadata retain the single-message
+fallback. The additive `answer_meta.message_ids_json` migration is covered by
+schema and callback regression tests.
