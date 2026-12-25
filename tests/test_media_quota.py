@@ -64,6 +64,23 @@ class SharedMediaQuotaTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(aggregate, (1,))
         self.assertEqual(personal, (1,))
 
+    async def test_database_error_rolls_back_aggregate_reservation(self):
+        self.connection.execute(
+            """CREATE TRIGGER reject_personal_media_quota
+               BEFORE INSERT ON global_media_usage
+               WHEN NEW.user_id > 0
+               BEGIN SELECT RAISE(ABORT, 'simulated user counter failure'); END"""
+        )
+        self.connection.commit()
+
+        with self.assertRaises(sqlite3.IntegrityError):
+            await db.reserve_media_usage(123, "image", "2026-12-25", 100, 10)
+
+        aggregate = self.connection.execute(
+            "SELECT uses FROM global_media_usage WHERE user_id=0 AND service='image'"
+        ).fetchone()
+        self.assertIsNone(aggregate)
+
     async def test_concurrent_reservations_never_exceed_user_limit(self):
         results = await asyncio.gather(*[
             db.reserve_media_usage(123, "voice", "2026-12-25", 100, 4)
