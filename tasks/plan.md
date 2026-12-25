@@ -3,7 +3,7 @@
 **Snapshot:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production host:** Wispbyte only  
-**Current main:** `cade9a7c3640c7c8b49aaccf8215ed7babd86cdc`
+**Current main:** `da9e9bd053972686e50926237f6337b5a11cc2c6`
 
 This is the single active checklist. Historical phase plans, old test totals and prior release snapshots remain in Git history and dated audit reports; they are not current acceptance evidence.
 
@@ -197,3 +197,18 @@ This is the single active checklist. Historical phase plans, old test totals and
 - [x] Document official voice catalog and fixed single-voice boundary.
 - [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker.
 - [ ] Live credential-backed Discord playback acceptance.
+
+
+## Current release snapshot — after PR #108 (25 December 2026)
+
+- [x] PR #108 merged as `da9e9bd053972686e50926237f6337b5a11cc2c6`.
+- [x] Exact PR-head Python, TypeScript/dashboard syntax, CodeQL, Docker and preview checks passed.
+- [ ] Post-merge main CodeQL was still running at last poll; verify it completes successfully.
+- [ ] Wispbyte deployment verification blocked: Wispbyte connector reports expired AI pass; do not infer deployed SHA from GitHub.
+- [x] Public homepage, privacy and terms pages return HTTP 200; live Terms remain older plain-language draft.
+- [ ] PR #106 legal readiness remains draft until owner facts and qualified legal review are supplied.
+
+### Persistent Discord reply controls — user-reported failure
+- [x] Source review: reply controls are DynamicItems registered during bot startup; persistent views use `timeout=None`.
+- [x] Source review: Regenerate, Shorter, Continue, Delete, Good and Bad callbacks acknowledge/defer before slow work or DB persistence.
+- [ ] Reproduce interactions on old messages in a test guild, including after restart; do not make speculative changes before evidence.

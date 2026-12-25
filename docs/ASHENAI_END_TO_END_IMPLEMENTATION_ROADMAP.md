@@ -3,7 +3,7 @@
 **Updated:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main:** `cade9a7c3640c7c8b49aaccf8215ed7babd86cdc`
+**Current main:** `da9e9bd053972686e50926237f6337b5a11cc2c6`
 
 This is the current architecture and delivery roadmap. For the only active task list, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
@@ -208,3 +208,27 @@ Live production checks remain owner-controlled and are not substituted by offlin
 - [x] Document the official source and preserve the no-picker/no-video product boundary.
 - [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
 - [ ] Live credential-backed Discord playback acceptance remains required.
+
+
+## Release snapshot — after PR #108
+
+- PR #108 merged as `da9e9bd053972686e50926237f6337b5a11cc2c6`. It pins the official Deepgram Flux TTS Cliff contract in regression coverage: `flux-cliff-en`, `/v2/speak`, MP3, speed 0.65, expressivity 0 and volume normalization.
+- PR #108 exact-head Python, TypeScript/dashboard syntax, CodeQL, Docker and preview checks all passed before merge.
+- Post-merge main checks: unit tests, TypeScript tests, Docker image build and Workers preview passed; CodeQL Python/TypeScript analysis was still in progress at the last poll. Recheck exact main before treating it fully green.
+- Live public homepage, Privacy Notice and Terms return HTTP 200. The public Terms page is still the older plain-language draft; legal-readiness PR #106 is not deployed and must remain draft until verified operator identity/contact/jurisdiction/subprocessors and qualified legal review are supplied.
+- Wispbyte read-only status/deployment history is blocked because the Wispbyte MCP reports the AI pass is expired. No live deployment SHA can be confirmed, and no restart/deploy was attempted.
+- Current open PR: #106 legal-readiness draft, exact head `d2a241be46706249abb337120426c653f23d90f2`, all exact-head checks green. It is blocked on owner-supplied legal facts and counsel review.
+- The user's earlier Discord screenshot of "This interaction failed" concerns old persistent reply controls. Source inspection confirms DynamicItem callbacks are registered during startup, views use `timeout=None`, and all reply/rating callbacks defer immediately. The code path is designed to survive restarts and old messages; a live guild reproduction is still required before changing behavior.
+
+## Remaining release/acceptance gates
+
+1. Restore Wispbyte read-only AI pass and verify deployment history reports the exact current main SHA; do not restart manually.
+2. Reproduce old-message Regenerate/Shorter/Continue/Good/Bad/Delete interactions in an owner-controlled test guild, including after bot restart and on old messages.
+3. Verify credential-backed Great Sage audio playback and real image generation in Discord.
+4. Complete provider discovery, key reset/revocation and personal/shared isolation acceptance.
+5. Complete OAuth/session/account isolation, Playground, Marketplace, Template Studio and My Servers acceptance.
+6. Complete moderation, privacy export/deletion and retention tests with synthetic accounts.
+7. Run keyboard, reduced-motion, contrast and narrow-screen browser acceptance.
+8. Run backup/restore only on temporary DB/site fixtures; owner chooses protected backup storage and retention.
+9. Complete legal identity/subprocessor/jurisdiction review before publishing revised legal pages.
+10. Finish post-merge CodeQL and final dependency/security review; no unresolved high/critical findings.
