@@ -88,8 +88,11 @@ missing metadata and database failures.
 Regenerate and Shorter edit the message they are attached to instead of
 creating a second public reply. Generation runs in an ephemeral staging
 response so the current answer remains visible and survives provider failures
-or cancellation. On success, the bot edits the original message, refreshes its
-rating metadata/buttons and updates the latest assistant history row in place.
-The Shorter instruction is transient and is not stored as a separate user turn.
+or cancellation. Each new public reply is linked to its exact assistant-history row.
+Regenerate and Shorter build context from that specific turn, even when newer
+messages exist in the same channel; only that row is replaced. Legacy replies
+created before turn-link metadata existed receive a private explanation instead
+of risking edits to the wrong conversation turn. The Shorter instruction is
+transient and is not stored as a separate user turn.
 Continue intentionally remains a new reply. Regression coverage lives in
  tests/test_discord_reliability.py and tests/test_core.py.
