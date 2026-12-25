@@ -3,7 +3,7 @@
 **Updated:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main:** `c410f32b0a69636fd2acdaafb74724adc39845c2`
+**Current main:** `537b04555f06c27e2dcc9e554c12536a093039b4`
 
 This is the current architecture and delivery roadmap. For the only active task list, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
@@ -130,3 +130,13 @@ Live production checks remain owner-controlled and are not substituted by offlin
 - [x] Document local registry usage and avoid untrusted remote image URLs.
 - [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
 - [ ] Review provider logos/attribution and verify the actual dashboard on mobile.
+
+
+## Active phase — provider-intelligence automation reliability (rebased after PR #92)
+
+- [x] Handle snapshot PR creation permission failures without failing the scheduled refresh.
+- [x] Keep the pushed snapshot branch and emit a manual compare URL in the workflow summary.
+- [x] Dispatch exact-branch validation without granting actions:write.
+- [x] Preserve manual-only Free eligibility/routability approval.
+- [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker.
+- [ ] Verify next scheduled refresh and its review workflow.
