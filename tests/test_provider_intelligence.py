@@ -84,6 +84,33 @@ class ProviderIntelligenceTests(unittest.TestCase):
             "reference_only_no_catalog_ingestion",
         )
 
+    def test_external_provider_id_merges_into_canonical_display_name(self):
+        catalog = {
+            **self.catalog,
+            "providers": [
+                *self.catalog["providers"],
+                {
+                    "name": "Mistral AI", "category": "inference_provider",
+                    "url": "https://mistral.ai", "baseUrl": "https://api.mistral.ai/v1",
+                    "models": [{"id": "mistral-small-latest"}],
+                },
+            ],
+        }
+        result = refresh.build_snapshot(
+            self.open_status, catalog, self.evidence, "now",
+            freellm_data=[{"id": "mistral", "name": "Mistral AI"}],
+            freellm_models=[{
+                "provider_id": "mistral", "model_id": "mistral-large-latest",
+                "context_window": 128000, "modalities": ["text"],
+            }],
+        )
+        self.assertIn("mistral-ai", result["providers"])
+        self.assertNotIn("mistral", result["providers"])
+        provider = result["providers"]["mistral-ai"]
+        self.assertEqual(provider["adapter_id"], "mistral")
+        self.assertEqual(provider["model_count"], 2)
+        self.assertIn("freellm_apis", provider["sources"])
+
     def test_external_provider_urls_must_be_https_without_embedded_credentials(self):
         self.assertIsNone(refresh.safe_https_url("http://api.example.test/v1"))
         self.assertIsNone(refresh.safe_https_url("https://user:pass@example.test/v1"))
