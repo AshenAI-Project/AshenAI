@@ -972,13 +972,13 @@ async def _answer(
                     published.append(last)
                 last = await send(chunks[-1] + footer_text)
                 published.append(last)
-            if not one_shot:
-                await history.replace_last_assistant(user_id, scope, text or "(empty)")
-                await record_answer_meta(last.id, user_id, provider, model)
             view = ReplyView(
                 bot, user_id, scope, delete_only=one_shot, msg_id=0 if one_shot else last.id
             )
             await last.edit(view=view)
+            if not one_shot:
+                await history.replace_last_assistant(user_id, scope, text or "(empty)")
+                await record_answer_meta(last.id, user_id, provider, model)
         except discord.HTTPException:
             log.exception("Discord rejected a completed replacement answer")
             for message in reversed(published):
