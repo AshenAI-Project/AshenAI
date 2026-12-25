@@ -554,15 +554,49 @@ async def record_usage(
 
 
 async def record_answer_meta(
-    message_id: int, user_id: int, provider: str, model: str, history_id: int | None = None
+    message_id: int, user_id: int, provider: str, model: str,
+    history_id: int | None = None, message_ids: list[int] | None = None,
 ) -> None:
-    """Map a public reply to its exact conversation-history row."""
+    """Map the final public reply to its history row and all chunks in the answer."""
+    ids = message_ids if message_ids else [message_id]
     await db.execute(
-        "INSERT INTO answer_meta(message_id, user_id, provider, model, created_at, history_id) "
-        "VALUES(?,?,?,?,?,?) ON CONFLICT(message_id) DO UPDATE SET "
-        "provider=excluded.provider, model=excluded.model, history_id=excluded.history_id",
-        (message_id, user_id, provider, model, int(time.time()), history_id),
+        "INSERT INTO answer_meta(message_id, user_id, provider, model, created_at, history_id, message_ids_json) "
+        "VALUES(?,?,?,?,?,?,?) ON CONFLICT(message_id) DO UPDATE SET "
+        "provider=excluded.provider, model=excluded.model, history_id=excluded.history_id, "
+        "message_ids_json=excluded.message_ids_json",
+        (message_id, user_id, provider, model, int(time.time()), history_id, json.dumps(ids)),
     )
+
+
+async def resolve_replacement_messages(interaction: discord.Interaction) -> list:
+    """Resolve the full answer group; never partially replace a known multi-part reply."""
+    clicked = interaction.message
+    row = await db.fetchone(
+        "SELECT message_ids_json FROM answer_meta WHERE message_id=? AND user_id=?",
+        (clicked.id, interaction.user.id),
+    )
+    ids = []
+    if row and row["message_ids_json"]:
+        try:
+            value = json.loads(row["message_ids_json"])
+            if isinstance(value, list):
+                ids = [int(item) for item in value if str(item).isdigit()]
+        except (TypeError, ValueError):
+            ids = []
+    if not ids:
+        return [clicked]
+    if clicked.id not in ids:
+        return []
+    resolved = []
+    for message_id in ids:
+        try:
+            message = clicked if message_id == clicked.id else await interaction.channel.fetch_message(message_id)
+        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+            return []
+        if getattr(getattr(message, "author", None), "id", None) != interaction.client.user.id:
+            return []
+        resolved.append(message)
+    return resolved
 
 
 async def record_rating(
@@ -744,6 +778,7 @@ async def answer(
     one_shot=False,
     thinking=None,
     replace_message=None,
+    replace_messages=None,
     edit_mode=None,
 ):
     if user_id in bot.busy:
@@ -758,7 +793,7 @@ async def answer(
     try:
         await _answer(
             bot, user_id, scope, send, user_text, regenerate, one_shot, thinking, stop,
-            replace_message, edit_mode,
+            replace_message, replace_messages, edit_mode,
         )
     except discord.HTTPException:
         log.exception(
@@ -771,7 +806,7 @@ async def answer(
 
 async def _answer(
     bot, user_id, scope, send, user_text, regenerate, one_shot, thinking, stop,
-    replace_message=None, edit_mode=None,
+    replace_message=None, replace_messages=None, edit_mode=None,
 ):
     try:
         blocked = await limits.check(user_id)
@@ -791,6 +826,8 @@ async def _answer(
     provider, model, key = setup["provider"], setup["model"], setup["key"]
     added_user = False
     replace_mode = replace_message is not None and edit_mode in ("regenerate", "shorter")
+    replace_messages = replace_messages or ([replace_message] if replace_mode else [])
+    replace_message = replace_messages[0] if replace_messages else replace_message
     previous_content = getattr(replace_message, "content", None) if replace_mode else None
     target_history_id = None
     if replace_mode:
@@ -854,6 +891,7 @@ async def _answer(
 
     stream_send = stage_send if replace_mode else send
     staged_messages = [] if replace_mode else None
+    public_messages = [] if not replace_mode else None
     if thinking is None:
         thinking = await stage_send("Regenerating your answer…") if replace_mode else await send(
             icons.custom("ai_dots", "<:ai_dots:1580214565113692170>") + " Thinking"
@@ -893,7 +931,8 @@ async def _answer(
         async with bot.sem:
             stream = stream_chat_chain(bot.http_session, route_list, msgs, route_state)
             text, usage, last = await stream_to_discord(
-                thinking, stream_send, stream, routed_footer, None, stop, staged_messages
+                thinking, stream_send, stream, routed_footer, None, stop,
+                staged_messages if replace_mode else public_messages,
             )
         provider, model = route_state.get("provider", provider), route_state.get("model", model)
     except gateway.GatewayError as e:
@@ -941,7 +980,8 @@ async def _answer(
                         bot.http_session, fb_routes, msgs, fb_route_state
                     )
                     text, usage, last = await stream_to_discord(
-                        thinking, stream_send, fb_stream, fb_footer, None, stop, staged_messages
+                        thinking, stream_send, fb_stream, fb_footer, None, stop,
+                        staged_messages if replace_mode else public_messages,
                     )
             except gateway.GatewayError as fb_error:
                 if added_user:
@@ -1016,7 +1056,12 @@ async def _answer(
             await last.edit(view=view)
             if not one_shot:
                 await history.replace_assistant(user_id, scope, target_history_id, text or "(empty)")
-                await record_answer_meta(last.id, user_id, provider, model, target_history_id)
+                old_final_id = replace_messages[-1].id if replace_messages else replace_message.id
+                await db.execute("DELETE FROM answer_meta WHERE message_id=?", (old_final_id,))
+                new_message_ids = [replace_message.id] + [message.id for message in published]
+                await record_answer_meta(
+                    last.id, user_id, provider, model, target_history_id, new_message_ids
+                )
         except discord.HTTPException:
             log.exception("Discord rejected a completed replacement answer")
             for message in reversed(published):
@@ -1031,6 +1076,11 @@ async def _answer(
                 )
             except discord.HTTPException:
                 pass
+        for old_message in replace_messages[1:]:
+            try:
+                await old_message.delete()
+            except discord.HTTPException:
+                log.warning("Could not remove an old continuation message after replacement")
         for staged in reversed(staged_messages):
             try:
                 await staged.delete()
@@ -1038,7 +1088,10 @@ async def _answer(
                 pass
     else:
         if not one_shot:
-            await record_answer_meta(last.id, user_id, provider, model, assistant_history_id)
+            await record_answer_meta(
+                last.id, user_id, provider, model, assistant_history_id,
+                [message.id for message in public_messages] if public_messages else [last.id],
+            )
         view = ReplyView(
             bot, user_id, scope, delete_only=one_shot, msg_id=0 if one_shot else last.id
         )
@@ -1153,13 +1206,18 @@ class RegenBtn(
 
     async def callback(self, interaction: discord.Interaction):
         await interaction.response.defer()
+        messages = await resolve_replacement_messages(interaction)
+        if not messages:
+            await interaction.followup.send("I couldn't safely locate every part of that answer. Nothing was changed.", ephemeral=True)
+            return
         await answer(
             interaction.client,
             self.owner,
             self.scope,
             followup_sender(interaction),
             regenerate=True,
-            replace_message=interaction.message,
+            replace_message=messages[0],
+            replace_messages=messages,
             edit_mode="regenerate",
         )
 
@@ -1187,13 +1245,18 @@ class ShorterBtn(
 
     async def callback(self, interaction: discord.Interaction):
         await interaction.response.defer()
+        messages = await resolve_replacement_messages(interaction)
+        if not messages:
+            await interaction.followup.send("I couldn't safely locate every part of that answer. Nothing was changed.", ephemeral=True)
+            return
         await answer(
             interaction.client,
             self.owner,
             self.scope,
             followup_sender(interaction),
             user_text="Please rewrite your previous answer more briefly.",
-            replace_message=interaction.message,
+            replace_message=messages[0],
+            replace_messages=messages,
             edit_mode="shorter",
         )
 
