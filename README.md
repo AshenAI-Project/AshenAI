@@ -211,3 +211,11 @@ AshenAI uses the official ember logo from `website/brand/` (mirrored to `assets/
 ## License
 
 AshenAI is licensed under the [Apache License, Version 2.0](LICENSE). See the license text for permissions, conditions, patent terms and limitations. Third-party dependencies, provider services and bundled assets may be subject to separate terms; see their respective notices and licenses.
+
+
+## Contributors
+
+Thanks to everyone who contributes to AshenAI.
+
+<!-- ALL-CONTRIBUTORS-LIST:START -->
+<!-- ALL-CONTRIBUTORS-LIST:END -->
