@@ -383,6 +383,72 @@ class DiscordStartupTests(unittest.TestCase):
         bot.nekos_client.close.assert_awaited_once()
         super_close.assert_awaited_once()
 
+class AnswerRatingInteractionTests(unittest.IsolatedAsyncioTestCase):
+    async def _run_rating(self, button_type):
+        from bot import chat
+        events = []
+        async def save(user_id, message_id, rating):
+            events.append("database")
+            return ("openai", "gpt-test")
+        async def defer():
+            events.append("acknowledged")
+        send = AsyncMock()
+        interaction = SimpleNamespace(
+            response=SimpleNamespace(defer=AsyncMock(side_effect=defer)),
+            followup=SimpleNamespace(send=send),
+        )
+        with (
+            patch.object(chat, "record_rating", AsyncMock(side_effect=save)),
+            patch.object(chat.provider_branding, "provider_label", return_value="OpenAI"),
+        ):
+            await button_type(42, 987654321).callback(interaction)
+        self.assertEqual(events, ["acknowledged", "database"])
+        interaction.response.defer.assert_awaited_once_with()
+        send.assert_awaited_once()
+        self.assertTrue(send.await_args.kwargs["ephemeral"])
+        self.assertIn("OpenAI / gpt-test", send.await_args.args[0])
+
+    async def test_good_rating_acknowledges_before_database(self):
+        from bot import chat
+        await self._run_rating(chat.RateUpBtn)
+
+    async def test_bad_rating_acknowledges_before_database(self):
+        from bot import chat
+        await self._run_rating(chat.RateDownBtn)
+
+    async def test_missing_answer_metadata_uses_ephemeral_followup(self):
+        from bot import chat
+        send = AsyncMock()
+        interaction = SimpleNamespace(
+            response=SimpleNamespace(defer=AsyncMock()),
+            followup=SimpleNamespace(send=send),
+        )
+        with patch.object(chat, "record_rating", AsyncMock(return_value=None)):
+            await chat.RateUpBtn(42, 987654321).callback(interaction)
+        interaction.response.defer.assert_awaited_once_with()
+        send.assert_awaited_once()
+        self.assertTrue(send.await_args.kwargs["ephemeral"])
+        self.assertIn("can't tell", send.await_args.args[0])
+
+    async def test_database_failure_is_reported_without_leaking_exception(self):
+        from bot import chat
+        send = AsyncMock()
+        interaction = SimpleNamespace(
+            response=SimpleNamespace(defer=AsyncMock()),
+            followup=SimpleMock() if False else SimpleNamespace(send=send),
+        )
+        with (
+            patch.object(chat, "record_rating", AsyncMock(side_effect=RuntimeError("private database detail"))),
+            patch.object(chat.log, "exception") as log_exception,
+        ):
+            await chat.RateDownBtn(42, 987654321).callback(interaction)
+        interaction.response.defer.assert_awaited_once_with()
+        send.assert_awaited_once()
+        self.assertTrue(send.await_args.kwargs["ephemeral"])
+        self.assertIn("couldn't save", send.await_args.args[0])
+        self.assertNotIn("private database detail", send.await_args.args[0])
+        log_exception.assert_called_once_with("Failed to persist an answer rating")
+
 
 if __name__ == "__main__":
     unittest.main()
