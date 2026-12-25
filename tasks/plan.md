@@ -49,6 +49,7 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [ ] Verify Great Sage audio is audible, complete, correctly encoded, intelligible and consistently uses Flux Cliff at the pinned measured pace.
 - [ ] Verify audio size/format validation and graceful provider/Discord delivery errors.
 - [ ] Verify shared media allowance: 10 image and 10 voice generations per user per UTC day, plus aggregate operator safety ceilings; personal keys must use the user's own provider quota and must not consume shared counters.
+- [x] Add unit regression coverage for shared quota reservations, aggregate/per-user caps and refund behavior in `tests/test_media_quota.py`.
 - [ ] Stress-test concurrent quota reservations, failed requests/refunds, UTC rollover and restart persistence.
 
 ## Priority 3 — Discord interaction and command quality
@@ -97,8 +98,9 @@ This file is the authoritative current checklist. Older audit reports and histor
 | PR | State | Required action |
 |---|---|---|
 | #112 — legal readiness | Open, draft | Gather missing operator facts and legal review; do not merge as final terms. |
-| #113 — worker-runtime dependency update | Open | Review exact dependency diff and merge only after current-base CI/security review. |
-| #115 — roadmap/status reconciliation | Open | Superseded by this refreshed checkpoint; close after this replacement is reviewed. |
+| #113 — worker-runtime dependency update | Open | CI passed; review the exact TypeScript/Workers types dependency diff before merging. |
+| #115 — roadmap/status reconciliation | Closed | Superseded by PR #119. |
+| #119 — current checkpoint and quota tests | Open | Exact-head CI is running; review before merge. |
 
 ## Release gate
 
