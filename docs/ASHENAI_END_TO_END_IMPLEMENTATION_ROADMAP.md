@@ -3,7 +3,7 @@
 **Updated:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main:** `271bac7d83565f0fc4742798afec9953e4ac2a43`
+**Current main:** `c14d7cad283b22bf824f0ffb35c7df961d55d166`
 
 This is the current architecture and delivery roadmap. For the only active task list, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
@@ -166,3 +166,16 @@ Live production checks remain owner-controlled and are not substituted by offlin
 - [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
 - [ ] Run a backup/restore drill only against temporary database files and an isolated site directory.
 - [ ] Owner selects an encrypted, access-controlled backup destination and retention policy before production backups are enabled.
+
+
+## Active phase — license and legal readiness (rebased after PR #101)
+
+- [x] Add Apache License 2.0 text and package metadata; third-party dependencies/assets remain subject to their own terms.
+- [x] Expand Privacy Notice with operator identity placeholders, purposes, recipients, international processing, rights, retention, children and incident response.
+- [x] Preserve moderation retention/deletion disclosure.
+- [x] Improve Terms for user content, AI output, mandatory consumer rights, service changes and non-invented governing-law disclosure.
+- [x] Add legal-readiness checklist and contract tests.
+- [ ] Owner supplies verified legal identity, service address, privacy contact and operating jurisdiction.
+- [ ] Verify enabled provider/hosting subprocessors, processing countries, contracts and transfer safeguards.
+- [ ] Review configured moderation retention, age policy, cookies, marketplace/IP obligations and local consumer law with qualified counsel.
+- [ ] Keep this PR draft until owner facts and legal signoff are supplied; do not claim legal compliance.
