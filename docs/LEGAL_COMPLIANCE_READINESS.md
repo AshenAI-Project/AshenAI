@@ -18,8 +18,11 @@
 - Shared templates, characters, marketplace activity, moderation and installation metadata are processed.
 - Current public documentation does not identify the operator's legal name/address, dedicated privacy contact, complete verified subprocessor list, per-category retention schedule, age threshold or transfer-mechanism register.
 
+## Pseudonymous public operation
+The project may present itself publicly as **AshenAI**, with **xykel** as a maintainer alias, without publishing the maintainer's personal home address or private contact details on public project pages. This is a public-facing privacy choice, not legal anonymity. The alias must not be described as a company, registered entity, controller legal name or substitute for legally required disclosures. Keep private account, billing, identity-verification and recovery details out of public repositories and Discord channels. Where applicable law or a service provider requires verified identity, provide accurate information through the appropriate private channel. Before the public Privacy Notice is final, establish a lawful service address and a dedicated, monitored private privacy-request channel; do not invent an email address or route sensitive requests to public GitHub issues or Discord channels.
+
 ## Mandatory operator decisions before legal sign-off
-1. Publish the operator's legal name, country, service address and dedicated privacy contact. Determine whether a DPO or local representative is required.
+1. Privately confirm the actual operator/controller, operating country and legal status. Determine what identity disclosures, service address, privacy contact, DPO or local representative are legally required. Publish only the disclosures required for users; keep non-required personal details private.
 2. Confirm controller/processor roles for each data flow, including server administrators and shared-content/marketplace functions.
 3. Inventory every enabled provider and infrastructure recipient: Discord, Wispbyte/hosting, OpenRouter, personal-key AI providers, image providers, TTS provider, telemetry/security tools, support and backups. Record data categories, countries, purpose, contract, retention, subprocessors and transfer mechanism.
 4. Verify database tables, logs, backups, OAuth/session expiry, audit events, analytics and deletion cascade. Publish category-specific retention periods and implement missing expiry/deletion jobs.
