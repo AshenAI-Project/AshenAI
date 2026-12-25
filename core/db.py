@@ -387,6 +387,7 @@ async def init() -> None:
     _conn.executescript(SCHEMA)
     # Release 0.2+ migrations. Each runs only if the column is missing.
     _add_column("answer_meta", "history_id", "INTEGER")
+    _add_column("answer_meta", "message_ids", "TEXT")
     _add_column("global_route_reservations", "input_tokens", "INTEGER NOT NULL DEFAULT 0")
     _add_column("global_route_reservations", "usage_reported", "INTEGER NOT NULL DEFAULT 0")
     _add_column("openrouter_oauth_sessions", "completed_at", "INTEGER")
