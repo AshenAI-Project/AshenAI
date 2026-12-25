@@ -51,7 +51,7 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [ ] Verify audio size/format validation and graceful provider/Discord delivery errors.
 - [ ] Verify shared media allowance: 10 image and 10 voice generations per user per UTC day, plus aggregate operator safety ceilings; personal keys must use the user's own provider quota and must not consume shared counters.
 - [x] Add unit regression coverage for shared quota reservations, aggregate/per-user caps and refund behavior in `tests/test_media_quota.py`.
-- [x] Add transactional reservation/refund regression tests, including concurrent reservations, failed-request rollback and UTC-day behavior; exact-head Python suite passed (889 tests).
+- [x] Add transactional reservation/refund regression tests, including concurrent reservations, failed-request rollback and UTC-day behavior; latest exact-head Python suite passed (890 tests).
 - [ ] Complete live provider-backed quota acceptance and restart-persistence verification.
 
 ## Priority 3 — Discord interaction and command quality
@@ -100,16 +100,16 @@ This file is the authoritative current checklist. Older audit reports and histor
 
 | PR | State | Required action |
 |---|---|---|
-| #112 — legal/privacy readiness baseline | Open, draft | Latest head `5407876`: Python (882), TypeScript and Docker passed; CodeQL is still running. Intentionally blocked on verified operator/jurisdiction/contact/subprocessor facts and qualified legal review. |
+| #112 — legal/privacy readiness baseline | Open, draft | Latest head `5407876`: Python (882), TypeScript, Docker and CodeQL all passed. Intentionally blocked on verified operator/jurisdiction/contact/subprocessor facts and qualified legal review. |
 | #113 — worker-runtime dependency update | Open | Two dev-only updates (`@cloudflare/workers-types`, TypeScript); exact-head tests, Docker and CodeQL passed. |
 | #117 — stale action v11 update | Open | Upgraded to v11.0.0 and pinned to verified full SHA `4391f3d`; exact-head Python, TypeScript, Docker and CodeQL passed. |
 | #118 — upload-artifact v7.0.2 update | Open | Pinned SHA matches the official v7.0.2 tag; exact-head validate-and-package, tests, Docker and CodeQL passed. |
-| #119 — transactional media quotas and provider discovery | Open | Latest head `2d1c15a`: Python (890), TypeScript and Docker passed; CodeQL is still running. CodeRabbit review skipped. |
+| #119 — transactional media quotas and provider discovery | Open | Latest head `baf5e4f`: Python (890), TypeScript, Docker and CodeQL all passed. CodeRabbit review skipped; no independent review is recorded. |
 
 ## Release gate
 
 - [ ] All code changes are on reviewed PR branches; never push directly to `main`.
-- [x] Python (890), TypeScript and Docker pass on PR #119 head `2d1c15a`; CodeQL passed on the immediately preceding code head and is rerunning after canonical-link updates. Rerun after any subsequent code change.
+- [x] Python (890), TypeScript, Docker and CodeQL all pass on PR #119 exact head `baf5e4f`. Rerun after any subsequent code change.
 - [ ] Dependency/security integration scans (SonarQube, GitGuardian, Snyk and CodeRabbit review) are operational and clean.
 - [ ] Owner-controlled Discord, OAuth, provider, media, quota, dashboard and recovery acceptance passes.
 - [ ] Production-impacting merge/restart is explicitly approved; Wispbyte auto-deploy is understood.
