@@ -1,9 +1,9 @@
 # AshenAI — active engineering and release checklist
 
-**Snapshot:** 21 December 2026  
+**Snapshot:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production host:** Wispbyte only  
-**Current main:** `d3af6b68fca285686b167ee2613df4b516e2f012`
+**Current main:** `eda9e48700ee4911fefd99ea75f3622ebde8aa0e`
 
 This is the single active checklist. Historical phase plans, old test totals and prior release snapshots remain in Git history and dated audit reports; they are not current acceptance evidence.
 
@@ -22,7 +22,7 @@ This is the single active checklist. Historical phase plans, old test totals and
 - [x] Website and dashboard source are bundled in this repository and staged locally by `core/site_runtime.py`.
 - [x] Video generation is out of scope. Great Sage remains one fixed masculine voice; no voice picker.
 
-## Current delivery snapshot — 21 December 2026
+## Current delivery snapshot — 25 December 2026
 
 This section supersedes the older PR #73 and deployment snapshots below. Historical notes remain for provenance and are not current release evidence.
 
@@ -112,3 +112,19 @@ This section supersedes the older PR #73 and deployment snapshots below. Histori
 - Never alter the production database path or data, rotate `MASTER_KEY`, or expose secrets.
 - Do not inspect or share Wispbyte console output.
 - Do not claim live provider behavior from offline tests or public HTTP 200 checks.
+
+## Current release activity — 25 December 2026
+
+- [x] PR #81 — remove Bifrost and retain the native AshenAI provider gateway; merged as `eda9e48700ee4911fefd99ea75f3622ebde8aa0e` after exact-head Python (794 tests), TypeScript, Docker build and CodeQL passed.
+- [ ] Verify Wispbyte's automatic deployment reaches the merge SHA and perform read-only post-deployment checks. Do not read console output or restart the free server.
+- [ ] Rebase the Discord reply-rating acknowledgement fix on the new main and run exact-head CI before merge.
+- [ ] Complete controlled Discord test-guild acceptance for rating buttons and all persistent reply controls.
+- [ ] Reconcile remaining open PRs individually; merge only after base/head reconciliation, exact-head checks and security/privacy/rollback review. PR #80 is superseded by #81; PR #79 overlaps provider-logo work and needs a clean diff check.
+- [ ] Continue the phase roadmap through dashboard authorization, templates, moderation, backups, privacy, website, supply chain, operations and release acceptance.
+
+### Discord rating fix acceptance
+- [x] Defer Good/Bad callbacks before SQLite rating persistence.
+- [x] Send success, missing metadata and database errors as ephemeral follow-ups.
+- [x] Regression tests assert acknowledgement order and safe failure behavior.
+- [ ] Exact-head Python, TypeScript, CodeQL and Docker checks.
+- [ ] Manual test-guild verification, including persistent controls after restart.

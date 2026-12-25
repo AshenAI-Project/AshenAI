@@ -1,9 +1,9 @@
 # AshenAI end-to-end implementation roadmap
 
-**Updated:** 21 December 2026  
+**Updated:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main:** `d3af6b68fca285686b167ee2613df4b516e2f012`
+**Current main:** `eda9e48700ee4911fefd99ea75f3622ebde8aa0e`
 
 This is the current architecture and delivery roadmap. For the only active task list, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
@@ -35,7 +35,7 @@ This is the current architecture and delivery roadmap. For the only active task 
 
 `website/ashenai-assets.zip` is not an obsolete website export: Docker, CI and `main.py` use it to extract Discord emoji assets. The redundant website bundle ZIP exports are removed by PR #67. The same PR corrected `.dockerignore`: the real website source is now included in the Docker context while prototypes/docs and non-runtime archives stay excluded; the Docker build asserts the required public pages exist.
 
-## Current phase and pull-request status — 21 December 2026
+## Current phase and pull-request status — 25 December 2026
 
 The active phase checklist is tasks/plan.md; it supersedes the older PR #73 release snapshot below.
 
@@ -91,3 +91,12 @@ Live production checks remain owner-controlled and are not substituted by offlin
 - Never change production DB location/data or `MASTER_KEY`; never expose tokens, provider keys, OAuth credentials or Wispbyte console output.
 - Do not deploy to Vercel, Cloudflare Pages/Workers, Render or any other host.
 - Keep offline test results, source-level checks, public website checks and live authenticated/provider acceptance clearly distinguished.
+
+## Active release follow-up — Discord interaction acknowledgement (25 December 2026)
+
+- PR #81 merged as `eda9e48700ee4911fefd99ea75f3622ebde8aa0e`; it removes Bifrost and retains the native in-process provider gateway. Exact-head Python, TypeScript, Docker build and CodeQL checks passed before merge.
+- Wispbyte automatic deployment for the merge commit was observed running; production acceptance remains pending the successful deployed SHA and post-deploy checks.
+- PR #87 targeted the prior main SHA and became non-mergeable after PR #81. This focused follow-up is rebased against the new main.
+- Good/Bad persistent reply-rating callbacks defer before SQLite persistence and send safe ephemeral follow-ups.
+- The screenshot shows an answer delivered alongside Discord's interaction-failed indicator. This is a credible intermittent failure path, not a confirmed root cause for the exact historical click.
+- Do not close this phase until exact-head CI and controlled Discord test-guild checks pass for both buttons, stale metadata, database contention and restart persistence.

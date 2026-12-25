@@ -1166,6 +1166,35 @@ class DeleteBtn(
                 pass
 
 
+async def _record_rating_interaction(
+    interaction: discord.Interaction, user_id: int, message_id: int, rating: int
+) -> None:
+    """Acknowledge a rating click before touching SQLite, then report privately."""
+    await interaction.response.defer()
+    try:
+        result = await record_rating(user_id, message_id, rating)
+    except Exception:  # noqa: BLE001 - do not expose database internals to Discord
+        log.exception("Failed to persist an answer rating")
+        await interaction.followup.send(
+            "I couldn't save that rating. Please try again.", ephemeral=True
+        )
+        return
+    if not result:
+        await interaction.followup.send(
+            "I can't tell which model wrote that message anymore.", ephemeral=True
+        )
+        return
+    provider, model = result
+    marker = icons.custom("check", "👍") if rating > 0 else icons.custom("x", "👎")
+    await interaction.followup.send(
+        marker
+        + f" Rated **{provider_branding.provider_label(provider)} / {model}** "
+        + icons.custom("bullet", "—")
+        + " see it in `/usage`.",
+        ephemeral=True,
+    )
+
+
 class RateUpBtn(
     _OwnerCheck,
     discord.ui.DynamicItem[discord.ui.Button],
@@ -1188,19 +1217,8 @@ class RateUpBtn(
         return cls(int(match["owner"]), int(match["msg"]))
 
     async def callback(self, interaction: discord.Interaction):
-        got = await record_rating(self.owner, self.owner_msg, 1)
-        if not got:
-            await interaction.response.send_message(
-                "I can't tell which model wrote that message anymore.", ephemeral=True
-            )
-            return
-        provider, model = got
-        await interaction.response.send_message(
-            icons.custom("check", "👍")
-            + f" Rated **{provider_branding.provider_label(provider)} / {model}** "
-            + icons.custom("bullet", "—")
-            + " see it in `/usage`.",
-            ephemeral=True,
+        await _record_rating_interaction(
+            interaction, self.owner, self.owner_msg, 1
         )
 
 
@@ -1226,19 +1244,8 @@ class RateDownBtn(
         return cls(int(match["owner"]), int(match["msg"]))
 
     async def callback(self, interaction: discord.Interaction):
-        got = await record_rating(self.owner, self.owner_msg, -1)
-        if not got:
-            await interaction.response.send_message(
-                "I can't tell which model wrote that message anymore.", ephemeral=True
-            )
-            return
-        provider, model = got
-        await interaction.response.send_message(
-            icons.custom("x", "👎")
-            + f" Rated **{provider_branding.provider_label(provider)} / {model}** "
-            + icons.custom("bullet", "—")
-            + " see it in `/usage`.",
-            ephemeral=True,
+        await _record_rating_interaction(
+            interaction, self.owner, self.owner_msg, -1
         )
 
 
