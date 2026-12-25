@@ -91,8 +91,10 @@ response so the current answer remains visible and survives provider failures
 or cancellation. Each new public reply is linked to its exact assistant-history row.
 Regenerate and Shorter build context from that specific turn, even when newer
 messages exist in the same channel; only that row is replaced. Legacy replies
-created before turn-link metadata existed receive a private explanation instead
-of risking edits to the wrong conversation turn. The Shorter instruction is
+created before turn-link metadata existed are matched only when their Discord
+timestamp identifies exactly one assistant row in that user's same conversation;
+ambiguous or expired history receives a private explanation instead of risking
+edits to the wrong turn. The Shorter instruction is
 transient and is not stored as a separate user turn.
 Continue intentionally remains a new reply. Regression coverage lives in
  tests/test_discord_reliability.py and tests/test_core.py.
