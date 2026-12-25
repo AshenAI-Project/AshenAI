@@ -3,7 +3,7 @@
 **Snapshot:** 21 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production host:** Wispbyte only  
-**Current main:** `34b685919999c787b7847578d06f35efaa7a006f`
+**Current main:** `67bd2c12914904a449a8ae9768d812507afebdee`
 
 This is the single active checklist. Historical phase plans, old test totals and prior release snapshots remain in Git history and dated audit reports; they are not current acceptance evidence.
 
@@ -135,3 +135,14 @@ This section supersedes the older PR #73 and deployment snapshots below. Histori
 - [ ] Exact-head CI: Python, TypeScript/dashboard syntax, CodeQL and Docker.
 - [ ] Owner-controlled test guild acceptance.
 - [ ] Owner legal review of actual retention setting and legal notice before public launch.
+
+
+## Active phase — dashboard authorization and Template Studio recovery (25 December 2026)
+
+- [x] Rebase PR #82's implementation onto current main after releases #81, #88 and #90.
+- [x] Cover current Discord guild membership/Manage Server authorization, malformed IDs, bot membership and CSRF checks.
+- [x] Harden snapshot recovery after a newly created Discord resource cannot be deleted and its first snapshot write fails.
+- [x] Show created resource IDs and require manual cleanup when rollback state cannot be durably saved.
+- [x] Add `docs/TEMPLATE_INSTALLATION_SAFETY.md` and documentation regression coverage.
+- [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
+- [ ] Owner-controlled test-guild acceptance for permissions, installation, rollback and failure recovery.

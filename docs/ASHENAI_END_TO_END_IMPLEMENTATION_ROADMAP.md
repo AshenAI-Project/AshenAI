@@ -3,7 +3,7 @@
 **Updated:** 21 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main:** `34b685919999c787b7847578d06f35efaa7a006f`
+**Current main:** `67bd2c12914904a449a8ae9768d812507afebdee`
 
 This is the current architecture and delivery roadmap. For the only active task list, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
@@ -106,3 +106,14 @@ Live production checks remain owner-controlled and are not substituted by offlin
 - [ ] Run exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
 - [ ] Owner-controlled test-guild acceptance for permission hierarchy, moderation commands and case history.
 - [ ] Owner legal review of the configured retention period and Privacy Notice before launch.
+
+
+## Active phase — dashboard guild authorization and Template Studio recovery
+
+- [x] Rebase dashboard guild authorization and Template Studio recovery onto current main after the provider, reply-rating and moderation releases.
+- [x] Add current guild/Manage Server authorization, malformed-ID and bot-membership regression coverage.
+- [x] Add CSRF rejection/acceptance tests for guild write endpoints.
+- [x] Harden partial template installation when resource deletion and rollback-snapshot persistence both fail.
+- [x] Document read-only preview, explicit apply confirmation, least-privilege resource creation and guild-scoped rollback.
+- [ ] Run exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
+- [ ] Perform owner-controlled test-guild acceptance for Manage Server changes, bot permissions, rollback and manual-cleanup paths.
