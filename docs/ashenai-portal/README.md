@@ -25,6 +25,6 @@ No secret values, tokens, OAuth client secrets, provider API keys, encryption ma
 - Wispbyte is the sole production host.
 - The web app, dashboard/API, OAuth callbacks and Discord bot share one AshenAI application process in single-host mode.
 - The native in-process AshenAI gateway is the AI routing layer; do not reintroduce Bifrost.
-- `website/` in the bot repository is an offline fallback; `resheeruu/ashenai-website` is authoritative for public website source.
+- `website/` in the bot repository is an offline fallback; `AshenAI-Project/AshenAI` is the canonical repository; `website/` contains the consolidated public website and dashboard source.
 - SQLite data is persistent and must not be deleted or relocated during ordinary releases.
 - Image generation and one Great Sage TTS identity are in scope; video generation is intentionally out of scope.
