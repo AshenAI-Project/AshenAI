@@ -496,3 +496,55 @@ class ReplaceReplyActionTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReplacementMessageGroupTests(unittest.IsolatedAsyncioTestCase):
+    async def test_resolve_complete_answer_group_in_order(self):
+        from bot import chat
+        root = SimpleNamespace(id=100, author=SimpleNamespace(id=999))
+        middle = SimpleNamespace(id=101, author=SimpleNamespace(id=999))
+        clicked = SimpleNamespace(id=102, author=SimpleNamespace(id=999))
+        clicked.channel = SimpleNamespace(fetch_message=AsyncMock(side_effect=[root, middle]))
+        interaction = SimpleNamespace(
+            message=clicked, user=SimpleNamespace(id=42),
+            client=SimpleNamespace(user=SimpleNamespace(id=999)),
+        )
+        with patch.object(chat.db, "fetchone", AsyncMock(return_value={"message_ids": "[100, 101, 102]"})):
+            result = await chat.resolve_replacement_messages(interaction)
+        self.assertEqual([message.id for message in result], [100, 101, 102])
+
+    async def test_resolve_group_fails_closed_when_a_chunk_is_missing(self):
+        from bot import chat
+        missing = discord.NotFound(
+            response=SimpleNamespace(status=404, reason="Not Found"), message="missing"
+        )
+        clicked = SimpleNamespace(id=102, author=SimpleNamespace(id=999))
+        clicked.channel = SimpleNamespace(fetch_message=AsyncMock(side_effect=missing))
+        interaction = SimpleNamespace(
+            message=clicked, user=SimpleNamespace(id=42),
+            client=SimpleNamespace(user=SimpleNamespace(id=999)),
+        )
+        with patch.object(chat.db, "fetchone", AsyncMock(return_value={"message_ids": "[100, 102]"})):
+            result = await chat.resolve_replacement_messages(interaction)
+        self.assertEqual(result, [])
+
+    async def test_legacy_reply_without_group_metadata_falls_back_to_clicked_message(self):
+        from bot import chat
+        clicked = SimpleNamespace(id=102)
+        interaction = SimpleNamespace(message=clicked, user=SimpleNamespace(id=42))
+        with patch.object(chat.db, "fetchone", AsyncMock(return_value=None)):
+            result = await chat.resolve_replacement_messages(interaction)
+        self.assertEqual(result, [clicked])
+
+    async def test_group_rejects_message_not_authored_by_the_bot(self):
+        from bot import chat
+        root = SimpleNamespace(id=100, author=SimpleNamespace(id=777))
+        clicked = SimpleNamespace(id=102, author=SimpleNamespace(id=999))
+        clicked.channel = SimpleNamespace(fetch_message=AsyncMock(return_value=root))
+        interaction = SimpleNamespace(
+            message=clicked, user=SimpleNamespace(id=42),
+            client=SimpleNamespace(user=SimpleNamespace(id=999)),
+        )
+        with patch.object(chat.db, "fetchone", AsyncMock(return_value={"message_ids": "[100, 102]"})):
+            result = await chat.resolve_replacement_messages(interaction)
+        self.assertEqual(result, [])
