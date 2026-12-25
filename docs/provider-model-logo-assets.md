@@ -71,3 +71,8 @@ Lobe Icons is MIT-licensed; the repository's license is retained at `bot/assets/
 ## Discord assets
 
 Discord embeds and application emoji uploads continue using the existing local, Discord-compatible PNG pack in `bot/assets/provider_logos/`. Do not replace those binary assets with remote SVGs: Discord's image handling and emoji upload requirements differ from the dashboard. Their source and license are documented in `bot/assets/provider_logos/SOURCE.md`.
+
+
+## Dashboard provider logo fallback
+
+The dashboard provider setup page loads `provider-icons.js` before `providers.js`. Provider cards should prefer the shared local registry and use an accessible provider label as the image alt text. If a provider has no verified local mark, retain the existing textual brand fallback instead of constructing an untrusted remote image URL. Use the same registry for chat, image and voice service cards; service availability remains independent from branding.
