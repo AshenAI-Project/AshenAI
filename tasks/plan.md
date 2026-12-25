@@ -22,7 +22,7 @@ This file is the authoritative current checklist. Older audit reports and histor
 
 - [ ] Confirm each of the six installed apps is enabled for the AshenAI repository, not merely installed on the organization.
 - [ ] Complete any required service-side onboarding, organization binding, project creation, and repository import.
-- [ ] Verify CodeRabbit review runs on a test PR; confirm its review policy does not auto-merge.
+- [ ] Verify CodeRabbit review runs on a test PR; current PR comments show automatic review skipped (repository star threshold / bot seat), so no completed CodeRabbit review is claimed. Confirm its review policy does not auto-merge.
 - [ ] Verify SonarQube Cloud project binding and first analysis; resolve quality-gate failures.
 - [ ] Verify GitGuardian repository/history scan and secret-alert routing.
 - [ ] Verify Snyk repository import, dependency scan and actionable alert routing.
@@ -32,7 +32,8 @@ This file is the authoritative current checklist. Older audit reports and histor
 ## Priority 1 — AI provider and gateway acceptance
 
 - [ ] Audit all 21 registered chat provider adapters against current official API contracts, supported auth, model IDs, streaming and error handling.
-- [x] Extend discovery refresh to the two `awesome-free-llm-apis` catalogs plus the structured MIT-licensed `freellm-apis` directory; record FreeLLMAPI as a reference-only source because its live catalog is distributed through its own signed-feed product. All imported claims remain unverified and non-routable.\n- [ ] Continue refreshing provider-intelligence metadata against official provider documentation. Discovery must remain informational until an adapter and billing/capability evidence are verified.
+- [x] Extend discovery refresh to the two `awesome-free-llm-apis` catalogs plus the structured MIT-licensed `freellm-apis` directory; record FreeLLMAPI as a reference-only source because its live catalog is distributed through its own signed-feed product. All imported claims remain unverified and non-routable.
+- [ ] Continue refreshing provider-intelligence metadata against official provider documentation. Discovery must remain informational until an adapter and billing/capability evidence are verified.
 - [ ] Verify the Free/Paid boundary for every route: Free is the default, paid models require explicit opt-in, and exhausted Free routes never silently switch to paid.
 - [ ] Verify provider failover across eligible personal credentials and configured providers; never fail over after user-visible streamed output begins.
 - [ ] Verify credential encryption, per-user isolation, backup-key priority, disable/remove/reset behavior, and redacted logs.
@@ -50,7 +51,8 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [ ] Verify audio size/format validation and graceful provider/Discord delivery errors.
 - [ ] Verify shared media allowance: 10 image and 10 voice generations per user per UTC day, plus aggregate operator safety ceilings; personal keys must use the user's own provider quota and must not consume shared counters.
 - [x] Add unit regression coverage for shared quota reservations, aggregate/per-user caps and refund behavior in `tests/test_media_quota.py`.
-- [x] Add transactional reservation/refund regression tests, including concurrent reservations, failed-request rollback and UTC-day behavior; exact-head Python suite passed (886 tests).\n- [ ] Complete live provider-backed quota acceptance and restart-persistence verification.
+- [x] Add transactional reservation/refund regression tests, including concurrent reservations, failed-request rollback and UTC-day behavior; exact-head Python suite passed (889 tests).
+- [ ] Complete live provider-backed quota acceptance and restart-persistence verification.
 
 ## Priority 3 — Discord interaction and command quality
 
@@ -91,21 +93,24 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [ ] Review third-party image, font, icon, emoji, GIF and source-code licenses; preserve attribution and required notices.
 - [ ] Obtain jurisdiction-appropriate legal review of Privacy Notice, Terms, cookies/analytics and age policy.
 - [ ] Preserve the public maintainer alias `xykel`; do not publish private identity or personal contact details.
-- [x] Apache-2.0 license file and package metadata are present for repository code.\n- [ ] Review third-party asset/dependency licensing and confirm ownership/compatibility before treating the entire bundled distribution as cleared.
+- [x] Apache-2.0 license file and package metadata are present for repository code.
+- [ ] Review third-party asset/dependency licensing and confirm ownership/compatibility before treating the entire bundled distribution as cleared.
 
 ## Open pull requests at this checkpoint
 
 | PR | State | Required action |
 |---|---|---|
-| #112 — legal readiness | Open, draft | Gather missing operator facts and legal review; do not merge as final terms. |
-| #113 — worker-runtime dependency update | Open | Exact-head Python/TypeScript tests, Docker build and CodeQL passed; review the narrow dependency diff before any release merge. |
-| #115 — roadmap/status reconciliation | Closed | Superseded by PR #119. |
-| #119 — current checkpoint, transactional quotas and provider discovery | Open | Exact-head Python (889), TypeScript, Docker and CodeQL passed; CodeRabbit automatic review skipped by its repository-star threshold. |
+| #112 — legal/privacy readiness baseline | Open, draft | CI passed before the latest documentation correction; remains blocked on verified operator/jurisdiction/contact/subprocessor facts and qualified legal review. |
+| #113 — worker-runtime dependency update | Open | Two dev-only updates (`@cloudflare/workers-types`, TypeScript); exact-head tests, Docker and CodeQL passed. |
+| #117 — stale action v11 update | Open | Upgraded to v11 and pinned to its verified full commit SHA; fresh exact-head CI pending. |
+| #118 — upload-artifact v7.0.2 update | Open | Pinned SHA matches the official v7.0.2 tag; validate-and-package, tests, Docker and CodeQL passed. |
+| #119 — transactional media quotas and provider discovery | Open | Exact-head Python (889), TypeScript, Docker and CodeQL passed; CodeRabbit review skipped. |
 
 ## Release gate
 
 - [ ] All code changes are on reviewed PR branches; never push directly to `main`.
-- [x] Python, TypeScript, Docker and CodeQL pass on the exact head of PR #119; rerun required after any subsequent commit.\n- [ ] Dependency/security integration scans (SonarQube, GitGuardian, Snyk and CodeRabbit review) are operational and clean.
+- [x] Python (889), TypeScript, Docker and CodeQL pass on PR #119 code head `71b1367`; the docs-only checkpoint head `1050c93` also passed Python, TypeScript and Docker, with CodeQL passed on the immediately preceding code head. Rerun required after any subsequent commit.
+- [ ] Dependency/security integration scans (SonarQube, GitGuardian, Snyk and CodeRabbit review) are operational and clean.
 - [ ] Owner-controlled Discord, OAuth, provider, media, quota, dashboard and recovery acceptance passes.
 - [ ] Production-impacting merge/restart is explicitly approved; Wispbyte auto-deploy is understood.
 - [ ] After release, verify deployed SHA and health using deployment metadata and safe health endpoints.
