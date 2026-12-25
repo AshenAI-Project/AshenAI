@@ -49,6 +49,47 @@ class ProviderIntelligenceTests(unittest.TestCase):
         self.assertFalse(groq["models"][0]["routable"])
         self.assertFalse(result["policy"]["automatic_free_enrollment"])
 
+    def test_freellm_directory_merges_models_as_unverified_discovery_only(self):
+        freellm_providers = [
+            {"id": "groq", "name": "Groq", "credit_card_required": "no",
+             "free_type": "permanent", "last_verified": "2026-09-29",
+             "base_url": "https://api.groq.com/openai/v1"},
+            {"id": "new_vendor", "name": "New Vendor", "credit_card_required": "unknown",
+             "free_type": "trial", "last_verified": "2026-09-29",
+             "base_url": "https://api.example.test/v1"},
+        ]
+        freellm_models = [
+            {"provider_id": "groq", "model_id": "new-groq-model",
+             "context_window": 131072, "modalities": ["text"], "rpm": 10,
+             "rpd": 100, "tpm": 8000, "deprecated": False},
+            {"provider_id": "new_vendor", "model_id": "vendor-model",
+             "context_window": 32000, "modalities": ["text"], "deprecated": False},
+        ]
+        result = refresh.build_snapshot(
+            self.open_status, self.catalog, self.evidence, "now",
+            freellm_data=freellm_providers, freellm_models=freellm_models,
+        )
+        groq = result["providers"]["groq"]
+        self.assertIn("freellm_apis", groq["sources"])
+        self.assertIn("new-groq-model", {model["id"] for model in groq["models"]})
+        new_vendor = result["providers"]["new-vendor"]
+        self.assertEqual(new_vendor["adapter_status"], "not_implemented")
+        self.assertEqual(new_vendor["billing_classification"], "unverified")
+        self.assertFalse(new_vendor["models"][0]["routable"])
+        self.assertEqual(new_vendor["models"][0]["billing_classification"], "unverified")
+        self.assertEqual(result["sources"]["freellm_apis"]["license"], "MIT")
+        self.assertEqual(
+            result["sources"]["freellmapi_reference"]["policy"],
+            "reference_only_no_catalog_ingestion",
+        )
+
+    def test_freellm_directory_rejects_malformed_roots(self):
+        with self.assertRaises(ValueError):
+            refresh.build_snapshot(
+                self.open_status, self.catalog, self.evidence, "now",
+                freellm_data={}, freellm_models=[],
+            )
+
     def test_health_only_provider_is_discoverable_but_not_implemented(self):
         result = refresh.build_snapshot(self.open_status, self.catalog, self.evidence)
         provider = result["providers"]["new-api"]
