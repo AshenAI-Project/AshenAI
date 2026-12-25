@@ -3,7 +3,7 @@
 **Updated:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main:** `d959083d2aa72c42f921bd54a470ed8db7aa9fb9`
+**Current main:** `cade9a7c3640c7c8b49aaccf8215ed7babd86cdc`
 
 This is the current architecture and delivery roadmap. For the only active task list, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
@@ -198,3 +198,13 @@ Live production checks remain owner-controlled and are not substituted by offlin
 8. Run backup/restore drill only on temporary databases and isolated website directories; owner must choose protected backup storage/retention before production backups.
 9. Complete PR #106 legal gate: verified operator identity/contact/jurisdiction, enabled provider/hosting subprocessors, data locations/transfers, age policy, cookies, marketplace/IP terms and qualified legal review.
 10. Resolve all remaining security/dependency findings before claiming product completion.
+
+
+## Active phase — Great Sage Flux TTS contract coverage
+
+- [x] Verify official Deepgram Flux TTS catalog identifies `flux-cliff-en` as American English, male.
+- [x] Verify current adapter uses `/v2/speak`, MP3, speed 0.65, expressivity 0 and volume normalization.
+- [x] Add a regression test for the exact endpoint, model, request controls and normalized speech text.
+- [x] Document the official source and preserve the no-picker/no-video product boundary.
+- [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
+- [ ] Live credential-backed Discord playback acceptance remains required.

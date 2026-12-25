@@ -75,3 +75,8 @@ per-user daily media allowance, enforce a short cooldown, and issue a
 short-lived one-use ticket so a successful test can be reused when saving the
 exact same provider, model and credential. User credentials remain in the
 existing encrypted per-user storage and are never included in public catalog data.
+
+
+## Fixed Great Sage TTS contract
+
+AshenAI uses the single masculine Deepgram Flux TTS voice `flux-cliff-en` through the documented `/v2/speak` endpoint. The official voice catalog identifies Cliff as American English, male: [Deepgram Flux TTS voices](https://developers.deepgram.com/docs/flux-tts/voices). The request pins MP3 output, speed 0.65, expressivity 0 and volume normalization. Do not substitute an Aura voice or add a voice picker. Video generation remains out of scope.
