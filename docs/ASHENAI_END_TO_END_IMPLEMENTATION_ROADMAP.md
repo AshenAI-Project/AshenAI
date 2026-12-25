@@ -3,7 +3,7 @@
 **Updated:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main:** `271bac7d83565f0fc4742798afec9953e4ac2a43`
+**Current main:** `d959083d2aa72c42f921bd54a470ed8db7aa9fb9`
 
 This is the current architecture and delivery roadmap. For the only active task list, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
@@ -176,3 +176,25 @@ Live production checks remain owner-controlled and are not substituted by offlin
 - [x] Document encrypted storage, priority, disable/remove semantics and reset/revocation.
 - [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
 - [ ] Validate dashboard and Discord key management UX for disabled credentials and owner-managed shared-key revocation.
+
+
+## Current verified release snapshot — 25 December 2026
+
+- Main: `d959083d2aa72c42f921bd54a470ed8db7aa9fb9`. Python, TypeScript/dashboard syntax, Docker image build and CodeQL checks passed.
+- Wispbyte: deployment metadata shows `d959083` queued; previous successful deployment is `8cf549e`. The server is running, but latest main is not confirmed live.
+- Released phases: PR #81 native gateway/Bifrost removal; PR #88 rating acknowledgement; PR #90 moderation/privacy retention; PR #91 Template Studio authorization/recovery; PR #92 provider logos; PR #95 accessibility/mobile; PR #98 provider-intelligence workflow fallback; PR #101 SQLite backup/restore; PR #104 Apache-2.0; PR #105 disabled-key cap.
+- Only open PR: #106 legal readiness draft. Exact head `d2a241be46706249abb337120426c653f23d90f2`; all exact-head checks passed. It is intentionally not mergeable until owner legal facts and qualified review are supplied.
+- No production database backup/restore, MASTER_KEY change or non-Wispbyte deployment occurred.
+
+## Remaining end-to-end acceptance gates
+
+1. Confirm Wispbyte auto-deploy reaches main SHA `d959083`; verify live homepage, commands, privacy and bot health through read-only metadata/site checks.
+2. Perform owner-controlled Discord guild tests for Manage Server, bot permissions, Template Studio preview/apply, partial install, rollback and manual cleanup.
+3. Test moderation commands, `/deletedata`, export, retention cleanup and deletion with test accounts.
+4. Test image generation and fixed Great Sage voice (Deepgram Flux TTS `flux-cliff-en`) with valid credentials and verify playable audio attachments.
+5. Test provider discovery refresh, credential rotation/revocation, disabled-key cap and personal/shared isolation.
+6. Complete OAuth/session expiry/account isolation, dashboard Playground, Marketplace, Template Studio and My Servers flows on mobile and desktop.
+7. Run keyboard-only, reduced-motion, focus, contrast and narrow-screen visual acceptance.
+8. Run backup/restore drill only on temporary databases and isolated website directories; owner must choose protected backup storage/retention before production backups.
+9. Complete PR #106 legal gate: verified operator identity/contact/jurisdiction, enabled provider/hosting subprocessors, data locations/transfers, age policy, cookies, marketplace/IP terms and qualified legal review.
+10. Resolve all remaining security/dependency findings before claiming product completion.
