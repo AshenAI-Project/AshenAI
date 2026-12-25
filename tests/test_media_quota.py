@@ -26,6 +26,9 @@ class SharedMediaQuotaTests(unittest.IsolatedAsyncioTestCase):
         self.connection_patch = patch("core.db._conn", self.connection)
         self.connection_patch.start()
         self.addCleanup(self.connection_patch.stop)
+        self.lock_patch = patch("core.db._lock", asyncio.Lock())
+        self.lock_patch.start()
+        self.addCleanup(self.lock_patch.stop)
         self.addCleanup(self.connection.close)
 
     async def test_reservation_updates_aggregate_and_user_counters(self):
