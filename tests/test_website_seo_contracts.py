@@ -386,6 +386,21 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         self.assertIn("must be completed after the operator's location", html)
         self.assertIn("not legal advice", html)
 
+    def test_public_legal_pages_support_pseudonymous_identity_without_claiming_legal_anonymity(self):
+        privacy = (ROOT / "website" / "privacy.html").read_text(encoding="utf-8")
+        terms = (ROOT / "website" / "terms.html").read_text(encoding="utf-8")
+        readiness = (ROOT / "docs" / "LEGAL_COMPLIANCE_READINESS.md").read_text(encoding="utf-8")
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        for content in (privacy, terms, readiness, readme):
+            with self.subTest(content=content[:80]):
+                self.assertIn("xykel", content)
+                self.assertIn("pseudonym", content.lower())
+        self.assertIn("not a registered legal entity", privacy)
+        self.assertIn("not legal anonymity", readiness)
+        self.assertIn("private privacy-request channel", readiness)
+        self.assertIn("must be established before this notice is final", privacy)
+        self.assertNotIn("privacy@ashenai.example", privacy + terms + readme)
+
 
 if __name__ == "__main__":
     unittest.main()
