@@ -52,6 +52,10 @@ The Implementing Rules and Regulations recognize specific lawful criteria beyond
 
 Separately, assess Republic Act No. 11967 (Internet Transactions Act) only if AshenAI's actual activity falls within its covered internet transactions and the relevant territorial/market-contact rules. A free Discord bot or ordinary online presence is not automatically a covered online merchant/platform transaction. Reassess before introducing paid subscriptions, marketplace sales, commissions or other covered consumer transactions.
 
+
+
+**Registration caution:** NPC registration is a separate transparency/oversight obligation where its criteria apply; the NPC expressly states that registration does not constitute endorsement, clearance or confirmation that processing is lawful. Determine registration applicability from the current NPC rules and facts; do not claim registration or display an NPC seal unless actually registered and entitled to do so.
+
 ## Applicability approach
 Do not claim every law applies everywhere. Determine territorial scope, establishment, offering/monitoring, thresholds, exemptions and service role first. Assess at minimum:
 - Philippines Data Privacy Act and NPC issuances for the operator and covered processing.
@@ -72,10 +76,15 @@ Do not claim every law applies everywhere. Determine territorial scope, establis
 - Qualified counsel in the operator's home jurisdiction and key target markets signs off before public launch or monetization.
 
 ## Official research starting points
+- Philippines Data Privacy Act of 2012 (RA 10173), National Privacy Commission: https://privacy.gov.ph/Data-Privacy-Act/
+- Philippines DPA Implementing Rules and Regulations: https://privacy.gov.ph/wp-content/uploads/2023/06/IRR_RA-10173-as-amended.pdf
+- NPC FAQs on registration and compliance (updated 05 January 2026): https://privacy.gov.ph/pips-and-pics/faqs/
+- NPC official statement on registration: registration is not an endorsement, clearance or confirmation that processing is lawful: https://privacy.gov.ph/official-statement-of-the-national-privacy-commission-as-to-the-nature-of-registration-its-jurisdiction-and-official-position/
+- NPC Circular No. 2023-04, Guidelines on Consent and privacy notices: https://privacy.gov.ph/wp-content/uploads/2023/11/NPC-Circular-No.-2023-04_Guidelines-on-Consent_07Nov2023.pdf
+- Philippines Internet Transactions Act of 2023 (RA 11967): https://lawphil.net/statutes/repacts/ra2023/ra_11967_2023.html
+- Philippines NPC Advisory 2024-01, model clauses for cross-border transfers: https://privacy.gov.ph/wp-content/uploads/2024/06/Published-NPC-Advisory-No.-2024-01-Contractual-Clauses-for-Cross-Border-Transfers_30May24.pdf
 - GDPR Regulation (EU) 2016/679: https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng
 - California Attorney General, CCPA: https://oag.ca.gov/privacy/ccpa
-- Philippines National Privacy Commission: https://privacy.gov.ph/
-- Philippines NPC Advisory 2024-01, model clauses for cross-border transfers: https://privacy.gov.ph/wp-content/uploads/2024/06/Published-NPC-Advisory-No.-2024-01-Contractual-Clauses-for-Cross-Border-Transfers_30May24.pdf
 - US FTC COPPA resources: https://www.ftc.gov/business-guidance/privacy-security/childrens-privacy
 - UK ICO right to be informed: https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/individual-rights/individual-rights/right-to-be-informed/
 - Brazil ANPD: https://www.gov.br/anpd/pt-br
