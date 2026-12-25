@@ -341,6 +341,16 @@ class DbTests(unittest.IsolatedAsyncioTestCase):
             13, "scope-b", answer_id, 10, include_assistant=True
         ))
 
+    async def test_legacy_reply_timestamp_resolves_only_unique_assistant_row(self):
+        answer_id = await history.add(16, "legacy-scope", "assistant", "old answer")
+        await db.execute("UPDATE messages SET created_at=123456 WHERE id=?", (answer_id,))
+        self.assertEqual(
+            await history.find_assistant_near(16, "legacy-scope", 123456), answer_id
+        )
+        another_id = await history.add(16, "legacy-scope", "assistant", "ambiguous answer")
+        await db.execute("UPDATE messages SET created_at=123456 WHERE id=?", (another_id,))
+        self.assertIsNone(await history.find_assistant_near(16, "legacy-scope", 123456))
+
     async def test_replace_assistant_updates_only_target_row(self):
         await history.add(15, "scope", "user", "first question")
         first_answer = await history.add(15, "scope", "assistant", "first answer")
