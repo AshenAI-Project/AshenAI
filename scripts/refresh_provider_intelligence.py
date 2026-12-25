@@ -208,7 +208,10 @@ def build_snapshot(open_status, mnfst_data, evidence, generated_at=None, previou
             name = item.get("name")
             if not isinstance(provider_id, str) or not isinstance(name, str) or not name.strip():
                 continue
-            slug = slugify(provider_id)
+            # Key by the display name, not the upstream provider ID: IDs such
+            # as "mistral" and "google_gemini" differ from the canonical
+            # provider names already used by the primary catalog.
+            slug = slugify(name)
             if not slug:
                 continue
             adapter_id = ADAPTER_IDS.get(provider_id) or ADAPTERS.get(name.casefold())
