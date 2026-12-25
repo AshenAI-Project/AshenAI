@@ -3,7 +3,7 @@
 **Updated:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main:** `67bd2c12914904a449a8ae9768d812507afebdee`
+**Current main:** `c410f32b0a69636fd2acdaafb74724adc39845c2`
 
 This is the current architecture and delivery roadmap. For the only active task list, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
@@ -120,3 +120,16 @@ Live production checks remain owner-controlled and are not substituted by offlin
 - [x] Document read-only preview, explicit apply confirmation, least-privilege resource creation and guild-scoped rollback.
 - [ ] Run exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
 - [ ] Perform owner-controlled test-guild acceptance for Manage Server changes, bot permissions, rollback and manual-cleanup paths.
+
+
+## Active phase — website accessibility and mobile polish
+
+- [x] Respect `prefers-reduced-motion` for homepage smooth scrolling.
+- [x] Improve light-theme accent text contrast while preserving brand-filled buttons.
+- [x] Restore visible keyboard focus outlines for dashboard form controls.
+- [x] Add main landmark to status page and fix skipped heading levels on provider guides.
+- [x] Add accessible names to Template Studio import and rollback controls without overwriting the server-recovery UI.
+- [x] Fix homepage hero and phone mockup sizing for narrow mobile viewports.
+- [x] Add optional deterministic desktop/mobile screenshot capture script; it does not deploy or alter source.
+- [ ] Run exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
+- [ ] Review screenshots at desktop and mobile widths, keyboard-only navigation, contrast and reduced-motion behavior.

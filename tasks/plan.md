@@ -3,7 +3,7 @@
 **Snapshot:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production host:** Wispbyte only  
-**Current main:** `67bd2c12914904a449a8ae9768d812507afebdee`
+**Current main:** `c410f32b0a69636fd2acdaafb74724adc39845c2`
 
 This is the single active checklist. Historical phase plans, old test totals and prior release snapshots remain in Git history and dated audit reports; they are not current acceptance evidence.
 
@@ -99,3 +99,16 @@ This is the single active checklist. Historical phase plans, old test totals and
 - [x] Add `docs/TEMPLATE_INSTALLATION_SAFETY.md` and documentation regression coverage.
 - [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
 - [ ] Owner-controlled test-guild acceptance for permissions, installation, rollback and failure recovery.
+
+
+## Active phase — website accessibility and mobile polish (25 December 2026)
+
+- [x] Honor reduced-motion preference on homepage smooth scrolling.
+- [x] Use contrast-safe light-theme accent text without changing brand button fills.
+- [x] Keep visible keyboard focus for dashboard form controls.
+- [x] Add a main landmark to status page and correct guide heading levels.
+- [x] Add accessible names to Template Studio import and rollback controls while preserving PR #91 recovery behavior.
+- [x] Improve mobile hero and phone mockup sizing.
+- [x] Add optional deterministic desktop/mobile visual baseline capture.
+- [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker.
+- [ ] Manual keyboard, reduced-motion, contrast and mobile screenshot acceptance.
