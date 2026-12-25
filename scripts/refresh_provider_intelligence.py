@@ -56,7 +56,7 @@ ADAPTERS = {
     "chutes.ai": "chutes", "siliconflow": "siliconflow",
     "z ai (zhipu ai)": "zai", "zhipu ai": "zai", "llm7.io": "llm7",
 }
-USER_AGENT = "AshenAI-Provider-Intelligence/1.0 (+https://github.com/resheeruu/AshenAI)"
+USER_AGENT = "AshenAI-Provider-Intelligence/1.0 (+https://github.com/AshenAI-Project/AshenAI)"
 
 
 def fetch_json(url: str):
