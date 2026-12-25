@@ -154,3 +154,15 @@ This is the single active checklist. Historical phase plans, old test totals and
 - [x] Add regression tests and credential lifecycle guide.
 - [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker.
 - [ ] Verify user key reset/revocation and owner-only shared media key reset in a test account.
+
+
+## Active phase — legal readiness and privacy/terms signoff (25 December 2026)
+
+- [x] Apache-2.0 license merged for repository code; third-party asset/dependency licenses remain separate.
+- [x] Draft Privacy Notice and Terms with explicit unverified placeholders rather than invented identity/jurisdiction/subprocessors.
+- [x] Preserve moderation retention/deletion disclosures.
+- [x] Add legal readiness checklist and tests for operator/subprocessor placeholders and consumer rights.
+- [ ] Owner supplies verified legal name, service address, privacy contact and jurisdiction.
+- [ ] Verify provider/hosting subprocessors, data locations, transfer mechanisms and retention schedule.
+- [ ] Obtain qualified legal review of privacy, terms, age policy, marketplace/IP and consumer obligations.
+- [ ] Keep this PR draft until owner facts and legal signoff are supplied; do not claim legal compliance.

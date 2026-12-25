@@ -176,3 +176,16 @@ Live production checks remain owner-controlled and are not substituted by offlin
 - [x] Document encrypted storage, priority, disable/remove semantics and reset/revocation.
 - [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
 - [ ] Validate dashboard and Discord key management UX for disabled credentials and owner-managed shared-key revocation.
+
+
+## Active phase — legal readiness and privacy/terms signoff
+
+- [x] Apache-2.0 repository code license merged; third-party dependencies/assets remain separately licensed.
+- [x] Draft Privacy Notice with controller identity placeholders, processing purposes, recipients, international processing, rights, retention, children and incident response.
+- [x] Preserve moderation retention/deletion disclosure.
+- [x] Draft Terms for user content, AI output, mandatory consumer rights, service changes and non-invented governing-law placeholders.
+- [x] Add legal-readiness checklist and contract tests.
+- [ ] Owner supplies verified legal identity, service address, privacy contact and operating jurisdiction.
+- [ ] Verify enabled provider/hosting subprocessors, processing countries, contracts and transfer safeguards.
+- [ ] Review configured moderation retention, age policy, cookies, marketplace/IP obligations and local consumer law with qualified counsel.
+- [ ] Keep legal pages draft until owner facts and legal signoff are supplied; do not claim legal compliance.
