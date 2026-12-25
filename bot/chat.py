@@ -799,9 +799,22 @@ async def _answer(
             (replace_message.id, user_id),
         )
         target_history_id = mapped["history_id"] if mapped else None
+        if not target_history_id and mapped:
+            # Legacy messages have no explicit row link. Backfill only when one
+            # assistant row uniquely matches the Discord message timestamp.
+            message_time = int(replace_message.created_at.timestamp())
+            target_history_id = await history.find_assistant_near(
+                user_id, scope, message_time
+            )
+            if target_history_id:
+                await db.execute(
+                    "UPDATE answer_meta SET history_id=? WHERE message_id=? "
+                    "AND user_id=? AND history_id IS NULL",
+                    (target_history_id, replace_message.id, user_id),
+                )
         if not target_history_id:
             await send(
-                "This older reply cannot be regenerated because it predates reply-to-history tracking. New replies support in-place editing.",
+                "This older reply cannot be matched safely to saved conversation history. Newer replies support in-place editing.",
                 ephemeral=True,
             )
             return
