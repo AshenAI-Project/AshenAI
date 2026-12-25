@@ -3,7 +3,8 @@ import base64
 import hashlib
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, MagicMock, patch
+from types import SimpleNamespace
 
 from aiohttp import web
 
@@ -96,6 +97,98 @@ class DashboardAuthHelperTests(unittest.TestCase):
             "DISCORD_OAUTH_REDIRECT_URI": "https://api.example.test/auth/discord/callback",
         }, clear=False):
             dashboard_auth._require_config()
+
+
+
+class DashboardGuildAuthorizationTests(unittest.IsolatedAsyncioTestCase):
+    class FakeResponse:
+        def __init__(self, payload, status=200):
+            self.payload = payload
+            self.status = status
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def json(self):
+            return self.payload
+
+    class FakeClient:
+        def __init__(self, response):
+            self.response = response
+            self.request = None
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        def get(self, url, headers):
+            self.request = (url, headers)
+            return self.response
+
+    async def _authorize(self, permissions, *, installed=True):
+        guild = MagicMock(name="guild")
+        bot = MagicMock(name="bot")
+        bot.get_guild.return_value = guild if installed else None
+        request = SimpleNamespace(app={"bot": bot})
+        session = {"token_hash": "session-hash", "discord_user_id": "123"}
+        client = self.FakeClient(self.FakeResponse([
+            {"id": "456", "permissions": str(permissions)}
+        ]))
+        with (
+            patch.object(dashboard_auth, "current_session", new=AsyncMock(return_value=session)),
+            patch.object(dashboard_auth, "oauth_access_token", new=AsyncMock(return_value="fresh-discord-token")),
+            patch.object(dashboard_auth.aiohttp, "ClientSession", return_value=client),
+        ):
+            result = await dashboard_auth.authorize_manageable_guild(request, "456")
+        return result, session, guild, client
+
+    async def test_guild_authorization_requires_current_manage_server_permission(self):
+        request = SimpleNamespace(app={"bot": MagicMock()})
+        client = self.FakeClient(self.FakeResponse([
+            {"id": "456", "permissions": "0"}
+        ]))
+        with (
+            patch.object(dashboard_auth, "current_session", new=AsyncMock(return_value={"token_hash": "h"})),
+            patch.object(dashboard_auth, "oauth_access_token", new=AsyncMock(return_value="token")),
+            patch.object(dashboard_auth.aiohttp, "ClientSession", return_value=client),
+        ):
+            with self.assertRaises(web.HTTPForbidden):
+                await dashboard_auth.authorize_manageable_guild(request, "456")
+
+    async def test_guild_authorization_rejects_servers_without_the_bot(self):
+        request = SimpleNamespace(app={"bot": MagicMock(get_guild=MagicMock(return_value=None))})
+        client = self.FakeClient(self.FakeResponse([
+            {"id": "456", "permissions": str(1 << 5)}
+        ]))
+        with (
+            patch.object(dashboard_auth, "current_session", new=AsyncMock(return_value={"token_hash": "h"})),
+            patch.object(dashboard_auth, "oauth_access_token", new=AsyncMock(return_value="token")),
+            patch.object(dashboard_auth.aiohttp, "ClientSession", return_value=client),
+        ):
+            with self.assertRaises(web.HTTPNotFound):
+                await dashboard_auth.authorize_manageable_guild(request, "456")
+
+    async def test_guild_authorization_uses_fresh_discord_permission_response(self):
+        (session, guild), expected_session, expected_guild, client = await self._authorize(1 << 5)
+        self.assertIs(session, expected_session)
+        self.assertIs(guild, expected_guild)
+        self.assertEqual(client.request[0], "https://discord.com/api/users/@me/guilds")
+        self.assertEqual(client.request[1]["Authorization"], "Bearer fresh-discord-token")
+
+    async def test_guild_authorization_rejects_malformed_server_ids_before_network(self):
+        request = SimpleNamespace(app={"bot": MagicMock()})
+        with (
+            patch.object(dashboard_auth, "current_session", new=AsyncMock(return_value={"token_hash": "h"})),
+            patch.object(dashboard_auth, "oauth_access_token", new=AsyncMock()) as token,
+        ):
+            with self.assertRaises(web.HTTPBadRequest):
+                await dashboard_auth.authorize_manageable_guild(request, "not-a-guild")
+        token.assert_not_awaited()
 
 
 if __name__ == "__main__":

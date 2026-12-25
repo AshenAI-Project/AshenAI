@@ -1,6 +1,7 @@
 """Regression tests for safe, read-only template previews and structure planning."""
 import json
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -104,5 +105,25 @@ class TemplatePreviewSafetyTests(unittest.IsolatedAsyncioTestCase):
         db_execute.assert_not_awaited()
 
 
+    def test_partial_installation_manual_cleanup_shows_created_resource_ids(self):
+        root = Path(__file__).resolve().parents[1]
+        html = (root / "website" / "dashboard" / "template-studio.html").read_text(encoding="utf-8")
+        self.assertIn("manualCleanupRequired", html)
+        self.assertIn("Created resource IDs:", html)
+        self.assertIn("created.roleIds", html)
+        self.assertIn("created.categoryIds", html)
+        self.assertIn("created.channelIds", html)
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_template_installation_safety_contract_is_documented(self):
+        root = Path(__file__).resolve().parents[1]
+        guide = (root / "docs" / "TEMPLATE_INSTALLATION_SAFETY.md").read_text(encoding="utf-8")
+        for phrase in (
+            "Manage Server", "CSRF", "read-only preview", "explicit confirmation",
+            "rollback snapshot", "manual cleanup", "personal provider credential",
+        ):
+            self.assertIn(phrase.lower(), guide.lower())

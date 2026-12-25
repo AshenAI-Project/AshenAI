@@ -1,6 +1,8 @@
 """Dashboard AI must use only the signed-in user's saved provider keys."""
 
+import json
 import unittest
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from aiohttp import web
@@ -364,6 +366,59 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("secret", str(saved))
         self.assertNotIn("private-account", str(saved))
         self.assertEqual(saved[0]["attempts"][0]["retryAfterSeconds"], 20)
+
+
+    async def test_template_suggestion_uses_personal_key_route_and_requires_approval(self):
+        request = SimpleNamespace(json=AsyncMock(return_value={
+            "provider": "openai",
+            "model": "gpt-4o-mini",
+            "instruction": "Add a welcome channel.",
+            "template": {"metadata": {"name": "Study Hub"}},
+        }))
+        suggestion = {"metadata": {"name": "Study Hub Plus"}}
+        class FakeClientSession:
+            async def __aenter__(self):
+                return self
+            async def __aexit__(self, *args):
+                return None
+
+        with (
+            patch.object(provider_api, "_write_session", new=AsyncMock(return_value={"discord_user_id": "123"})),
+            patch.object(provider_api.ai_policy, "get_mode", new=AsyncMock(return_value="free")),
+            patch.object(provider_api.ai_policy, "model_allowed", return_value=True),
+            patch.object(provider_api, "_complete_with_personal_keys", new=AsyncMock(return_value=(
+                json.dumps(suggestion), {"inputTokens": 3, "outputTokens": 4}, "openai", "gpt-4o-mini"
+            ))) as complete,
+            patch.object(provider_api.aiohttp, "ClientSession", return_value=FakeClientSession()),
+            patch.object(provider_api.db, "execute", new=AsyncMock()) as execute,
+        ):
+            response = await provider_api.suggest_template(request)
+
+        payload = json.loads(response.text)
+        self.assertTrue(payload["requiresApproval"])
+        self.assertEqual(payload["suggestion"]["metadata"]["name"], "Study Hub Plus")
+        self.assertEqual(payload["provider"], "openai")
+        self.assertEqual(complete.await_args.args[1:4], (123, "openai", "gpt-4o-mini"))
+        self.assertEqual(complete.await_args.kwargs["billing_mode"], "free")
+        self.assertIn("UPDATE user_keys SET last_used", execute.await_args.args[0])
+        self.assertNotIn("template", execute.await_args.args[0].lower())
+
+    async def test_template_suggestion_rejects_paid_model_in_free_mode(self):
+        request = SimpleNamespace(json=AsyncMock(return_value={
+            "provider": "openai",
+            "model": "paid-only-model",
+            "instruction": "Improve this template.",
+            "template": {"metadata": {"name": "Study Hub"}},
+        }))
+        with (
+            patch.object(provider_api, "_write_session", new=AsyncMock(return_value={"discord_user_id": "123"})),
+            patch.object(provider_api.ai_policy, "get_mode", new=AsyncMock(return_value="free")),
+            patch.object(provider_api.ai_policy, "model_allowed", return_value=False),
+            patch.object(provider_api, "_complete_with_personal_keys", new=AsyncMock()) as complete,
+        ):
+            with self.assertRaises(web.HTTPBadRequest):
+                await provider_api.suggest_template(request)
+        complete.assert_not_awaited()
 
 
 if __name__ == "__main__":

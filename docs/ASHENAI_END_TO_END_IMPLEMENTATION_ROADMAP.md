@@ -1,9 +1,9 @@
 # AshenAI end-to-end implementation roadmap
 
-**Updated:** 21 December 2026  
+**Updated:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main:** `34b685919999c787b7847578d06f35efaa7a006f`
+**Current main:** `67bd2c12914904a449a8ae9768d812507afebdee`
 
 This is the current architecture and delivery roadmap. For the only active task list, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
@@ -35,51 +35,54 @@ This is the current architecture and delivery roadmap. For the only active task 
 
 `website/ashenai-assets.zip` is not an obsolete website export: Docker, CI and `main.py` use it to extract Discord emoji assets. The redundant website bundle ZIP exports are removed by PR #67. The same PR corrected `.dockerignore`: the real website source is now included in the Docker context while prototypes/docs and non-runtime archives stay excluded; the Docker build asserts the required public pages exist.
 
-## Current phase and pull-request status — 21 December 2026
+## Current phase and pull-request status — 25 December 2026
 
-The active phase checklist is tasks/plan.md; it supersedes the older PR #73 release snapshot below.
+This is the current verified release state. Historical PR snapshots below are retained only where explicitly labelled historical.
 
-- PR #81 is the current canonical provider-platform cleanup, based on main. It removes the Bifrost integration while retaining the native in-process gateway and provider adapters. Exact-head Python tests, TypeScript checks and Docker build passed; CodeQL was still running at the latest check.
-- PR #82 is a draft security/template-recovery phase stacked on PR #81. Its exact-head 813 Python tests, TypeScript, Docker, CodeQL and Workers checks passed; it includes a rollback snapshot persistence fix and personal-key/Free-mode suggestion tests.
-- PR #83 is a draft provider-logo fallback stacked on PR #81. Its exact-head 795 Python tests, TypeScript, Docker, CodeQL and Workers checks passed.
-- PR #84 is a draft manual Discord moderation core stacked on PR #81. Its exact-head 809 Python tests, TypeScript, Docker, CodeQL and Workers checks passed; live owner-server acceptance and moderation-case retention review remain release gates.
-- PR #76's accessibility/responsive slice has green exact-head checks; its template-studio changes must be combined with PR #82 and revalidated.
-- Website PR #5 removes Bifrost provider UI from the website mirror. Its website validation and Docker smoke test passed; it remains unmerged.
-- PR #80 is the older Bifrost-containing provider-platform proposal and is superseded by PR #81. PRs #76–#79 require separate diff reconciliation before integration.
-- Website PR #5 validation and Docker smoke test passed, but its separate Cloudflare Workers preview failed because the configured wrangler preview command lacks a previews block; no Cloudflare deployment was attempted.
-- The Wispbyte deployed SHA, authenticated dashboard journeys, real provider-key behavior, live Discord moderation/media and restart/backup acceptance are not verified by these source checks.
+- PR #81 merged: native in-process provider gateway, Bifrost removed. Release SHA `eda9e48700ee4911fefd99ea75f3622ebde8aa0e`; Wispbyte deployment succeeded.
+- PR #88 merged: Good/Bad reply-rating callbacks now acknowledge before SQLite work. Release SHA `34b685919999c787b7847578d06f35efaa7a006f`; Wispbyte deployment succeeded.
+- PR #90 merged: manual moderation commands and guild-scoped case history, finite 90-day default retention (configurable 1–3,650 days), privacy export masking, deletion anonymization and updated Privacy Notice. Release SHA `67bd2c12914904a449a8ae9768d812507afebdee`; Wispbyte deployment succeeded and the public Privacy Notice was checked live.
+- PR #91 is the current Template Studio guild authorization/partial-install recovery follow-up. Exact head `3e9f204081a039cce36f27b252777ba3da6c9811`, based on current main `67bd2c12914904a449a8ae9768d812507afebdee`. The implementation commit passed exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks; the latest documentation-refresh commit is undergoing a fresh exact-head run. Manual owner-controlled test-guild acceptance remains pending.
+- PR #83 provider-logo fallback, PR #76 website accessibility/mobile improvements and PR #77 provider-intelligence workflow fallback remain open on older bases and require clean rebases/review.
+- PR #78 legal readiness remains draft: Apache-2.0 is proposed, but operator legal identity, privacy contact, verified subprocessors, retention schedule and jurisdiction-specific signoff remain unresolved.
+- PR #85 backup/restore tooling remains stacked on the older moderation branch. Review found a concrete stale SQLite sidecar overwrite/symlink edge case; isolated fix commit `a6e57d7094b5d55c6695156e41bf71ce9b331717` is prepared but not yet rebased or PR-reviewed.
+- PRs #74 and #75 are stale roadmap/provider-intelligence snapshots and must not be merged without refresh. PRs #79, #80, #82, #84, #86, #87 and #89 were closed as superseded; no duplicate changes were merged.
+- Current main `67bd2c12914904a449a8ae9768d812507afebdee` passed Python, TypeScript/dashboard syntax, Docker build and CodeQL checks. The Wispbyte deployment succeeded; the server was running at the latest read-only status check.
+- Wispbyte is the only production host. Cloudflare Workers preview checks are not production deployments; the OAuth Worker workflow remains manual-only. No Vercel, Cloudflare Pages/Workers, Render or other host is a production target.
 
 ## Implementation phases
 
-1. **Provider foundation:** finish PR #81, reconcile website PR #5, remove duplicate/superseded provider work, preserve native provider routing and BYOK.
-2. **Dashboard/server security:** expand OAuth, CSRF, guild authorization, bot permission, ownership and cross-account regression coverage.
-3. **Template reliability:** test preview, explicit confirmation, selective apply, partial-failure recovery, installation snapshots and rollback.
-4. **Provider integrity:** verify service-scoped capabilities, credential lifecycle, Free/Paid boundaries, quota evidence, retry/failover behavior and dashboard personal-key isolation.
-5. **Discord quality:** audit command registration, permissions, moderation, setup flows, interaction timeouts and real media acceptance.
-6. **Website/dashboard polish:** reconcile canonical source, mobile/accessibility, Marketplace, Template Studio, My Servers, server settings and provider logos.
-7. **Operations/release:** migrations, backups, restart persistence, observability, CodeQL/dependency/license review, Wispbyte SHA verification and owner legal review.
+1. **Provider foundation:** PR #81 is released; reconcile PR #83's shared provider-logo fallback and refresh provider-intelligence metadata before changing routing.
+2. **Dashboard/server security:** PR #91 adds current guild/Manage Server, CSRF and bot-membership regression coverage; live guild acceptance remains.
+3. **Template reliability:** PR #91 hardens partial-failure recovery and rollback snapshots; complete live preview/apply/rollback acceptance.
+4. **Provider integrity:** review service-scoped capabilities, credential lifecycle, Free/Paid boundaries, quota evidence, retry/failover and personal-key isolation.
+5. **Discord quality:** manual moderation and interaction fixes are released; continue command registration, setup, permission and real media acceptance.
+6. **Website/dashboard polish:** rebase PR #76 accessibility and PR #83 provider logos; continue Marketplace, Studio, My Servers and server settings.
+7. **Operations/release:** rebase/fix PR #85 backup/restore, verify restart persistence, observability, supply chain and legal signoff.
 
 Live production checks remain owner-controlled and are not substituted by offline CI. The production host remains Wispbyte only; do not deploy to Vercel, Cloudflare Pages/Workers or another host.
 
 ## Delivery status
 
-- PRs #58–#64 and #67–#68 are merged. PR #67 consolidated stale planning docs, excluded prototype/reference content from public website staging, and corrected the Docker build context so the single-host image includes its required website source. They cover Usage Insights accessibility/analytics, My Servers rendering, the QOTD channel selector, static image accessibility, Great Sage pacing/loudness, roadmap reconciliation and the real seven-day bot-request metric.
-- PR #64 exact-head validation passed 724 Python tests, TypeScript typecheck/tests, Docker build and CodeQL.
-- PR #67 exact-head Tests and Docker image build passed; the subsequent `main` push repeated both successfully. CodeQL on the latest push was still running at the last check.
-- Wispbyte read-only deployment history last showed the latest main SHA queued. Source merge is not proof of production deployment.
-- No live media, authenticated dashboard, OAuth mutation, restart-persistence or backup/restore acceptance is claimed from offline CI.
+- PR #81 released: native provider gateway, Bifrost removed; Wispbyte deployment succeeded at `eda9e487`.
+- PR #88 released: reply-rating callbacks acknowledge before SQLite work; Wispbyte deployment succeeded at `34b6859`.
+- PR #90 released: manual moderation, 90-day default case retention, privacy export masking and deletion anonymization; Wispbyte deployment succeeded at `67bd2c1`. The public Privacy Notice was verified live.
+- PR #91 is open for Template Studio guild authorization and partial-install recovery. The code commit passed exact-head CI; the latest docs refresh commit is queued/running and must pass before merge.
+- Current main `67bd2c12914904a449a8ae9768d812507afebdee` passed Python, TypeScript/dashboard syntax, Docker and CodeQL. Wispbyte deployment metadata confirms success and server status is running.
+- Historical offline test counts, old branch checks and earlier deployment queues are not current evidence.
+- No live owner-controlled Discord guild, OAuth account-isolation, provider media, or restore-drill acceptance is claimed until those journeys are performed.
 
 ## Priority order
 
-1. Confirm the exact deployed Wispbyte SHA and successful deployment state through read-only deployment metadata.
-2. Complete owner-controlled Discord media smoke tests: verify the actual `/imagine` image attachment and listen to `/speak` audio.
-3. Complete authenticated Discord OAuth and dashboard account-isolation, CSRF, provider-key, Playground, Template Studio, Marketplace, My Servers and server-settings journeys.
-4. Verify restart persistence and backup/restore using an isolated database copy only.
-5. Review pre-existing CodeQL findings and obtain an independent security scan when access is restored.
-6. Review provider-intelligence snapshots and billing evidence before any provider is made routable.
-7. Retire the old Cloudflare Worker/D1/KV path only after callback and data migration evidence, explicit owner approval and a verified Wispbyte-only flow.
-8. Prune merged/superseded Git branches after verifying merge state; do not discard the six unmerged snapshots/fix branches without reviewing their unique commits.
-9. Complete owner legal review of privacy/terms placeholders and final product claims.
+1. Complete PR #91 exact-head CI for the documentation-refresh commit, then perform owner-controlled Discord guild acceptance for authorization, CSRF, preview/apply, partial failure and rollback.
+2. Rebase PR #83 provider-logo fallback and PR #76 accessibility/mobile improvements onto current main; combine their Template Studio page changes and run exact-head CI.
+3. Rebase PR #77 workflow fallback and verify scheduled provider-intelligence behavior; refresh stale metadata rather than merging PR #75 as-is.
+4. Rebase PR #85 backup/restore tooling with sidecar-safety commit `a6e57d7`; validate only with temporary databases and an isolated site directory.
+5. Complete real Discord command, moderation, media attachment/audio and restart-persistence acceptance.
+6. Complete authenticated OAuth/dashboard account isolation, key reset/revocation, Marketplace, Template Studio and My Servers journeys.
+7. Confirm Wispbyte deployed SHA after each release and complete an isolated backup/restore drill; never touch the production database for a test.
+8. Finish legal identity/contact/subprocessor review, Apache-2.0 attribution/third-party asset review and final public policy signoff.
+9. Retire legacy Cloudflare Worker/D1/KV only after callback/data migration evidence and explicit owner acceptance.
 
 ## Branch review and consistency
 
@@ -103,6 +106,17 @@ Live production checks remain owner-controlled and are not substituted by offlin
 - [x] Include associated moderation cases in personal data exports while masking the other participant's identity.
 - [x] Anonymize a deleted user's case identifiers/names and clear case reasons/metadata while preserving a limited guild action record.
 - [x] Update the public Privacy Notice and moderation runbook with retention and deletion behavior.
-- [ ] Run exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
+- [x] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks passed before PR #90 merge.
 - [ ] Owner-controlled test-guild acceptance for permission hierarchy, moderation commands and case history.
 - [ ] Owner legal review of the configured retention period and Privacy Notice before launch.
+
+
+## Active phase — dashboard guild authorization and Template Studio recovery
+
+- [x] Rebase dashboard guild authorization and Template Studio recovery onto current main after the provider, reply-rating and moderation releases.
+- [x] Add current guild/Manage Server authorization, malformed-ID and bot-membership regression coverage.
+- [x] Add CSRF rejection/acceptance tests for guild write endpoints.
+- [x] Harden partial template installation when resource deletion and rollback-snapshot persistence both fail.
+- [x] Document read-only preview, explicit apply confirmation, least-privilege resource creation and guild-scoped rollback.
+- [ ] Run exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker checks.
+- [ ] Perform owner-controlled test-guild acceptance for Manage Server changes, bot permissions, rollback and manual-cleanup paths.

@@ -52,3 +52,8 @@
 - [End-to-end product and release review — 18 December 2026](END_TO_END_REVIEW_2026-12-18.md)
 - [Live website audit — 18 December 2026](LIVE_WEBSITE_AUDIT_2026-12-18.md)
 - [Earlier engineering changelog — 16 December 2026](ENGINEERING_CHANGELOG_2026-12-16.md)
+
+
+## Dashboard and templates
+
+- [Template Studio installation safety](TEMPLATE_INSTALLATION_SAFETY.md) — guild authorization, CSRF, preview/apply confirmation, partial-install recovery and rollback boundaries.
