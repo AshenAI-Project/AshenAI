@@ -450,6 +450,20 @@ class AnswerRatingInteractionTests(unittest.IsolatedAsyncioTestCase):
         log_exception.assert_called_once_with("Failed to persist an answer rating")
 
 
+class ReplyMessageGroupMetadataTests(unittest.IsolatedAsyncioTestCase):
+    async def test_answer_metadata_persists_history_and_message_group(self):
+        from bot.chat import record_answer_meta
+        with patch("bot.chat.db.execute", AsyncMock()) as execute:
+            await record_answer_meta(300, 42, "openai", "model-x", 77, [100, 200, 300])
+        sql, params = execute.await_args.args
+        self.assertIn("history_id", sql)
+        self.assertIn("message_ids", sql)
+        self.assertEqual(params[0:4], (300, 42, "openai", "model-x"))
+        self.assertEqual(params[5], 77)
+        import json
+        self.assertEqual(json.loads(params[6]), [100, 200, 300])
+
+
 class ReplaceReplyActionTests(unittest.IsolatedAsyncioTestCase):
     async def _run(self, button_type, expected_mode, expected_kwargs):
         from bot import chat
