@@ -1,9 +1,9 @@
 # AshenAI — active end-to-end completion checklist
 
 **Verified checkpoint:** 25 December 2026  
-**Canonical repository:** \`AshenAI-Project/AshenAI\`  
+**Canonical repository:** `AshenAI-Project/AshenAI`  
 **Production host:** Wispbyte only  
-**Main / deployed commit:** \`b722015d6dd32366c8563d43d0e24b299270a3b0\`
+**Main / deployed commit:** `b722015d6dd32366c8563d43d0e24b299270a3b0`
 
 This file is the authoritative current checklist. Older audit reports and historical roadmap snapshots are not current acceptance evidence.
 
@@ -12,9 +12,9 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [x] PR #114 — AshenAI developer plugin and Codex/ChatGPT workflow integration merged.
 - [x] PR #116 — GitHub automation and security integration configuration merged.
 - [x] Six third-party integrations reported installed by the repository owner: CodeRabbit, SonarQube Cloud, GitGuardian, Snyk, Imgbot and All Contributors. Their active scans/reviews and repository scope still need operational verification.
-- [x] GitHub main-branch Python tests, TypeScript tests, CodeQL and Docker image build passed on \`b722015\`.
-- [x] Wispbyte GitHub deployment is enabled for \`AshenAI-Project/AshenAI\`, branch \`main\`, repository root; install step is \`pip install -r requirements.txt\`.
-- [x] Wispbyte deployment of \`b722015\` completed successfully. Runtime startup logs confirmed the website/API started, Discord gateway connected, 73 slash commands synced, and 114 application emojis available.
+- [x] GitHub main-branch Python tests, TypeScript tests, CodeQL and Docker image build passed on `b722015`.
+- [x] Wispbyte GitHub deployment is enabled for `AshenAI-Project/AshenAI`, branch `main`, repository root; install step is `pip install -r requirements.txt`.
+- [x] Wispbyte deployment of `b722015` completed successfully. Runtime startup logs confirmed the website/API started, Discord gateway connected, 73 slash commands synced, and 114 application emojis available.
 - [x] Active runtime uses the in-process Python gateway. Bifrost/Render is not required.
 - [x] Video generation remains out of scope. Great Sage remains one fixed masculine Deepgram Flux Cliff voice.
 
@@ -42,10 +42,10 @@ This file is the authoritative current checklist. Older audit reports and histor
 
 ## Priority 2 — image generation and Great Sage voice
 
-- [ ] Run live \`/imagine\` acceptance for each configured image provider (fal.ai, Cloudflare Workers AI, Zhipu and AI Horde) with valid and invalid credentials.
+- [ ] Run live `/imagine` acceptance for each configured image provider (fal.ai, Cloudflare Workers AI, Zhipu and AI Horde) with valid and invalid credentials.
 - [ ] Verify image response decoding for raw bytes, base64 JSON, content type, size limits, redirects, and Discord attachment delivery.
 - [ ] Investigate any invalid provider payload or provider-specific HTTP 400/429 errors using sanitized diagnostics.
-- [ ] Run live \`/speak\` acceptance with a personal Deepgram key and the configured shared/environment route.
+- [ ] Run live `/speak` acceptance with a personal Deepgram key and the configured shared/environment route.
 - [ ] Verify Great Sage audio is audible, complete, correctly encoded, intelligible and consistently uses Flux Cliff at the pinned measured pace.
 - [ ] Verify audio size/format validation and graceful provider/Discord delivery errors.
 - [ ] Verify shared media allowance: 10 image and 10 voice generations per user per UTC day, plus aggregate operator safety ceilings; personal keys must use the user's own provider quota and must not consume shared counters.
@@ -58,8 +58,8 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [ ] Verify Continue, Delete, rating buttons and Stop work after interaction delays and bot restarts where supported.
 - [ ] Verify Thinking indicators always clear on success, failure, cancellation and timeout.
 - [ ] Verify streaming edits respect Discord rate limits and message length; ensure no duplicate or truncated output.
-- [ ] Verify \`/setup\`, \`/help\`, \`/about\`, \`/keys\`, \`/privacy\`, \`/revoke\` and media setup flows on Android/mobile Discord.
-- [ ] Verify all 78 Ash actions, including \`ash hug\`, display the intended GIF at an appropriate size and use safe mention handling.
+- [ ] Verify `/setup`, `/help`, `/about`, `/keys`, `/privacy`, `/revoke` and media setup flows on Android/mobile Discord.
+- [ ] Verify all 78 Ash actions, including `ash hug`, display the intended GIF at an appropriate size and use safe mention handling.
 
 ## Priority 4 — website, dashboard and OAuth
 
@@ -89,7 +89,7 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [ ] Keep PR #112 as a draft until the operator supplies a privacy contact, jurisdiction, data-location details, provider/subprocessor inventory, retention schedule and deletion process.
 - [ ] Review third-party image, font, icon, emoji, GIF and source-code licenses; preserve attribution and required notices.
 - [ ] Obtain jurisdiction-appropriate legal review of Privacy Notice, Terms, cookies/analytics and age policy.
-- [ ] Preserve the public maintainer alias \`xykel\`; do not publish private identity or personal contact details.
+- [ ] Preserve the public maintainer alias `xykel`; do not publish private identity or personal contact details.
 - [ ] Select and apply a repository license only after confirming ownership and compatibility of all bundled assets and dependencies.
 
 ## Open pull requests at this checkpoint
@@ -102,7 +102,7 @@ This file is the authoritative current checklist. Older audit reports and histor
 
 ## Release gate
 
-- [ ] All code changes are on reviewed PR branches; never push directly to \`main\`.
+- [ ] All code changes are on reviewed PR branches; never push directly to `main`.
 - [ ] Python, TypeScript, Docker, CodeQL and dependency/security checks pass on exact PR head.
 - [ ] Owner-controlled Discord, OAuth, provider, media, quota, dashboard and recovery acceptance passes.
 - [ ] Production-impacting merge/restart is explicitly approved; Wispbyte auto-deploy is understood.
@@ -113,6 +113,6 @@ This file is the authoritative current checklist. Older audit reports and histor
 
 - Wispbyte is the only production host.
 - Never expose secrets, tokens, private keys, database contents or server addresses.
-- Never rotate \`MASTER_KEY\`, change the production database path, or run restore operations against production without a separately reviewed recovery plan and explicit approval.
+- Never rotate `MASTER_KEY`, change the production database path, or run restore operations against production without a separately reviewed recovery plan and explicit approval.
 - Provider discovery does not prove free billing, availability or production readiness.
 - A green CI run or running process does not prove live provider/media/OAuth behavior.
