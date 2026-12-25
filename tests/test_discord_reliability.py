@@ -450,5 +450,35 @@ class AnswerRatingInteractionTests(unittest.IsolatedAsyncioTestCase):
         log_exception.assert_called_once_with("Failed to persist an answer rating")
 
 
+class ReplaceReplyActionTests(unittest.IsolatedAsyncioTestCase):
+    async def _run(self, button_type, expected_mode, expected_kwargs):
+        from bot import chat
+        message = SimpleNamespace(id=123, edit=AsyncMock())
+        interaction = SimpleNamespace(
+            client=SimpleNamespace(), message=message,
+            response=SimpleNamespace(defer=AsyncMock()),
+        )
+        with patch.object(chat, "answer", AsyncMock()) as answer:
+            await button_type(42, "ch:123").callback(interaction)
+        interaction.response.defer.assert_awaited_once_with()
+        answer.assert_awaited_once()
+        kwargs = answer.await_args.kwargs
+        self.assertIs(kwargs["replace_message"], message)
+        self.assertEqual(kwargs["edit_mode"], expected_mode)
+        for key, value in expected_kwargs.items():
+            self.assertEqual(kwargs[key], value)
+
+    async def test_regenerate_targets_existing_message(self):
+        from bot import chat
+        await self._run(chat.RegenBtn, "regenerate", {"regenerate": True})
+
+    async def test_shorter_targets_existing_message(self):
+        from bot import chat
+        await self._run(
+            chat.ShorterBtn, "shorter",
+            {"user_text": "Please rewrite your previous answer more briefly."},
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

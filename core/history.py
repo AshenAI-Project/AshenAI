@@ -29,6 +29,21 @@ async def recent(user_id: int, scope: str, limit: int) -> list[dict]:
     return out
 
 
+async def replace_last_assistant(user_id: int, scope: str, content: str) -> None:
+    """Replace the latest assistant turn without adding a synthetic user turn."""
+    row = await db.fetchone(
+        "SELECT id FROM messages WHERE user_id=? AND scope=? AND role='assistant' ORDER BY id DESC LIMIT 1",
+        (user_id, scope),
+    )
+    if row:
+        await db.execute(
+            "UPDATE messages SET content=?, created_at=? WHERE id=? AND user_id=? AND scope=?",
+            (content, int(time.time()), row["id"], user_id, scope),
+        )
+    else:
+        await add(user_id, scope, "assistant", content)
+
+
 async def clear(user_id: int, scope: str) -> int:
     return await db.execute("DELETE FROM messages WHERE user_id=? AND scope=?", (user_id, scope))
 

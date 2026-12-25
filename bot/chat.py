@@ -714,7 +714,7 @@ async def stream_to_discord(
                 await message.delete()
             except (discord.HTTPException, AttributeError):
                 pass
-        return "", usage, None
+        return "", usage, None, sent_messages
 
     final = buf.strip() or (
         "(The model returned an empty reply.)"
@@ -723,7 +723,7 @@ async def stream_to_discord(
     )
     footer_text = footer() if callable(footer) else footer
     await cur.edit(content=final + footer_text, view=view)
-    return "".join(full), usage, cur
+    return "".join(full), usage, cur, sent_messages
 
 
 # ---------- the main entry point ----------
@@ -739,6 +739,8 @@ async def answer(
     regenerate=False,
     one_shot=False,
     thinking=None,
+    replace_message=None,
+    edit_mode=None,
 ):
     if user_id in bot.busy:
         await send(
@@ -751,7 +753,8 @@ async def answer(
     bot.stops[user_id] = stop
     try:
         await _answer(
-            bot, user_id, scope, send, user_text, regenerate, one_shot, thinking, stop
+            bot, user_id, scope, send, user_text, regenerate, one_shot, thinking, stop,
+            replace_message, edit_mode,
         )
     except discord.HTTPException:
         log.exception(
@@ -763,7 +766,8 @@ async def answer(
 
 
 async def _answer(
-    bot, user_id, scope, send, user_text, regenerate, one_shot, thinking, stop
+    bot, user_id, scope, send, user_text, regenerate, one_shot, thinking, stop,
+    replace_message=None, edit_mode=None,
 ):
     try:
         blocked = await limits.check(user_id)
@@ -782,18 +786,21 @@ async def _answer(
     setup["system"], has_lore = await build_system(bot, user_id, scope, setup)
     provider, model, key = setup["provider"], setup["model"], setup["key"]
     added_user = False
+    replace_mode = replace_message is not None and edit_mode in ("regenerate", "shorter")
+    previous_content = getattr(replace_message, "content", None) if replace_mode else None
     if one_shot:
         msgs = [
             {"role": "system", "content": setup["system"]},
             {"role": "user", "content": user_text},
         ]
     else:
-        if regenerate:
-            await history.pop_last(user_id, scope, "assistant")
-        if user_text:
+        past = await history.recent(user_id, scope, history_limit(setup))
+        if replace_mode and edit_mode == "regenerate" and past and past[-1]["role"] == "assistant":
+            # Do not mutate stored history until the replacement succeeds.
+            past.pop()
+        if user_text and not (replace_mode and edit_mode == "shorter"):
             await history.add(user_id, scope, "user", user_text)
             added_user = True
-        past = await history.recent(user_id, scope, history_limit(setup))
         if not past:
             await send(
                 icons.custom("warn", "⚠️")
@@ -802,9 +809,16 @@ async def _answer(
             )
             return
         msgs = [{"role": "system", "content": setup["system"]}] + past
+        if replace_mode and edit_mode == "shorter" and user_text:
+            msgs.append({"role": "user", "content": user_text})  # transient instruction
 
+    async def stage_send(content, **kwargs):
+        kwargs["ephemeral"] = True
+        return await send(content, **kwargs)
+
+    stream_send = stage_send if replace_mode else send
     if thinking is None:
-        thinking = await send(
+        thinking = await stage_send("Regenerating your answer…") if replace_mode else await send(
             icons.custom("ai_dots", "<:ai_dots:1580214565113692170>") + " Thinking"
         )
     footer = f"\n-# {provider_branding.provider_label(provider)} / {model}"
@@ -841,8 +855,8 @@ async def _answer(
             return value
         async with bot.sem:
             stream = stream_chat_chain(bot.http_session, route_list, msgs, route_state)
-            text, usage, last = await stream_to_discord(
-                thinking, send, stream, routed_footer, None, stop
+            text, usage, last, staged_messages = await stream_to_discord(
+                thinking, stream_send, stream, routed_footer, None, stop
             )
         provider, model = route_state.get("provider", provider), route_state.get("model", model)
     except gateway.GatewayError as e:
@@ -889,8 +903,8 @@ async def _answer(
                     fb_stream = stream_chat_chain(
                         bot.http_session, fb_routes, msgs, fb_route_state
                     )
-                    text, usage, last = await stream_to_discord(
-                        thinking, send, fb_stream, fb_footer, None, stop
+                    text, usage, last, staged_messages = await stream_to_discord(
+                        thinking, stream_send, fb_stream, fb_footer, None, stop
                     )
             except gateway.GatewayError as fb_error:
                 if added_user:
@@ -927,7 +941,7 @@ async def _answer(
     if stop.is_set():
         return
 
-    if not one_shot:
+    if not one_shot and not replace_mode:
         await history.add(user_id, scope, "assistant", text or "(empty)")
     await record_usage(
         user_id, provider, model, usage, "success", int((time.monotonic() - t0) * 1000),
@@ -941,15 +955,59 @@ async def _answer(
             )  # multi-part answer: clear the Stop button from the parent
         except discord.HTTPException:
             pass
-    if not one_shot:
-        await record_answer_meta(last.id, user_id, provider, model)
-    view = ReplyView(
-        bot, user_id, scope, delete_only=one_shot, msg_id=0 if one_shot else last.id
-    )
-    try:
-        await last.edit(view=view)
-    except discord.HTTPException:
-        pass
+    if replace_mode:
+        # Stage privately, then replace the original public response only after success.
+        footer_text = routed_footer()
+        chunks = splitter.split_message(text or "(empty)", max(100, LIMIT - len(footer_text)))
+        published = []
+        try:
+            await replace_message.edit(
+                content=chunks[0] if len(chunks) > 1 else chunks[0] + footer_text,
+                view=None,
+            )
+            last = replace_message
+            if len(chunks) > 1:
+                for chunk in chunks[1:-1]:
+                    last = await send(chunk)
+                    published.append(last)
+                last = await send(chunks[-1] + footer_text)
+                published.append(last)
+            if not one_shot:
+                await history.replace_last_assistant(user_id, scope, text or "(empty)")
+                await record_answer_meta(last.id, user_id, provider, model)
+            view = ReplyView(
+                bot, user_id, scope, delete_only=one_shot, msg_id=0 if one_shot else last.id
+            )
+            await last.edit(view=view)
+        except discord.HTTPException:
+            log.exception("Discord rejected a completed replacement answer")
+            for message in reversed(published):
+                try:
+                    await message.delete()
+                except discord.HTTPException:
+                    pass
+            try:
+                await replace_message.edit(
+                    content=previous_content,
+                    view=ReplyView(bot, user_id, scope, msg_id=replace_message.id),
+                )
+            except discord.HTTPException:
+                pass
+        for staged in reversed(staged_messages):
+            try:
+                await staged.delete()
+            except (discord.HTTPException, AttributeError):
+                pass
+    else:
+        if not one_shot:
+            await record_answer_meta(last.id, user_id, provider, model)
+        view = ReplyView(
+            bot, user_id, scope, delete_only=one_shot, msg_id=0 if one_shot else last.id
+        )
+        try:
+            await last.edit(view=view)
+        except discord.HTTPException:
+            pass
 
 
 async def simple_reply(bot, user_id, scope, user_text, system) -> str:
@@ -1063,6 +1121,8 @@ class RegenBtn(
             self.scope,
             followup_sender(interaction),
             regenerate=True,
+            replace_message=interaction.message,
+            edit_mode="regenerate",
         )
 
 
@@ -1095,6 +1155,8 @@ class ShorterBtn(
             self.scope,
             followup_sender(interaction),
             user_text="Please rewrite your previous answer more briefly.",
+            replace_message=interaction.message,
+            edit_mode="shorter",
         )
 
 

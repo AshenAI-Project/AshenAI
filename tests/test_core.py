@@ -296,6 +296,24 @@ class DbTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(got[0]["role"], "user")
         self.assertEqual(got[-1]["content"], "m5")
 
+    async def test_replace_last_assistant_preserves_user_prompt(self):
+        await history.add(8, "s", "user", "original question")
+        await history.add(8, "s", "assistant", "old answer")
+        await history.replace_last_assistant(8, "s", "replacement answer")
+        self.assertEqual(await history.recent(8, "s", 10), [
+            {"role": "user", "content": "original question"},
+            {"role": "assistant", "content": "replacement answer"},
+        ])
+
+    async def test_replace_last_assistant_is_scoped(self):
+        await history.add(9, "scope-a", "user", "question")
+        await history.add(9, "scope-a", "assistant", "answer A")
+        await history.add(9, "scope-b", "user", "other question")
+        await history.add(9, "scope-b", "assistant", "answer B")
+        await history.replace_last_assistant(9, "scope-a", "updated A")
+        self.assertEqual((await history.recent(9, "scope-a", 10))[-1]["content"], "updated A")
+        self.assertEqual((await history.recent(9, "scope-b", 10))[-1]["content"], "answer B")
+
     async def test_pop_and_clear(self):
         await history.add(7, "s", "user", "q")
         await history.add(7, "s", "assistant", "a")
