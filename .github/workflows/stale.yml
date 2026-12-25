@@ -1,0 +1,29 @@
+name: Close stale issues and pull requests
+
+on:
+  schedule:
+    - cron: "30 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  stale:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mark and close stale issues and pull requests
+        uses: actions/stale@v9
+        with:
+          days-before-stale: 30
+          days-before-close: 7
+          stale-issue-label: "stale"
+          stale-pr-label: "stale"
+          exempt-issue-labels: "pinned,security,keep-open"
+          exempt-pr-labels: "pinned,security,keep-open"
+          stale-issue-message: "Hello! This issue has been inactive for 30 days. If it is still relevant, please add a comment and we will be happy to review it. Thank you for helping keep AshenAI organized."
+          stale-pr-message: "Hello! This pull request has been inactive for 30 days. If it is still needed, please leave a comment or update so we can continue the review. Thank you for your contribution."
+          close-issue-message: "This issue has been closed after 7 additional days without activity. If it is still relevant, please feel free to reopen it or create a new issue with updated details. Thank you!"
+          close-pr-message: "This pull request has been closed after 7 additional days without activity. You are welcome to reopen it or submit an updated pull request when ready. Thank you for contributing!"
+          repo-token: "${{ secrets.GITHUB_TOKEN }}"
