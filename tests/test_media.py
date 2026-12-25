@@ -519,6 +519,21 @@ class MediaCredentialFailureTests(unittest.IsolatedAsyncioTestCase):
              patch("bot.media_cog.vault.decrypt", side_effect=ValueError("invalid tag")):
             self.assertIsNone(await cog._global_secret("voice", "deepgram"))
 
+    async def test_great_sage_uses_fixed_flux_cliff_v2_endpoint_and_controls(self):
+        audio = fake_mp3()
+        session = FakeSession(FakeResponse(audio, content_type="audio/mpeg"))
+        result = await synthesize_speech(session, "hello", "test-deepgram-key")
+
+        self.assertEqual(result, audio)
+        url, kwargs = session.calls[0]
+        self.assertEqual(
+            url,
+            "https://api.deepgram.com/v2/speak?model=flux-cliff-en"
+            "&encoding=mp3&speed=0.65&expressivity=0&normalize_volume=true",
+        )
+        self.assertEqual(kwargs["headers"]["Authorization"], "Token test-deepgram-key")
+        self.assertEqual(kwargs["json"], {"text": "hello."})
+
 
 if __name__ == "__main__":
     unittest.main()

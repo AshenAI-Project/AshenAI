@@ -3,7 +3,7 @@
 **Snapshot:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production host:** Wispbyte only  
-**Current main:** `d959083d2aa72c42f921bd54a470ed8db7aa9fb9`
+**Current main:** `cade9a7c3640c7c8b49aaccf8215ed7babd86cdc`
 
 This is the single active checklist. Historical phase plans, old test totals and prior release snapshots remain in Git history and dated audit reports; they are not current acceptance evidence.
 
@@ -188,3 +188,12 @@ This is the single active checklist. Historical phase plans, old test totals and
 - [ ] Isolated temporary DB/site backup-restore drill; owner selects protected backup storage and retention.
 - [ ] Complete legal identity/subprocessor/jurisdiction review; do not claim legal compliance before signoff.
 - [ ] Final security/dependency audit and zero unresolved high/critical findings.
+
+
+## Active phase — Great Sage Flux TTS contract coverage (25 December 2026)
+
+- [x] Verify official Deepgram Flux TTS Cliff model and male locale.
+- [x] Pin test coverage for exact `/v2/speak` URL, `flux-cliff-en`, MP3, speed 0.65, expressivity 0 and volume normalization.
+- [x] Document official voice catalog and fixed single-voice boundary.
+- [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker.
+- [ ] Live credential-backed Discord playback acceptance.
