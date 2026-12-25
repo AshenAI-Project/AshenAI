@@ -3,7 +3,7 @@
 **Updated:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main:** `cade9a7c3640c7c8b49aaccf8215ed7babd86cdc`
+**Current main:** `da9e9bd053972686e50926237f6337b5a11cc2c6`
 
 This is the current architecture and delivery roadmap. For the only active task list, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
@@ -229,3 +229,14 @@ Live production checks remain owner-controlled and are not substituted by offlin
 - [ ] Wispbyte deployment verification requires an active Wispbyte AI pass; no non-Wispbyte hosting is permitted.
 
 PR: https://github.com/resheeruu/AshenAI/pull/110
+
+
+## Current release snapshot — PR #108 on main
+
+- PR #108 merged to main as da9e9bd053972686e50926237f6337b5a11cc2c6; its exact-head Python, TypeScript, CodeQL and Docker checks passed before merge.
+- Current main exact-head Python unit tests, TypeScript tests, CodeQL and Docker build are all green.
+- The public homepage was fetched live and returned HTTP 200. This confirms page availability only, not bot or provider functionality.
+- Wispbyte is the only production host. The read-only Wispbyte connector currently reports its AI pass inactive, so the deployed SHA and deployment history cannot be verified. No console output was read.
+- PR #109 is a docs-only snapshot now superseded by this branch's roadmap/checklist reconciliation; close it only after this PR contains the full current-main release record.
+- PR #106 remains a draft legal-readiness change on a stale base. It is not mergeable and is blocked on verified operator identity/contact/jurisdiction/subprocessor facts and qualified legal review.
+- PR #110 remains draft until its exact latest head passes all CI and receives owner-controlled Discord acceptance.
