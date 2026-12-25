@@ -88,7 +88,7 @@ missing metadata and database failures.
 Regenerate and Shorter edit the message they are attached to instead of
 creating a second public reply. Generation runs in an ephemeral staging
 response so the current answer remains visible and survives provider failures
-or cancellation. Each new public reply is linked to its exact assistant-history row.
+or cancellation. Each new public reply group is linked to its exact assistant-history row and the ordered Discord message IDs that form the complete streamed answer.
 Regenerate and Shorter build context from that specific turn, even when newer
 messages exist in the same channel; only that row is replaced. Legacy replies
 created before turn-link metadata existed are matched only when their Discord
