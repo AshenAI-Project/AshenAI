@@ -373,6 +373,9 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         self.assertIn("verified legal name", html)
         self.assertIn("complete verified subprocessor register", html)
         self.assertIn("not legal advice", html)
+        self.assertIn("dedicated privacy contact", html)
+        self.assertIn("Do not post a privacy request", html)
+        self.assertIn("public GitHub issue", html)
 
     def test_terms_preserve_mandatory_consumer_rights_and_avoid_fake_governing_law(self):
         html = (ROOT / "website" / "terms.html").read_text(encoding="utf-8")
