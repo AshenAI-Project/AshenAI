@@ -568,6 +568,36 @@ async def record_answer_meta(
     )
 
 
+async def resolve_replacement_messages(interaction: discord.Interaction) -> list:
+    """Resolve every known chunk for a persistent reply; fail closed on partial groups."""
+    clicked = interaction.message
+    row = await db.fetchone(
+        "SELECT message_ids FROM answer_meta WHERE message_id=? AND user_id=?",
+        (clicked.id, interaction.user.id),
+    )
+    if not row or not row["message_ids"]:
+        return [clicked]
+    try:
+        ids = json.loads(row["message_ids"])
+        if not isinstance(ids, list):
+            return []
+        ids = [int(value) for value in ids if str(value).isdigit()]
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return []
+    if not ids or clicked.id not in ids:
+        return []
+    resolved = []
+    for message_id in ids:
+        try:
+            message = clicked if message_id == clicked.id else await clicked.channel.fetch_message(message_id)
+        except discord.HTTPException:
+            return []
+        if getattr(getattr(message, "author", None), "id", None) != interaction.client.user.id:
+            return []
+        resolved.append(message)
+    return resolved
+
+
 async def record_rating(
     user_id: int, message_id: int, rating: int
 ) -> tuple[str, str] | None:
@@ -747,6 +777,7 @@ async def answer(
     one_shot=False,
     thinking=None,
     replace_message=None,
+    replace_messages=None,
     edit_mode=None,
 ):
     if user_id in bot.busy:
@@ -761,7 +792,7 @@ async def answer(
     try:
         await _answer(
             bot, user_id, scope, send, user_text, regenerate, one_shot, thinking, stop,
-            replace_message, edit_mode,
+            replace_message, replace_messages, edit_mode,
         )
     except discord.HTTPException:
         log.exception(
@@ -774,7 +805,7 @@ async def answer(
 
 async def _answer(
     bot, user_id, scope, send, user_text, regenerate, one_shot, thinking, stop,
-    replace_message=None, edit_mode=None,
+    replace_message=None, replace_messages=None, edit_mode=None,
 ):
     try:
         blocked = await limits.check(user_id)
@@ -796,34 +827,18 @@ async def _answer(
     replace_mode = replace_message is not None and edit_mode in ("regenerate", "shorter")
     clicked_message = replace_message if replace_mode else None
     clicked_message_id = clicked_message.id if replace_mode else None
+    replace_messages = replace_messages or ([replace_message] if replace_mode else [])
+    if replace_mode and replace_messages:
+        replace_message = replace_messages[0]
     previous_content = None
     target_history_id = None
-    replace_old_messages = []
+    replace_old_messages = replace_messages[1:] if replace_mode else []
     if replace_mode:
         mapped = await db.fetchone(
-            "SELECT history_id, message_ids FROM answer_meta WHERE message_id=? AND user_id=?",
+            "SELECT history_id FROM answer_meta WHERE message_id=? AND user_id=?",
             (clicked_message_id, user_id),
         )
         target_history_id = mapped["history_id"] if mapped else None
-        if mapped:
-            try:
-                group_ids = [int(value) for value in json.loads(mapped["message_ids"] or "[]")]
-            except (TypeError, ValueError, json.JSONDecodeError):
-                group_ids = []
-            if replace_message.id not in group_ids:
-                group_ids.append(replace_message.id)
-            fetched = {replace_message.id: replace_message}
-            for message_id in group_ids:
-                if message_id in fetched:
-                    continue
-                try:
-                    fetched[message_id] = await replace_message.channel.fetch_message(message_id)
-                except discord.NotFound:
-                    continue
-            ordered_group = [fetched[mid] for mid in group_ids if mid in fetched]
-            if ordered_group:
-                replace_message = ordered_group[0]
-                replace_old_messages = ordered_group[1:]
         if not target_history_id and mapped:
             # Legacy messages have no explicit row link. Backfill only when one
             # assistant row uniquely matches the Discord message timestamp.
@@ -1209,6 +1224,13 @@ class RegenBtn(
 
     async def callback(self, interaction: discord.Interaction):
         await interaction.response.defer()
+        messages = await resolve_replacement_messages(interaction)
+        if not messages:
+            await interaction.followup.send(
+                "I couldn't safely locate every part of that answer. Nothing was changed.",
+                ephemeral=True,
+            )
+            return
         await answer(
             interaction.client,
             self.owner,
@@ -1216,6 +1238,7 @@ class RegenBtn(
             followup_sender(interaction),
             regenerate=True,
             replace_message=interaction.message,
+            replace_messages=messages,
             edit_mode="regenerate",
         )
 
@@ -1243,6 +1266,13 @@ class ShorterBtn(
 
     async def callback(self, interaction: discord.Interaction):
         await interaction.response.defer()
+        messages = await resolve_replacement_messages(interaction)
+        if not messages:
+            await interaction.followup.send(
+                "I couldn't safely locate every part of that answer. Nothing was changed.",
+                ephemeral=True,
+            )
+            return
         await answer(
             interaction.client,
             self.owner,
@@ -1250,6 +1280,7 @@ class ShorterBtn(
             followup_sender(interaction),
             user_text="Please rewrite your previous answer more briefly.",
             replace_message=interaction.message,
+            replace_messages=messages,
             edit_mode="shorter",
         )
 
