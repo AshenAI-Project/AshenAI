@@ -91,7 +91,7 @@ This file is the authoritative current checklist. Older audit reports and histor
 
 ## Priority 6 — legal, licensing and public release
 
-- [ ] Keep PR #112 as a draft until the operator supplies a privacy contact, jurisdiction, data-location details, provider/subprocessor inventory, retention schedule and deletion process.
+- [ ] Keep PR #122 as a draft until the operator verifies required controller disclosures, provider/subprocessor and data-location inventory, retention/deletion schedule, age/cookie policy, transfer safeguards, request/breach operations and qualified legal review.
 - [ ] Review third-party image, font, icon, emoji, GIF and source-code licenses; preserve attribution and required notices.
 - [ ] Obtain jurisdiction-appropriate legal review of Privacy Notice, Terms, cookies/analytics and age policy.
 - [ ] Preserve the public maintainer alias `xykel`; do not publish private identity or personal contact details.
