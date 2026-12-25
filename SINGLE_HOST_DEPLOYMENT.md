@@ -30,7 +30,7 @@ Required or recommended variables:
 - `PUBLIC_BASE_URL=https://<assigned-wispbyte-subdomain>`
 - `DASHBOARD_API_BASE_URL` and `DASHBOARD_WEB_ORIGIN` — set both to the same `PUBLIC_BASE_URL`.
 - `DB_PATH=/data/ashen.db`
-- Optional provider defaults such as `OPENROUTER_API_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and `DEEPGRAM_API_KEY`.
+- Optional Discord-only shared provider defaults such as `OPENROUTER_API_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and `DEEPGRAM_API_KEY`. Dashboard inference must use the signed-in user's own saved provider credentials.
 
 No external gateway URL, virtual key or gateway admin account is needed. The internal OAuth bearer secret is separate from the encryption key.
 
@@ -54,7 +54,7 @@ OpenRouter OAuth callback:
 https://<assigned-wispbyte-subdomain>/oauth/callback
 ```
 
-The application derives same-host API and OAuth URLs from `PUBLIC_BASE_URL`. The static website bundle is staged under persistent `/data/site`; Pages Functions are not part of the runtime.
+The application derives same-host API and OAuth URLs from `PUBLIC_BASE_URL`. The bundled website is staged under `.ashenai/site` beside the application by default. `ASHENAI_SITE_DIR` can override that path if a writable location is required. Keep `/data` for persistent SQLite state; do not assume the Wispbyte data mount is writable for generated website files. Pages Functions are not part of the runtime.
 
 ## Acceptance checks
 

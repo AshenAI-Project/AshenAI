@@ -198,6 +198,7 @@ for _handler in _logging.getLogger().handlers:
 
 
 from bot import api as backend_api, chat, dashboard_relay, games, reminders, webhooks
+from bot import moderation
 from core import config, db, emoji_upload, history, icons, qotd, site_runtime, status_extras
 
 
@@ -295,6 +296,7 @@ class AshenBot(commands.Bot):
             games.ArenaBtn,
         )
         await self.load_extension("bot.commands")
+        await self.load_extension("bot.moderation")
         await self.load_extension("bot.community")
         await self.load_extension("bot.games")
         await self.load_extension("bot.reminders")
@@ -463,6 +465,9 @@ async def maintenance_loop(bot):
             if removed:
                 log.info("retention: removed %s expired messages", removed)
             now_ts = int(time.time())
+            expired_cases = await moderation.purge_expired_cases(now_ts)
+            if expired_cases:
+                log.info("moderation retention: removed %s expired case(s)", expired_cases)
             stale = await db.execute("DELETE FROM games WHERE expires_at<?", (now_ts,))
             stale += await db.execute(
                 "DELETE FROM arena_rounds WHERE revealed=0 AND created_at<?",

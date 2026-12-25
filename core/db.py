@@ -131,6 +131,26 @@ CREATE TABLE IF NOT EXISTS guild_settings(
   allowed_channel_id INTEGER,
   keyguard INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS moderation_cases(
+  case_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  guild_id INTEGER NOT NULL,
+  target_user_id INTEGER,
+  target_name TEXT NOT NULL DEFAULT '',
+  moderator_user_id INTEGER NOT NULL,
+  moderator_name TEXT NOT NULL DEFAULT '',
+  action TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  duration_seconds INTEGER,
+  status TEXT NOT NULL DEFAULT 'pending',
+  error_type TEXT,
+  metadata_json TEXT NOT NULL DEFAULT '{}',
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_moderation_cases_guild_target_case
+  ON moderation_cases(guild_id, target_user_id, case_id DESC);
+CREATE INDEX IF NOT EXISTS idx_moderation_cases_guild_case
+  ON moderation_cases(guild_id, case_id DESC);
 CREATE TABLE IF NOT EXISTS favorite_models(
   user_id INTEGER NOT NULL,
   provider TEXT NOT NULL,

@@ -403,6 +403,63 @@ class PrivacyLifecycleTests(unittest.IsolatedAsyncioTestCase):
         finally:
             conn.close()
 
+    async def test_delete_anonymizes_moderation_case_participants_and_reasons(self):
+        import sqlite3
+        from core import db
+
+        user_id = 424242
+        conn = sqlite3.connect(":memory:", check_same_thread=False)
+        conn.row_factory = sqlite3.Row
+        conn.executescript(db.SCHEMA)
+        conn.execute("ALTER TABLE guild_settings ADD COLUMN ai_owner_id INTEGER")
+        conn.execute("ALTER TABLE guild_settings ADD COLUMN ai_provider TEXT")
+        conn.execute("ALTER TABLE guild_settings ADD COLUMN ai_model TEXT")
+        conn.execute("ALTER TABLE guild_settings ADD COLUMN allow_personal_fallback INTEGER NOT NULL DEFAULT 0")
+        conn.executemany(
+            """INSERT INTO moderation_cases(
+                   guild_id, target_user_id, target_name, moderator_user_id,
+                   moderator_name, action, reason, created_at
+               ) VALUES(1, ?, ?, ?, ?, 'warn', 'sensitive moderator reason', 100)""",
+            [
+                (user_id, "deleted-target", 888, "other-moderator"),
+                (999, "other-target", user_id, "deleted-moderator"),
+            ],
+        )
+        conn.commit()
+        try:
+            with patch("bot.privacy_cog.db._conn", conn):
+                await delete_user_data(user_id)
+            rows = conn.execute(
+                "SELECT target_user_id, target_name, moderator_user_id, moderator_name, reason "
+                "FROM moderation_cases ORDER BY case_id"
+            ).fetchall()
+            self.assertIsNone(rows[0]["target_user_id"])
+            self.assertEqual(rows[0]["target_name"], "Removed user")
+            self.assertEqual(rows[0]["moderator_user_id"], 888)
+            self.assertEqual(rows[0]["moderator_name"], "other-moderator")
+            self.assertEqual(rows[1]["target_user_id"], 999)
+            self.assertEqual(rows[1]["moderator_user_id"], 0)
+            self.assertEqual(rows[1]["moderator_name"], "Removed user")
+            self.assertTrue(all(row["reason"] == "Removed by user request" for row in rows))
+        finally:
+            conn.close()
+
+    def test_privacy_export_includes_moderation_cases_and_masks_others(self):
+        from pathlib import Path
+        source = (Path(__file__).resolve().parents[1] / "bot" / "privacy_cog.py").read_text(encoding="utf-8")
+        self.assertIn("moderation_case_rows = await db.fetchall", source)
+        self.assertIn("WHERE target_user_id=? OR moderator_user_id=?", source)
+        self.assertIn("'Other participant'", source)
+        self.assertIn("'Other moderator'", source)
+        self.assertIn("moderation_cases=[dict(r) for r in moderation_case_rows]", source)
+
+    def test_public_privacy_notice_discloses_moderation_retention_and_deletion(self):
+        from pathlib import Path
+        html = (Path(__file__).resolve().parents[1] / "website" / "privacy.html").read_text(encoding="utf-8")
+        self.assertIn("Moderation case records", html)
+        self.assertIn("90 days by default", html)
+        self.assertIn("/deletedata", html)
+
 
 if __name__ == "__main__":
     unittest.main()

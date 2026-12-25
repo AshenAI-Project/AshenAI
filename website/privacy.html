@@ -246,6 +246,19 @@
         not send an AI request or consume provider quota.
       </p>
 
+      <h2>Moderation case records</h2>
+      <p>
+        When AshenAI is used for manual moderation in a server, it records the
+        guild, action, target and moderator identifiers/names, a bounded
+        moderator-supplied reason, status and timestamps. These records are
+        automatically deleted after 90 days by default; the operator may set a
+        finite retention period from 1 to 3,650 days. A confirmed
+        <code>/deletedata</code> request removes the user's identifiers and
+        clears the reason and action metadata from associated cases while
+        preserving a limited anonymized guild action record. Server moderators
+        with the relevant permissions can view recent case history.
+      </p>
+
       <h2>Costs</h2>
       <p>
         AshenAI itself is free. Your AI provider bills you directly for your own
