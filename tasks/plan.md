@@ -1,9 +1,9 @@
 # AshenAI — active engineering and release checklist
 
-**Snapshot:** 19 December 2026  
+**Snapshot:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production host:** Wispbyte only  
-**Current main:** `0435696cd9a3a8b9b38fc764ef5f078c0411d2f5`
+**Audit base main:** `e2d881637c02d3c35e5c14257ac7ea5d26b7dd56`
 
 This is the single active checklist. Historical phase plans, old test totals and prior release snapshots remain in Git history and dated audit reports; they are not current acceptance evidence.
 
@@ -82,3 +82,15 @@ This is the single active checklist. Historical phase plans, old test totals and
 - Never alter the production database path or data, rotate `MASTER_KEY`, or expose secrets.
 - Do not inspect or share Wispbyte console output.
 - Do not claim live provider behavior from offline tests or public HTTP 200 checks.
+
+## Active focused PR — Discord rating acknowledgement
+
+- [ ] Validate draft PR for `fix/discord-rating-interaction-ack` against exact-head Python, TypeScript, CodeQL and Docker checks.
+- [x] Good/Bad callbacks now defer before SQLite rating persistence.
+- [x] Rating outcomes use ephemeral follow-ups; database errors are logged without exposing internals.
+- [x] Regression tests cover both rating controls, acknowledgement order, missing metadata and database exceptions.
+- [x] Components V2 guidance updated.
+- [ ] Run controlled Discord test-guild acceptance, including restart persistence and stale/expired message behavior.
+- [ ] Continue with universal persistent-component error handling only after this focused phase passes.
+
+The screenshot shows a successfully delivered answer alongside Discord's interaction-failed indicator. The source audit found Good/Bad callbacks doing SQLite work before acknowledgement. This is a credible intermittent failure path, not proof of the exact historical click that failed.

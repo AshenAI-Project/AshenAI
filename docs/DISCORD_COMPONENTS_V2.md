@@ -70,3 +70,15 @@ The branch also wires OpenRouter OAuth connect/disconnect controls into the sing
 **Discord modal limitation:** a modal is not attached to a message; submitting it creates a new interaction. Do not assume the modal-submit interaction always contains the ephemeral setup card's message. The current helper edits a message only when Discord supplies one; otherwise it sends a separate ephemeral result card. This is an intentional safe fallback, not proof that the original setup card was replaced. Keep this behavior explicit in UX copy and tests. See [Discord's Components & Modals guide](https://docs.discord.com/developers/platform/components) and [interaction response documentation](https://docs.discord.com/developers/interactions/receiving-and-responding).
 
 Before merge, verify owner-only shared image and voice defaults, user isolation, OpenRouter OAuth lifecycle, modal success/failure/duplicate-key paths, timeout behavior, and the full CI suite on the final PR head.
+
+
+## Reply-rating interaction acknowledgement
+
+The persistent Good/Bad rating buttons must acknowledge their component interaction
+before calling `record_rating()`. That helper performs SQLite reads and writes, so
+database contention must not consume Discord's initial acknowledgement window.
+After deferring the component interaction, send the rating result or a safe failure
+message through an ephemeral follow-up. Never expose database exception details.
+Regression coverage lives in `tests/test_discord_reliability.py` and asserts that
+acknowledgement happens before rating persistence for both buttons, including missing
+answer metadata and database exceptions.

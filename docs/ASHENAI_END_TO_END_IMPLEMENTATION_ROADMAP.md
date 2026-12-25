@@ -1,9 +1,9 @@
 # AshenAI end-to-end implementation roadmap
 
-**Updated:** 19 December 2026  
+**Updated:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main:** `0435696cd9a3a8b9b38fc764ef5f078c0411d2f5`
+**Audit base main:** `e2d881637c02d3c35e5c14257ac7ea5d26b7dd56`
 
 This is the current architecture and delivery roadmap. For the only active task list, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
@@ -69,3 +69,18 @@ This is the current architecture and delivery roadmap. For the only active task 
 - Never change production DB location/data or `MASTER_KEY`; never expose tokens, provider keys, OAuth credentials or Wispbyte console output.
 - Do not deploy to Vercel, Cloudflare Pages/Workers, Render or any other host.
 - Keep offline test results, source-level checks, public website checks and live authenticated/provider acceptance clearly distinguished.
+
+## Active focused phase — Discord interaction reliability (25 December 2026)
+
+**Branch:** `fix/discord-rating-interaction-ack`  
+**Base main:** `e2d881637c02d3c35e5c14257ac7ea5d26b7dd56`
+
+- [x] Defer Good/Bad reply-rating component interactions before SQLite work.
+- [x] Send rating success, missing-metadata and database-failure results through safe ephemeral follow-ups.
+- [x] Add regression tests proving acknowledgement precedes rating persistence for both rating controls.
+- [x] Document the callback acknowledgement contract in the Components V2 guide.
+- [ ] Run full Python tests, TypeScript checks, dashboard syntax checks, website validation and Docker build on the exact PR head.
+- [ ] Review callback behavior in an isolated Discord test guild, including persistent buttons after restart.
+- [ ] Add a shared error boundary for the remaining persistent controls in a separate follow-up phase after the rating fix is validated.
+
+This phase addresses a concrete acknowledgement gap; it does not prove the exact historical 3:08 AM interaction failure was caused by a Good/Bad click. Do not claim the incident is fully explained until an isolated reproduction or privacy-safe callback trace confirms the action.
