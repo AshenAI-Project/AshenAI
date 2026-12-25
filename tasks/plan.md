@@ -3,7 +3,7 @@
 **Snapshot:** 25 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Production host:** Wispbyte only  
-**Current main:** `c410f32b0a69636fd2acdaafb74724adc39845c2`
+**Current main:** `537b04555f06c27e2dcc9e554c12536a093039b4`
 
 This is the single active checklist. Historical phase plans, old test totals and prior release snapshots remain in Git history and dated audit reports; they are not current acceptance evidence.
 
@@ -109,3 +109,15 @@ This is the single active checklist. Historical phase plans, old test totals and
 - [x] Document registry and attribution expectations.
 - [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker.
 - [ ] Mobile browser acceptance and asset attribution review.
+
+
+## Active phase — SQLite backup/restore and site staging safety (25 December 2026)
+
+- [x] Add WAL-aware SQLite online backup, integrity verification and restrictive permissions.
+- [x] Require explicit offline restore confirmation and preserve a pre-restore copy.
+- [x] Reject symlinked SQLite source sidecars and stale destination sidecars before overwrite.
+- [x] Add regression coverage for WAL data, symlinks, overwrite, rollback and last-known-good website staging.
+- [x] Add backup/restore runbook and update single-host deployment instructions.
+- [ ] Exact-head Python, TypeScript/dashboard syntax, CodeQL and Docker.
+- [ ] Isolated temporary-database restore drill; never use production DB for tests.
+- [ ] Owner chooses protected backup storage and retention before enabling production backups.
