@@ -56,9 +56,8 @@ class ProviderChainTests(unittest.IsolatedAsyncioTestCase):
 
         route_state = {}
         routes = [
-            {"provider": "groq", "model": "openai/gpt-oss-120b", "keys": ["groq-key"]},
-            {"provider": "gemini", "model": "gemini-3.5-flash-lite", "keys": ["gemini-key"]},
-            {"provider": "openrouter", "model": "openrouter/free", "keys": ["openrouter-key"]},
+            {"provider": "groq", "model": "openai/gpt-oss-120b", "keys": ["groq-key"], "billing_mode": "paid"},
+            {"provider": "gemini", "model": "gemini-3.5-flash-lite", "keys": ["gemini-key"], "billing_mode": "paid"},
         ]
         with patch("core.gateway.stream_chat", side_effect=fake_stream):
             events = [
@@ -68,8 +67,8 @@ class ProviderChainTests(unittest.IsolatedAsyncioTestCase):
             ]
         self.assertEqual(events[0], ("delta", "hello"))
         self.assertEqual(route_state, {
-            "provider": "openrouter",
-            "model": "openrouter/free",
+            "provider": "gemini",
+            "model": "gemini-3.5-flash-lite",
             "request_source": "personal_byok",
         })
 
@@ -79,9 +78,8 @@ class ProviderChainTests(unittest.IsolatedAsyncioTestCase):
             raise gateway.GatewayError("stream interrupted", 429)
 
         routes = [
-            {"provider": "groq", "model": "openai/gpt-oss-120b", "keys": ["groq-key"]},
-            {"provider": "gemini", "model": "gemini-3.5-flash-lite", "keys": ["gemini-key"]},
-            {"provider": "openrouter", "model": "openrouter/free", "keys": ["openrouter-key"]},
+            {"provider": "groq", "model": "openai/gpt-oss-120b", "keys": ["groq-key"], "billing_mode": "paid"},
+            {"provider": "gemini", "model": "gemini-3.5-flash-lite", "keys": ["gemini-key"], "billing_mode": "paid"},
         ]
         with patch("core.gateway.stream_chat", side_effect=fake_stream) as mocked:
             with self.assertRaises(gateway.GatewayError):
@@ -111,6 +109,7 @@ class ProviderChainTests(unittest.IsolatedAsyncioTestCase):
                     None, "groq", "openai/gpt-oss-120b",
                     ["first-key", "second-key"],
                     [{"role": "user", "content": "hello"}],
+                    billing_mode="paid",
                 ):
                     events.append(event)
 
