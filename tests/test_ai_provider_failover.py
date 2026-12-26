@@ -156,6 +156,30 @@ class ProviderChainTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("did not switch credentials", caught.exception.user_message)
 
 
+    async def test_explicit_missing_model_fails_over_to_next_authorized_route(self):
+        calls = []
+
+        async def fake_stream(session, provider, model, keys, messages, billing_mode="free"):
+            calls.append((provider, model))
+            if provider == "openai":
+                raise gateway.GatewayError("model not found: retired-model", 404)
+            yield ("delta", "alternate model response")
+
+        routes = [
+            {"provider": "openai", "model": "retired-model", "keys": ["openai-key"], "billing_mode": "paid"},
+            {"provider": "groq", "model": "authorized-model", "keys": ["groq-key"], "billing_mode": "paid"},
+        ]
+        with patch("core.gateway.stream_chat", side_effect=fake_stream):
+            events = [
+                event async for event in gateway.stream_chat_chain(
+                    None, routes, [{"role": "user", "content": "hi"}], {}
+                )
+            ]
+        self.assertEqual(calls, [("openai", "retired-model"), ("groq", "authorized-model")])
+        self.assertEqual(events, [("delta", "alternate model response")])
+
+
+
 class ConfiguredModelFallbackTests(unittest.IsolatedAsyncioTestCase):
     async def test_same_provider_fallback_includes_only_consent_authorized_models(self):
         with (
