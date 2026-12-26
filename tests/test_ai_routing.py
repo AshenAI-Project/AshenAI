@@ -79,6 +79,7 @@ class AuthorizedModelCandidateTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(models.model_supports_capabilities(
             "groq", "openai/gpt-oss-120b", {"vision_input"}
         ))
+        self.assertIsNone(models._context_tokens("9" * 1000 + "G"))
 
     def test_task_hint_detection_and_stable_model_ranking(self):
         self.assertEqual(models.infer_task_hint("Please debug this Python function"), "coding")
