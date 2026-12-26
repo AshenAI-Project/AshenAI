@@ -554,7 +554,10 @@ async def _complete_with_personal_keys(
 
     for route_provider in candidates:
         route_model = model if route_provider == provider else ai_policy.fallback_model(billing_mode, route_provider)
-        if not route_model or not ai_policy.model_allowed(billing_mode, route_provider, route_model):
+        if (
+            not route_model
+            or not await ai_policy.provider_allowed(user_id, billing_mode, route_provider, route_model)
+        ):
             continue
         entries = await credentials.list_keys(user_id, route_provider)
         if not backup_keys_enabled:
@@ -565,6 +568,7 @@ async def _complete_with_personal_keys(
                 result = await dashboard_runtime.complete_personal(
                     client, route_provider, route_model, entry["key"],
                     system_prompt, user_message, billing_mode=billing_mode,
+                    free_tier_attested=await ai_policy.has_free_tier_attestation(user_id, route_provider),
                 )
             except dashboard_runtime.DashboardProviderError as exc:
                 status_code = getattr(exc, "status", None)
@@ -628,13 +632,17 @@ async def get_model_catalog(request: web.Request) -> web.Response:
         for model_id in model_catalog.catalog(provider):
             entries.append({
                 "id": model_id,
-                "freeEligible": model_catalog.is_free_model(provider, model_id),
+                "freeEligible": await ai_policy.provider_allowed(
+                    int(session["discord_user_id"]), await ai_policy.get_mode(int(session["discord_user_id"])),
+                    provider, model_id,
+                ),
+                "freeTierConfirmationRequired": bool(model_catalog.free_tier_attestation(provider)),
             })
         providers[provider] = entries
     return web.json_response({
         "providers": providers,
         "billingMode": await ai_policy.get_mode(int(session["discord_user_id"])),
-        "freePolicy": "explicit_allowlist_only",
+        "freePolicy": "explicit_allowlist_and_account_attestation",
     })
 
 
