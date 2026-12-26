@@ -4,7 +4,7 @@ from __future__ import annotations
 from core import ai_policy
 
 
-def recommend_alternatives(
+async def recommend_alternatives(
     mode: str,
     failed_provider: str | None,
     configured_providers: list[str],
