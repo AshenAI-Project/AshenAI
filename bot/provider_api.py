@@ -669,8 +669,24 @@ async def _complete_with_personal_keys_locked(
                     "UPDATE provider_credentials SET last_used=?,last_error=NULL WHERE user_id=? AND provider=? AND credential_id=?",
                     (now, user_id, route_provider, entry["id"]),
                 )
-            await persist("success", route_provider, route_model, result[1])
-            return result[0], result[1], route_provider, route_model
+            from core import limits
+            usage_messages = (
+                ([{"role": "system", "content": system_prompt}] if system_prompt else [])
+                + [{"role": "user", "content": user_message}]
+            )
+            completed_usage = limits.complete_usage(result[1], usage_messages, result[0])
+            reported_usage = (
+                isinstance(result[1], dict)
+                and _safe_token_count(result[1].get("inputTokens")) is not None
+                and _safe_token_count(result[1].get("outputTokens")) is not None
+            )
+            usage = {
+                "inputTokens": completed_usage.get("input_tokens", completed_usage.get("inputTokens")),
+                "outputTokens": completed_usage.get("output_tokens", completed_usage.get("outputTokens")),
+                "estimated": not reported_usage,
+            }
+            await persist("success", route_provider, route_model, usage)
+            return result[0], usage, route_provider, route_model
     await persist("failed")
     if last_error:
         raise last_error
