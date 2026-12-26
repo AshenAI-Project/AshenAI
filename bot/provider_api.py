@@ -874,10 +874,6 @@ async def save_key(request: web.Request) -> web.Response:
         credential_id = await credentials.add_key(user_id, provider, api_key)
     except ValueError as exc:
         raise web.HTTPConflict(text=str(exc))
-    if grant_paid_consent:
-        await ai_policy.set_paid_model_consent(
-            user_id, provider, selected_model, True
-        )
     await db.execute(
         "UPDATE users SET provider=?, model=? WHERE user_id=?",
         (provider, model.strip(), user_id),
@@ -898,6 +894,10 @@ async def save_key(request: web.Request) -> web.Response:
         "INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
         (order_key, __import__("json").dumps(provider_order[:len(gateway.PROVIDERS)])),
     )
+    if grant_paid_consent:
+        await ai_policy.set_paid_model_consent(
+            user_id, provider, selected_model, True
+        )
     return web.json_response({
         "ok": True, "provider": provider, "credentialId": credential_id,
         "model": model.strip(), "tested": True, "diagnostic": diagnostic,
