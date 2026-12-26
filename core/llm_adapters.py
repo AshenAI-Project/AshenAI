@@ -19,6 +19,13 @@ class AdapterSpec:
     model_list_base_url: str | None = None
 
 _TEXT_STREAM = frozenset({"text_chat", "streaming_chat"})
+
+# Only providers with a documented, compatible catalog endpoint are enabled.
+# Others remain chat-capable and use the curated model catalog until verified.
+_VERIFIED_MODEL_LIST_PROVIDERS = frozenset({
+    "openai", "groq", "deepseek", "openrouter", "mistral", "cerebras",
+    "huggingface", "llm7",
+})
 _OPENAI_BASES = {
     "openai": ("OpenAI", "https://api.openai.com/v1"),
     "groq": ("Groq", "https://api.groq.com/openai/v1"),
@@ -41,8 +48,13 @@ _OPENAI_BASES = {
     "llm7": ("LLM7", "https://api.llm7.io/v1"),
 }
 _specs = {
-    key: AdapterSpec(key, name, "openai_compatible_chat_completions", base,
-                     "/chat/completions", "/models", "bearer", _TEXT_STREAM)
+    key: AdapterSpec(
+        key, name, "openai_compatible_chat_completions", base,
+        "/chat/completions",
+        "/models" if key in _VERIFIED_MODEL_LIST_PROVIDERS else None,
+        "bearer", _TEXT_STREAM,
+        model_list_base_url="https://api.deepseek.com" if key == "deepseek" else None,
+    )
     for key, (name, base) in _OPENAI_BASES.items()
 }
 _specs["cohere"] = AdapterSpec(
