@@ -202,7 +202,7 @@ async def discover_personal_models(
     spec = get_adapter(provider)
     if spec is None:
         raise DashboardProviderError("This provider does not have a registered native adapter.")
-    model_list_base = spec.base_url
+    model_list_base = spec.model_list_base_url or spec.base_url
     if not spec.model_list_path or not model_list_base:
         return {"supported": False, "source": "curated", "models": [],
                 "message": "Live model listing is not enabled for this provider. Use the curated catalog."}
@@ -224,6 +224,9 @@ async def discover_personal_models(
     )
     if provider == "anthropic":
         url += "?limit=100"
+    elif provider == "cohere":
+        # Cohere defaults to 20; request its documented maximum catalog page.
+        url += "?page_size=1000"
 
     try:
         request_kwargs = {"headers": headers, "timeout": timeout}

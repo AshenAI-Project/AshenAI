@@ -16,6 +16,7 @@ class AdapterSpec:
     model_list_path: str | None
     credential_scheme: str
     transport_features: frozenset[str]
+    model_list_base_url: str | None = None
 
 _TEXT_STREAM = frozenset({"text_chat", "streaming_chat"})
 _OPENAI_BASES = {
@@ -44,6 +45,11 @@ _specs = {
                      "/chat/completions", "/models", "bearer", _TEXT_STREAM)
     for key, (name, base) in _OPENAI_BASES.items()
 }
+_specs["cohere"] = AdapterSpec(
+    "cohere", "Cohere", "openai_compatible_chat_completions",
+    "https://api.cohere.ai/compatibility/v1", "/chat/completions", "/models",
+    "bearer", _TEXT_STREAM, model_list_base_url="https://api.cohere.ai/v1",
+)
 _specs["anthropic"] = AdapterSpec(
     "anthropic", "Anthropic", "anthropic_messages",
     "https://api.anthropic.com/v1", "/messages", "/models", "x_api_key", _TEXT_STREAM

@@ -33,8 +33,11 @@ vision, JSON-schema output, or the context limit. Protocol compatibility is
 not proof that every model supports every feature.
 
 Model listing is attempted only for registered adapters with a known model
-list path. Unsupported endpoints fall back to curated metadata. Cloudflare's
-account-scoped model-list endpoint is intentionally not guessed.
+list path. A provider may use a different base URL for its catalog than for
+chat: Cohere chat uses its OpenAI-compatible `/compatibility/v1` base, while
+its official model catalog uses `/v1/models`. Unsupported endpoints fall back
+to curated metadata. Cloudflare's account-scoped model-list endpoint is
+intentionally not guessed.
 
 ## Billing and Free mode
 
