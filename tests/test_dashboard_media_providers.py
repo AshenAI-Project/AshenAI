@@ -378,6 +378,13 @@ class MediaTestTicketTests(unittest.IsolatedAsyncioTestCase):
         execute.assert_not_awaited()
 
 
+    def test_dashboard_carries_unpersisted_media_consent_through_save(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "website" / "dashboard" / "providers.js").read_text(encoding="utf-8")
+        self.assertIn("paidConsent:mediaConsentApproved", script)
+        self.assertIn("mediaConsentApproved=true;payload.paidConsent=true", script)
+        self.assertIn("mediaConsentApproved=false", script)
+
     def test_media_provider_logo_falls_back_to_shared_registry(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "website" / "dashboard" / "providers.js").read_text(encoding="utf-8")
