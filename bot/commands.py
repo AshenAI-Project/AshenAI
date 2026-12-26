@@ -1241,6 +1241,47 @@ class AIProviderPriorityView(discord.ui.View):
         )
 
 
+async def _setup_connected_providers(user_id: int, category: str) -> set[str]:
+    """Return provider IDs with a saved per-user connection; never decrypt keys."""
+    uid = int(user_id)
+    if category == "ai":
+        rows = await db.fetchall(
+            "SELECT provider FROM user_keys WHERE user_id=? "
+            "UNION SELECT provider FROM provider_credentials WHERE user_id=? AND enabled=1",
+            (uid, uid),
+        )
+        connected = {
+            str(row["provider"]) for row in rows
+            if row.get("provider") in gateway.PROVIDERS
+        }
+        if await chat.has_oauth_marker(uid):
+            connected.add("openrouter")
+        return connected
+
+    if category not in {"image", "voice"}:
+        return set()
+    prefix = f"media_{category}_"
+    rows = await db.fetchall(
+        "SELECT provider FROM user_keys WHERE user_id=? AND provider LIKE ?",
+        (uid, prefix + "%"),
+    )
+    connected = {
+        str(row["provider"])[len(prefix):] for row in rows
+        if str(row.get("provider") or "").startswith(prefix)
+    }
+    selected = await db.fetchone(
+        "SELECT value FROM meta WHERE key=?",
+        (f"media_provider:{category}:{uid}",),
+    )
+    selected_provider = str(selected["value"]) if selected and selected.get("value") else None
+    if selected_provider and selected_provider in (
+        providers.catalog.IMAGE_PROVIDERS if category == "image"
+        else providers.catalog.VOICE_PROVIDERS
+    ):
+        connected.add(selected_provider)
+    return connected
+
+
 async def _setup_connection_status(user_id: int) -> dict[str, str]:
     """Summarize saved setup state without decrypting or exposing credentials.
 
@@ -1517,11 +1558,13 @@ class UnifiedSetupView(discord.ui.LayoutView):
         selected_model: str | None = None, global_default: bool = False,
         notice: str | None = None, credential_saved: bool = True,
         provider_page: int = 0, setup_status: dict[str, str] | None = None,
+        connected_providers: set[str] | None = None,
     ):
         super().__init__(timeout=300)
         self.bot, self.owner_id = bot, owner_id
         self.providers_list = providers_list
         self.setup_status = setup_status or {}
+        self.connected_providers = set(connected_providers or ())
         self.mode, self.category, self.provider = mode, category, provider
         self.model_names, self.selected_model = model_names, selected_model
         self.global_default = bool(
@@ -1581,6 +1624,8 @@ class UnifiedSetupView(discord.ui.LayoutView):
             else:
                 spec = registry[key]
                 label, description = spec.name, spec.description
+            if key in self.connected_providers:
+                description = "Already set up · " + description
             options.append(discord.SelectOption(
                 label=label[:100], value=key,
                 description=description[:100] or None,
@@ -1962,9 +2007,10 @@ class UnifiedSetupView(discord.ui.LayoutView):
         if not await self._owner(interaction):
             return
         category = interaction.data["values"][0]
+        connected = await _setup_connected_providers(self.owner_id, category)
         await interaction.response.edit_message(view=UnifiedSetupView(
             self.bot, self.owner_id, mode="provider", category=category,
-            global_default=self.global_default,
+            global_default=self.global_default, connected_providers=connected,
         ))
 
     async def on_back_overview(self, interaction):
@@ -1982,9 +2028,10 @@ class UnifiedSetupView(discord.ui.LayoutView):
     async def on_back_provider(self, interaction):
         if not await self._owner(interaction):
             return
+        connected = await _setup_connected_providers(self.owner_id, self.category)
         await interaction.response.edit_message(view=UnifiedSetupView(
             self.bot, self.owner_id, mode="provider", category=self.category,
-            global_default=self.global_default,
+            global_default=self.global_default, connected_providers=connected,
         ))
 
     async def on_provider_page(self, interaction, delta: int):
@@ -2006,10 +2053,11 @@ class UnifiedSetupView(discord.ui.LayoutView):
             await _setup_model_names_for_user(self.owner_id, provider)
             if self.category == "ai" else (None, None)
         )
+        connected = await _setup_connected_providers(self.owner_id, self.category)
         await interaction.response.edit_message(view=UnifiedSetupView(
             self.bot, self.owner_id, mode="model", category=self.category,
             provider=provider, global_default=self.global_default,
-            model_names=model_names, notice=notice,
+            model_names=model_names, notice=notice, connected_providers=connected,
         ))
 
 
