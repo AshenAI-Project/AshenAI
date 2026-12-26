@@ -126,6 +126,22 @@ class CohereModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
 
 
 
+
+class DeepSeekModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_model_discovery_uses_official_catalog_root_not_chat_base(self):
+        clear_model_discovery_cache()
+        session = _FakeModelListSession()
+        result = await discover_personal_models(session, "deepseek", "personal-deepseek-key")
+
+        self.assertEqual(len(session.calls), 1)
+        url, kwargs = session.calls[0]
+        self.assertEqual(url, "https://api.deepseek.com/models")
+        self.assertEqual(kwargs["headers"]["Authorization"], "Bearer personal-deepseek-key")
+        self.assertEqual(result["models"], ["command-a-plus-05-2026"])
+        self.assertEqual(result["source"], "live")
+        self.assertFalse(result["billingVerified"])
+
+
 class GeminiModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
     async def test_model_discovery_uses_native_catalog_and_api_key_header(self):
         clear_model_discovery_cache()
