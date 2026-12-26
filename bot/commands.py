@@ -233,7 +233,7 @@ class SetupModal(discord.ui.Modal):
                 placeholder="Type FREE only if no payment method is linked",
                 min_length=4,
                 max_length=4,
-                required=True,
+                required=False,
             )
         self.add_item(self.api_key)
         self.add_item(self.model)
