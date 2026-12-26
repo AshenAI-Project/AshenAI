@@ -81,8 +81,11 @@ def estimate_message_tokens(messages) -> int:
         if isinstance(value, str):
             total += estimate_text_tokens(value)
         elif isinstance(value, dict):
-            for child in value.values():
-                visit(child)
+            for key, child in value.items():
+                if str(key).lower() in {"content", "text", "prompt", "input", "system"}:
+                    visit(child)
+                elif isinstance(child, (dict, list, tuple)):
+                    visit(child)
         elif isinstance(value, (list, tuple)):
             for child in value:
                 visit(child)
