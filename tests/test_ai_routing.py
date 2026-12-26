@@ -43,13 +43,13 @@ class AuthorizedModelCandidateTests(unittest.IsolatedAsyncioTestCase):
             ("anthropic", "claude-sonnet"),
         ])
 
-    async def test_unconfigured_primary_is_rejected(self):
+    async def test_missing_primary_is_rejected(self):
         with patch(
             "core.routing.ai_policy.model_allowed_for_user",
             new=AsyncMock(),
         ) as allowed:
             result = await routing.authorized_model_candidates(
-                42, "openai", "gpt-4o", {"groq"}, []
+                42, "", "gpt-4o", {"groq"}, []
             )
         self.assertEqual(result, [])
         allowed.assert_not_awaited()
