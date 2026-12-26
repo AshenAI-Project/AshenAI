@@ -404,3 +404,10 @@ class WebsiteSeoContractsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_legal_readiness_documents_individual_dpo_and_npc_registration_gates(self):
+        readiness = (ROOT / "docs" / "LEGAL_COMPLIANCE_READINESS.md").read_text(encoding="utf-8")
+        self.assertIn("An individual PIC or PIP is a de facto Data Protection Officer (DPO)", readiness)
+        self.assertIn("automated decision-making or profiling", readiness)
+        self.assertIn("sworn declaration and undertaking", readiness)
+        self.assertIn("not legal certification or launch approval", readiness)
