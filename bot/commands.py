@@ -3422,6 +3422,12 @@ class AshenCog(commands.Cog):
                 raise chat.UserError(blocked)
             a = await chat.load_setup(uid)
             prov_b = other_provider.value if other_provider else a["provider"]
+            from core import ai_policy
+            if not await ai_policy.model_allowed_for_user(uid, prov_b, other_model.strip()):
+                raise chat.UserError(
+                    f"{prov_b} / {other_model.strip()} is not authorized for this account. "
+                    "Approve this exact model in /setup before using /compare."
+                )
             key_b = (
                 a["key"]
                 if prov_b == a["provider"]
@@ -3451,6 +3457,7 @@ class AshenCog(commands.Cog):
                 "billing_mode": a.get("billing_mode", "free"),
                 "request_source": request_source,
                 "user_id": uid,
+                "consent_user_id": uid,
             }
             try:
                 async with self.bot.sem:
