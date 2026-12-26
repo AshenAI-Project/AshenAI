@@ -59,6 +59,38 @@ def _quota_response_metadata(headers) -> dict:
     return result
 
 
+def _failure_kind(status: int | None) -> str:
+    return {
+        401: "invalid_credential", 402: "billing_or_quota_exhausted",
+        403: "permission_denied", 408: "timeout", 429: "rate_limited",
+        500: "provider_error", 502: "upstream_error", 503: "provider_unavailable",
+        504: "upstream_timeout",
+    }.get(status, "unknown")
+
+
+def _retry_failure(status: int | None, *, scope: str, emitted: bool = False) -> bool:
+    """Classify retry safety before switching a credential or provider.
+
+    Credential retries deliberately exclude 403: changing API keys rarely fixes
+    account/model permission, and repeated attempts can amplify provider abuse
+    protection. Cross-provider routing may continue after a 403 because the next
+    route is a different provider/account. No retry is allowed after output.
+    """
+    if emitted or status is None:
+        return False
+    if status in (401, 402, 408, 429, 500, 502, 503, 504):
+        return True
+    return scope == "provider_chain" and status == 403
+
+
+def _model_not_found_response(body: str) -> bool:
+    """Recognize only explicit model-availability errors, not arbitrary 400s."""
+    detail = str(body or "").lower()
+    return "model" in detail and any(
+        marker in detail for marker in ("not found", "does not exist", "unknown model", "unavailable")
+    )
+
+
 def _explain(status: int, provider: str = "the provider", body: str = "") -> str:
     """Return a provider-safe explanation without exposing raw upstream data."""
     if status in (401, 403):
@@ -269,8 +301,8 @@ async def _stream_chat_impl(
                         )
                         last_status = resp.status
                         last_quota = _quota_response_metadata(getattr(resp, "headers", {}))
-                        if resp.status in (402, 429, 503):
-                            break  # try the next eligible candidate for the same credential
+                        if resp.status in (402, 404, 429, 503) or (resp.status == 400 and _model_not_found_response(raw_body)):
+                            break  # try the next eligible free model for the same credential
                         raise GatewayError(
                             _explain(resp.status, provider, safe_body), resp.status,
                             last_quota,
@@ -536,8 +568,7 @@ async def stream_chat(session, provider: str, model: str, api_key: str | list[st
         except GatewayError as exc:
             _record_health(provider, key, False, exc.status, int((time.monotonic() - started) * 1000))
             last_error = exc
-            retryable = exc.status in (401, 402, 403, 408, 429, 500, 502, 503, 504)
-            if emitted or not retryable or index == len(keys) - 1:
+            if not _retry_failure(exc.status, scope="credential", emitted=emitted) or index == len(keys) - 1:
                 raise
             log.warning("provider=%s credential attempt failed status=%s; trying next eligible key", provider, exc.status)
         except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
@@ -566,7 +597,6 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
     provider/model is only changed before the first output token is emitted.
     This avoids mixing two model responses into one answer.
     """
-    retryable = (401, 402, 403, 408, 429, 500, 502, 503, 504)
     # Billing permission belongs to the user's selected setup, not to each
     # fallback entry. A stale or malformed fallback record must never upgrade
     # a Free conversation to Paid mode.
@@ -656,7 +686,14 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
             return
         except GatewayError as exc:
             last_error = exc
-            if emitted or exc.status not in retryable:
+            if route_state is not None:
+                route_state["last_failure"] = {
+                    "provider": provider,
+                    "model": model,
+                    "status": exc.status,
+                    "kind": _failure_kind(exc.status),
+                }
+            if not _retry_failure(exc.status, scope="provider_chain", emitted=emitted):
                 raise
             log.warning(
                 "provider chain exhausted provider=%s model=%s status=%s; trying next configured provider",
