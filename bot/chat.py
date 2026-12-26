@@ -929,7 +929,7 @@ async def _answer(
     if thinking is None:
         label = "Regenerating your answer" if replace_mode else "Generating your answer"
         thinking = await stage_send(embed=loading_embed(0, label)) if replace_mode else await send(
-            embed=loading_embed(0, label)
+            None, embed=loading_embed(0, label)
         )
 
     async def cleanup_staging(*, keep_placeholder: bool = False):
