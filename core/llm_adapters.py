@@ -23,6 +23,8 @@ _TEXT_STREAM = frozenset({"text_chat", "streaming_chat"})
 # Only enable live discovery where the provider documents the catalog endpoint.
 # Missing entries intentionally use curated model IDs instead of guessing /models.
 _MODEL_LIST_PATHS = {
+    "openai": "/models",
+    "groq": "/models",
     "deepseek": "/models",
     "openrouter": "/models",
     "mistral": "/models",
@@ -31,6 +33,7 @@ _MODEL_LIST_PATHS = {
     "cohere": "/models",
     "xai": "/language-models",
     "sambanova": "/models",
+    "nvidia": "/models",
     "huggingface": "/models",
     "chutes": "/models",
     "siliconflow": "/models",
