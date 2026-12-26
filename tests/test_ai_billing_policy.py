@@ -94,13 +94,13 @@ class SetupProviderModelSelectionTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_free_setup_picker_only_shows_verified_free_models(self):
         setup = await self._select_provider("free")
-        self.assertEqual(setup.model_names, ["free-one"])
-        self.assertIn("/aimode paid", setup.notice)
+        self.assertEqual(setup.model_names, ["paid-one", "free-one"])
+        self.assertIn("Models are labelled individually", setup.notice)
 
     async def test_paid_setup_picker_includes_discovered_catalog_models(self):
         setup = await self._select_provider("paid")
-        self.assertIsNone(setup.model_names)
-        self.assertIsNone(setup.notice)
+        self.assertEqual(setup.model_names, ["paid-one", "free-one"])
+        self.assertIn("exact model", setup.notice)
 
 
 class GatewayBillingGuardTests(unittest.IsolatedAsyncioTestCase):
@@ -157,6 +157,7 @@ class SetupModalBillingGuardTests(unittest.IsolatedAsyncioTestCase):
             provider="openai",
             api_key=SimpleNamespace(value="already-saved-key"),
             model=SimpleNamespace(value="gpt-4o-mini"),
+            paid_consent=SimpleNamespace(value="I AGREE"),
         )
         interaction = SimpleNamespace(
             user=SimpleNamespace(id=42),
@@ -165,7 +166,8 @@ class SetupModalBillingGuardTests(unittest.IsolatedAsyncioTestCase):
         )
         with (
             patch("core.ai_policy.get_mode", new=AsyncMock(return_value="free")),
-            patch("core.ai_policy.model_allowed", return_value=True),
+            patch("core.ai_policy.model_allowed_for_user", new=AsyncMock(return_value=True)),
+            patch("bot.commands.db.execute", new=AsyncMock()),
             patch("bot.commands.credentials.list_keys", new=AsyncMock(return_value=[
                 {"id": "existing", "key": "already-saved-key"},
             ])),
@@ -190,6 +192,7 @@ class SetupModalBillingGuardTests(unittest.IsolatedAsyncioTestCase):
             provider="openai",
             api_key=SimpleNamespace(value="new-secret-key"),
             model=SimpleNamespace(value="gpt-4o-mini"),
+            paid_consent=SimpleNamespace(value="I AGREE"),
         )
         interaction = SimpleNamespace(
             user=SimpleNamespace(id=42),
@@ -198,7 +201,7 @@ class SetupModalBillingGuardTests(unittest.IsolatedAsyncioTestCase):
         )
         with (
             patch("core.ai_policy.get_mode", new=AsyncMock(return_value="free")),
-            patch("core.ai_policy.model_allowed", return_value=True),
+            patch("core.ai_policy.model_allowed_for_user", new=AsyncMock(return_value=True)),
             patch("bot.commands.providers.chat.test_connection", new=AsyncMock(return_value=(1, 2))) as test_connection,
             patch("bot.commands.credentials.add_key", new=AsyncMock(return_value="credential-id")) as add_key,
             patch("bot.commands.credentials.list_keys", new=AsyncMock(return_value=[])),
@@ -231,6 +234,7 @@ class SetupModalBillingGuardTests(unittest.IsolatedAsyncioTestCase):
             api_key=SimpleNamespace(value="test-api-key"),
             model=SimpleNamespace(value="openai/gpt-oss-120b"),
             free_tier_confirmation=SimpleNamespace(value=""),
+            paid_consent=SimpleNamespace(value=""),
         )
         interaction = SimpleNamespace(
             user=SimpleNamespace(id=42),
@@ -248,7 +252,42 @@ class SetupModalBillingGuardTests(unittest.IsolatedAsyncioTestCase):
         test_connection.assert_not_awaited()
         add_key.assert_not_awaited()
         setup_view = interaction.followup.send.await_args.kwargs["view"]
-        self.assertIn("Free-tier setup was not confirmed", setup_view.notice)
+        self.assertIn("CONDITIONAL FREE", setup_view.notice)
+        self.assertIn("I AGREE", setup_view.notice)
+
+    async def test_conditional_free_model_can_be_authorized_as_paid(self):
+        from types import SimpleNamespace
+        from bot.commands import SetupModal
+
+        modal = SimpleNamespace(
+            bot=SimpleNamespace(http_session=object()),
+            provider="groq",
+            api_key=SimpleNamespace(value="groq-key"),
+            model=SimpleNamespace(value="openai/gpt-oss-120b"),
+            free_tier_confirmation=SimpleNamespace(value=""),
+            paid_consent=SimpleNamespace(value="I AGREE"),
+        )
+        interaction = SimpleNamespace(
+            user=SimpleNamespace(id=42),
+            response=SimpleNamespace(defer=AsyncMock()),
+            followup=SimpleNamespace(send=AsyncMock()),
+        )
+        with (
+            patch("core.ai_policy.set_paid_model_consent", new=AsyncMock()) as grant,
+            patch("core.ai_policy.model_allowed_for_user", new=AsyncMock(return_value=True)),
+            patch("bot.commands.providers.chat.test_connection", new=AsyncMock(return_value=(1, 2))) as test_connection,
+            patch("bot.commands.credentials.add_key", new=AsyncMock(return_value="credential-id")),
+            patch("bot.commands.credentials.list_keys", new=AsyncMock(return_value=[])),
+            patch("bot.commands.db.execute", new=AsyncMock(return_value=1)),
+            patch("bot.commands.db.fetchone", new=AsyncMock(return_value=None)),
+            patch("bot.commands.chat.record_usage", new=AsyncMock()),
+            patch("bot.commands.insights.record_event", new=AsyncMock()),
+        ):
+            await SetupModal.on_submit(modal, interaction)
+        grant.assert_awaited_once_with(42, "groq", "openai/gpt-oss-120b", True)
+        test_connection.assert_awaited_once()
+        self.assertEqual(test_connection.await_args.kwargs["billing_mode"], "paid")
+        self.assertFalse(test_connection.await_args.kwargs["free_tier_attested"])
 
     async def test_free_mode_rejects_paid_model_before_testing_or_saving(self):
         from types import SimpleNamespace
@@ -282,7 +321,7 @@ class SetupModalBillingGuardTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(sent.kwargs["ephemeral"])
         setup_view = sent.kwargs["view"]
         self.assertEqual(setup_view.mode, "model")
-        self.assertIn("/aimode paid", setup_view.notice)
+        self.assertIn("I AGREE", setup_view.notice)
 
 
 if __name__ == "__main__":

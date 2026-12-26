@@ -22,7 +22,7 @@ Thanks to everyone who contributes to AshenAI.
 - **Buttons** — Regenerate, Shorter, Continue, Delete under every answer.
 - **`/compare`** — ask two models the same question side by side.
 - **`/model` `/provider` `/keys` `/personality` `/style` `/language` `/reset`** — switch model/provider, privately manage and rotate saved keys, four personality presets plus your own custom prompt, reply length and reply language.
-- **`/aimode`** — keep Free mode as the default or explicitly opt in to Paid models; Free mode never falls back to a paid model.
+- **Automatic billing-safe routing** — FREE, CONDITIONAL FREE, PAID and UNVERIFIED labels with exact per-model consent and no silent paid fallback.
 
 **People and servers**
 
@@ -49,7 +49,7 @@ Thanks to everyone who contributes to AshenAI.
 
 **Web dashboard**
 
-- **My AI Providers** — connect personal provider credentials, choose Free/Paid policy mode, manage backup keys, inspect model catalogs, quota signals, credential health and manual alternatives. Provider changes always require the user's action.
+- **My AI Providers** — connect personal provider credentials, review per-model billing labels and consent, manage backup keys, inspect model catalogs, quota signals, credential health and fallback alternatives. Paid and unverified routes require exact-model consent.
 - **Usage Insights** — private dashboard Playground and Template Studio request analytics, daily breakdowns and provider-reported token totals. It excludes Discord inference and does not estimate provider charges.
 - **Template Marketplace / Studio and My Servers** — server setup and template workflows are authenticated to the signed-in Discord account. Dashboard AI inference uses the user's own saved credentials; the operator's global OpenRouter route is Discord-only.
 
@@ -187,7 +187,7 @@ Automated CI runs the Python unit suite and TypeScript checks. A green CI run do
 
 ## Provider guides
 
-AshenAI works with personal provider API keys and a limited operator-managed OpenRouter free-only fallback for eligible Discord requests. The separate shared starter backend is disabled by default and is not currently offered. These selected guides explain how to create a key and connect it with `/setup`. Free mode is the default; Paid mode requires explicit opt-in. Groq, Gemini and SambaNova have account-tier-dependent free plans, so AshenAI keeps them Paid-mode only because it cannot verify the tier from an API key. Personal Free mode uses OpenRouter's explicit `openrouter/free` route and `:free` variants. Provider prices and limits change; verify current terms with each provider.
+AshenAI works with personal provider API keys and a limited operator-managed OpenRouter free-only fallback for eligible Discord requests. The separate shared starter backend is disabled by default and is not currently offered. These selected guides explain how to create a key and connect it with `/setup`. Models are labelled individually as FREE, CONDITIONAL FREE, PAID or UNVERIFIED. Conditional Free routes require account-tier confirmation; paid and unverified routes require consent for the exact model. AshenAI never silently falls back to a paid model. Personal free routing uses OpenRouter's explicit `openrouter/free` route and `:free` variants. Provider prices and limits change; verify current terms with each provider.
 
 | Provider                                     | Quick start                               |
 | -------------------------------------------- | ----------------------------------------- |

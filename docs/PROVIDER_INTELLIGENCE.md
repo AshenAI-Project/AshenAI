@@ -20,7 +20,7 @@ A billing classification is trusted only when a reviewer explicitly marks the en
 
 This is an evidence/review gate, not an automatic live billing probe. Provider API calls that consume quota or require personal credentials are never made by the scheduled refresh. The verification engine does not read credentials. Even a verified permanent-Free candidate is **not** routable until separately and deliberately added to `core.models.FREE_MODELS` with regression tests.
 
-The dashboard displays the integration and billing verification states. Native OpenAI-compatible adapters now include Chutes.ai, SiliconFlow, Z AI (Zhipu AI) and LLM7.io. These providers are connectable in Paid mode using each user’s own key; they are not enrolled in Free mode by this change. Chutes requires prepaid credits, and LLM7 documents paid model tiers, so provider compatibility must never be presented as free inference. New providers without a native adapter remain discovery-only.
+The dashboard displays the integration and billing verification states. Native OpenAI-compatible adapters now include Chutes.ai, SiliconFlow, Z AI (Zhipu AI) and LLM7.io. These providers are connectable with each user's own key, but every model remains PAID or UNVERIFIED until its own billing classification is reviewed and any required consent is granted. Chutes requires prepaid credits, and LLM7 documents paid model tiers, so provider compatibility must never be presented as free inference. New providers without a native adapter remain discovery-only.
 
 ## What updates automatically
 
@@ -35,20 +35,20 @@ The dashboard displays the integration and billing verification states. Native O
 
 - An upstream free-tier claim does not make a model Free in AshenAI.
 - Imported models are marked `billing_classification: unverified` and `routable: false`.
-- The updater never modifies `core.models.FREE_MODELS`, provider credentials, user billing mode or routing priority.
+- The updater never modifies `core.models.FREE_MODELS`, provider credentials, per-model consent or routing priority.
 - Verification annotations come only from the explicit reviewed registry; community claims cannot set a verified billing class.
 - A newly discovered provider does not become connectable until a native adapter, credential handling, error handling, provider icon and regression tests are implemented.
 - Health status in a community catalog is an observation from that source, not AshenAI's own availability guarantee.
 
-Free-mode eligibility remains controlled by the explicit `FREE_MODELS` allow-list and `core.ai_policy`. The final billing authority is the provider's own current official documentation and account-specific billing terms. Where the provider's account tier cannot be inspected, the model must remain conditional or unverified and must not be enrolled in Free mode.
+FREE eligibility remains controlled by the explicit `FREE_MODELS` allow-list, reviewed billing classifications and `core.ai_policy.model_allowed_for_user`. The final billing authority is the provider's own current official documentation and account-specific billing terms. Where the provider's account tier cannot be inspected, the model must remain CONDITIONAL FREE or UNVERIFIED and must not be auto-authorized.
 
-### Account-tier-dependent free plans are not Free-mode eligible
+### Account-tier-dependent free plans require per-user attestation
 
-The current AshenAI API key flow cannot inspect the user's provider billing tier. Therefore, the following remain Paid-mode only even though those providers offer a no-charge tier to some accounts:
+The current AshenAI API key flow cannot inspect the user's provider billing tier. Therefore, models from these providers are labelled CONDITIONAL FREE rather than automatically FREE. During /setup, users must confirm that their provider account is still on the eligible Free plan, or explicitly authorize the exact model as PAID if their account may incur charges:
 
-- **Groq:** its Free tier has capped limits; upgrading to Developer tier requires a valid payment method and changes the service to pay-as-you-go token billing. AshenAI offers its reviewed conditional-Free models only after per-user confirmation during `/setup`; unconfirmed routes are blocked in primary, fallback and Dashboard inference. See [Groq Billing FAQs](https://console.groq.com/docs/billing-faqs) and [rate limits](https://console.groq.com/docs/rate-limits).
+- **Groq:** its Free tier has capped limits; upgrading to Developer tier requires a valid payment method and changes the service to pay-as-you-go token billing. AshenAI offers its reviewed conditional-CONDITIONAL FREE models only after per-user account-tier confirmation during `/setup`; a user on a billable tier can instead authorize the exact model as paid. See [Groq Billing FAQs](https://console.groq.com/docs/billing-faqs) and [rate limits](https://console.groq.com/docs/rate-limits).
 - **Gemini:** free-tier eligibility is evaluated per account/project; paid-tier use requires Cloud Billing and is billed. Google support confirms some projects are not eligible for Free tier and must upgrade to paid access. AshenAI cannot inspect this project-level state. See [Gemini API billing](https://ai.google.dev/gemini-api/docs/billing) and [Google's free-tier eligibility response](https://discuss.ai.google.dev/t/ai-studio-shows-free-tier-but-gemini-api-generation-returns-http-403/211152).
-- **SambaNova:** its Free tier applies only when no payment method is linked; linking a payment method selects Developer tier. AshenAI offers its reviewed conditional-Free models only after per-user confirmation during `/setup`; unconfirmed routes are blocked in primary, fallback and Dashboard inference. See [SambaNova rate-limit tiers](https://docs.sambanova.ai/docs/en/models/rate-limits).
+- **SambaNova:** its Free tier applies only when no payment method is linked; linking a payment method selects Developer tier. AshenAI offers its reviewed conditional-CONDITIONAL FREE models only after per-user account-tier confirmation during `/setup`; a user on a billable tier can instead authorize the exact model as paid. See [SambaNova rate-limit tiers](https://docs.sambanova.ai/docs/en/models/rate-limits).
 
 OpenRouter's `openrouter/free` and explicit `:free` variants are account-independent free routes. Groq and SambaNova are conditional-Free routes: their models are explicitly allow-listed, but every user must first confirm the provider's Free account state in Discord setup. That confirmation is stored per user and checked on primary requests, fallback routes and Dashboard inference. Gemini remains excluded until project-level eligibility can be verified.
 
@@ -70,9 +70,9 @@ The in-process gateway includes direct Chat Completions adapters for:
 | Provider | Base URL | Billing treatment |
 |---|---|---|
 | Chutes.ai | `https://llm.chutes.ai/v1` | Paid/credit-funded; no Free allow-list enrollment |
-| SiliconFlow | `https://api.siliconflow.com/v1` | Account/model pricing varies; Paid mode until separately reviewed |
-| Z.AI | `https://api.z.ai/api/paas/v4` | Free text-model candidates remain billing-unverified; GLM-Image image generation is paid and requires Paid mode for personal keys |
-| LLM7.io | `https://api.llm7.io/v1` | Model tiers/pricing vary; Paid mode until separately reviewed |
+| SiliconFlow | `https://api.siliconflow.com/v1` | Account/model pricing varies; PAID / UNVERIFIED until separately reviewed; exact-model consent required |
+| Z.AI | `https://api.z.ai/api/paas/v4` | text-model candidates remain billing-unverified; GLM-Image image generation is paid and requires exact provider consent for personal keys |
+| LLM7.io | `https://api.llm7.io/v1` | Model tiers/pricing vary; PAID / UNVERIFIED until separately reviewed; exact-model consent required |
 
 These adapters reuse AshenAI's native streaming parser, timeout handling, per-user credential storage, redacted errors and circuit health tracking. They add no dependency or external gateway. The endpoint and protocol are documented by the respective providers; model availability, account billing and key validity are tested only when a user explicitly connects their own credential.
 
@@ -86,7 +86,7 @@ When a user connects a provider in the dashboard, AshenAI sends one minimal, sin
 
 Failed tests are classified into safe categories: authentication rejected (401/403), billing or credits required (402), model/endpoint not found (404), quota/rate limited (429), timeout, provider unavailable (5xx), or request/model rejected (400). Raw provider response bodies and credentials are not included in diagnostic output.
 
-A successful test proves only that one request worked at that moment. It does **not** prove the account is free, has no payment method, has no paid overage, that every model is available, or that future requests will succeed. The test itself is an inference request and may consume provider quota or incur charges; Paid mode must be explicitly selected before paid models can be tested. Dashboard diagnostics never change the Free allow-list.
+A successful test proves only that one request worked at that moment. It does **not** prove the account is free, has no payment method, has no paid overage, that every model is available, or that future requests will succeed. The test itself is an inference request and may consume provider quota or incur charges; the exact provider/model must be explicitly authorized before a potentially billable test request. Dashboard diagnostics never change the Free allow-list.
 
 
 ## Dashboard live model discovery
@@ -108,7 +108,7 @@ The **My AI Providers** catalog includes search plus filters for AshenAI Free el
 
 A model is labeled **Free allow-listed** only when its exact provider/model ID is present in `core.models.FREE_MODELS`. Every other model is labeled **Not on AshenAI Free allow-list**; this is not a claim that the provider charges for it, because account-specific and model-specific billing may remain unknown. The UI never promotes upstream `free` claims or the discovery registry into routing permission.
 
-Selecting a model outside the Free allow-list while the account is in Free mode requires a separate explicit confirmation before the dashboard changes the account to Paid mode and fills the provider/model fields. No model is silently selected or switched to Paid. The backend still enforces `core.ai_policy` when testing, saving, and using a model; the picker is convenience UI, not a security boundary. Paid mode may incur provider charges.
+Selecting a model displays its FREE, CONDITIONAL FREE, PAID or UNVERIFIED label. Conditional Free requires account-tier confirmation; PAID and UNVERIFIED models require explicit consent for that exact provider/model before testing, saving or inference. The backend enforces `core.ai_policy.model_allowed_for_user`; the picker is convenience UI, not a security boundary. Paid provider charges may apply.
 
 The model-picker endpoint requires a signed-in Discord session and returns model IDs and allow-list booleans only. It never returns stored credentials or consults the global Discord provider key. Discovery-only providers remain visible for research but cannot be selected until AshenAI has a native adapter.
 
@@ -125,7 +125,7 @@ Billing remains a separate evidence-gated state. Model metadata marked `unverifi
 
 The dashboard stores each signed-in user's model favorites (up to 20) and recently selected models (up to 10) in the existing metadata store, keyed by Discord user ID. The preference API requires a valid Discord session; writes additionally require the dashboard CSRF token. Stored entries contain only provider and model IDs—never API keys, prompts or inference data.
 
-The picker can filter to favorites or recently used models. Selecting a model adds it to the recent list. Favorites can be toggled without changing the selected model or billing mode. A side-by-side comparison tray supports up to three models and displays only available catalog metadata (provider, allow-list status, context, maximum output and modalities). Missing metadata remains unknown. Comparison is a local UI operation and never changes routing.
+The picker can filter to favorites or recently used models. Selecting a model adds it to the recent list. Favorites can be toggled without changing the selected model or its per-model authorization. A side-by-side comparison tray supports up to three models and displays only available catalog metadata (provider, allow-list status, context, maximum output and modalities). Missing metadata remains unknown. Comparison is a local UI operation and never changes routing.
 
 The backend revalidates provider IDs and model IDs against AshenAI's current native provider catalog before persisting preferences. Stale or unsupported entries are discarded when preferences are read, so removed models do not remain actionable in the picker. These preferences do not affect provider priority, automatic fallback, Free eligibility or Paid opt-in.
 
@@ -140,32 +140,32 @@ The matching is deliberately conservative and explainable:
 - Coding and reasoning suggestions use model-ID markers only; these are hints, not evidence of benchmark performance.
 - Long-context suggestions require a reported context value that meets the user's selected minimum.
 - General chat lists selectable catalog models without asserting a quality ranking.
-- In Free mode, models outside AshenAI's explicit Free allow-list are excluded. In Paid mode, other selectable models may appear, with their non-Free status shown.
+- Models are displayed with their per-model billing label. Only FREE, attested CONDITIONAL FREE, or explicitly consented PAID / UNVERIFIED models are eligible for a user's requests.
 
-When multiple candidates match, the list is ordered first by Free allow-list eligibility and then by reported context size where available. This ordering is a catalog-fit heuristic only. AshenAI does not invent speed, latency, quality, cost, uptime or benchmark scores. Unknown capability metadata remains unknown. The user must still explicitly select a suggestion; a suggestion never changes provider credentials, billing mode, model routing or fallback policy. Paid-mode charges remain possible when the user has explicitly enabled Paid mode.
+When multiple candidates match, the list is ordered first by Free allow-list eligibility and then by reported context size where available. This ordering is a catalog-fit heuristic only. AshenAI does not invent speed, latency, quality, cost, uptime or benchmark scores. Unknown capability metadata remains unknown. The user must still explicitly select a suggestion; a suggestion never changes provider credentials, per-model consent, model routing or fallback policy. Provider charges remain possible when the user has explicitly consented to that exact model.
 
-No inference request is made to generate these suggestions. They are computed from the local provider catalog and the signed-in user's current billing mode.
+No inference request is made to generate these suggestions. They are computed from the local provider catalog and the signed-in user's per-model eligibility and consent.
 
 
 ## Per-user provider health in the dashboard
 
 The **Connection health** panel reads observations already recorded by AshenAI's native gateway while the signed-in user's saved credentials are used. Metrics are filtered by one-way credential fingerprints matched against that user's own saved keys; the API does not return credentials or fingerprints and does not expose global Discord-key health. The panel reports request, success and failure counts, observed success percentage, last request latency/status and circuit cooldown state.
 
-Health observations are held in process memory only and reset when the bot restarts. They are not a durable uptime monitor, provider-wide status page, latency benchmark or prediction of future availability. A provider with no observed requests is labeled **not tested**. Refreshing the panel is read-only and makes no provider request. It cannot verify account billing, Free eligibility or paid-overage settings, and it never changes routing, provider priority or billing mode.
+Health observations are held in process memory only and reset when the bot restarts. They are not a durable uptime monitor, provider-wide status page, latency benchmark or prediction of future availability. A provider with no observed requests is labeled **not tested**. Refreshing the panel is read-only and makes no provider request. It cannot verify account billing, Free eligibility or paid-overage settings, and it never changes routing, provider priority or per-model consent.
 
 
 ## Approval-only provider fallback insights
 
-The dashboard can generate alternatives after a provider failure. Recommendations are limited to providers for which the signed-in user has at least one saved credential and a model permitted by the user's current billing mode. Free mode uses only AshenAI's explicit Free fallback model for each candidate provider; if no Free model is allow-listed, that provider is omitted. Paid mode may show catalog models, but only when Paid mode was already explicitly enabled.
+The dashboard can generate alternatives after a provider failure. Recommendations are limited to providers for which the signed-in user has at least one saved credential and a model permitted by the user's exact model consent. A provider is recommended only when the user has a saved credential and at least one model that is FREE, conditionally attested, or explicitly authorized as PAID / UNVERIFIED.
 
-Candidates are ordered using the user's own in-process gateway observations: previously successful connections first, then untested, then degraded, then cooling down. An untested connection is explicitly labeled unknown, not healthy. These are historical observations, not live probes or availability guarantees. The user must press **Review this provider** and then separately save/test the connection. The feature does not automatically retry, switch providers, modify provider order, change billing mode, or use a global Discord credential.
+Candidates are ordered using the user's own in-process gateway observations: previously successful connections first, then untested, then degraded, then cooling down. An untested connection is explicitly labeled unknown, not healthy. These are historical observations, not live probes or availability guarantees. The user must press **Review this provider** and then separately save/test the connection. Dashboard recommendations are advisory and do not change credentials or model selection; live Discord routing can fail over only to models already authorized for the user.
 
 
 ## Per-key connection management
 
 The dashboard connection list represents each saved API key independently. It exposes only opaque credential IDs and non-secret metadata; decrypted key material is never returned to the browser. Users can test one selected saved key, make it the preferred key for that provider, disable it without deleting it, or remove that one key. A disabled key is excluded from the normal credential list and automatic fallback order but remains encrypted at rest until explicitly removed.
 
-Making a key primary raises its priority within that user's provider credentials. It does not change billing mode, select a paid model, or test the key. The explicit Test key action sends one small inference request through the native gateway using only the selected key and the current billing-mode-eligible model; it does not fall back to another credential. The test may consume provider quota or incur charges, and a successful request does not verify free-tier status.
+Making a key primary raises its priority within that user's provider credentials. It does not change per-model consent, select a paid model, or test the key. The explicit Test key action sends one small inference request through the native gateway using only the selected key and a model already authorized for that user; it does not fall back to another credential. The test may consume provider quota or incur charges, and a successful request does not verify free-tier status.
 
 All management writes require the authenticated dashboard session and CSRF token. Every credential lookup and mutation is scoped by Discord user ID, provider, and credential ID. API responses contain no key values, ciphertext, nonce, or credential fingerprints. Existing legacy credentials are preserved; if a legacy entry cannot be managed individually, the dashboard requires reconnecting it rather than silently migrating or deleting it.
 
@@ -176,26 +176,26 @@ The dashboard's connection list now shows observed health separately for each sa
 
 A key with no recorded request is labeled **not tested**. A key with recent authentication, billing, quota or availability failures may show **cooling down** with the remaining cooldown estimate. A provider aggregate remains available for the existing connection-health and fallback-insight panels, but it must not be interpreted as the health of every key belonging to that provider.
 
-Health is recorded by the native gateway when a key is used by normal streaming or dashboard inference, including explicit per-key tests. Observations remain process-memory-only and reset on restart. Disabled saved keys can still be shown as not tested or with their previous in-process observations; they are excluded from normal credential selection. The health display does not automatically reorder, enable, disable, delete or switch credentials, and does not alter Free/Paid mode or provider/model selection. Users retain explicit control through Make primary and Enable/Disable.
+Health is recorded by the native gateway when a key is used by normal streaming or dashboard inference, including explicit per-key tests. Observations remain process-memory-only and reset on restart. Disabled saved keys can still be shown as not tested or with their previous in-process observations; they are excluded from normal credential selection. The health display does not automatically reorder, enable, disable, delete or switch credentials, and does not alter per-model billing authorization or provider/model selection. Users retain explicit control through Make primary and Enable/Disable.
 ## Intelligent backup-key selection
 
 When a request uses a provider with multiple enabled saved credentials, AshenAI attempts credentials in the user's saved priority order. The explicitly promoted **primary** key is tried first; legacy `/setup` credentials remain supported as the final compatibility fallback because they have no independently configurable priority.
 
 - A credential currently in its gateway cooldown is skipped so an eligible backup can be tried without waiting for the cooldown to expire.
 - Retryable authentication, billing/credit, quota, timeout and upstream availability failures can move the request to the next saved key for the same provider and model.
-- The retry path does not change the selected model or billing mode. Free-mode allow-list checks still happen before inference; a backup key cannot authorize a Paid model.
+- The retry path does not change the selected model or its per-model authorization. Eligibility and consent checks still happen before inference; a backup key cannot authorize a PAID or UNVERIFIED model.
 - Streaming Discord responses are never restarted after a non-empty response delta has been emitted. This prevents duplicate or mixed answers.
 - Dashboard Playground/template generation buffers the complete answer before returning it, and uses the same provider/model across that provider's saved keys. A failed key is recorded in its own health history; a successful key clears its error state.
 - Credentials remain server-side and scoped to the signed-in user. No global Discord key is used for dashboard BYOK, and no key material or fingerprints are returned to the browser.
 
-This is credential resilience, not provider/model selection intelligence: key rotation does not silently change the selected provider, model, or Free/Paid mode. Provider-level alternatives remain a separate route decision and must continue to respect the current billing policy.
+This is credential resilience, not provider/model selection intelligence: key rotation does not silently change the selected provider, model, or per-model billing authorization. Provider-level alternatives remain a separate route decision and must continue to respect the current billing policy.
 ### User-controlled automatic backup-key attempts
 
 The My AI Providers dashboard includes a per-user **Automatically try backup keys** preference. It defaults to enabled to preserve existing behavior. When disabled, AshenAI tries only the first enabled saved credential in priority order for each provider; it does not attempt the next saved credential after a retryable failure.
 
 The preference is stored in the backend `meta` table under a user-scoped key, read and written through authenticated dashboard endpoints, and writes require the session CSRF token. The browser receives only the boolean preference, never credential material.
 
-This setting controls additional credentials within a provider. It does not alter the user's provider order, selected model, or Free/Paid mode, and it does not disable the separate provider-level fallback behavior. Free-mode allow-list enforcement remains authoritative. The default is enabled for existing users; users can opt out at any time.
+This setting controls additional credentials within a provider. It does not alter the user's provider order, selected model, or per-model billing authorization, and it does not disable the separate provider-level fallback behavior. per-model eligibility and consent enforcement remain authoritative. The default is enabled for existing users; users can opt out at any time.
 ## Dashboard provider attempt history
 
 My AI Providers includes a **Recent AI request attempts** panel for dashboard Playground and Template Studio model calls. Each event records the requested provider/model, the provider/model that ultimately returned a response, and the ordered credential attempts with opaque credential IDs, HTTP status (when available), latency, and success/failure outcome.
@@ -218,7 +218,7 @@ Cost estimates and spending alerts are intentionally not presented in this phase
 
 My AI Providers lets each signed-in user set optional daily and monthly limits for dashboard Playground and Template Studio requests and provider-reported tokens. A value of zero disables that individual limit. Warning thresholds are shown at 50%, 75%, 90% and 100%; users can separately choose whether AshenAI blocks new dashboard inference requests after a configured threshold is reached.
 
-Settings are stored in the existing `meta` table under a Discord-user-scoped key. The authenticated API is `GET/PUT /api/v1/dashboard/usage-limits`; writes require the dashboard CSRF token. Limits are evaluated centrally before the personal-key completion path, so both Playground and Template Studio use the same per-user settings. They do not affect Discord global-key inference, credential connection tests, provider model discovery, or other non-dashboard provider calls. They do not change provider order, credentials, model selection, Free/Paid mode, or fallback policy.
+Settings are stored in the existing `meta` table under a Discord-user-scoped key. The authenticated API is `GET/PUT /api/v1/dashboard/usage-limits`; writes require the dashboard CSRF token. Limits are evaluated centrally before the personal-key completion path, so both Playground and Template Studio use the same per-user settings. They do not affect Discord global-key inference, credential connection tests, provider model discovery, or other non-dashboard provider calls. They do not change provider order, credentials, model selection, per-model billing authorization, or fallback policy.
 
 Request counts use completed dashboard inference attempts, including failed attempts that AshenAI records. Token counts include only valid input and output token totals reported by a provider after successful inference; AshenAI never estimates missing tokens. This means a provider that omits usage cannot contribute to token-limit accounting. A token limit is checked before a new request against already reported usage, so the in-flight request can take the total over the threshold. Concurrent requests may also pass the same pre-request threshold before either finishes. The control is therefore a best-effort dashboard usage guard, not a strict concurrency-safe quota, provider-side hard cap, or guarantee against provider charges.
 
@@ -231,7 +231,7 @@ My AI Providers exposes `GET /api/v1/dashboard/provider-quota-status`, authentic
 
 The gateway captures only a narrow allow-list of numeric response headers when providers return them: request/token limits, remaining request/token counts, reset values, and numeric `Retry-After`. Header names and formats vary by provider, so AshenAI does not claim that missing fields mean quota is unlimited or healthy. Reset values are displayed as provider-supplied values rather than converted into an assumed timestamp. Remaining quota is displayed only when a recognized provider response header supplied it.
 
-Quota metadata is attached to the failed credential attempt and stored in the per-user, latest-20 request history. Arbitrary headers, response bodies, account identifiers, authorization data, API keys, prompts, and responses are not persisted. No quota polling requests are sent; refresh reads the existing local history and does not consume provider quota. The dashboard's existing alternative finder can be used to review other configured providers, but this feature never switches provider, credential, model, or billing mode automatically. A provider whose observed credentials are all in active gateway cooldown is omitted from fallback suggestions until the cooldown expires or a later successful request establishes recovery; it remains visible in health diagnostics.
+Quota metadata is attached to the failed credential attempt and stored in the per-user, latest-20 request history. Arbitrary headers, response bodies, account identifiers, authorization data, API keys, prompts, and responses are not persisted. No quota polling requests are sent; refresh reads the existing local history and does not consume provider quota. The dashboard's existing alternative finder can be used to review other configured providers, but this feature never switches provider, credential, model, or per-model authorization automatically. A provider whose observed credentials are all in active gateway cooldown is omitted from fallback suggestions until the cooldown expires or a later successful request establishes recovery; it remains visible in health diagnostics.
 
 These are observations from recent requests, not guaranteed live balances, complete provider quota APIs, billing verification, or a prediction of future availability. The panel does not affect Discord inference or the global Discord key.
 

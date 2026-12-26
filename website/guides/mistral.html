@@ -145,7 +145,7 @@
         credits or have a plan that includes API usage. Mistral's official docs
         state that API requests made in Free mode fail with HTTP 402 until API
         billing is enabled. AshenAI does not include Mistral in its Free-model
-        allow-list; select Paid mode only if you accept provider charges.
+        allow-list; approve the exact paid or unverified model in the private setup form if you accept provider charges.
       </p>
 
       <h2>Check the current terms first</h2>
@@ -200,11 +200,10 @@
 
       <h2>Use it</h2>
       <p>
-        Enable Paid mode with <code>/aimode paid</code>, then run
-        <code>/setup</code>, choose <code>mistral</code>, paste your key and
-        model name, and review the test-request billing warning. A successful
-        test confirms the endpoint accepted the request; it does not prove
-        that the request was free.
+        Run <code>/setup</code>, choose <code>mistral</code>, paste your key and
+        model name, then explicitly approve that exact model before the test
+        request if you accept provider charges. A successful test confirms
+        the endpoint accepted the request; it does not prove the request was free.
       </p>
 
       <h2>If something fails</h2>

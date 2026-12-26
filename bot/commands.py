@@ -229,43 +229,75 @@ class SetupModal(discord.ui.Modal):
         self.free_tier_confirmation = None
         if models.free_tier_attestation(provider):
             self.free_tier_confirmation = discord.ui.TextInput(
-                label="Confirm your provider Free tier",
-                placeholder=(models.free_tier_attestation(provider) or "Confirm provider Free tier")[:100],
+                label="Confirm conditional Free tier",
+                placeholder="Type FREE only if your provider dashboard confirms it",
                 min_length=4,
                 max_length=4,
                 required=False,
             )
+        self.paid_consent = discord.ui.TextInput(
+            label="Paid / unverified model consent",
+            placeholder="Type I AGREE to authorize this exact model (otherwise leave blank)",
+            min_length=7,
+            max_length=7,
+            required=False,
+        )
         self.add_item(self.api_key)
         self.add_item(self.model)
         if self.free_tier_confirmation is not None:
             self.add_item(self.free_tier_confirmation)
+        self.add_item(self.paid_consent)
 
     async def on_submit(self, interaction: discord.Interaction):
         await interaction.response.defer()
         uid, provider = interaction.user.id, self.provider
         key, model = self.api_key.value.strip(), self.model.value.strip()
         from core import ai_policy
-        billing_mode = await ai_policy.get_mode(uid)
-        if billing_mode == ai_policy.FREE and models.free_tier_attestation(provider):
+        billing_label = models.billing_label(provider, model)
+        is_conditional_free = billing_label == "CONDITIONAL FREE" and bool(models.free_tier_attestation(provider))
+        is_verified_free = billing_label == "FREE"
+        conditional_free_attested = False
+        if is_conditional_free:
             confirmation = getattr(self, "free_tier_confirmation", None)
-            if confirmation is None or confirmation.value.strip().upper() != "FREE":
+            paid_consent = getattr(self, "paid_consent", None)
+            if confirmation is not None and confirmation.value.strip().upper() == "FREE":
+                await ai_policy.set_free_tier_attestation(uid, provider, True)
+                conditional_free_attested = True
+            elif paid_consent is not None and paid_consent.value.strip().upper() == "I AGREE":
+                await ai_policy.set_paid_model_consent(uid, provider, model, True)
+            else:
                 await _replace_setup_card(interaction, UnifiedSetupView(
                     self.bot, uid, mode="model", category="ai", provider=provider,
                     selected_model=model,
                     notice=(
-                        "Free-tier setup was not confirmed. Only continue if your provider "
-                        "dashboard explicitly shows its Free plan and no payment method is linked. "
-                        "Type FREE in the confirmation field to proceed."
+                        f"{provider} / {model} is CONDITIONAL FREE. Type FREE only if your provider dashboard "
+                        "confirms an eligible Free account, or type I AGREE if your account may be billed "
+                        "and you authorize charges for this exact model."
+                    )
+                ))
+                return
+        elif not is_verified_free:
+            consent = getattr(self, "paid_consent", None)
+            if consent is None or consent.value.strip().upper() != "I AGREE":
+                await _replace_setup_card(interaction, UnifiedSetupView(
+                    self.bot, uid, mode="model", category="ai", provider=provider,
+                    selected_model=model,
+                    notice=(
+                        f"{provider} / {model} is labelled {billing_label}. "
+                        "It may incur provider charges. Reopen setup and type I AGREE in the consent field "
+                        "to authorize this exact model; otherwise choose a verified Free model."
                     ),
                 ))
                 return
-        if not ai_policy.model_allowed(billing_mode, provider, model):
+            await ai_policy.set_paid_model_consent(uid, provider, model, True)
+        if not await ai_policy.model_allowed_for_user(uid, provider, model):
             await _replace_setup_card(interaction, UnifiedSetupView(
                 self.bot, uid, mode="model", category="ai", provider=provider,
                 selected_model=model,
-                notice="That model is not marked free. Free mode blocks it to prevent charges. Choose a listed free model or explicitly switch to /aimode paid.",
+                notice="This exact provider/model is not authorized. Choose a verified Free model or provide explicit consent."
             ))
             return
+        billing_mode = "free" if is_verified_free or conditional_free_attested else "paid"
         try:
             existing_keys = await credentials.list_keys(uid, provider)
         except credentials.CredentialDecryptionError as exc:
@@ -289,15 +321,11 @@ class SetupModal(discord.ui.Modal):
             ))
             return
         try:
-            if billing_mode == ai_policy.FREE and models.free_tier_attestation(provider):
-                usage = await providers.chat.test_connection(
-                    self.bot.http_session, provider, model, key,
-                    billing_mode=billing_mode, free_tier_attested=True,
-                )
-            else:
-                usage = await providers.chat.test_connection(
-                    self.bot.http_session, provider, model, key, billing_mode=billing_mode,
-                )
+            usage = await providers.chat.test_connection(
+                self.bot.http_session, provider, model, key,
+                billing_mode=billing_mode,
+                free_tier_attested=conditional_free_attested,
+            )
         except gateway.GatewayError as exc:
             await _replace_setup_card(interaction, UnifiedSetupView(
                 self.bot, uid, mode="model", category="ai", provider=provider,
@@ -305,8 +333,6 @@ class SetupModal(discord.ui.Modal):
                 notice=f"Connection test failed. Nothing was saved. {exc.user_message}",
             ))
             return
-        if billing_mode == ai_policy.FREE and models.free_tier_attestation(provider):
-            await ai_policy.set_free_tier_attestation(uid, provider, True)
         try:
             await credentials.add_key(uid, provider, key)
         except ValueError as exc:
@@ -568,7 +594,7 @@ class SetupModelSelectView(discord.ui.View):
         return [
             discord.SelectOption(
                 label=model[:100], value=model[:100],
-                description=(models.model_description(provider, model) + ("" if models.is_free_model(provider, model) else " · Paid; enable /aimode paid"))[:100],
+                description=(f"[{models.billing_label(provider, model)}] " + models.model_description(provider, model))[:100],
                 default=model == default,
             )
             for model in ordered[:25]
@@ -591,26 +617,17 @@ class SetupModelSearchModal(discord.ui.Modal):
 
     async def on_submit(self, interaction: discord.Interaction):
         matches = models.search(self.provider, self.query.value.strip(), limit=25)
-        # Search must honor the user's selected billing mode. Previously any
-        # provider with at least one free model silently hid paid matches.
-        from core import ai_policy
-        billing_mode = await ai_policy.get_mode(self.owner_id)
-        if billing_mode == "free":
-            matches = [
-                name for name in matches
-                if ai_policy.model_allowed(billing_mode, self.provider, name)
-            ]
+        # Show all catalog matches and label each model with its own billing status.
         if not matches:
-            message = (
-                "No matching verified Free models are available. Use /aimode paid only if you accept possible provider charges."
-                if billing_mode == ai_policy.FREE else
-                "No matching models in the catalogue. You can still enter a custom model name in the private credential form."
+            await interaction.response.send_message(
+                "No matching models in the catalogue. You can still enter a custom model name in the private credential form.",
+                ephemeral=True,
             )
-            await interaction.response.send_message(message, ephemeral=True)
             return
         result_embeds = []
         for model in matches[:10]:
-            embed = _brand_embed(model, models.model_description(self.provider, model))
+            label = models.billing_label(self.provider, model)
+            embed = _brand_embed(model, f"[{label}] {models.model_description(self.provider, model)}")
             embed.set_thumbnail(url=provider_branding.model_logo_url(model, self.provider) or BRAND_ICON_URL)
             result_embeds.append(embed)
         await interaction.response.send_message(
@@ -634,26 +651,25 @@ MEDIA_MODELS = {
 }
 
 
+def _provider_billing_label(provider: str) -> str:
+    """Summarize the provider's catalog billing labels without hiding mixed plans."""
+    labels = {models.billing_label(provider, model) for model in models.catalog(provider)}
+    if not labels:
+        return "UNVERIFIED"
+    return next(iter(labels)) if len(labels) == 1 else "MIXED"
+
+
 async def _setup_model_names_for_user(user_id: int, provider: str):
-    """Return the model IDs visible in /setup for this user's billing mode."""
+    """Return catalog model IDs; each is individually gated by billing consent in setup."""
     from core import ai_policy
 
-    mode = await ai_policy.get_mode(user_id)
-    if mode != ai_policy.FREE:
-        return None, None
-    candidates = list(dict.fromkeys(
-        models.free_models(provider) + models.catalog(provider)
-    ))
-    allowed = [
-        name for name in candidates
-        if ai_policy.model_allowed(mode, provider, name)
-    ]
+    candidates = list(dict.fromkeys(models.catalog(provider)))
     notice = (
-        "Free mode is active. Only explicit Free routes are shown. Groq and SambaNova require "
-        "a confirmation that your provider account is still on its Free tier during setup. "
-        "Paid models remain blocked; use /aimode paid only if you accept provider charges."
+        "Models are labelled individually: FREE, CONDITIONAL FREE, PAID, or UNVERIFIED. "
+        "Conditional Free routes require account-tier confirmation; paid or unverified models "
+        "require explicit consent for that exact model before the key is tested or saved."
     )
-    return allowed, notice
+    return candidates, notice
 
 
 def _media_provider_gallery(service: str) -> list[discord.Embed]:
@@ -701,7 +717,8 @@ class MediaCredentialModal(discord.ui.Modal):
             "zhipu": "Z.AI",
             "aihorde": "AI Horde",
             "deepgram": "Deepgram",
-        }[provider]
+            "fal": "fal.ai",
+        }.get(provider, provider)
         super().__init__(title=f"{label}: {provider_name}"[:45])
         self.account_id = None
         self.api_key = None
@@ -718,7 +735,7 @@ class MediaCredentialModal(discord.ui.Modal):
             self.add_item(self.account_id)
             self.add_item(self.api_key)
         elif provider != "aihorde":
-            label = {"zhipu": "Z.AI API key", "deepgram": "Deepgram API key"}[provider]
+            label = {"zhipu": "Z.AI API key", "deepgram": "Deepgram API key", "fal": "fal.ai API key"}.get(provider, f"{provider} API key")
             self.api_key = discord.ui.TextInput(
                 label=label, min_length=8, max_length=300,
                 placeholder="Paste your API key; provider quota and billing depend on your account",
@@ -730,6 +747,12 @@ class MediaCredentialModal(discord.ui.Modal):
                 required=False, placeholder="Leave blank to use the anonymous free queue",
             )
             self.add_item(self.api_key)
+        self.paid_consent = discord.ui.TextInput(
+            label="Paid / plan-dependent consent",
+            placeholder="Type I AGREE to authorize this provider (otherwise leave blank)",
+            min_length=7, max_length=7, required=False,
+        )
+        self.add_item(self.paid_consent)
 
     async def on_submit(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True, thinking=True)
@@ -737,15 +760,16 @@ class MediaCredentialModal(discord.ui.Modal):
         if self.global_default and (not config.OWNER_ID or uid != int(config.OWNER_ID)):
             await interaction.followup.send("Only the configured AshenAI owner can change shared media defaults.", ephemeral=True)
             return
-        if not self.global_default and not providers.catalog.media_provider_available(
-            self.service, self.provider, await ai_policy.get_mode(uid)
-        ):
-            await interaction.followup.send(
-                "Free mode blocks personal media providers that may incur charges. "
-                "Run /aimode paid only if you accept provider charges. Shared operator defaults are separate.",
-                ephemeral=True,
-            )
-            return
+        if not self.global_default and not await ai_policy.media_provider_allowed_for_user(uid, self.service, self.provider):
+            consent = getattr(self, "paid_consent", None)
+            if consent is None or consent.value.strip().upper() != "I AGREE":
+                await interaction.followup.send(
+                    f"{self.provider} is labelled {ai_policy.media_billing_label(self.service, self.provider)}. "
+                    "It may incur provider charges. Type I AGREE in this private setup form to authorize this provider for this media service.",
+                    ephemeral=True,
+                )
+                return
+            await ai_policy.set_paid_media_consent(uid, self.service, self.provider, True)
         storage_user_id = int(config.OWNER_ID) if self.global_default else uid
         storage_provider = (
             f"global_media_{self.service}_{self.provider}"
@@ -1272,7 +1296,7 @@ class ProviderPicker(discord.ui.View):
         model_names, notice = await _setup_model_names_for_user(interaction.user.id, provider)
         if model_names == []:
             await interaction.response.send_message(
-                "No verified Free models are available for this provider. Use /aimode paid only if you accept possible provider charges, then reopen /setup.",
+                "No models are currently listed for this provider. Search the catalog or enter a custom model ID.",
                 ephemeral=True,
             )
             return
@@ -1308,7 +1332,7 @@ class AIProviderPriorityView(discord.ui.View):
                 discord.SelectOption(
                     label=provider_branding.get_provider_info(key).get("name", key.title())[:100],
                     value=key,
-                    description=f"Free fallback: {models.default_free_model(key)}"[:100],
+                    description="Per-model consent-eligible provider"[:100],
                     emoji=_provider_emoji(key) or icons.emoji(key),
                 )
                 for key in provider_keys[:25]
@@ -1322,9 +1346,18 @@ class AIProviderPriorityView(discord.ui.View):
             await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
             return
         provider = self.select.values[0]
-        model = models.default_free_model(provider)
-        if not model or provider not in gateway.PROVIDERS:
-            await interaction.response.send_message("That provider no longer has a supported free model.", ephemeral=True)
+        from core import ai_policy
+        model = None
+        if provider in gateway.PROVIDERS:
+            for candidate_model in models.catalog(provider):
+                if await ai_policy.model_allowed_for_user(self.owner_id, provider, candidate_model):
+                    model = candidate_model
+                    break
+        if not model:
+            await interaction.response.send_message(
+                "That provider no longer has a model authorized for this account. Reopen /setup to review its billing label and consent.",
+                ephemeral=True,
+            )
             return
         order_key = f"ai_provider_order:{self.owner_id}"
         row = await db.fetchone("SELECT value FROM meta WHERE key=?", (order_key,))
@@ -1484,7 +1517,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
             ordered = list(dict.fromkeys(source))
             if self.model_names is not None:
                 ordered = [name for name in ordered if name in self.model_names]
-            return [(name, models.model_description(self.provider, name)) for name in ordered[:25]]
+            return [(name, f"[{models.billing_label(self.provider, name)}] {models.model_description(self.provider, name)}") for name in ordered[:25]]
         choices = MEDIA_MODELS.get(self.category, {}).get(self.provider, [])
         if self.model_names is not None:
             choices = [item for item in choices if item[0] in self.model_names]
@@ -1731,9 +1764,9 @@ class UnifiedSetupView(discord.ui.LayoutView):
         )
         if self.category == "ai":
             body += (
-                "\n\n**Billing mode:** Free — paid models are blocked."
-                if self.model_names is not None else
-                "\n\n**Billing mode:** Paid — provider charges may apply."
+                "\n\nModels are labelled FREE, CONDITIONAL FREE, PAID, or UNVERIFIED. "
+                "Conditional Free requires account-tier confirmation; paid and unverified "
+                "models require consent for this exact provider/model."
             )
         children = [discord.ui.TextDisplay(content=body)]
         if notice:
@@ -1741,7 +1774,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
         choices = self._model_choices()
         if self.category == "ai" and self.model_names == []:
             children.append(discord.ui.TextDisplay(
-                content="No verified Free models are available for this provider. Use /aimode paid only if you accept possible provider charges, then reopen /setup."
+                content="No models are currently listed for this provider. Search the catalog or enter a custom model ID."
             ))
         elif self.category == "ai" or len(choices) > 1:
             default = self.selected_model or (
@@ -1813,18 +1846,23 @@ class UnifiedSetupView(discord.ui.LayoutView):
         configured = {str(row["provider"]) for row in rows if row["provider"]}
         if await chat.has_oauth_marker(self.owner_id):
             configured.add("openrouter")
-        available = [
-            key for key in gateway.PROVIDERS
-            if key in configured and models.default_free_model(key)
-        ]
+        from core import ai_policy
+        available = []
+        for key in gateway.PROVIDERS:
+            if key not in configured:
+                continue
+            for candidate_model in models.catalog(key):
+                if await ai_policy.model_allowed_for_user(self.owner_id, key, candidate_model):
+                    available.append(key)
+                    break
         if not available:
             await interaction.response.send_message(
-                "Connect at least one free-tier AI provider first. Open /setup → AI Chat Providers to add providers.",
+                "Connect a provider and authorize at least one model first. Open /setup → AI Chat Providers to configure models.",
                 ephemeral=True,
             )
             return
         await interaction.response.send_message(
-            "Choose your primary provider. AshenAI will try its free models first, then use the other connected providers in the order shown by your setup history.",
+            "Choose your primary provider. AshenAI automatically tries other connected providers only when their selected models are already eligible and authorized for your account.",
             view=AIProviderPriorityView(self.owner_id, available),
             ephemeral=True,
         )
@@ -2164,7 +2202,7 @@ class OpenRouterPicker(discord.ui.View):
         model_names, notice = await _setup_model_names_for_user(interaction.user.id, "openrouter")
         if model_names == []:
             await interaction.response.send_message(
-                "No verified Free OpenRouter models are available. Use /aimode paid only if you accept possible provider charges, then reopen /setup.",
+                "No verified Free OpenRouter models are available. Search the catalog and approve any paid or unverified model individually.",
                 ephemeral=True,
             )
             return
@@ -2825,16 +2863,11 @@ class AshenCog(commands.Cog):
         uid = interaction.user.id
         chosen = name.value
         from core import ai_policy
-        billing_mode = await ai_policy.get_mode(uid)
-        free_default = models.default_free_model(chosen)
-        if (
-            billing_mode == ai_policy.FREE
-            and models.free_tier_attestation(chosen)
-            and not await ai_policy.has_free_tier_attestation(uid, chosen)
-        ):
-            free_default = None
-        paid_default = models.catalog(chosen)[0] if models.catalog(chosen) else None
-        selected_default = free_default if billing_mode == "free" else (paid_default or free_default)
+        selected_default = None
+        for candidate_model in models.catalog(chosen):
+            if await ai_policy.model_allowed_for_user(uid, chosen, candidate_model):
+                selected_default = candidate_model
+                break
         has_key = await db.fetchone(
             "SELECT 1 FROM user_keys WHERE user_id=? AND provider=? UNION ALL SELECT 1 FROM provider_credentials WHERE user_id=? AND provider=? AND enabled=1 LIMIT 1",
             (uid, chosen, uid, chosen),
@@ -2854,18 +2887,16 @@ class AshenCog(commands.Cog):
             effective_model = selected_default
             if selected_default:
                 extra = (
-                    f"{'Free' if billing_mode == 'free' else 'Default'} model set to **{selected_default}**. "
+                    f"{models.billing_label(chosen, selected_default)} model set to **{selected_default}**. "
                     "You can change it anytime with `/model`."
                 )
             else:
                 extra = (
-                    "A Free-tier model exists, but this account has not been confirmed. "
-                    "Run /setup and type FREE only if your provider dashboard shows the eligible Free plan. "
-                    "Until then, this provider is blocked in Free mode."
+                    "No model is currently authorized for this provider. Use /setup to confirm a conditional Free tier or explicitly approve a paid/unverified model."
                 )
         elif chosen == "openrouter":
             effective_provider = "openrouter"
-            effective_model = free_default or "openrouter/free"
+            effective_model = selected_default or "openrouter/free"
             if oauth_error:
                 extra = f"Local OAuth check failed: {oauth_error}"
             elif oauth_key:
@@ -2880,15 +2911,15 @@ class AshenCog(commands.Cog):
             effective_model = selected_default
             extra = (
                 "You have no key for it yet: run `/setup`. "
-                f"Model default for {billing_mode.title()} mode: **{selected_default}**."
+                f"Model default: **{selected_default}** ({models.billing_label(chosen, selected_default)}). "
             )
         else:
             effective_provider = "openrouter"
             effective_model = "openrouter/free"
             extra = (
-                "No free model is available on "
+                "No currently authorized model is available on "
                 f"**{provider_branding.provider_label(chosen)}**, so "
-                "**openrouter/free** is your default. Run `/setup` to add a key "
+                "**openrouter/free** is the safe fallback. Run `/setup` to add a key "
                 "for that provider or connect OpenRouter OAuth."
             )
 
@@ -2899,23 +2930,6 @@ class AshenCog(commands.Cog):
         )
         await interaction.followup.send(
             f"Provider set to **{provider_branding.provider_label(effective_provider)}**. {extra}",
-            ephemeral=True,
-        )
-
-    @app_commands.command(name="aimode", description="Choose Free mode or explicitly enable paid personal AI/media providers")
-    @app_commands.choices(mode=[
-        app_commands.Choice(name="Free (default, no paid fallback)", value="free"),
-        app_commands.Choice(name="Paid (provider charges may apply)", value="paid"),
-    ])
-    async def aimode_cmd(self, interaction: discord.Interaction, mode: app_commands.Choice[str]):
-        await interaction.response.defer(ephemeral=True)
-        from core import ai_policy
-        selected = await ai_policy.set_mode(interaction.user.id, mode.value)
-        detail = ai_policy.describe_mode(selected)
-        await interaction.followup.send(
-            f"AI billing mode set to **{selected.title()}**.\n{detail}\n\n"
-            "This setting applies to your personal Discord AI and media provider keys. "
-            "It does not use another user's key or change the bot owner's shared provider keys.",
             ephemeral=True,
         )
 
@@ -2934,9 +2948,14 @@ class AshenCog(commands.Cog):
         await interaction.response.defer(ephemeral=True)
         try:
             from core import ai_policy
-            billing_mode = await ai_policy.get_mode(interaction.user.id)
             if name is None:
-                provider, model = await gateway.resolve_provider(interaction.user.id, billing_mode=billing_mode)
+                provider, model = await gateway.resolve_provider(interaction.user.id, billing_mode="paid")
+                if provider and model and not await ai_policy.model_allowed_for_user(interaction.user.id, provider, model):
+                    await interaction.followup.send(
+                        f"Your saved model {provider}/{model} needs explicit consent. Use /setup to approve it or select a verified Free model.",
+                        ephemeral=True,
+                    )
+                    return
                 if provider != "openrouter":
                     oauth_key = await chat.maybe_migrate_existing_oauth(
                         interaction.user.id
@@ -2969,12 +2988,12 @@ class AshenCog(commands.Cog):
             )
             provider = row["provider"] if row and row["provider"] else None
             note = ""
-            if provider and not await ai_policy.provider_allowed(
-                interaction.user.id, billing_mode, provider, clean
+            if provider and not await ai_policy.model_allowed_for_user(
+                interaction.user.id, provider, clean
             ):
                 await interaction.followup.send(
-                    "That model is not marked as free. Your account is in Free mode, "
-                    "so it cannot be selected. Run /aimode paid to explicitly allow paid models.",
+                    f"{provider}/{clean} is labelled {models.billing_label(provider, clean)} and is not authorized. "
+                    "Use /setup to provide explicit consent for this exact model, or choose a verified Free model.",
                     ephemeral=True,
                 )
                 return
@@ -3799,7 +3818,7 @@ class AshenCog(commands.Cog):
         await interaction.response.send_message(
             "The operator-owned Discord route is permanently **free-only**. "
             "This setting cannot be disabled, and the requested change was not applied. "
-            "Users who want paid models must explicitly enable Paid mode and use their own provider key.",
+            "Users who want paid models must explicitly consent to each model and use their own provider key.",
             ephemeral=True,
         )
 
@@ -3990,7 +4009,7 @@ class AshenCog(commands.Cog):
                 "eligible Discord requests may use the operator-managed OpenRouter free-only fallback "
                 "when available and within its caps. The starter backend is separate and only used "
                 "when enabled and accepted.\n\n"
-                "Use /setup to connect any provider. Use /aimode separately to control Free/Paid model eligibility."
+                "Use /setup to connect providers. Billing labels and consent are handled per model and media provider."
             ),
         )
         await interaction.response.send_message(
@@ -4114,8 +4133,8 @@ class HelpLayoutView(discord.ui.LayoutView):
             "`/chat` remembered channel chat\n`/ask` one-shot question\n`/compare` compare two models\n`/arena` anonymous model face-off\nMention AshenAI or message it directly in DMs."),
         "media": ("Media & Creativity", "image", "Image generation, Great Sage voice, and developer tools.",
             "`/imagine` generate an image\n`/speak` Great Sage voice\n`/toolbox` rewrites, explanations, ideas, and more\n`/explain-error`, `/review`, `/regex`, `/sql` developer tools."),
-        "settings": ("Settings & Profiles", "gear", "Providers, Free/Paid billing modes, models, personalities, and budgets.",
-            "`/setup` connect a provider and API key  |  `/keys` manage up to five keys per provider\n`/provider` switch provider  |  `/model` choose model\n`/aimode free` or `/aimode paid` control Free/Paid model eligibility\n`/personality`, `/build-personality`, `/list-personalities`\n`/style` reply length  |  `/language` reply language\n`/budget` monthly token budget  |  `/retention` history retention\n`/profile create`, `/profile list`, `/profile use` saved presets\n`/starter` and `/mode` show optional starter availability and setup options."),
+        "settings": ("Settings & Profiles", "gear", "Providers, per-model billing labels and consent, models, personalities, and budgets.",
+            "`/setup` connect a provider and API key  |  `/keys` manage up to five keys per provider\n`/provider` switch provider  |  `/model` choose model\nBilling labels and consent are handled per model and media provider\n`/personality`, `/build-personality`, `/list-personalities`\n`/style` reply length  |  `/language` reply language\n`/budget` monthly token budget  |  `/retention` history retention\n`/profile create`, `/profile list`, `/profile use` saved presets\n`/starter` and `/mode` show optional starter availability and setup options."),
         "games": ("Games & Challenges", "star", "Quizzes, trivia, arena battles, and prefix games.",
             "`/quiz` and `/trivia` timed quizzes\n`/arena` model battle  |  `/leaderboard` server scores\nPrefix games: `ash mine`, `ash battle`, `ash lottery`, `ash hunt`, `ash slots`."),
         "actions": ("Ash Actions", "heart", "78 animated reactions, including hug, dance, and wave.",
@@ -4144,7 +4163,7 @@ class HelpLayoutView(discord.ui.LayoutView):
                 "Quick start: `/setup` • `/chat` • `/settings`", "",
                 f"{icons.custom('chat', '')} **AI & Conversation**, Chat, ask questions, compare models, and run model battles.",
                 f"{icons.custom('image', '')} **Media & Creativity**, Generate images, Great Sage voice, and developer tools.",
-                f"{icons.custom('gear', '')} **Settings & Profiles**, Connect API keys, choose Free/Paid mode, models, personalities, and budgets.",
+                f"{icons.custom('gear', '')} **Settings & Profiles**, Connect API keys, review per-model billing labels and consent, choose models, personalities, and budgets.",
                 f"{icons.custom('star', '')} **Games & Challenges**, Quizzes, trivia, arena battles, and prefix minigames.",
                 f"{icons.custom('heart', '')} **Ash Actions**, 78 animated reaction GIFs (`ash hug`, `ash dance`, `ash wave`).",
                 f"{icons.custom('shield', '')} **Server & Moderation**, Guided server setup, channel locks, auto-threads, and keyguard.",

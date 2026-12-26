@@ -13,11 +13,12 @@ from core.providers.universal import MediaResult
 
 class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        self.billing_mode_patch = patch(
-            "bot.media_cog.ai_policy.get_mode", new=AsyncMock(return_value="paid")
+        self.media_consent_patch = patch(
+            "bot.media_cog.ai_policy.media_provider_allowed_for_user",
+            new=AsyncMock(return_value=True),
         )
-        self.billing_mode_patch.start()
-        self.addCleanup(self.billing_mode_patch.stop)
+        self.media_consent_patch.start()
+        self.addCleanup(self.media_consent_patch.stop)
 
     def make_cog(self):
         bot = SimpleNamespace(http_session=object(), sem=asyncio.Semaphore(1))
@@ -37,7 +38,7 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch.object(cog, "_selected_provider", new=AsyncMock(return_value="zhipu")),
             patch.object(cog, "_selected_model", new=AsyncMock(return_value="glm-image")),
-            patch("bot.media_cog.ai_policy.get_mode", new=AsyncMock(return_value="paid")),
+            patch("bot.media_cog.ai_policy.media_provider_allowed_for_user", new=AsyncMock(return_value=True)),
             patch.object(cog, "_personal_secret", new=AsyncMock(return_value=["personal-key"])),
             patch.object(cog, "_global_secret", new=AsyncMock()) as shared,
             patch.object(cog, "_reserve_global_use", new=AsyncMock()) as reserve,
@@ -299,13 +300,13 @@ class PersonalMediaBillingGuardTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch.object(cog, "_selected_provider", new=AsyncMock(return_value="zhipu")),
             patch.object(cog, "_selected_model", new=AsyncMock(return_value="glm-image")),
-            patch("bot.media_cog.ai_policy.get_mode", new=AsyncMock(return_value="free")),
+            patch("bot.media_cog.ai_policy.media_provider_allowed_for_user", new=AsyncMock(return_value=False)),
             patch.object(cog, "_personal_secret", new=AsyncMock(return_value=["personal-key"])),
             patch.object(cog, "_run_with_credentials", new=AsyncMock()) as run,
         ):
             await MediaCog.imagine_cmd.callback(cog, interaction, "a dragon")
         run.assert_not_awaited()
-        self.assertIn("Free mode", interaction.followup.send.await_args.args[0])
+        self.assertIn("Approve", interaction.followup.send.await_args.args[0])
 
     async def test_free_mode_rejects_paid_personal_voice_key_before_synthesis(self):
         cog = self.make_cog()
@@ -313,13 +314,13 @@ class PersonalMediaBillingGuardTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch.object(cog, "_selected_provider", new=AsyncMock(return_value="deepgram")),
             patch.object(cog, "_selected_model", new=AsyncMock(return_value="flux-cliff-en")),
-            patch("bot.media_cog.ai_policy.get_mode", new=AsyncMock(return_value="free")),
+            patch("bot.media_cog.ai_policy.media_provider_allowed_for_user", new=AsyncMock(return_value=False)),
             patch.object(cog, "_personal_secret", new=AsyncMock(return_value=["personal-key"])),
             patch.object(cog, "_run_with_credentials", new=AsyncMock()) as run,
         ):
             await MediaCog.speak_cmd.callback(cog, interaction, "Hello Great Sage")
         run.assert_not_awaited()
-        self.assertIn("Free mode", interaction.followup.send.await_args.args[0])
+        self.assertIn("Approve", interaction.followup.send.await_args.args[0])
 
 
 class DiscordMediaSetupBillingGuardTests(unittest.IsolatedAsyncioTestCase):
@@ -335,10 +336,10 @@ class DiscordMediaSetupBillingGuardTests(unittest.IsolatedAsyncioTestCase):
             response=SimpleNamespace(defer=AsyncMock()),
             followup=SimpleNamespace(send=AsyncMock()),
         )
-        with patch("bot.commands.ai_policy.get_mode", new=AsyncMock(return_value="free")), patch(
+        with patch("bot.commands.ai_policy.media_provider_allowed_for_user", new=AsyncMock(return_value=False)), patch(
             "bot.commands.providers.image.test_connection", new=AsyncMock()
         ) as test_connection, patch("bot.commands.db.execute", new=AsyncMock()) as save:
             await MediaCredentialModal.on_submit(modal, interaction)
         test_connection.assert_not_awaited()
         save.assert_not_awaited()
-        self.assertIn("Free mode", interaction.followup.send.await_args.args[0])
+        self.assertIn("I AGREE", interaction.followup.send.await_args.args[0])

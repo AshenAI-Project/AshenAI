@@ -40,7 +40,7 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         html = (ROOT / "website" / "index.html").read_text(encoding="utf-8")
         self.assertIn("A Discord AI companion for your own provider keys", html)
         self.assertIn('"@type":"WebSite"', html)
-        self.assertIn("explicit Free and Paid model modes", html)
+        self.assertIn("per-model billing labels and explicit consent for paid routes", html)
         self.assertIn('rel="canonical"', html)
 
     def test_provider_guide_metadata_does_not_promise_free_keys(self):

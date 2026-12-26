@@ -32,6 +32,12 @@ class PerModelConsentTests(unittest.IsolatedAsyncioTestCase):
         with patch("core.ai_policy.db.fetchone", new=AsyncMock(return_value={"value": "confirmed-v1"})):
             self.assertTrue(await ai_policy.model_allowed_for_user(42, "groq", "openai/gpt-oss-120b"))
 
+    async def test_conditional_free_model_can_be_used_on_paid_tier_with_exact_consent(self):
+        with patch("core.ai_policy.db.fetchone", new=AsyncMock(side_effect=[
+            None, {"value": "confirmed-v1"},
+        ])):
+            self.assertTrue(await ai_policy.model_allowed_for_user(42, "groq", "openai/gpt-oss-120b"))
+
     async def test_unknown_model_requires_explicit_model_consent(self):
         with patch("core.ai_policy.db.fetchone", new=AsyncMock(return_value=None)):
             self.assertFalse(await ai_policy.model_allowed_for_user(42, "openai", "new-undocumented-model"))

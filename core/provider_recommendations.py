@@ -4,13 +4,14 @@ from __future__ import annotations
 from core import ai_policy
 
 
-def recommend_alternatives(
+async def recommend_alternatives(
     mode: str,
     failed_provider: str | None,
     configured_providers: list[str],
     health: dict,
+    user_id: int | None = None,
 ) -> list[dict]:
-    """Suggest only configured, policy-eligible alternatives; never execute a route."""
+    """Suggest only configured, user-authorized alternatives; never execute a route."""
     normalized = ai_policy.normalize_mode(mode)
     observations = health.get("providers", {}) if isinstance(health, dict) else {}
     candidates = []
@@ -19,13 +20,22 @@ def recommend_alternatives(
         if not isinstance(provider, str) or provider == failed_provider or provider in seen:
             continue
         seen.add(provider)
-        # This helper has no user ID and cannot verify conditional provider
-        # attestations. Never recommend those routes as automatically eligible.
         from core import models
-        if normalized == ai_policy.FREE and models.free_tier_attestation(provider):
-            continue
-        model = ai_policy.fallback_model(normalized, provider)
-        if not model or not ai_policy.model_allowed(normalized, provider, model):
+        model = None
+        if user_id is not None:
+            for candidate_model in models.catalog(provider):
+                if await ai_policy.model_allowed_for_user(user_id, provider, candidate_model):
+                    model = candidate_model
+                    break
+        else:
+            # Compatibility for callers without an authenticated user: remain
+            # conservative and recommend only unconditional Free routes.
+            if normalized == ai_policy.FREE and models.free_tier_attestation(provider):
+                continue
+            model = ai_policy.fallback_model(normalized, provider)
+            if not model or not ai_policy.model_allowed(normalized, provider, model):
+                continue
+        if not model:
             continue
         observed = observations.get(provider, {})
         state = observed.get("state", "not_tested")
@@ -49,7 +59,8 @@ def recommend_alternatives(
         candidates.append({
             "provider": provider,
             "model": model,
-            "freeEligible": normalized == ai_policy.FREE,
+            "billingLabel": models.billing_label(provider, model),
+            "freeEligible": models.billing_label(provider, model) == "FREE",
             "observedState": state,
             "reason": reason,
             "_rank": rank,

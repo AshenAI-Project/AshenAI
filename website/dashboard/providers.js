@@ -1,11 +1,11 @@
 (() => {
  "use strict";
  const api=window.location.origin,form=document.getElementById("provider-form"),status=document.getElementById("form-status"),list=document.getElementById("keys"),listStatus=document.getElementById("keys-status"),save=document.getElementById("save");
- const provider=document.getElementById("provider"),oauthPanel=document.getElementById("openrouter-oauth"),oauthButton=document.getElementById("openrouter-auth"),oauthStatus=document.getElementById("oauth-status"),aiMode=document.getElementById("ai-mode"),aiModeStatus=document.getElementById("ai-mode-status");
+ const provider=document.getElementById("provider"),oauthPanel=document.getElementById("openrouter-oauth"),oauthButton=document.getElementById("openrouter-auth"),oauthStatus=document.getElementById("oauth-status");
  const backupKeysEnabled=document.getElementById("backup-keys-enabled"),backupKeysStatus=document.getElementById("backup-keys-status");
  let csrf="",oauthState="not_connected",savedKeys=[],credentialHealth=new Map();
  const catalogSearch=document.getElementById("provider-catalog-search"),catalogList=document.getElementById("provider-catalog-list"),catalogStatus=document.getElementById("provider-catalog-status"),catalogResults=document.getElementById("provider-catalog-results"),resetCatalogFilters=document.getElementById("reset-provider-catalog-filters");
- let catalogProviders=[],pickerCatalog={},currentBillingMode="free",modelPreferences={favorites:[],recent:[]},compareModels=[];
+ let catalogProviders=[],pickerCatalog={},approvedModelConsent=null,modelPreferences={favorites:[],recent:[]},compareModels=[];
  const recommendationTask=document.getElementById("recommendation-task"),recommendationContext=document.getElementById("recommendation-context"),recommendationResults=document.getElementById("model-recommendation-results");
  const billingFilter=document.getElementById("catalog-billing-filter"),modalityFilter=document.getElementById("catalog-modality-filter"),contextFilter=document.getElementById("catalog-context-filter"),scopeFilter=document.getElementById("catalog-scope-filter"),selectionStatus=document.getElementById("catalog-selection-status"),comparisonItems=document.getElementById("model-comparison-items");
  const serviceCatalogList=document.getElementById("service-provider-discovery-list");
@@ -28,7 +28,7 @@
    const section=document.createElement("section");section.className="provider-catalog-service";
    const heading=document.createElement("h3");heading.textContent=labels[service];section.append(heading);
    if(service==="chat"){
-    const note=document.createElement("p");note.className="form-hint";note.textContent="The detailed chat provider and model catalog is shown below, including model fit, context, modality and Free allow-list information.";
+    const note=document.createElement("p");note.className="form-hint";note.textContent="The detailed chat provider and model catalog is shown below, including model fit, context, modality and per-model billing eligibility information.";
     const link=document.createElement("a");link.href="#chat-provider-model-catalog";link.textContent="Browse chat providers and models";
     section.append(note,link);serviceCatalogList.append(section);continue;
    }
@@ -127,13 +127,13 @@
   for(const item of compareModels){
    const card=document.createElement("div");card.className="model-comparison-item";
    const title=document.createElement("strong");title.textContent=item.model;card.append(title);
-   const meta=document.createElement("p");meta.className="form-hint";meta.textContent=item.provider+" · "+(item.freeEligible?"Free allow-listed":"Not Free allow-listed")+" · Context "+(item.context||"not reported")+" · Output "+(item.max_output||"not reported")+" · "+(item.modality||"modality not reported");card.append(meta);
+   const meta=document.createElement("p");meta.className="form-hint";meta.textContent=item.provider+" · "+(item.billingLabel||"UNVERIFIED")+" · Context "+(item.context||"not reported")+" · Output "+(item.max_output||"not reported")+" · "+(item.modality||"modality not reported");card.append(meta);
    const remove=document.createElement("button");remove.type="button";remove.className="btn btn-secondary btn-sm";remove.textContent="Remove";remove.addEventListener("click",()=>{compareModels=compareModels.filter(value=>modelKey(value)!==modelKey(item));renderComparison();renderProviderCatalog();});card.append(remove);
    comparisonItems.append(card);
   }
  }
  function toggleCompare(providerId,model,providerName){
-  const item={provider:providerId,model:model.id,providerName,freeEligible:!!pickerCatalog[providerId]?.find(entry=>entry.id===model.id)?.freeEligible,context:model.context||"",max_output:model.max_output||"",modality:model.modality||""};
+  const eligibility=pickerCatalog[providerId]?.find(entry=>entry.id===model.id);const item={provider:providerId,model:model.id,providerName,freeEligible:!!eligibility?.freeEligible,billingLabel:eligibility?.billingLabel||"UNVERIFIED",context:model.context||"",max_output:model.max_output||"",modality:model.modality||""};
   const key=modelKey(item);
   if(compareModels.some(value=>modelKey(value)===key))compareModels=compareModels.filter(value=>modelKey(value)!==key);
   else if(compareModels.length>=3){selectionStatus.textContent="Compare up to three models at a time. Remove one to add another.";return;}
@@ -157,24 +157,21 @@
    discoveredModels.hidden=true;
    updateProviderMode();
    recordRecent(providerId,model.id);
-   selectionStatus.textContent=(entry.freeEligible?"Free allow-listed model selected: ":"Model selected in Paid mode: ")+model.id+" · "+providerId+". Save and test the connection above.";
+   selectionStatus.textContent=model.id+" · "+providerId+" · "+(entry.billingLabel||"UNVERIFIED")+". Save and test the connection above.";
    catalogList.querySelectorAll(".provider-catalog-model-card").forEach(card=>card.classList.remove("is-selected"));
    button.closest(".provider-catalog-model-card")?.classList.add("is-selected");
    document.getElementById("provider").scrollIntoView({behavior:"smooth",block:"center"});
   };
-  if(!entry.freeEligible&&currentBillingMode!=="paid"){
+  if(!entry.allowed){
    selectionStatus.replaceChildren();
    const warning=document.createElement("span");
-   warning.textContent="This model is not on AshenAI's verified Free allow-list. Switching to Paid mode may incur provider charges. ";
+   warning.textContent="This model is labelled "+(entry.billingLabel||"UNVERIFIED")+". It may incur provider charges. Approve this exact provider/model pair to continue. ";
    const confirm=document.createElement("button");
-   confirm.type="button";confirm.className="btn btn-danger btn-sm";confirm.textContent="Confirm Paid mode and select";
-   confirm.addEventListener("click",async()=>{
-    confirm.disabled=true;
-    try{
-     const result=await request("/api/v1/dashboard/ai-mode",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({mode:"paid"})});
-     currentBillingMode=result.mode||"paid";aiMode.value=currentBillingMode;aiModeStatus.textContent=result.description||"Paid mode enabled.";renderModelRecommendations();
-     apply();
-    }catch(error){selectionStatus.textContent="Could not enable Paid mode: "+error.message;confirm.disabled=false;}
+   confirm.type="button";confirm.className="btn btn-danger btn-sm";confirm.textContent="Approve this model";
+   confirm.addEventListener("click",()=>{
+    approvedModelConsent={provider:providerId,model:model.id};
+    selectionStatus.textContent="Consent recorded for this selection. Save and test the connection above.";
+    apply();
    });
    selectionStatus.append(warning,confirm);
    return;
@@ -216,7 +213,7 @@
      reason="General-purpose catalog entry; no quality or latency score is available.";
     }
     if(!match)continue;
-    if(currentBillingMode==="free"&&!entry.freeEligible)continue;
+    
     const score=(entry.freeEligible?1000:0)+(context?Math.min(context/1024,512):0);
     candidates.push({providerId,providerName:item.name||providerId,model,entry,reason,score});
    }
@@ -225,13 +222,13 @@
   const chosen=candidates.slice(0,6);
   if(!chosen.length){
    const empty=document.createElement("p");empty.className="form-hint";
-   empty.textContent=currentBillingMode==="free"?"No native model matches these catalog requirements on the Free allow-list. Try another task or reduce the context requirement. Paid models are intentionally excluded while Free mode is active.":"No native model has enough catalog information to match these requirements. Try another task or reduce the context requirement.";
+   empty.textContent="No native model has enough catalog information to match these requirements. Try another task or reduce the context requirement.";
    recommendationResults.append(empty);return;
   }
   for(const item of chosen){
    const card=document.createElement("article");card.className="model-recommendation-card";
    const name=document.createElement("strong");name.textContent=item.model.id;card.append(name);
-   const meta=document.createElement("p");meta.className="form-hint";meta.textContent=item.providerName+" · "+(item.entry.freeEligible?"AshenAI Free allow-listed":"Not Free allow-listed");card.append(meta);
+   const meta=document.createElement("p");meta.className="form-hint";meta.textContent=item.providerName+" · "+(item.entry.billingLabel||"UNVERIFIED");card.append(meta);
    const capability=document.createElement("p");capability.className="form-hint";capability.textContent=item.reason+(item.model.context?" · Context "+item.model.context:" · Context unknown")+(item.model.max_output?" · Max output "+item.model.max_output:"");card.append(capability);
    const action=document.createElement("button");action.type="button";action.className="btn btn-secondary btn-sm";action.textContent="Select model";action.addEventListener("click",()=>{
     selectCatalogModel(item.providerId,item.model,{closest:()=>null});
@@ -252,13 +249,17 @@
    for(const entry of (pickerCatalog[providerId]||[])){if(!models.some(model=>model.id===entry.id))models.push({id:entry.id,billing_classification:"unverified",routable:true});}
    const visibleModels=models.filter(model=>{
     const id=String(model.id||"");
-    const free=!!pickerCatalog[providerId]?.find(entry=>entry.id===id)?.freeEligible;
-    const searchText=[item.name,item.description,id,model.context,model.max_output,model.modality,model.rate_limit,model.billing_classification].join(" ").toLowerCase();
+    const modelEligibility=pickerCatalog[providerId]?.find(entry=>entry.id===id);
+    const billingLabel=modelEligibility?.billingLabel||"UNVERIFIED";
+    const free=billingLabel==="FREE";
+    const searchText=[item.name,item.description,id,model.context,model.max_output,model.modality,model.rate_limit,model.billing_classification,billingLabel].join(" ").toLowerCase();
     if(q&&!searchText.includes(q))return false;
     if(scope==="favorites"&&!hasPreference("favorites",providerId,id))return false;
     if(scope==="recent"&&!hasPreference("recent",providerId,id))return false;
-    if(billing==="free"&&!free)return false;
-    if(billing==="not-free"&&free)return false;
+    if(billing==="free"&&billingLabel!=="FREE")return false;
+    if(billing==="conditional-free"&&billingLabel!=="CONDITIONAL FREE")return false;
+    if(billing==="paid"&&billingLabel!=="PAID")return false;
+    if(billing==="unverified"&&billingLabel!=="UNVERIFIED")return false;
     const modalityText=String(model.modality||"").toLowerCase();
     if(modality==="text"&&!modalityText.includes("text"))return false;
     if(modality==="multimodal"&&!/(vision|image|audio|video|multimodal)/.test(modalityText))return false;
@@ -275,9 +276,10 @@
    const title=document.createElement("strong");title.textContent=item.name;identity.append(title);
    const state=document.createElement("span");state.className="provider-catalog-state";state.textContent=providerSupported?"Native adapter · selectable":"Discovery only";
    head.append(identity,state);row.append(head);
-   const verification=item.verification||{},billingClass=verification.billing_classification||"unverified";
+   const verification=item.verification||{},modelBillingLabels=[...new Set((pickerCatalog[providerId]||[]).map(entry=>entry.billingLabel||"UNVERIFIED"))];
+   const billingClass=modelBillingLabels.length===0?(verification.billing_classification||"UNVERIFIED"):(modelBillingLabels.length===1?modelBillingLabels[0]:"MIXED");
    const integration=verification.integration_status||(item.adapter_status==="native"?"adapter_available_billing_unverified":"not_integrated");
-   const meta=document.createElement("p");meta.className="form-hint";meta.textContent=(item.category||"Provider")+" · "+(item.model_count||0)+" discovered models · Integration: "+integration.replaceAll("_"," ")+" · Provider billing review: "+billingClass.replaceAll("_"," ");row.append(meta);
+   const meta=document.createElement("p");meta.className="form-hint";meta.textContent=(item.category||"Provider")+" · "+(item.model_count||0)+" discovered models · Integration: "+integration.replaceAll("_"," ")+" · Provider billing: "+billingClass;row.append(meta);
    if(item.description){const desc=document.createElement("p");desc.className="form-hint";desc.textContent=item.description;row.append(desc);}
    const modelList=document.createElement("div");modelList.className="provider-catalog-model-list";
    for(const model of visibleModels.slice(0,30)){
@@ -286,8 +288,8 @@
     const name=document.createElement("strong");name.className="provider-catalog-model";name.textContent=model.id||"Unnamed model";card.append(name);
     const details=[];if(model.context)details.push("Context "+model.context);if(model.max_output)details.push("Max output "+model.max_output);if(model.modality)details.push("Modalities "+model.modality);if(model.rate_limit)details.push("Reported limits "+model.rate_limit);
     if(details.length){const detail=document.createElement("p");detail.className="form-hint";detail.textContent=details.join(" · ");card.append(detail);}
-    const eligible=!!pickerCatalog[providerId]?.find(entry=>entry.id===model.id)?.freeEligible;
-    const trust=document.createElement("p");trust.className="form-hint";trust.textContent=(eligible?"AshenAI Free allow-list":"Not on AshenAI Free allow-list")+" · Catalog billing: "+String(model.billing_classification||billingClass||"unverified").replaceAll("_"," ")+" · "+(model.routable===false?"Discovery record only":"Availability and billing still depend on provider account");card.append(trust);
+    const eligibility=pickerCatalog[providerId]?.find(entry=>entry.id===model.id);
+    const trust=document.createElement("p");trust.className="form-hint";trust.textContent="AshenAI billing: "+(eligibility?.billingLabel||"UNVERIFIED")+" · Catalog billing: "+String(model.billing_classification||billingClass||"unverified").replaceAll("_"," ")+" · "+(model.routable===false?"Discovery record only":"Availability and billing still depend on provider account");card.append(trust);
     const actions=document.createElement("div");actions.className="model-card-actions";
     const favorite=document.createElement("button");favorite.type="button";favorite.className="btn btn-secondary btn-sm";favorite.textContent=hasPreference("favorites",providerId,model.id)?"★ Favorited":"☆ Favorite";favorite.setAttribute("aria-pressed",String(hasPreference("favorites",providerId,model.id)));favorite.addEventListener("click",()=>toggleFavorite(providerId,model.id,favorite));actions.append(favorite);
     const compare=document.createElement("button");compare.type="button";compare.className="btn btn-secondary btn-sm";compare.textContent=compareModels.some(entry=>modelKey(entry)===modelKey({provider:providerId,model:model.id}))?"Remove compare":"Compare";compare.setAttribute("aria-pressed",String(compareModels.some(entry=>modelKey(entry)===modelKey({provider:providerId,model:model.id}))));compare.addEventListener("click",()=>toggleCompare(providerId,model,item.name));actions.append(compare);
@@ -340,7 +342,7 @@
      request("/api/v1/dashboard/model-preferences")
     ]);
     pickerCatalog=picker.providers||{};
-    currentBillingMode=picker.billingMode||"free";
+    
     modelPreferences=preferences||{favorites:[],recent:[]};
    }catch(error){
     if(error.status!==401)throw error;
@@ -417,7 +419,7 @@
   const service=mediaService.value,items=mediaCatalog[service]||[];
   mediaProvider.replaceChildren();
   const empty=document.createElement("option");empty.value="";empty.textContent="Choose provider";mediaProvider.append(empty);
-  for(const item of items){const option=document.createElement("option");option.value=item.id;option.textContent=item.name;option.disabled=item.enabled===false;if(item.disabledReason)option.title=item.disabledReason;mediaProvider.append(option);}
+  for(const item of items){const option=document.createElement("option");option.value=item.id;option.textContent=item.name+" · "+(item.billingLabel||"UNVERIFIED");option.disabled=item.enabled===false;if(item.requiresConsent)option.title="Explicit consent is required before testing or saving this provider.";mediaProvider.append(option);}
   const saved=mediaConnections[service]||{};
   mediaProvider.value=(preferred&&items.some(item=>item.id===preferred)?preferred:(saved.provider||""));
   renderMediaModelOptions();
@@ -460,7 +462,7 @@
  async function testMediaProvider(){
   if(!mediaProvider.value||!selectedMediaModel()){mediaStatus.textContent="Choose a provider and enter its model first.";return;}
   mediaTest.disabled=true;mediaStatus.textContent="Sending one real test generation request. This may consume quota…";
-  try{const result=await request("/api/v1/dashboard/media-providers/"+encodeURIComponent(mediaService.value)+"/test",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(mediaPayload())});mediaTestTicket=result.testTicket||"";mediaStatus.textContent="Test passed for "+result.provider+" / "+result.model+". You can save this exact setup for three minutes without another generation request. Billing remains unverified.";}
+  try{const path="/api/v1/dashboard/media-providers/"+encodeURIComponent(mediaService.value)+"/test";let payload=mediaPayload(),result;try{result=await request(path,{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(payload)});}catch(error){if(error.status!==402||!error.data?.consentRequired||!confirm((error.data.error||"This provider may incur charges.")+"\n\nAuthorize this provider for "+mediaService.value+"?"))throw error;payload.paidConsent=true;result=await request(path,{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(payload)});}mediaTestTicket=result.testTicket||"";mediaStatus.textContent="Test passed for "+result.provider+" / "+result.model+". You can save this exact setup for three minutes without another generation request. Billing remains unverified.";}
   catch(e){mediaStatus.textContent="Test failed; nothing was saved. "+e.message;}
   finally{mediaTest.disabled=false;}
  }
@@ -468,7 +470,7 @@
   if(!mediaProvider.value||!mediaModel.value){mediaStatus.textContent="Choose a provider and model first.";return;}
   if(!confirm("Save this "+mediaService.value+" setup? A recent exact-match test will be reused; otherwise AshenAI will send one real generation request that may consume quota or incur charges."))return;
   mediaSave.disabled=true;mediaStatus.textContent="Testing, then encrypting and saving…";
-  try{const payload=mediaPayload();payload.testTicket=mediaTestTicket;const result=await request("/api/v1/dashboard/media-providers/"+encodeURIComponent(mediaService.value),{method:"PUT",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(payload)});mediaTestTicket="";mediaKey.value="";mediaAccount.value="";mediaStatus.textContent="Saved and synchronized with Discord /setup for this account. Exact-model test passed; billing remains unverified.";await loadMediaProviders();}
+  try{const payload=mediaPayload();payload.testTicket=mediaTestTicket;const path="/api/v1/dashboard/media-providers/"+encodeURIComponent(mediaService.value);let result;try{result=await request(path,{method:"PUT",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(payload)});}catch(error){if(error.status!==402||!error.data?.consentRequired||!confirm((error.data.error||"This provider may incur charges.")+"\n\nAuthorize this provider for "+mediaService.value+"?"))throw error;payload.paidConsent=true;result=await request(path,{method:"PUT",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(payload)});}mediaTestTicket="";mediaKey.value="";mediaAccount.value="";mediaStatus.textContent="Saved and synchronized with Discord /setup for this account. Exact-model test passed; billing remains unverified.";await loadMediaProviders();}
   catch(e){mediaStatus.textContent="Could not save media provider. "+e.message;}
   finally{mediaSave.disabled=false;}
  }
@@ -488,11 +490,11 @@
  mediaTest?.addEventListener("click",testMediaProvider);
  mediaSave?.addEventListener("click",saveMediaProvider);
  mediaRemove?.addEventListener("click",removeMediaProvider);
- async function load(){setControlsEnabled(false);save.disabled=true;if(backupKeysEnabled)backupKeysEnabled.disabled=true;try{const me=await request("/api/v1/me");csrf=me.csrfToken||"";await loadMediaProviders();const backupSettings=await request("/api/v1/dashboard/backup-key-settings");if(backupKeysEnabled)backupKeysEnabled.checked=backupSettings.enabled!==false;if(backupKeysStatus)backupKeysStatus.textContent=backupSettings.enabled===false?"Automatic backup-key attempts are off. AshenAI will use only the first enabled key per provider.":"Automatic backup-key attempts are on. Enabled saved keys are tried in priority order.";const billing=await request("/api/v1/dashboard/ai-mode");aiMode.value=billing.mode||"free";currentBillingMode=aiMode.value;aiModeStatus.textContent=billing.description||"Free mode is the default.";const data=await request("/api/v1/dashboard/keys");oauthState=data.oauth?.status||"not_connected";const keys=data.keys||[];listStatus.textContent=keys.length+" saved connection"+(keys.length===1?"":"s")+". Keys are masked and never displayed.";renderSavedConnections(keys);loadProviderHealth();loadProviderAttemptHistory();loadProviderQuotaStatus();loadProviderUsage();loadUsageLimits();setControlsEnabled(true);save.disabled=false;if(backupKeysEnabled)backupKeysEnabled.disabled=false;updateProviderMode();if(connectIntentPending){sessionStorage.removeItem(connectIntentKey);connectIntentPending=false;if(oauthState!=="connected")oauthStatus.textContent="Discord sign-in complete. Review and click Authorize with OpenRouter to continue.";}if(new URLSearchParams(location.search).get("connected")==="openrouter"){oauthStatus.textContent="OpenRouter authorization completed. Your encrypted key is connected.";history.replaceState(null,"",location.pathname);}}catch(e){
+ async function load(){setControlsEnabled(false);save.disabled=true;if(backupKeysEnabled)backupKeysEnabled.disabled=true;try{const me=await request("/api/v1/me");csrf=me.csrfToken||"";await loadMediaProviders();const backupSettings=await request("/api/v1/dashboard/backup-key-settings");if(backupKeysEnabled)backupKeysEnabled.checked=backupSettings.enabled!==false;if(backupKeysStatus)backupKeysStatus.textContent=backupSettings.enabled===false?"Automatic backup-key attempts are off. AshenAI will use only the first enabled key per provider.":"Automatic backup-key attempts are on. Enabled saved keys are tried in priority order.";currentBillingMode="per_model";const data=await request("/api/v1/dashboard/keys");oauthState=data.oauth?.status||"not_connected";const keys=data.keys||[];listStatus.textContent=keys.length+" saved connection"+(keys.length===1?"":"s")+". Keys are masked and never displayed.";renderSavedConnections(keys);loadProviderHealth();loadProviderAttemptHistory();loadProviderQuotaStatus();loadProviderUsage();loadUsageLimits();setControlsEnabled(true);save.disabled=false;if(backupKeysEnabled)backupKeysEnabled.disabled=false;updateProviderMode();if(connectIntentPending){sessionStorage.removeItem(connectIntentKey);connectIntentPending=false;if(oauthState!=="connected")oauthStatus.textContent="Discord sign-in complete. Review and click Authorize with OpenRouter to continue.";}if(new URLSearchParams(location.search).get("connected")==="openrouter"){oauthStatus.textContent="OpenRouter authorization completed. Your encrypted key is connected.";history.replaceState(null,"",location.pathname);}}catch(e){
   csrf="";setControlsEnabled(false);save.disabled=true;if(backupKeysEnabled)backupKeysEnabled.disabled=true;
   if(e.status===401){
    if(backupKeysStatus)backupKeysStatus.textContent="Sign in with Discord to view and manage your backup-key preference.";
-   if(aiModeStatus)aiModeStatus.textContent="Sign in with Discord to view your Free/Paid billing mode.";
+   
    provider.value="openrouter";oauthPanel.hidden=false;oauthButton.hidden=false;oauthButton.disabled=false;
    oauthButton.textContent="Sign in with Discord to connect OpenRouter";
    oauthStatus.textContent="Sign in with Discord to access your private provider settings.";
@@ -528,10 +530,10 @@
  });
  discoveredModels?.addEventListener("change",()=>{if(discoveredModels.value)document.getElementById("model").value=discoveredModels.value;});
  provider.addEventListener("change",updateProviderMode);
- aiMode.addEventListener("change",async()=>{aiMode.disabled=true;aiModeStatus.textContent="Saving billing mode…";try{const result=await request("/api/v1/dashboard/ai-mode",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({mode:aiMode.value})});currentBillingMode=result.mode||aiMode.value;aiMode.value=currentBillingMode;aiModeStatus.textContent=result.description||"Billing mode saved.";renderModelRecommendations();}catch(e){aiModeStatus.textContent=e.message;try{const current=await request("/api/v1/dashboard/ai-mode");aiMode.value=current.mode||"free";}catch{aiMode.value="free";}}finally{aiMode.disabled=!csrf;}});
+ 
  async function startOpenRouterOAuth(){if(!csrf){sessionStorage.setItem(connectIntentKey,"1");window.location.assign(api+"/auth/discord");return;}oauthButton.disabled=true;oauthStatus.textContent="Preparing secure OpenRouter authorization…";try{const result=await request("/api/v1/dashboard/openrouter/oauth/start",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({})});if(!result.authUrl||!result.authUrl.startsWith("https://"))throw new Error("The authorization service returned an invalid link.");sessionStorage.removeItem(connectIntentKey);window.location.assign(result.authUrl);}catch(e){sessionStorage.removeItem(connectIntentKey);oauthStatus.textContent=e.message;oauthButton.disabled=false;}}
  oauthButton.addEventListener("click",startOpenRouterOAuth);
- form.addEventListener("submit",async e=>{e.preventDefault();if(!csrf){status.textContent="Sign in with Discord before saving a provider key.";return;}save.disabled=true;status.textContent="Sending one small test request to your selected model…";try{const payload={provider:provider.value,model:document.getElementById("model").value.trim(),apiKey:document.getElementById("apiKey").value};const result=await request("/api/v1/dashboard/keys",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(payload)});document.getElementById("apiKey").value="";const d=result.diagnostic||{};status.textContent="Connected · "+(d.protocol||"provider API")+" · "+(d.latencyMs??"—")+" ms · inference passed"+(d.usageReported?" · usage reported":" · usage not reported")+". Billing/free eligibility is not verified. "+(d.note||"");await load();}catch(err){const d=err.data?.diagnostic;if(d){status.textContent="Connection test: "+d.category.replaceAll("_"," ")+" · HTTP "+(d.httpStatus??"network")+". "+d.nextAction+" Billing/free eligibility remains unverified.";}else status.textContent=err.message;}finally{save.disabled=!csrf;}});
+ form.addEventListener("submit",async e=>{e.preventDefault();if(!csrf){status.textContent="Sign in with Discord before saving a provider key.";return;}save.disabled=true;status.textContent="Sending one small test request to your selected model…";try{const payload={provider:provider.value,model:document.getElementById("model").value.trim(),apiKey:document.getElementById("apiKey").value};if(approvedModelConsent&&approvedModelConsent.provider===payload.provider&&approvedModelConsent.model===payload.model)payload.paidConsent=true;let result;try{result=await request("/api/v1/dashboard/keys",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(payload)});}catch(error){if(error.status!==402||!error.data?.consentRequired||!confirm((error.data.error||"This model may incur charges.")+"\n\nAuthorize "+payload.provider+" / "+payload.model+"?"))throw error;payload.paidConsent=true;result=await request("/api/v1/dashboard/keys",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(payload)});}approvedModelConsent=null;document.getElementById("apiKey").value="";const d=result.diagnostic||{};status.textContent="Connected · "+(d.protocol||"provider API")+" · "+(d.latencyMs??"—")+" ms · inference passed"+(d.usageReported?" · usage reported":" · usage not reported")+". Billing/free eligibility is not verified. "+(d.note||"");await load();}catch(err){const d=err.data?.diagnostic;if(d){status.textContent="Connection test: "+d.category.replaceAll("_"," ")+" · HTTP "+(d.httpStatus??"network")+". "+d.nextAction+" Billing/free eligibility remains unverified.";}else status.textContent=err.message;}finally{save.disabled=!csrf;}});
  const healthRefresh=document.getElementById("refresh-provider-health"),healthStatus=document.getElementById("provider-health-status"),healthList=document.getElementById("provider-health-list");
  async function loadProviderHealth(){
   if(!healthStatus||!csrf)return;
@@ -708,27 +710,27 @@
  const fallbackButton=document.getElementById("find-provider-alternatives"),fallbackStatus=document.getElementById("provider-fallback-status"),fallbackList=document.getElementById("provider-fallback-list"),failedProviderSelect=document.getElementById("failed-provider");
  async function loadFallbackRecommendations(){
   if(!csrf||!fallbackButton)return;
-  fallbackButton.disabled=true;fallbackStatus.textContent="Checking your saved connections and current billing policy…";fallbackList.replaceChildren();
+  fallbackButton.disabled=true;fallbackStatus.textContent="Checking your saved connections and per-model consent policy…";fallbackList.replaceChildren();
   try{
    const result=await request("/api/v1/dashboard/provider-fallback-recommendations",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({failedProvider:failedProviderSelect.value||null})});
    const items=result.recommendations||[];
-   if(!items.length){fallbackStatus.textContent="No eligible saved alternative was found for "+result.mode+" mode. No provider was changed.";return;}
+   if(!items.length){fallbackStatus.textContent="No eligible saved alternative was found under "+(result.billingPolicy||"per-model consent")+" policy. No provider was changed.";return;}
    for(const item of items){
     const card=document.createElement("div");card.className="provider-fallback-card";
-    const title=document.createElement("strong");title.textContent=item.provider+" · "+item.model;
+    const title=document.createElement("strong");title.textContent=item.provider+" · "+item.model+" · "+(item.billingLabel||"UNVERIFIED");
     const state=document.createElement("span");state.className="provider-health-state";state.textContent=item.observedState.replaceAll("_"," ");
     const reason=document.createElement("p");reason.className="form-hint";reason.textContent=item.reason;
-    const use=document.createElement("button");use.type="button";use.className="btn btn-secondary btn-sm";use.textContent="Review this provider";
+    const use=document.createElement("button");use.type="button";use.className="btn btn-secondary btn-sm";use.textContent="Review this model";
     use.addEventListener("click",()=>{provider.value=item.provider;document.getElementById("model").value=item.model;updateProviderMode();document.getElementById("catalog-selection-status").textContent="Alternative selected for review. Save/test it yourself; no routing or billing settings were changed.";window.scrollTo({top:0,behavior:"smooth"});});
     card.append(title,state,reason,use);fallbackList.append(card);
    }
-   fallbackStatus.textContent="Suggestions use only your saved connections and "+result.mode+" policy. Choose Review to populate the form; nothing is switched automatically.";
+   fallbackStatus.textContent="Suggestions use only your saved connections and models already authorized for your account. Choose Review to populate the form; nothing is switched automatically.";
   }catch(e){fallbackStatus.textContent="Could not generate alternatives: "+e.message;}
   finally{fallbackButton.disabled=false;}
  }
  fallbackButton?.addEventListener("click",loadFallbackRecommendations);
  async function updateCredential(key,changes){try{await request("/api/v1/dashboard/keys/"+encodeURIComponent(key.provider)+"/"+encodeURIComponent(key.credentialId),{method:"PUT",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(changes)});listStatus.textContent="Credential settings updated.";await load();}catch(e){listStatus.textContent=e.message;}}
- async function testCredential(key,button){if(!confirm("Test this exact saved key with one small inference request? This may consume provider quota or incur charges. It will not switch keys or billing mode."))return;button.disabled=true;listStatus.textContent="Testing the selected key only…";try{const result=await request("/api/v1/dashboard/keys/"+encodeURIComponent(key.provider)+"/"+encodeURIComponent(key.credentialId)+"/test",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({})});const d=result.diagnostic||{};const v=d.modelVerification||{};listStatus.textContent="Key test passed · text "+(v.textGeneration||"not verified")+" · streaming "+(v.streaming||"not verified")+" · tools "+(v.toolCalling||"not tested")+" · vision "+(v.vision||"not tested")+" · JSON "+(v.jsonSchema||"not tested")+" · billing not verified.";await load();}catch(e){listStatus.textContent=e.data?.diagnostic?.nextAction||e.message;await load();}finally{button.disabled=false;}}
+ async function testCredential(key,button){if(!confirm("Test this exact saved key with one small inference request? This may consume provider quota or incur charges. It will not switch keys or models without authorization."))return;button.disabled=true;listStatus.textContent="Testing the selected key only…";try{const result=await request("/api/v1/dashboard/keys/"+encodeURIComponent(key.provider)+"/"+encodeURIComponent(key.credentialId)+"/test",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({})});const d=result.diagnostic||{};const v=d.modelVerification||{};listStatus.textContent="Key test passed · text "+(v.textGeneration||"not verified")+" · streaming "+(v.streaming||"not verified")+" · tools "+(v.toolCalling||"not tested")+" · vision "+(v.vision||"not tested")+" · JSON "+(v.jsonSchema||"not tested")+" · billing not verified.";await load();}catch(e){listStatus.textContent=e.data?.diagnostic?.nextAction||e.message;await load();}finally{button.disabled=false;}}
  async function removeCredential(key){if(!confirm("Permanently remove this "+key.provider+" API key? Other keys for this provider will remain."))return;try{await request("/api/v1/dashboard/keys/"+encodeURIComponent(key.provider)+"/"+encodeURIComponent(key.credentialId),{method:"DELETE",headers:{"X-CSRF-Token":csrf}});listStatus.textContent="Selected credential removed.";await load();}catch(e){listStatus.textContent=e.message;}}
  async function removeProvider(name){if(!confirm("Remove the entire "+name+" connection, including all saved keys?"))return;try{await request("/api/v1/dashboard/keys/"+encodeURIComponent(name),{method:"DELETE",headers:{"X-CSRF-Token":csrf}});listStatus.textContent="Provider connection removed.";await load();}catch(e){listStatus.textContent=e.message;}}
  load();

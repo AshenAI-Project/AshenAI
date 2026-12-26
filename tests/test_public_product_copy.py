@@ -22,8 +22,9 @@ class PublicProductCopyTests(unittest.TestCase):
         home = self.read("website/index.html")
         self.assertNotIn("small daily starter allowance", home)
         self.assertNotIn("a small number of messages each day", home)
-        self.assertIn("free mode is the default", home)
-        self.assertIn("paid mode", home)
+        self.assertIn("conditional free", home)
+        self.assertIn("exact model", home)
+        self.assertNotIn("/aimode", home)
         self.assertIn("starter backend is currently disabled", home)
 
     def test_privacy_and_terms_distinguish_global_fallback_from_starter(self):
@@ -35,24 +36,23 @@ class PublicProductCopyTests(unittest.TestCase):
         self.assertIn("eligible discord requests", terms)
         self.assertIn("disabled by default", terms)
 
-    def test_public_command_reference_documents_aimode_and_disabled_starter(self):
+    def test_public_command_reference_omits_retired_aimode_and_documents_setup(self):
         commands = self.read("website/commands.html")
-        self.assertIn("/aimode", commands)
+        self.assertNotIn("/aimode", commands)
+        self.assertIn("/setup", commands)
         self.assertIn("disabled by default", commands)
-        self.assertIn("free mode", commands)
-        self.assertIn("paid mode", commands)
 
     def test_provider_guides_explain_current_billing_policy(self):
         guides = self.read("website/guides/index.html")
-        self.assertIn("free mode is the default", guides)
-        self.assertIn("paid mode", guides)
+        self.assertIn("consent for that exact provider/model", guides)
         self.assertIn("starter backend is disabled by default", guides)
 
     def test_mistral_guide_does_not_advertise_free_api_usage(self):
         guide = " ".join(self.read("website/guides/mistral.html").split())
         self.assertIn("does not include api inference", guide)
         self.assertIn("does not include mistral in its free-model allow-list", guide)
-        self.assertIn("/aimode paid", guide)
+        self.assertNotIn("/aimode", guide)
+        self.assertIn("approve the exact paid or unverified model", guide)
         self.assertIn("no api usage", guide)
         self.assertIn("prepaid credits", guide)
         self.assertNotIn("free-tier requests per minute and per day", guide)

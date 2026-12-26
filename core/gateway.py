@@ -604,8 +604,11 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
         "paid" if routes and routes[0].get("billing_mode") == "paid" else "free"
     )
     last_error = None
+    blocked_providers: set[str] = set()
     for route in routes:
         provider = str(route.get("provider") or "")
+        if provider in blocked_providers:
+            continue
         model = str(route.get("model") or "")
         keys = route.get("keys") or route.get("key") or []
         if isinstance(keys, str):
@@ -686,6 +689,10 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
             return
         except GatewayError as exc:
             last_error = exc
+            if exc.status in {401, 403}:
+                # stream_chat has already rotated the provider's eligible keys;
+                # a credential/permission failure should advance to another provider.
+                blocked_providers.add(provider)
             if route_state is not None:
                 route_state["last_failure"] = {
                     "provider": provider,
@@ -693,7 +700,10 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
                     "status": exc.status,
                     "kind": _failure_kind(exc.status),
                 }
-            if not _retry_failure(exc.status, scope="provider_chain", emitted=emitted):
+            retryable = _retry_failure(exc.status, scope="provider_chain", emitted=emitted)
+            if exc.status in {400, 404} and _model_not_found_response(str(exc)):
+                retryable = not emitted
+            if not retryable:
                 raise
             log.warning(
                 "provider chain exhausted provider=%s model=%s status=%s; trying next configured provider",

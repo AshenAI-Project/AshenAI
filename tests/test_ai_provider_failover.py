@@ -1,10 +1,11 @@
 """Tests for the per-user free-provider gateway chain."""
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import aiohttp
 
 from core import gateway, models
+from bot import chat
 
 
 class ProviderCatalogTests(unittest.TestCase):
@@ -153,6 +154,52 @@ class ProviderChainTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(events, [("delta", "partial")])
         self.assertEqual(calls, ["first-key"])
         self.assertIn("did not switch credentials", caught.exception.user_message)
+
+
+    async def test_explicit_missing_model_fails_over_to_next_authorized_route(self):
+        calls = []
+
+        async def fake_stream(session, provider, model, keys, messages, billing_mode="free"):
+            calls.append((provider, model))
+            if provider == "openai":
+                raise gateway.GatewayError("model not found: retired-model", 404)
+            yield ("delta", "alternate model response")
+
+        routes = [
+            {"provider": "openai", "model": "retired-model", "keys": ["openai-key"], "billing_mode": "paid"},
+            {"provider": "groq", "model": "authorized-model", "keys": ["groq-key"], "billing_mode": "paid"},
+        ]
+        with patch("core.gateway.stream_chat", side_effect=fake_stream):
+            events = [
+                event async for event in gateway.stream_chat_chain(
+                    None, routes, [{"role": "user", "content": "hi"}], {}
+                )
+            ]
+        self.assertEqual(calls, [("openai", "retired-model"), ("groq", "authorized-model")])
+        self.assertEqual(events, [("delta", "alternate model response")])
+
+
+
+class ConfiguredModelFallbackTests(unittest.IsolatedAsyncioTestCase):
+    async def test_same_provider_fallback_includes_only_consent_authorized_models(self):
+        with (
+            patch.object(chat.db, "fetchone", new=AsyncMock(return_value=None)),
+            patch.object(chat.db, "fetchall", new=AsyncMock(return_value=[{"provider": "openai"}])),
+            patch.object(chat, "has_oauth_marker", new=AsyncMock(return_value=False)),
+            patch.object(chat, "load_keys", new=AsyncMock(return_value=["openai-key"])),
+            patch("core.models.catalog", return_value=["primary-model", "authorized-alt", "paid-unapproved"]),
+            patch("core.models.free_tier_attestation", return_value=None),
+            patch("core.ai_policy.model_allowed_for_user", new=AsyncMock(
+                side_effect=lambda user_id, provider, model: model == "authorized-alt"
+            )),
+        ):
+            routes = await chat.configured_provider_fallbacks(42, "openai", "primary-model")
+        self.assertEqual(len(routes), 1)
+        self.assertEqual(routes[0]["provider"], "openai")
+        self.assertEqual(routes[0]["model"], "authorized-alt")
+        self.assertEqual(routes[0]["keys"], ["openai-key"])
+        self.assertEqual(routes[0]["billing_mode"], "paid")
+
 
 
 if __name__ == "__main__":

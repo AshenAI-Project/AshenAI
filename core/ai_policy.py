@@ -140,10 +140,15 @@ async def model_allowed_for_user(user_id: int, provider: str, model: str) -> boo
     Conditional-Free providers additionally require their existing per-user tier
     attestation. Unknown models are never auto-enrolled.
     """
-    if models.is_free_model(provider, model):
-        if models.free_tier_attestation(provider):
-            return await has_free_tier_attestation(user_id, provider)
+    label = models.billing_label(provider, model)
+    if label == "FREE":
         return True
+    if label == "CONDITIONAL FREE" and models.free_tier_attestation(provider):
+        if await has_free_tier_attestation(user_id, provider):
+            return True
+        # A user whose account is on a billable tier may still use this model
+        # after explicitly authorizing charges for the exact provider/model.
+        return await has_paid_model_consent(user_id, provider, model)
     return await has_paid_model_consent(user_id, provider, model)
 
 
@@ -179,3 +184,19 @@ async def set_paid_media_consent(
     else:
         await db.execute("DELETE FROM meta WHERE key=?", (key,))
 
+
+
+async def media_provider_allowed_for_user(user_id: int, service: str, provider: str) -> bool:
+    """Allow verified no-charge media routes or an exact per-user provider consent."""
+    from core import providers
+    media_catalog = providers.catalog
+    if media_catalog.media_provider_available(service, provider, FREE):
+        return True
+    return await has_paid_media_consent(user_id, service, provider)
+
+
+def media_billing_label(service: str, provider: str) -> str:
+    """Conservative billing label for a personal media provider."""
+    from core import providers
+    media_catalog = providers.catalog
+    return "FREE" if media_catalog.media_provider_available(service, provider, FREE) else "PAID / PLAN-DEPENDENT"
