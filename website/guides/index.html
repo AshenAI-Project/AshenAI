@@ -195,14 +195,14 @@
         <code>/setup</code> in Discord. Free tiers and limits change, so each
         guide links to the provider's current pricing and terms pages. Groq,
         Gemini and SambaNova have account-tier-dependent free plans; AshenAI
-        requires Paid mode for those providers because their billing tier cannot
-        be verified from an API key.
+        requires explicit per-provider consent for those services because their billing
+        tier depends on the account and cannot be verified from an API key.
       </p>
       <p>
         With your own key, your provider bills you directly and AshenAI stores
         the key encrypted. Free mode is the default and only permits models in
-        AshenAI's explicit free catalogue; Paid mode must be selected before
-        paid models can be used. A limited operator-managed OpenRouter free-only
+        AshenAI's reviewed Free catalogue; paid or unverified models require
+        consent for that exact provider/model before a request is sent. A limited operator-managed OpenRouter free-only
         fallback may be available for Discord, but it is never used for dashboard
         inference. The separate starter backend is disabled by default.
       </p>
