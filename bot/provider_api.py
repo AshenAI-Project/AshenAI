@@ -1478,7 +1478,8 @@ async def save_media_provider_setup(request: web.Request) -> web.Response:
     try:
         if not test_already_passed:
             await _reserve_media_setup_test_slot(user_id, service)
-            await _run_media_setup_test(service, provider, model, secret)
+            pseudonymous_user_id = vault.keyed_fingerprint(str(user_id), "zai-image-user-v1") if service == "image" and provider == "zhipu" else None
+            await _run_media_setup_test(service, provider, model, secret, user_id=pseudonymous_user_id)
     except web.HTTPTooManyRequests:
         raise
     except Exception as exc:
