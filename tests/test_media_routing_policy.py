@@ -30,6 +30,7 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch.object(cog, "_selected_provider", new=AsyncMock(return_value="zhipu")),
             patch.object(cog, "_selected_model", new=AsyncMock(return_value="cogview-3-flash")),
+            patch("bot.media_cog.ai_policy.get_mode", new=AsyncMock(return_value="paid")),
             patch.object(cog, "_personal_secret", new=AsyncMock(return_value=["personal-key"])),
             patch.object(cog, "_global_secret", new=AsyncMock()) as shared,
             patch.object(cog, "_reserve_global_use", new=AsyncMock()) as reserve,
@@ -255,6 +256,7 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch.object(cog, "_selected_provider", new=AsyncMock(return_value="deepgram")),
             patch.object(cog, "_selected_model", new=AsyncMock(return_value="flux-cliff-en")),
+            patch("bot.media_cog.ai_policy.get_mode", new=AsyncMock(return_value="paid")),
             patch.object(cog, "_personal_secret", new=AsyncMock(return_value=["personal-voice-key"])),
             patch.object(cog, "_global_secret", new=AsyncMock()) as shared,
             patch.object(cog, "_reserve_global_use", new=AsyncMock()) as reserve,
@@ -270,3 +272,33 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PersonalMediaBillingGuardTests(unittest.IsolatedAsyncioTestCase):
+    async def test_free_mode_rejects_paid_personal_image_key_before_generation(self):
+        cog = self.make_cog()
+        interaction = self.make_interaction()
+        with (
+            patch.object(cog, "_selected_provider", new=AsyncMock(return_value="zhipu")),
+            patch.object(cog, "_selected_model", new=AsyncMock(return_value="glm-image")),
+            patch("bot.media_cog.ai_policy.get_mode", new=AsyncMock(return_value="free")),
+            patch.object(cog, "_personal_secret", new=AsyncMock(return_value=["personal-key"])),
+            patch.object(cog, "_run_with_credentials", new=AsyncMock()) as run,
+        ):
+            await MediaCog.imagine_cmd.callback(cog, interaction, "a dragon")
+        run.assert_not_awaited()
+        self.assertIn("Paid mode", interaction.followup.send.await_args.args[0])
+
+    async def test_free_mode_rejects_paid_personal_voice_key_before_synthesis(self):
+        cog = self.make_cog()
+        interaction = self.make_interaction()
+        with (
+            patch.object(cog, "_selected_provider", new=AsyncMock(return_value="deepgram")),
+            patch.object(cog, "_selected_model", new=AsyncMock(return_value="flux-cliff-en")),
+            patch("bot.media_cog.ai_policy.get_mode", new=AsyncMock(return_value="free")),
+            patch.object(cog, "_personal_secret", new=AsyncMock(return_value=["personal-key"])),
+            patch.object(cog, "_run_with_credentials", new=AsyncMock()) as run,
+        ):
+            await MediaCog.speak_cmd.callback(cog, interaction, "Hello Great Sage")
+        run.assert_not_awaited()
+        self.assertIn("Paid mode", interaction.followup.send.await_args.args[0])
