@@ -3,7 +3,7 @@ from core import gateway
 from core.providers.universal import ChatRequest, invoke_chat
 
 
-async def test_connection(session, provider: str, model: str, api_key: str, billing_mode: str = "free"):
+async def test_connection(session, provider: str, model: str, api_key: str, billing_mode: str = "free", free_tier_attested: bool = False):
     result = await invoke_chat(
         session, provider,
         ChatRequest(
@@ -11,6 +11,7 @@ async def test_connection(session, provider: str, model: str, api_key: str, bill
             credential=api_key,
             messages=({"role": "user", "content": "Reply with the single word OK."},),
             billing_mode=billing_mode,
+            free_tier_attested=free_tier_attested,
         ),
     )
     if not result.text.strip():
