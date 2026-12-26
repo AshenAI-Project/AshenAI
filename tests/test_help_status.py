@@ -32,11 +32,11 @@ class CompareProviderLabelTests(unittest.TestCase):
             patch("bot.commands.chat.load_key", AsyncMock(return_value="k")),
             patch("bot.commands.limits.check", AsyncMock(return_value=None)),
             patch("bot.commands.limits.today", AsyncMock(return_value=(0, 0))),
-            patch("bot.commands.limits.output_token_cap", AsyncMock(return_value=1024)),
+            patch("bot.commands.limits.reserve_personal_budget", AsyncMock(return_value=(1024, "compare-reservation"))),
             patch(
                 "bot.commands.gateway.complete", AsyncMock(side_effect=fake_complete)
             ),
-            patch("bot.commands.chat.record_usage", AsyncMock()),
+            patch("bot.commands.chat.record_usage_batch", AsyncMock()),
             patch(
                 "bot.commands.provider_branding.provider_label",
                 side_effect=lambda p: f"LOGO {p}",

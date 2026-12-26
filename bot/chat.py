@@ -587,6 +587,25 @@ async def load_setup(
     }
 
 
+def _usage_row(
+    user_id, provider, model, usage, status: str, latency_ms=None,
+    error_status: int | None = None, request_source: str = "personal_byok",
+) -> dict:
+    if provider == "starter":
+        request_source = "starter"
+    if isinstance(usage, dict):
+        inp = usage.get("input_tokens", usage.get("inputTokens"))
+        out = usage.get("output_tokens", usage.get("outputTokens"))
+    else:
+        inp, out = usage if usage else (None, None)
+    return {
+        "user_id": int(user_id), "provider": provider, "model": model,
+        "input_tokens": inp, "output_tokens": out, "status": status,
+        "latency_ms": latency_ms, "request_source": request_source,
+        "created_at": int(time.time()), "error_status": error_status,
+    }
+
+
 async def record_usage(
     user_id,
     provider,
@@ -596,33 +615,44 @@ async def record_usage(
     latency_ms=None,
     error_status: int | None = None,
     request_source: str = "personal_byok",
+    reservation_id: str | None = None,
 ) -> None:
-    # Route origin is explicit: identical OpenRouter models may use personal or
-    # operator credentials and must never be conflated.
-    if provider == "starter":
-        request_source = "starter"
-
-    if isinstance(usage, dict):
-        inp = usage.get("input_tokens", usage.get("inputTokens"))
-        out = usage.get("output_tokens", usage.get("outputTokens"))
-    else:
-        inp, out = usage if usage else (None, None)
+    row = _usage_row(
+        user_id, provider, model, usage, status, latency_ms,
+        error_status, request_source,
+    )
+    if reservation_id:
+        await db.settle_personal_budget(reservation_id, [row])
+        return
     await db.execute(
         "INSERT INTO usage(user_id, provider, model, input_tokens, output_tokens, status, latency_ms, request_source, created_at, error_status) "
         "VALUES(?,?,?,?,?,?,?,?,?,?)",
         (
-            user_id,
-            provider,
-            model,
-            inp,
-            out,
-            status,
-            latency_ms,
-            request_source,
-            int(time.time()),
-            error_status,
+            row["user_id"], row["provider"], row["model"], row["input_tokens"],
+            row["output_tokens"], row["status"], row["latency_ms"],
+            row["request_source"], row["created_at"], row["error_status"],
         ),
     )
+
+
+async def record_usage_batch(
+    user_id: int, entries: list[dict], reservation_id: str
+) -> None:
+    """Atomically record all provider attempts and settle one user request."""
+    rows = [
+        _usage_row(
+            user_id,
+            entry.get("provider"),
+            entry.get("model"),
+            entry.get("usage"),
+            entry.get("status", "failed"),
+            entry.get("latency_ms"),
+            entry.get("error_status"),
+            entry.get("request_source", "personal_byok"),
+        )
+        for entry in entries
+    ]
+    await db.settle_personal_budget(reservation_id, rows)
 
 
 async def record_answer_meta(
@@ -990,8 +1020,8 @@ async def _answer(
         if replace_mode and edit_mode == "shorter" and user_text:
             msgs.append({"role": "user", "content": user_text})  # transient instruction
 
-    max_output_tokens = await limits.output_token_cap(user_id, msgs)
-    if max_output_tokens <= 0:
+    max_output_tokens, budget_reservation = await limits.reserve_personal_budget(user_id, msgs)
+    if max_output_tokens <= 0 or not budget_reservation:
         if added_user:
             await history.pop_last(user_id, scope, "user")
         await send(
@@ -1002,6 +1032,7 @@ async def _answer(
         )
         return
 
+    attempt_usage = []
     stream_send = send
     answer_messages = []
     if replace_mode:
@@ -1089,22 +1120,29 @@ async def _answer(
                 loading_stop.set()
                 await loading_task
         if replace_mode and stopped:
+            attempt_usage.append({
+                "provider": route_state.get("provider", provider),
+                "model": route_state.get("model", model),
+                "usage": usage,
+                "status": "cancelled",
+                "request_source": route_state.get("request_source", setup.get("request_source", "personal_byok")),
+            })
+            await record_usage_batch(user_id, attempt_usage, budget_reservation)
             await restore_replacement_view()
             return
         provider, model = route_state.get("provider", provider), route_state.get("model", model)
     except gateway.GatewayError as e:
         provider = route_state.get("provider", provider)
         model = route_state.get("model", model)
-        await record_usage(
-            user_id,
-            provider,
-            model,
-            None,
-            "failed",
-            int((time.monotonic() - t0) * 1000),
-            error_status=e.status,
-            request_source=route_state.get("request_source", setup.get("request_source", "personal_byok")),
-        )
+        attempt_usage.append({
+            "provider": provider,
+            "model": model,
+            "usage": None,
+            "status": "failed",
+            "latency_ms": int((time.monotonic() - t0) * 1000),
+            "error_status": e.status,
+            "request_source": route_state.get("request_source", setup.get("request_source", "personal_byok")),
+        })
         # After every explicitly configured provider has failed, Discord may
         # use the operator's separate global OpenRouter free route as the
         # final owner-controlled fallback. Dashboard requests never use it.
@@ -1155,15 +1193,15 @@ async def _answer(
             except gateway.GatewayError as fb_error:
                 if added_user:
                     await history.pop_last(user_id, scope, "user")
-                await record_usage(
-                    user_id,
-                    fb_provider,
-                    fb_model,
-                    None,
-                    "failed",
-                    error_status=fb_error.status,
-                    request_source=fallback.get("request_source", "global_free"),
-                )
+                attempt_usage.append({
+                    "provider": fb_provider,
+                    "model": fb_model,
+                    "usage": None,
+                    "status": "failed",
+                    "error_status": fb_error.status,
+                    "request_source": fallback.get("request_source", "global_free"),
+                })
+                await record_usage_batch(user_id, attempt_usage, budget_reservation)
                 if loading_stop is not None:
                     loading_stop.set()
                     await loading_task
@@ -1187,6 +1225,7 @@ async def _answer(
             except Exception:  # noqa: BLE001 - answer already delivered
                 log.warning("failed to persist provider fallback for user %s", user_id)
         else:
+            await record_usage_batch(user_id, attempt_usage, budget_reservation)
             if added_user:
                 await history.pop_last(user_id, scope, "user")
             if loading_stop is not None:
@@ -1201,6 +1240,14 @@ async def _answer(
             return
 
     if stop.is_set():
+        attempt_usage.append({
+            "provider": provider,
+            "model": model,
+            "usage": usage,
+            "status": "cancelled",
+            "request_source": route_state.get("request_source", setup.get("request_source", "personal_byok")),
+        })
+        await record_usage_batch(user_id, attempt_usage, budget_reservation)
         if loading_stop is not None:
             loading_stop.set()
             await loading_task
@@ -1213,10 +1260,15 @@ async def _answer(
     if not one_shot and not replace_mode:
         assistant_history_id = await history.add(user_id, scope, "assistant", text or "(empty)")
     usage = limits.complete_usage(usage, msgs, text)
-    await record_usage(
-        user_id, provider, model, usage, "success", int((time.monotonic() - t0) * 1000),
-        request_source=route_state.get("request_source", setup.get("request_source", "personal_byok")),
-    )
+    attempt_usage.append({
+        "provider": provider,
+        "model": model,
+        "usage": usage,
+        "status": "success",
+        "latency_ms": int((time.monotonic() - t0) * 1000),
+        "request_source": route_state.get("request_source", setup.get("request_source", "personal_byok")),
+    })
+    await record_usage_batch(user_id, attempt_usage, budget_reservation)
 
     if last is not thinking:
         try:
@@ -1312,6 +1364,13 @@ async def simple_reply(bot, user_id, scope, user_text, system) -> str:
     msgs = [{"role": "system", "content": system}] + await history.recent(
         user_id, scope, config.HISTORY_LIMIT
     )
+    max_output_tokens, budget_reservation = await limits.reserve_personal_budget(user_id, msgs)
+    if max_output_tokens <= 0 or not budget_reservation:
+        await history.pop_last(user_id, scope, "user")
+        raise UserError(
+            "Your remaining daily or monthly token budget cannot cover this prompt. "
+            "Use /budget to review your limit or try again after it resets."
+        )
     route_state = {"provider": setup["provider"], "model": setup["model"]}
     try:
         routes = [{
@@ -1321,7 +1380,10 @@ async def simple_reply(bot, user_id, scope, user_text, system) -> str:
             "billing_mode": setup.get("billing_mode", "free"),
             "request_source": setup.get("request_source", "personal_byok"),
             "user_id": user_id,
+            "max_tokens": max_output_tokens,
         }] + setup.get("fallbacks", [])
+        for route in routes:
+            route["max_tokens"] = max_output_tokens
         parts, usage = [], None
         async with bot.sem:
             async for event in stream_chat_chain(
@@ -1342,13 +1404,16 @@ async def simple_reply(bot, user_id, scope, user_text, system) -> str:
             "failed",
             error_status=e.status,
             request_source=route_state.get("request_source", setup.get("request_source", "personal_byok")),
+            reservation_id=budget_reservation,
         )
         raise
     text = text.strip() or icons.custom("dots", "…")
     await history.add(user_id, scope, "assistant", text)
+    usage = limits.complete_usage(usage, msgs, text)
     await record_usage(
         user_id, route_state["provider"], route_state["model"], usage, "success",
         request_source=route_state.get("request_source", setup.get("request_source", "personal_byok")),
+        reservation_id=budget_reservation,
     )
     return text
 

@@ -3,6 +3,7 @@
 import asyncio
 import os
 import sqlite3
+import time
 
 from . import config
 
@@ -134,6 +135,22 @@ CREATE TABLE IF NOT EXISTS global_route_reservations(
 );
 CREATE INDEX IF NOT EXISTS idx_global_route_reservations_created
   ON global_route_reservations(created_at);
+CREATE TABLE IF NOT EXISTS personal_budget_reservations(
+  reservation_id TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  day_start INTEGER NOT NULL,
+  month_start INTEGER NOT NULL,
+  request_count INTEGER NOT NULL CHECK(request_count > 0),
+  input_tokens INTEGER NOT NULL CHECK(input_tokens >= 0),
+  reserved_tokens INTEGER NOT NULL CHECK(reserved_tokens >= 0),
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_personal_budget_reservations_user_day
+  ON personal_budget_reservations(user_id, day_start, expires_at);
+CREATE INDEX IF NOT EXISTS idx_personal_budget_reservations_user_month
+  ON personal_budget_reservations(user_id, month_start, expires_at);
+
 CREATE TABLE IF NOT EXISTS characters(
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   owner_id INTEGER NOT NULL,
@@ -554,6 +571,159 @@ async def reserve_media_usage(
         return await asyncio.to_thread(
             _reserve_media_usage, user_id, service, usage_date, global_limit, user_limit
         )
+
+
+
+def _reserve_personal_budget(
+    reservation_id: str, user_id: int, day_start: int, month_start: int,
+    request_count: int, input_tokens: int, output_limit: int,
+    daily_request_cap: int, daily_token_cap: int, now: int, ttl_seconds: int,
+):
+    """Atomically reserve one user's daily/monthly request and token capacity."""
+    _conn.execute("BEGIN IMMEDIATE")
+    try:
+        _conn.execute(
+            "DELETE FROM personal_budget_reservations WHERE expires_at<=? AND created_at<?",
+            (now, now - 86400),
+        )
+        daily = _conn.execute(
+            "SELECT COUNT(*) AS n, COALESCE(SUM(COALESCE(input_tokens,0)+COALESCE(output_tokens,0)),0) AS t "
+            "FROM usage WHERE user_id=? AND created_at>=?",
+            (user_id, day_start),
+        ).fetchone()
+        monthly = _conn.execute(
+            "SELECT COALESCE(SUM(COALESCE(input_tokens,0)+COALESCE(output_tokens,0)),0) AS t "
+            "FROM usage WHERE user_id=? AND created_at>=?",
+            (user_id, month_start),
+        ).fetchone()
+        pending_day = _conn.execute(
+            "SELECT COALESCE(SUM(request_count),0) AS n, COALESCE(SUM(reserved_tokens),0) AS t "
+            "FROM personal_budget_reservations WHERE user_id=? AND day_start=? AND expires_at>?",
+            (user_id, day_start, now),
+        ).fetchone()
+        pending_month = _conn.execute(
+            "SELECT COALESCE(SUM(reserved_tokens),0) AS t FROM personal_budget_reservations "
+            "WHERE user_id=? AND month_start=? AND expires_at>?",
+            (user_id, month_start, now),
+        ).fetchone()
+        user = _conn.execute(
+            "SELECT monthly_token_budget FROM users WHERE user_id=?", (user_id,)
+        ).fetchone()
+        monthly_budget = int(user["monthly_token_budget"] or 0) if user else 0
+
+        request_total = int(daily["n"] or 0) + int(pending_day["n"] or 0)
+        if request_total + request_count > daily_request_cap:
+            _conn.rollback()
+            return 0
+        daily_remaining = (
+            daily_token_cap - int(daily["t"] or 0) - int(pending_day["t"] or 0)
+        )
+        remaining = daily_remaining
+        if monthly_budget > 0:
+            remaining = min(
+                remaining,
+                monthly_budget - int(monthly["t"] or 0) - int(pending_month["t"] or 0),
+            )
+        prompt_total = max(0, input_tokens) * request_count
+        if remaining <= prompt_total:
+            _conn.rollback()
+            return 0
+        output_cap = min(
+            max(0, output_limit),
+            max(0, (remaining - prompt_total) // request_count),
+        )
+        if output_cap <= 0:
+            _conn.rollback()
+            return 0
+        reserved = prompt_total + output_cap * request_count
+        _conn.execute(
+            "INSERT INTO personal_budget_reservations("
+            "reservation_id,user_id,day_start,month_start,request_count,input_tokens,"
+            "reserved_tokens,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?,?)",
+            (
+                reservation_id, user_id, day_start, month_start, request_count,
+                max(0, input_tokens), reserved, now, now + ttl_seconds,
+            ),
+        )
+        _conn.commit()
+        return output_cap
+    except BaseException:
+        _conn.rollback()
+        raise
+
+
+def _settle_personal_budget(reservation_id: str, usage_rows: list[dict]) -> bool:
+    """Insert usage and remove its reservation in one transaction (idempotent)."""
+    _conn.execute("BEGIN IMMEDIATE")
+    try:
+        reservation = _conn.execute(
+            "SELECT reserved_tokens FROM personal_budget_reservations WHERE reservation_id=?",
+            (reservation_id,),
+        ).fetchone()
+        if not reservation:
+            _conn.rollback()
+            return False
+        rows = [dict(row) for row in usage_rows]
+        known_total = 0
+        unknown = []
+        for index, row in enumerate(rows):
+            inp, out = row.get("input_tokens"), row.get("output_tokens")
+            if (
+                isinstance(inp, int) and not isinstance(inp, bool) and inp >= 0
+                and isinstance(out, int) and not isinstance(out, bool) and out >= 0
+            ):
+                known_total += inp + out
+            else:
+                unknown.append(index)
+        # If any provider omits usage, charge the still-unaccounted reservation
+        # rather than allowing an unmetered request. Reported overages remain intact.
+        if unknown:
+            remaining = max(0, int(reservation["reserved_tokens"] or 0) - known_total)
+            target = rows[unknown[0]]
+            target["input_tokens"] = max(0, int(target.get("input_tokens") or 0)) + remaining
+            target["output_tokens"] = max(0, int(target.get("output_tokens") or 0))
+            for index in unknown[1:]:
+                rows[index]["input_tokens"] = max(0, int(rows[index].get("input_tokens") or 0))
+                rows[index]["output_tokens"] = max(0, int(rows[index].get("output_tokens") or 0))
+        for row in rows:
+            _conn.execute(
+                "INSERT INTO usage(user_id,provider,model,input_tokens,output_tokens,status,"
+                "latency_ms,request_source,created_at,error_status) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                (
+                    int(row["user_id"]), row.get("provider"), row.get("model"),
+                    row.get("input_tokens"), row.get("output_tokens"),
+                    str(row.get("status") or "failed"), row.get("latency_ms"),
+                    str(row.get("request_source") or "personal_byok"),
+                    int(row.get("created_at") or time.time()), row.get("error_status"),
+                ),
+            )
+        _conn.execute(
+            "DELETE FROM personal_budget_reservations WHERE reservation_id=?",
+            (reservation_id,),
+        )
+        _conn.commit()
+        return True
+    except BaseException:
+        _conn.rollback()
+        raise
+
+
+async def reserve_personal_budget(
+    reservation_id: str, user_id: int, day_start: int, month_start: int,
+    request_count: int, input_tokens: int, output_limit: int,
+    daily_request_cap: int, daily_token_cap: int, now: int, ttl_seconds: int = 7200,
+) -> int:
+    async with _lock:
+        return await asyncio.to_thread(
+            _reserve_personal_budget, reservation_id, user_id, day_start, month_start,
+            request_count, input_tokens, output_limit, daily_request_cap,
+            daily_token_cap, now, ttl_seconds,
+        )
+
+
+async def settle_personal_budget(reservation_id: str, usage_rows: list[dict]) -> bool:
+    async with _lock:
+        return await asyncio.to_thread(_settle_personal_budget, reservation_id, usage_rows)
 
 
 def _one(sql: str, params: tuple):

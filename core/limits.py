@@ -3,6 +3,7 @@ provider bills. Token totals only include what the provider reports; unknown
 stays unknown (guide F4)."""
 
 import time
+import uuid
 from datetime import datetime, timezone
 
 from . import config, db, icons
@@ -165,6 +166,38 @@ async def output_token_cap(user_id: int, messages, *, request_count: int = 1) ->
     prompt_tokens = estimate_message_tokens(messages) * count
     per_request_remaining = max(0, (remaining - prompt_tokens) // count)
     return min(await configured_max_output_tokens(user_id), per_request_remaining)
+
+
+async def reserve_personal_budget(
+    user_id: int, messages, *, request_count: int = 1, now: int | None = None
+) -> tuple[int, str | None]:
+    """Atomically reserve daily/monthly capacity before a personal BYOK request.
+
+    The returned output cap is safe against concurrent requests on this SQLite
+    database. Reservations expire after two hours if a process crashes; normal
+    completion settles usage and releases unused capacity in the same transaction.
+    """
+    timestamp = int(now if now is not None else time.time())
+    count = max(1, min(2, int(request_count)))
+    prompt_tokens = estimate_message_tokens(messages)
+    configured = await configured_max_output_tokens(user_id)
+    reservation_id = uuid.uuid4().hex
+    cap = await db.reserve_personal_budget(
+        reservation_id,
+        int(user_id),
+        timestamp - (timestamp % 86400),
+        month_start(),
+        count,
+        prompt_tokens,
+        configured,
+        config.DAILY_REQUEST_CAP,
+        config.DAILY_TOKEN_CAP,
+        timestamp,
+        7200,
+    )
+    if cap <= 0:
+        return 0, None
+    return cap, reservation_id
 
 
 async def warning(user_id: int) -> str | None:

@@ -32,6 +32,10 @@ class UsageMigrationTests(unittest.TestCase):
                     ]
                     self.assertIn("request_source", cols)
                     self.assertIn("error_status", cols)
+                    reservation_table = db._conn.execute(
+                        "SELECT name FROM sqlite_master WHERE type='table' AND name='personal_budget_reservations'"
+                    ).fetchone()
+                    self.assertIsNotNone(reservation_table)
                     session_cols = [
                         r[1]
                         for r in db._conn.execute("PRAGMA table_info(dashboard_sessions)").fetchall()
