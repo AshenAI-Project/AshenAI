@@ -3,7 +3,7 @@
 **Verified checkpoint:** 26 December 2026 — PR #156 merged; post-merge Tests, Docker build and CodeQL are queued/running at the latest check.  
 **Canonical repository:** `AshenAI-Project/AshenAI`  
 **Production host:** Wispbyte only  
-**Main commit:** `1aea4cb983e4e6db20fe6b5a4163198ea5e92c8c` (PR #156 squash merge). **Live deployed commit:** not verified. Wispbyte AI Pass is expired (0 minutes), so deployment status and health cannot currently be read through the connection.
+**Main:** contains PR #156 and the subsequent release-checkpoint documentation updates. **Live deployed commit:** not verified. Wispbyte AI Pass is expired (0 minutes), so deployment status and health cannot currently be read through the connection.
 
 This file is the authoritative current checklist. Older audit reports and historical roadmap snapshots are not current acceptance evidence.
 
@@ -240,7 +240,7 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [x] Added a configurable per-request output-token cap (default 2,048; allowed range 128–8,192) and budget-aware preflight checks for chat and both comparison requests.
 - [x] Missing or partial provider usage fields are completed with conservative text-based estimates; Unicode/CJK receives a higher estimate. This remains an approximation, not a currency-denominated bill cap.
 - [x] Exact-head Python/TypeScript tests, Docker image build and CodeQL all passed on head `0ce9b0e6cf326d5de6d00846207541fd65765b51`.
-- [x] A final shared-free fallback path was updated to preserve the output-token cap; final PR head was `0ce9b0e6cf326d5de6d00846207541fd65765b51`? The merge API confirmed squash commit `1aea4cb`; use the PR merge metadata as the source of truth for the final head.
+- [x] The shared-free fallback path preserves the output-token cap. Final PR head `0ce9b0e6cf326d5de6d00846207541fd65765b51` passed Tests, Docker build and CodeQL before squash merge `1aea4cb983e4e6db20fe6b5a4163198ea5e92c8c`.
 - [x] Post-merge PR search returned zero open PRs and zero open issues.
 - [ ] Confirm post-merge push workflows for commit `1aea4cb` finish successfully.
 - [ ] Renew Wispbyte AI Pass and verify automatic deployment, live SHA, server status, bot health and website/dashboard health. No deployment/restart is claimed yet.
