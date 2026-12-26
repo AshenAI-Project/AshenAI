@@ -10,6 +10,9 @@ class TokenBudgetTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(limits.estimate_text_tokens("abcd"), 2)
         self.assertEqual(limits.estimate_text_tokens(""), 0)
 
+    def test_unicode_estimator_does_not_divide_cjk_text_as_ascii(self):
+        self.assertEqual(limits.estimate_text_tokens("你好"), 4)
+
     def test_message_estimator_counts_nested_text_only(self):
         self.assertEqual(
             limits.estimate_message_tokens([{"role": "user", "content": "abcdef"}]),
