@@ -17,7 +17,7 @@ class ProviderSetupUiTests(unittest.IsolatedAsyncioTestCase):
         options = {option.value: option for option in view._provider_options()}
         self.assertIn("openai", options)
         self.assertIn("Already set up", options["openai"].description)
-        self.assertNotIn("Already set up", options["groq"].description)
+        self.assertIn("Not set up", options["groq"].description)
 
     async def test_media_provider_connection_is_marked_from_saved_configuration(self):
         with (
