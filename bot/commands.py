@@ -3462,8 +3462,7 @@ class AshenCog(commands.Cog):
                     text, usage = await gateway.complete_route(
                         self.bot.http_session, route, msgs, route_state
                     )
-                if not usage:
-                    usage = limits.estimate_usage(msgs, text)
+                usage = limits.complete_usage(usage, msgs, text)
                 await chat.record_usage(
                     uid, provider, route_state.get("model", model), usage, "success",
                     request_source=route_state.get("request_source", request_source),
