@@ -95,7 +95,7 @@ class SetupProviderModelSelectionTests(unittest.IsolatedAsyncioTestCase):
     async def test_free_setup_picker_only_shows_verified_free_models(self):
         setup = await self._select_provider("free")
         self.assertEqual(setup.model_names, ["paid-one", "free-one"])
-        self.assertIn("per-model", setup.notice)
+        self.assertIn("Models are labelled individually", setup.notice)
 
     async def test_paid_setup_picker_includes_discovered_catalog_models(self):
         setup = await self._select_provider("paid")
@@ -167,6 +167,7 @@ class SetupModalBillingGuardTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch("core.ai_policy.get_mode", new=AsyncMock(return_value="free")),
             patch("core.ai_policy.model_allowed_for_user", new=AsyncMock(return_value=True)),
+            patch("bot.commands.db.execute", new=AsyncMock()),
             patch("bot.commands.credentials.list_keys", new=AsyncMock(return_value=[
                 {"id": "existing", "key": "already-saved-key"},
             ])),
