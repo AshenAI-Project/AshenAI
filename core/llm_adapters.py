@@ -92,7 +92,8 @@ _specs["cohere"] = AdapterSpec(
 )
 _specs["anthropic"] = AdapterSpec(
     "anthropic", "Anthropic", "anthropic_messages",
-    "https://api.anthropic.com/v1", "/messages", "/models", "x_api_key", _TEXT_STREAM
+    "https://api.anthropic.com/v1", "/messages", "/models", "x_api_key", _TEXT_STREAM,
+    model_list_credential_scheme="anthropic_bearer",
 )
 _specs["cloudflare"] = AdapterSpec(
     "cloudflare", "Cloudflare Workers AI", "cloudflare_openai_compatible_chat",
