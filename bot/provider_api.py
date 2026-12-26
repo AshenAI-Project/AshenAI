@@ -520,8 +520,8 @@ async def _complete_with_personal_keys(
         user_id, provider, model, configured, ordered, per_provider_limit=3,
     )
     if not candidate_routes:
-        raise dashboard_runtime.DashboardProviderError(
-            "No configured model is authorized for automatic fallback."
+        raise web.HTTPBadRequest(
+            text="No configured model is authorized for this request. Choose a verified Free model or approve this exact model in /setup."
         )
     retryable = {401, 402, 408, 429, 500, 502, 503, 504}
     backup_keys_enabled = await get_backup_keys_enabled(user_id)
