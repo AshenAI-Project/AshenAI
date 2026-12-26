@@ -26,6 +26,8 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
             return "answer from backup", {"inputTokens": 2, "outputTokens": 3}
 
         with (
+            patch("bot.provider_api.ai_policy.model_allowed_for_user", new=AsyncMock(return_value=True)),
+            patch("bot.provider_api.ai_policy.model_allowed_for_user", new=AsyncMock(return_value=True)),
             patch("bot.provider_api.credentials.list_keys", new=AsyncMock(return_value=entries)),
             patch("bot.provider_api.db.fetchall", new=AsyncMock(return_value=[])),
             patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value=None)),
@@ -268,7 +270,7 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(provider, "openrouter")
         self.assertEqual(model, "openrouter/free")
         self.assertEqual(calls, [
-            ("openrouter", "openrouter/free", "openrouter-personal-key", "free"),
+            ("openrouter", "openrouter/free", "openrouter-personal-key", "paid"),
         ])
 
 
@@ -409,7 +411,7 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch.object(provider_api, "_write_session", new=AsyncMock(return_value={"discord_user_id": "123"})),
             patch.object(provider_api.ai_policy, "get_mode", new=AsyncMock(return_value="free")),
-            patch.object(provider_api.ai_policy, "model_allowed", return_value=True),
+            patch.object(provider_api.ai_policy, "model_allowed_for_user", new=AsyncMock(return_value=True)),
             patch.object(provider_api, "_complete_with_personal_keys", new=AsyncMock(return_value=(
                 json.dumps(suggestion), {"inputTokens": 3, "outputTokens": 4}, "openai", "gpt-4o-mini"
             ))) as complete,
@@ -423,7 +425,7 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(payload["suggestion"]["metadata"]["name"], "Study Hub Plus")
         self.assertEqual(payload["provider"], "openai")
         self.assertEqual(complete.await_args.args[1:4], (123, "openai", "gpt-4o-mini"))
-        self.assertEqual(complete.await_args.kwargs["billing_mode"], "free")
+        self.assertEqual(complete.await_args.kwargs["billing_mode"], "paid")
         self.assertIn("UPDATE user_keys SET last_used", execute.await_args.args[0])
         self.assertNotIn("template", execute.await_args.args[0].lower())
 
@@ -437,10 +439,10 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch.object(provider_api, "_write_session", new=AsyncMock(return_value={"discord_user_id": "123"})),
             patch.object(provider_api.ai_policy, "get_mode", new=AsyncMock(return_value="free")),
-            patch.object(provider_api.ai_policy, "model_allowed", return_value=False),
+            patch.object(provider_api.ai_policy, "model_allowed_for_user", new=AsyncMock(return_value=False)),
             patch.object(provider_api, "_complete_with_personal_keys", new=AsyncMock()) as complete,
         ):
-            with self.assertRaises(web.HTTPBadRequest):
+            with self.assertRaises(web.HTTPForbidden):
                 await provider_api.suggest_template(request)
         complete.assert_not_awaited()
 
