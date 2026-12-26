@@ -52,12 +52,14 @@ class PerCredentialHealthTests(unittest.TestCase):
         self.assertGreaterEqual(entry["cooldownRemainingSeconds"], 239)
 
     def test_retry_after_is_bounded_and_invalid_values_are_ignored(self):
-        gateway._record_health(
-            "groq", "bounded-key", False, 429, 25,
-            {"retryAfterSeconds": 999999},
+        self.assertEqual(
+            gateway._quota_response_metadata({"Retry-After": "999999"})["retryAfterSeconds"],
+            86400,
         )
-        result = gateway.health_for_credentials([("groq", "bounded-key", "credential")])
-        self.assertLessEqual(result["credentials"][0]["cooldownRemainingSeconds"], 86400)
+        self.assertNotIn(
+            "retryAfterSeconds",
+            gateway._quota_response_metadata({"Retry-After": "not-a-date"}),
+        )
 
     def test_retry_after_header_accepts_http_date(self):
         from datetime import datetime, timedelta, timezone
