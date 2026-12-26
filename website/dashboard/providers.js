@@ -272,9 +272,10 @@
    const title=document.createElement("strong");title.textContent=item.name;identity.append(title);
    const state=document.createElement("span");state.className="provider-catalog-state";state.textContent=providerSupported?"Native adapter · selectable":"Discovery only";
    head.append(identity,state);row.append(head);
-   const verification=item.verification||{},billingClass=verification.billing_classification||"unverified";
+   const verification=item.verification||{},modelBillingLabels=[...new Set((pickerCatalog[providerId]||[]).map(entry=>entry.billingLabel||"UNVERIFIED"))];
+   const billingClass=modelBillingLabels.length===0?(verification.billing_classification||"UNVERIFIED"):(modelBillingLabels.length===1?modelBillingLabels[0]:"MIXED");
    const integration=verification.integration_status||(item.adapter_status==="native"?"adapter_available_billing_unverified":"not_integrated");
-   const meta=document.createElement("p");meta.className="form-hint";meta.textContent=(item.category||"Provider")+" · "+(item.model_count||0)+" discovered models · Integration: "+integration.replaceAll("_"," ")+" · Provider billing review: "+billingClass.replaceAll("_"," ");row.append(meta);
+   const meta=document.createElement("p");meta.className="form-hint";meta.textContent=(item.category||"Provider")+" · "+(item.model_count||0)+" discovered models · Integration: "+integration.replaceAll("_"," ")+" · Provider billing: "+billingClass;row.append(meta);
    if(item.description){const desc=document.createElement("p");desc.className="form-hint";desc.textContent=item.description;row.append(desc);}
    const modelList=document.createElement("div");modelList.className="provider-catalog-model-list";
    for(const model of visibleModels.slice(0,30)){
