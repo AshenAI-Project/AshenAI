@@ -286,6 +286,73 @@ def model_supports_capabilities(provider: str, model: str, required) -> bool:
     return all(capabilities.get(str(name)) is True for name in required)
 
 
+def infer_task_hint(prompt: str | None) -> str:
+    """Classify a prompt for fallback ranking; this never changes billing eligibility."""
+    value = str(prompt or "")
+    lowered = value.lower()
+    if len(value) >= 3500:
+        return "long_context"
+    if "```" in value or any(
+        token in lowered for token in (
+            "python", "javascript", "typescript", "sql", "debug",
+            "stack trace", "compile", "api endpoint", "write code",
+            "fix code", "review code", "refactor",
+        )
+    ):
+        return "coding"
+    if any(
+        token in lowered for token in (
+            "reason through", "prove that", "derive", "analyze",
+            "analyse", "evaluate", "compare the trade-offs",
+            "step by step", "logic puzzle",
+        )
+    ):
+        return "reasoning"
+    return "general"
+
+
+def task_affinity(provider: str, model: str, task_hint: str) -> int:
+    """Small transparent ranking heuristic; unknown models keep catalog order."""
+    name = str(model or "").lower()
+    description = MODEL_DESCRIPTIONS.get(provider, {}).get(model, "").lower()
+    if task_hint == "coding":
+        if any(token in name for token in ("codestral", "codex", "coder")):
+            return 3
+        if "code" in description or "coding" in description:
+            return 2
+        if provider in {"openai", "anthropic", "deepseek"} and any(
+            token in name for token in ("gpt-4.1", "sonnet", "opus", "deepseek")
+        ):
+            return 1
+    elif task_hint == "reasoning":
+        if any(token in name for token in (
+            "reasoner", "reasoning", "o1", "o3", "o4", "-r1", "deepseek-r1"
+        )):
+            return 3
+        if "reasoning" in description:
+            return 2
+        if provider in {"anthropic", "gemini"} and any(
+            token in name for token in ("sonnet", "opus", "gemini-3")
+        ):
+            return 1
+    elif task_hint == "long_context":
+        context = model_capabilities(provider, model).get("context_window_tokens")
+        return 2 if isinstance(context, int) and context >= 128 * 1024 else 0
+    return 0
+
+
+def rank_models_for_task(provider: str, model_ids: list[str], task_hint: str = "general") -> list[str]:
+    """Stable task-aware ordering while preserving catalog order for ties."""
+    if task_hint not in {"coding", "reasoning", "long_context"}:
+        return list(model_ids)
+    return [
+        model for _index, model in sorted(
+            enumerate(model_ids),
+            key=lambda item: (-task_affinity(provider, item[1], task_hint), item[0]),
+        )
+    ]
+
+
 def free_models(provider: str) -> list[str]:
     return list(FREE_MODELS.get(provider or "", []))
 
