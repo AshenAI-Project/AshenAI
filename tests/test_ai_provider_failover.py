@@ -79,6 +79,12 @@ class ProviderChainTests(unittest.IsolatedAsyncioTestCase):
             "provider": "gemini",
             "model": "gemini-3.5-flash-lite",
             "request_source": "personal_byok",
+            "last_failure": {
+                "provider": "groq",
+                "model": "openai/gpt-oss-120b",
+                "status": 429,
+                "kind": "rate_limited",
+            },
         })
 
     async def test_free_chain_skips_account_tier_dependent_providers(self):
