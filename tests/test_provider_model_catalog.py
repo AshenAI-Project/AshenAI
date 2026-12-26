@@ -20,15 +20,17 @@ class ModelPickerEndpointTests(unittest.IsolatedAsyncioTestCase):
         with patch("bot.provider_api.current_session", new=AsyncMock(return_value={"discord_user_id": 123})), \
              patch("core.models.catalog", return_value=["free-model", "other-model"]), \
              patch("core.models.is_free_model", side_effect=lambda provider, model: model == "free-model"), \
-             patch("core.ai_policy.get_mode", new=AsyncMock(return_value="free")):
+             patch("core.ai_policy.get_mode", new=AsyncMock(return_value="free")), \
+             patch("core.ai_policy.has_free_tier_attestation", new=AsyncMock(return_value=True)):
             response = await provider_api.get_model_catalog(request)
         payload = json.loads(response.text)
         self.assertEqual(payload["billingMode"], "free")
-        self.assertEqual(payload["freePolicy"], "explicit_allowlist_only")
+        self.assertEqual(payload["freePolicy"], "explicit_allowlist_and_account_attestation")
         for provider in (*gateway.OPENAI_COMPAT.keys(), "anthropic", "cloudflare"):
+            requires_confirmation = bool(provider_api.models.free_tier_attestation(provider))
             self.assertEqual(payload["providers"][provider], [
-                {"id": "free-model", "freeEligible": True},
-                {"id": "other-model", "freeEligible": False},
+                {"id": "free-model", "freeEligible": True, "freeTierConfirmationRequired": requires_confirmation},
+                {"id": "other-model", "freeEligible": False, "freeTierConfirmationRequired": requires_confirmation},
             ])
         self.assertNotIn("apiKey", response.text)
         self.assertNotIn("credential", response.text)
