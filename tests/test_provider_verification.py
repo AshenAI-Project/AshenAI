@@ -39,6 +39,26 @@ class ProviderVerificationTests(unittest.TestCase):
             review[field] = value
             self.assertFalse(verify_provider({"adapter_id": "groq"}, review, {"groq"})["free_eligible_candidate"])
 
+    def test_conditional_free_tier_is_verified_but_never_permanently_free(self):
+        for provider, docs in (
+            ("groq", "https://console.groq.com/docs/billing-faqs"),
+            ("sambanova", "https://docs.sambanova.ai/docs/en/models/rate-limits"),
+        ):
+            review = {
+                "reviewed": True,
+                "reviewed_at": "2026-12-26",
+                "official_docs_url": docs,
+                "billing_evidence": docs,
+                "billing_classification": "conditional_free",
+                "payment_method_required": False,
+                "paid_overage_possible": True,
+            }
+            result = verify_provider({"adapter_id": provider}, review, {provider})
+            self.assertTrue(result["billing_verified"])
+            self.assertEqual(result["billing_classification"], "conditional_free")
+            self.assertFalse(result["free_eligible_candidate"])
+            self.assertEqual(result["free_enrollment"], "manual_allowlist_required")
+
     def test_invalid_or_non_https_evidence_is_not_trusted(self):
         review = {
             "reviewed": True, "reviewed_at": "2026-12-18",
