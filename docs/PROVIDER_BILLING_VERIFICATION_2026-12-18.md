@@ -52,7 +52,7 @@
 
 1. Keep Cerebras and Mistral out of AshenAI's Free-model allow-list.
 2. Keep Gemini/Groq/OpenRouter free model policy explicit and warn that account-level billing and quotas are not observable by AshenAI.
-3. Keep Cloudflare image generation available but never promise that every Workers account is no-charge. Workers Free and Workers Paid behave differently after the daily allocation.
+3. Keep Cloudflare Workers AI chat out of the Free allow-list: AshenAI cannot determine the account plan from an API key, and Workers Paid bills usage beyond the daily free allocation. Keep the separate Cloudflare image adapter available with explicit account-billing caveats.
 4. Zhipu currently documents CogView-3-Flash as a free image model. Recheck the current official catalog and account quotas before making a permanent no-cost guarantee.
 5. Keep Deepgram Flux Cliff as the single Great Sage voice. Free starting credits are a provider promotion, not a permanent free TTS tier.
 6. Treat provider discovery as metadata only. A new discovered model requires current billing evidence, adapter validation and explicit allow-list review before routing.
