@@ -192,16 +192,21 @@ def _provider_key_link(provider: str) -> discord.ui.Button | None:
 
 
 async def _replace_setup_card(interaction: discord.Interaction, view: discord.ui.LayoutView):
-    """Show a private setup result, editing a source message only when available.
+    """Show a private setup result, falling back if the source message vanished.
 
-    Discord modal submissions are separate interactions and may not include
-    the ephemeral message that opened the modal. In that case a follow-up
-    ephemeral card is the supported fallback.
+    Modal submissions may have no source message, and an ephemeral source can
+    be deleted or expire before the modal completes. Components V2 layout
+    views must be sent without legacy content/embed arguments.
     """
-    if getattr(interaction, "message", None) is not None:
-        await interaction.message.edit(view=view)
-    else:
-        await interaction.followup.send(view=view, ephemeral=True)
+    source = getattr(interaction, "message", None)
+    if source is not None:
+        try:
+            await source.edit(view=view)
+            return
+        except discord.NotFound:
+            # The user may have dismissed/deleted the ephemeral setup card.
+            pass
+    await interaction.followup.send(view=view, ephemeral=True)
 
 
 class SetupModal(discord.ui.Modal):
@@ -2297,8 +2302,10 @@ class StarterView(discord.ui.View):
     )
     async def own_key(self, interaction: discord.Interaction, _button):
         await interaction.response.send_message(
-            "Choose your provider and model. Your key is tested before it is encrypted and saved.",
-            view=UnifiedSetupView(self.bot, interaction.user.id),
+            view=UnifiedSetupView(
+                self.bot, interaction.user.id, mode="category", category="ai",
+                notice="Choose a provider and model. Your key is tested before it is encrypted and saved.",
+            ),
             ephemeral=True,
         )
 
