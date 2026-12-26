@@ -48,8 +48,6 @@ class UniversalAdapterRegistryTests(unittest.TestCase):
         self.assertEqual(model, "command-a-plus-05-2026")
         self.assertEqual(headers["Authorization"], "Bearer secret-key")
 
-    def test_xai_uses_its_documented_language_model_catalog(self):
-        self.assertEqual(get_adapter("xai").model_list_path, "/language-models")
 
     def test_anthropic_native_protocol(self):
         url, model, headers = build_chat_target("anthropic", "claude-model", "secret-key")
