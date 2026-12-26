@@ -8,7 +8,6 @@ import re
 import logging
 import secrets
 import time
-import weakref
 
 import aiohttp
 from aiohttp import web
@@ -22,15 +21,12 @@ log = logging.getLogger("ashen.provider_api")
 # complete-and-persist cycle so concurrent Playground/template requests cannot
 # all pass the same custom usage-limit snapshot before any one records usage.
 # A fixed striped pool bounds memory while keeping unrelated users concurrent.
-_DASHBOARD_USAGE_LOCKS: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
-
-
 def _dashboard_usage_lock(user_id: int) -> asyncio.Lock:
     loop = asyncio.get_running_loop()
-    locks = _DASHBOARD_USAGE_LOCKS.get(loop)
+    locks = getattr(loop, "_ashenai_dashboard_usage_locks", None)
     if locks is None:
         locks = tuple(asyncio.Lock() for _ in range(64))
-        _DASHBOARD_USAGE_LOCKS[loop] = locks
+        setattr(loop, "_ashenai_dashboard_usage_locks", locks)
     return locks[int(user_id) % len(locks)]
 
 
