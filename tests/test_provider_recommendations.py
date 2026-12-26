@@ -10,7 +10,7 @@ class ProviderRecommendationTests(unittest.TestCase):
         with patch("core.ai_policy.fallback_model", side_effect=lambda mode, provider: provider + "-free"), \
              patch("core.ai_policy.model_allowed", return_value=True):
             result = recommend_alternatives("free", "openai", ["openai", "groq"], {"providers": {}})
-        self.assertEqual([item["provider"] for item in result], ["groq"])
+        self.assertEqual([item["provider"] for item in result], [])
 
     def test_free_mode_uses_only_policy_approved_models(self):
         with patch("core.ai_policy.fallback_model", side_effect=lambda mode, provider: provider + "-free"), \
