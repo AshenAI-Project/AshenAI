@@ -49,7 +49,7 @@ class ModelCatalogAdapterTests(unittest.IsolatedAsyncioTestCase):
 
     def test_new_adapters_do_not_become_free_automatically(self):
         from core import models
-        for provider in ("chutes", "siliconflow", "zai", "llm7"):
+        for provider in ("chutes", "siliconflow", "zai", "llm7", "groq", "gemini", "sambanova"):
             with self.subTest(provider=provider):
                 self.assertFalse(models.free_models(provider))
                 self.assertFalse(models.is_free_model(provider, "any-model"))
