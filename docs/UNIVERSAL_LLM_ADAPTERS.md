@@ -81,7 +81,7 @@ a model-list route merely because a chat API is OpenAI-compatible.
 |---|---|---|
 | OpenAI | `GET /v1/models` — https://platform.openai.com/docs/api-reference/models/list | Verified |
 | Groq | `GET /openai/v1/models` — https://console.groq.com/docs/api-reference | Verified |
-| DeepSeek | `GET /models` on documented API base — https://api-docs.deepseek.com/api/list-models/ | Verified |
+| DeepSeek | `GET https://api.deepseek.com/models` (catalog base differs from chat base) — https://api-docs.deepseek.com/api/list-models/ | Verified |
 | OpenRouter | `GET /api/v1/models` — https://openrouter.ai/docs/api_reference/models | Verified |
 | Mistral | `GET /v1/models` — https://docs.mistral.ai/api/endpoint/models | Verified |
 | Together AI | No official catalog path/auth contract verified in this audit | Curated fallback |
@@ -89,7 +89,7 @@ a model-list route merely because a chat API is OpenAI-compatible.
 | Google Gemini | Native `GET /v1beta/models`, `x-goog-api-key`; use `baseModelId` — https://ai.google.dev/api/models | Verified |
 | Cohere | `GET /v1/models?endpoint=chat&page_size=1000` — https://docs.cohere.com/reference/list-models | Verified |
 | xAI | `GET /v1/models` — https://api.x.ai/docs/ | Verified |
-| Fireworks AI | Catalog is account-scoped; no safe account-ID source/contract is wired into this adapter | Curated fallback |
+| Fireworks AI | No official catalog path/auth contract verified in this audit; do not infer an account ID or generic `/models` path | Curated fallback |
 | DeepInfra | No official catalog path/auth contract verified in this audit | Curated fallback |
 | SambaNova | `GET /v1/models` — https://docs-prod.sambanova.ai/docs/api-reference/endpoints/model-list | Verified |
 | NVIDIA NIM | `GET /v1/models` — https://docs.nvidia.com/nim/large-language-models/reference/api-reference | Verified |
