@@ -405,12 +405,16 @@ async def configured_provider_fallbacks(user_id: int, primary_provider: str, bil
             keys = await load_keys(user_id, provider, key)
         except UserError:
             continue
+        route_model = None
+        for candidate_model in model_catalog.catalog(provider):
+            if await ai_policy.model_allowed_for_user(user_id, provider, candidate_model):
+                route_model = candidate_model
+                break
+        if not route_model:
+            continue
         routes.append({
             "provider": provider,
-            "model": next(
-                model for model in model_catalog.catalog(provider)
-                if await ai_policy.model_allowed_for_user(user_id, provider, model)
-            ),
+            "model": route_model,
             "keys": keys,
             "billing_mode": "paid",
             "request_source": "personal_openrouter" if provider == "openrouter" else "personal_byok",
