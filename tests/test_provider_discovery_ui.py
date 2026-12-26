@@ -63,7 +63,7 @@ class ProviderSetupUiTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("Search providers", setup_source)
         self.assertNotIn("View discovered providers", setup_source)
         self.assertNotIn("on_discover_providers", setup_source)
-        self.assertIn("updated automatically in the background", setup_source)
+        self.assertIn("updated automatically in the background", setup_source.lower())
         self.assertNotIn("class ProviderSearchModal", source)
         self.assertNotIn("class MediaProviderSearchModal", source)
 
