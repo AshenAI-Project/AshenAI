@@ -49,7 +49,7 @@ Thanks to everyone who contributes to AshenAI.
 
 **Web dashboard**
 
-- **My AI Providers** — connect personal provider credentials, choose Free/Paid policy mode, manage backup keys, inspect model catalogs, quota signals, credential health and manual alternatives. Provider changes always require the user's action.
+- **My AI Providers** — connect personal provider credentials, review per-model billing labels and consent, manage backup keys, inspect model catalogs, quota signals, credential health and fallback alternatives. Paid and unverified routes require exact-model consent.
 - **Usage Insights** — private dashboard Playground and Template Studio request analytics, daily breakdowns and provider-reported token totals. It excludes Discord inference and does not estimate provider charges.
 - **Template Marketplace / Studio and My Servers** — server setup and template workflows are authenticated to the signed-in Discord account. Dashboard AI inference uses the user's own saved credentials; the operator's global OpenRouter route is Discord-only.
 
