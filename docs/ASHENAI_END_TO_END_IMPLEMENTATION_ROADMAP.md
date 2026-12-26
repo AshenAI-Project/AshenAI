@@ -3,9 +3,8 @@
 **Updated:** 26 December 2026  
 **Canonical repository:** AshenAI-Project/AshenAI  
 **Production host:** Wispbyte single-host deployment only  
-**Current main:** 314205185e544479bd02364a976a74cb6e967f0a  
-**Latest confirmed live commit:** 149ed075d384b31b86cd362c91a102957055efc8  
-**Latest deployment:** 3142051 is in progress; 149ed07 remains the last confirmed live commit until Wispbyte reports success.
+**Main application release checkpoint:** 314205185e544479bd02364a976a74cb6e967f0a  
+**Latest successful Wispbyte deployment record:** commit 3142051; install and restart succeeded and the new process came online. The last independent public HTTP health/readiness smoke test was performed after 149ed07, before this documentation-only release.
 
 The authoritative checklist is [tasks/plan.md](../tasks/plan.md). This roadmap summarizes the current architecture, verified releases and the remaining release gates. Older dated audits are historical snapshots and must not be treated as current status.
 
@@ -35,18 +34,17 @@ The authoritative checklist is [tasks/plan.md](../tasks/plan.md). This roadmap s
 | #164 | Refresh the current roadmap, historical review labels and Wispbyte recovery guidance | Merged; main tests, Docker and CodeQL passed |
 | #166 | Remove retired global `/aimode` instructions from the Gemini guide and align consent copy/tests | Merged; exact-head tests, Docker and CodeQL passed |
 
-The latest main push for 3142051 passed Python/TypeScript tests and Docker image build; CodeQL is still running (run 51957250865). PR #166's exact-head tests, Docker and CodeQL all passed.
+The latest main push for 3142051 passed Python/TypeScript tests, Docker image build and CodeQL (run 51957250865). PR #166's exact-head tests, Docker and CodeQL all passed.
 
 ## Production status
 
-The latest confirmed live Wispbyte deployment is commit 149ed07. Its console confirmed:
+The latest successful Wispbyte deployment record is commit 3142051. Its console confirmed:
 - Single-host website/dashboard API startup.
 - Discord connected as AshenAI#1467.
 - 73 global slash commands synced.
 - 114 application emojis available.
-- Public /healthz and /readyz returned HTTP 200 with bot and gateway ready.
 
-After deployment 89fd6334, the live SHA was confirmed as 149ed07. The homepage, dashboard shell, privacy center, Usage Insights, /healthz and /readyz were re-checked successfully. The next main commit 3142051 is currently deploying. Service health is not proof that a provider inference or authenticated OAuth journey has succeeded.
+After deployment 89fd6334 (149ed07), the homepage, dashboard shell, privacy center, Usage Insights, /healthz and /readyz were re-checked successfully; both health endpoints reported the bot and gateway ready. The 3142051 restart was confirmed from the deployment record and startup console, but the public HTTP smoke test has not yet been repeated after that restart. Service health is not proof that a provider inference or authenticated OAuth journey has succeeded.
 
 ## Remaining delivery phases
 
