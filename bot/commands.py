@@ -1143,8 +1143,8 @@ class ProviderSearchModal(discord.ui.Modal):
                 )
             embed = _brand_embed(
                 "AshenAI · Discovered providers",
-                "\\n".join(lines)[:4000]
-                + "\\n\\nDiscovery does not add an adapter, verify billing, or enable routing automatically.",
+                "\n".join(lines)[:4000]
+                + "\n\nDiscovery does not add an adapter, verify billing, or enable routing automatically.",
             )
             await interaction.response.send_message(embed=embed, ephemeral=True)
             return
@@ -1723,9 +1723,9 @@ class UnifiedSetupView(discord.ui.LayoutView):
         )
         if self.category == "ai":
             body += (
-                "\\n\\n**Billing mode:** Free — paid models are blocked."
+                "\n\n**Billing mode:** Free — paid models are blocked."
                 if self.model_names is not None else
-                "\\n\\n**Billing mode:** Paid — provider charges may apply."
+                "\n\n**Billing mode:** Paid — provider charges may apply."
             )
         children = [discord.ui.TextDisplay(content=body)]
         if notice:
