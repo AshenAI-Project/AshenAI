@@ -101,7 +101,7 @@ class ProviderChainTests(unittest.IsolatedAsyncioTestCase):
         with patch("core.gateway._check_circuit"), patch("core.gateway._record_health"), \
              patch("core.gateway._stream_chat_impl", new=fake_impl):
             events = []
-            with self.assertRaises(gateway.GatewayError):
+            with self.assertRaises(gateway.GatewayError) as caught:
                 async for event in gateway.stream_chat(
                     None, "groq", "openai/gpt-oss-120b",
                     ["first-key", "second-key"],
@@ -111,6 +111,7 @@ class ProviderChainTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(events, [("delta", "partial")])
         self.assertEqual(calls, ["first-key"])
+        self.assertIn("did not switch credentials", caught.exception.user_message)
 
 
 if __name__ == "__main__":
