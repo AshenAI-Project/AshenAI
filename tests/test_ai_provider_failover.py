@@ -1,7 +1,8 @@
 """Tests for the per-user free-provider gateway chain."""
 import unittest
-import aiohttp
 from unittest.mock import patch
+
+import aiohttp
 
 from core import gateway, models
 
