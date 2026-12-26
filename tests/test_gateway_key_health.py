@@ -3,7 +3,7 @@ import unittest
 from core import gateway
 
 
-class PerCredentialHealthTests(unittest.TestCase):
+class PerCredentialHealthTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         gateway.reset_health()
 
