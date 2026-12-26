@@ -286,12 +286,11 @@ class MediaCog(commands.Cog):
         if provider not in providers.catalog.IMAGE_PROVIDERS:
             await interaction.followup.send("That image provider is not enabled. Run /setup again.", ephemeral=True)
             return
-        if personal and not providers.catalog.media_provider_available(
-            "image", provider, await ai_policy.get_mode(uid)
-        ):
+        if personal and not await ai_policy.media_provider_allowed_for_user(uid, "image", provider):
             await interaction.followup.send(
-                "This personal image provider may incur charges. Free mode blocks paid or plan-dependent personal media keys. "
-                "Run /aimode paid only if you accept provider charges. Shared operator keys remain available under the shared daily limit.",
+                f"{provider} is not verified as a no-charge image route for this account. "
+                "Approve this provider in /setup → Imagine before using its personal key. "
+                "Shared operator keys remain separate and subject to the shared daily limit.",
                 ephemeral=True,
             )
             return
@@ -366,12 +365,11 @@ class MediaCog(commands.Cog):
         if provider not in providers.catalog.VOICE_PROVIDERS:
             await interaction.followup.send("That voice provider is not enabled. Run /setup again.", ephemeral=True)
             return
-        if personal and not providers.catalog.media_provider_available(
-            "voice", provider, await ai_policy.get_mode(uid)
-        ):
+        if personal and not await ai_policy.media_provider_allowed_for_user(uid, "voice", provider):
             await interaction.followup.send(
-                "Your personal voice provider key may incur charges. Free mode blocks paid personal media keys. "
-                "Run /aimode paid only if you accept provider charges. Shared Great Sage voice keys remain available under the shared daily limit.",
+                f"{provider} is not verified as a no-charge voice route for this account. "
+                "Approve this provider in /setup → Great Sage Voice before using its personal key. "
+                "Shared Great Sage Voice keys remain separate and subject to the shared daily limit.",
                 ephemeral=True,
             )
             return
