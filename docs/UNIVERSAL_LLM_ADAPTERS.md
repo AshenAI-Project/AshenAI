@@ -95,7 +95,7 @@ a model-list route merely because a chat API is OpenAI-compatible.
 | NVIDIA NIM | `GET /v1/models` — https://docs.nvidia.com/nim/large-language-models/reference/api-reference | Verified |
 | Hugging Face | `GET /v1/models` — https://huggingface.co/docs/inference-providers/hub-api | Verified |
 | Chutes | `GET /v1/models` — https://chutes.ai/docs/getting-started/first-api-request/ | Verified |
-| SiliconFlow | No official catalog contract verified in this audit | Curated fallback |
+| SiliconFlow | `GET /v1/models` — https://docs.siliconflow.com/en/usercases/use-siliconcloud-in-claudecode | Verified |
 | Z.AI | No official catalog contract verified in this audit | Curated fallback |
 | LLM7 | `GET /v1/models` — https://api.llm7.io/v1/models | Verified |
 | Anthropic | `GET /v1/models` — https://platform.claude.com/docs/en/api/models/list | Verified |
