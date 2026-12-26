@@ -142,3 +142,25 @@ The latest official source findings are maintained in [PROVIDER_BILLING_VERIFICA
 - Deepgram Flux TTS has promotional starting credits but is priced per 1,000 characters for ongoing use. The fixed voice remains flux-cliff-en (Cliff, American, male).
 - OpenRouter's explicit `:free` model variants have $0 inference pricing. Request caps depend on provider/model and account credit state; use `openrouter/free` or `:free` routes only in personal Free mode.
 - Groq, Gemini and SambaNova advertise free tiers, but their account/project billing tier is not visible from the API key. AshenAI keeps them Paid-mode only until reliable tier verification is available.
+
+## Conditional Free-tier provider enrollment (26 December 2026)
+
+Free mode is not synonymous with a provider brand. It is a model route plus an account-tier condition.
+
+| Provider | Free-mode model IDs | Condition required by provider |
+|---|---|---|
+| OpenRouter | `openrouter/free` and explicit `:free` variants | Explicit zero-price free route; provider rate limits and balance rules still apply. |
+| Groq | `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b` | Account must remain on Free plan; Developer tier is usage-billed and requires a payment method. Setup requires the user to confirm the Free plan and no linked payment method. |
+| SambaNova | `gpt-oss-120b`, `gemma-4-31B-it` | Official docs say Free Tier applies with no payment method; Developer Tier applies when one is linked. Setup requires explicit confirmation. |
+
+Gemini remains Paid/Unknown in AshenAI until account eligibility can be verified reliably. Google support documentation confirms that some projects return 403 because Free-tier access is unavailable, even when model listing succeeds. Cloudflare Workers AI chat remains excluded from personal Free mode because a Workers Paid account can incur overage beyond its daily allocation. Discovery feeds remain informational and never enroll models automatically.
+
+**Important:** AshenAI cannot inspect a provider's billing dashboard or guarantee that an account has not been upgraded after setup. The setup confirmation is an explicit user attestation, not a live billing-plan check. If a provider account is upgraded or a payment method is linked later, remove that key from Free-mode use or switch the provider back to a verified no-charge account. Free-mode routing never falls back to a paid model.
+
+Official evidence:
+- Groq billing tiers: https://console.groq.com/docs/billing-faqs
+- Groq Free/Developer rate limits: https://console.groq.com/docs/rate-limits
+- SambaNova tier conditions and per-model quotas: https://docs.sambanova.ai/docs/en/models/rate-limits
+- OpenRouter zero-price free variants and limits: https://openrouter.ai/docs/api_reference/limits
+- Gemini Free-tier availability may be denied per project: https://ai.google.dev/gemini-api/docs/billing
+
