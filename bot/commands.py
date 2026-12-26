@@ -1278,7 +1278,7 @@ class ProviderPicker(discord.ui.View):
         model_names, notice = await _setup_model_names_for_user(interaction.user.id, provider)
         if model_names == []:
             await interaction.response.send_message(
-                "No models are currently listed for this provider. Search the catalog or enter a custom model ID."
+                "No models are currently listed for this provider. Search the catalog or enter a custom model ID.",
                 ephemeral=True,
             )
             return
