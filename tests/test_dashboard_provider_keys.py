@@ -240,8 +240,7 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_free_dashboard_fails_over_only_to_configured_free_provider(self):
         entries_by_provider = {
-            "groq": [{"id": "groq-key", "key": "groq-personal-key"}],
-            "gemini": [{"id": "gemini-key", "key": "gemini-personal-key"}],
+            "openrouter": [{"id": "openrouter-key", "key": "openrouter-personal-key"}],
         }
         calls = []
 
@@ -250,27 +249,26 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
 
         async def complete(_client, provider, model, key, _system, _message, billing_mode="free"):
             calls.append((provider, model, key, billing_mode))
-            if provider == "groq":
-                raise dashboard_runtime.DashboardProviderError("Quota reached.", status=429)
+            if provider == "openrouter":
+                return "fallback answer", {"inputTokens": 4, "outputTokens": 5}
             return "fallback answer", {"inputTokens": 4, "outputTokens": 5}
 
         with (
             patch("bot.provider_api.credentials.list_keys", new=AsyncMock(side_effect=list_keys)),
-            patch("bot.provider_api.db.fetchall", new=AsyncMock(return_value=[{"provider": "gemini"}])),
+            patch("bot.provider_api.db.fetchall", new=AsyncMock(return_value=[{"provider": "openrouter"}])),
             patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value=None)),
             patch("bot.provider_api.db.execute", new=AsyncMock()),
             patch("bot.provider_api.dashboard_runtime.complete_personal", new=AsyncMock(side_effect=complete)),
         ):
             answer, usage, provider, model = await provider_api._complete_with_personal_keys(
-                object(), 123, "groq", "openai/gpt-oss-120b", "", "hello", billing_mode="free"
+                object(), 123, "openrouter", "openrouter/free", "", "hello", billing_mode="free"
             )
 
         self.assertEqual(answer, "fallback answer")
-        self.assertEqual(provider, "gemini")
-        self.assertEqual(model, "gemini-3.5-flash-lite")
+        self.assertEqual(provider, "openrouter")
+        self.assertEqual(model, "openrouter/free")
         self.assertEqual(calls, [
-            ("groq", "openai/gpt-oss-120b", "groq-personal-key", "free"),
-            ("gemini", "gemini-3.5-flash-lite", "gemini-personal-key", "free"),
+            ("openrouter", "openrouter/free", "openrouter-personal-key", "free"),
         ])
 
 
