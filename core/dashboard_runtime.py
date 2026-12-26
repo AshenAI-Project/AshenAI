@@ -226,6 +226,8 @@ async def discover_personal_models(
         headers = {"x-goog-api-key": api_key}
     elif model_auth == "x_api_key":
         headers = {"x-api-key": api_key, "anthropic-version": "2023-06-01"}
+    elif model_auth == "anthropic_bearer":
+        headers = {"Authorization": f"Bearer {api_key}", "anthropic-version": "2023-06-01"}
     else:
         headers = {"Authorization": f"Bearer {api_key}"}
     if provider == "anthropic":
