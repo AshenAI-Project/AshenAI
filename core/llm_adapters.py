@@ -17,8 +17,28 @@ class AdapterSpec:
     credential_scheme: str
     transport_features: frozenset[str]
     model_list_base_url: str | None = None
+    model_list_credential_scheme: str | None = None
 
 _TEXT_STREAM = frozenset({"text_chat", "streaming_chat"})
+# Only enable live discovery where the provider documents the catalog endpoint.
+# Missing entries intentionally use curated model IDs instead of guessing /models.
+_MODEL_LIST_PATHS = {
+    "openai": "/models",
+    "groq": "/models",
+    "deepseek": "/models",
+    "openrouter": "/models",
+    "mistral": "/models",
+    "cerebras": "/models",
+    "gemini": "/models",
+    "cohere": "/models",
+    "xai": "/models",
+    "sambanova": "/models",
+    "nvidia": "/models",
+    "huggingface": "/models",
+    "chutes": "/models",
+    "llm7": "/models",
+    "anthropic": "/models",
+}
 _OPENAI_BASES = {
     "openai": ("OpenAI", "https://api.openai.com/v1"),
     "groq": ("Groq", "https://api.groq.com/openai/v1"),
@@ -42,9 +62,18 @@ _OPENAI_BASES = {
 }
 _specs = {
     key: AdapterSpec(key, name, "openai_compatible_chat_completions", base,
-                     "/chat/completions", "/models", "bearer", _TEXT_STREAM)
+                     "/chat/completions", _MODEL_LIST_PATHS.get(key), "bearer", _TEXT_STREAM)
     for key, (name, base) in _OPENAI_BASES.items()
 }
+# Gemini chat uses the OpenAI-compatible API, but its documented model catalog
+# is the native Gemini API and requires x-goog-api-key authentication.
+_specs["gemini"] = AdapterSpec(
+    "gemini", "Google Gemini", "openai_compatible_chat_completions",
+    "https://generativelanguage.googleapis.com/v1beta/openai", "/chat/completions",
+    "/models", "bearer", _TEXT_STREAM,
+    model_list_base_url="https://generativelanguage.googleapis.com/v1beta",
+    model_list_credential_scheme="x_goog_api_key",
+)
 _specs["cohere"] = AdapterSpec(
     "cohere", "Cohere", "openai_compatible_chat_completions",
     "https://api.cohere.ai/compatibility/v1", "/chat/completions", "/models",
