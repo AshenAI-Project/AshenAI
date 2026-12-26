@@ -61,7 +61,7 @@ The in-process gateway includes direct Chat Completions adapters for:
 |---|---|---|
 | Chutes.ai | `https://llm.chutes.ai/v1` | Paid/credit-funded; no Free allow-list enrollment |
 | SiliconFlow | `https://api.siliconflow.com/v1` | Account/model pricing varies; Paid mode until separately reviewed |
-| Z AI (Zhipu AI) | `https://open.bigmodel.cn/api/paas/v4` | Paid/account-specific; Paid mode until separately reviewed |
+| Z.AI | `https://api.z.ai/api/paas/v4` | Free text-model candidates remain billing-unverified; GLM-Image image generation is paid and requires Paid mode for personal keys |
 | LLM7.io | `https://api.llm7.io/v1` | Model tiers/pricing vary; Paid mode until separately reviewed |
 
 These adapters reuse AshenAI's native streaming parser, timeout handling, per-user credential storage, redacted errors and circuit health tracking. They add no dependency or external gateway. The endpoint and protocol are documented by the respective providers; model availability, account billing and key validity are tested only when a user explicitly connects their own credential.
