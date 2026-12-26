@@ -171,9 +171,9 @@ class AnthropicModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(len(session.calls), 1)
         url, kwargs = session.calls[0]
-        self.assertEqual(url, "https://api.anthropic.com/v1/models?limit=100")
+        self.assertEqual(url, "https://api.anthropic.com/v1/models?limit=1000")
         self.assertEqual(kwargs["headers"]["Authorization"], "Bearer personal-anthropic-key")
-        self.assertEqual(kwargs["headers"]["anthropic-version"], "2023-06-01")
+        self.assertEqual(kwargs["headers"]["anthropic-version"], "2026-10-21")
         self.assertNotIn("x-api-key", kwargs["headers"])
         self.assertEqual(result["source"], "live")
 
