@@ -689,7 +689,9 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
             return
         except GatewayError as exc:
             last_error = exc
-            if exc.status == 403:
+            if exc.status in {401, 403}:
+                # stream_chat has already rotated the provider's eligible keys;
+                # a credential/permission failure should advance to another provider.
                 blocked_providers.add(provider)
             if route_state is not None:
                 route_state["last_failure"] = {
