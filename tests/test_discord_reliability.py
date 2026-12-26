@@ -269,6 +269,43 @@ class NamedPrivateCommandTests(unittest.TestCase):
 
 
 class SetupViewErrorTests(unittest.TestCase):
+    def test_starter_byok_uses_components_v2_view_without_legacy_content(self):
+        from bot.commands import StarterView, UnifiedSetupView
+
+        send = AsyncMock()
+        interaction = SimpleNamespace(
+            user=SimpleNamespace(id=42),
+            response=SimpleNamespace(send_message=send),
+        )
+        view = StarterView(object())
+        asyncio.run(view.own_key.callback(interaction))
+
+        send.assert_awaited_once()
+        kwargs = send.await_args.kwargs
+        self.assertNotIn("content", kwargs)
+        self.assertIsInstance(kwargs["view"], UnifiedSetupView)
+        self.assertEqual(kwargs["view"].mode, "category")
+        self.assertEqual(kwargs["view"].category, "ai")
+        self.assertTrue(kwargs["ephemeral"])
+
+    def test_setup_card_falls_back_when_ephemeral_source_was_deleted(self):
+        from bot.commands import _replace_setup_card, UnifiedSetupView
+
+        source = SimpleNamespace(edit=AsyncMock(side_effect=discord.NotFound(
+            response=SimpleNamespace(status=404, reason="Not Found"), message="Unknown Message"
+        )))
+        followup = AsyncMock()
+        interaction = SimpleNamespace(
+            message=source,
+            followup=SimpleNamespace(send=followup),
+        )
+        view = UnifiedSetupView(object(), 42, mode="category", category="ai")
+        asyncio.run(_replace_setup_card(interaction, view))
+
+        source.edit.assert_awaited_once_with(view=view)
+        followup.assert_awaited_once_with(view=view, ephemeral=True)
+
+
     def test_provider_picker_handles_component_errors_privately(self):
         from bot.commands import ProviderPicker
 

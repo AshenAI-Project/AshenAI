@@ -1,9 +1,9 @@
 # AshenAI — active end-to-end completion checklist
 
-**Verified checkpoint:** 26 December 2026 — PRs #122–#138 merged; no open PRs at this checkpoint  
+**Verified checkpoint:** 26 December 2026 — PRs #122–#143 merged; PR #144 (setup reliability) in progress  
 **Canonical repository:** `AshenAI-Project/AshenAI`  
 **Production host:** Wispbyte only  
-**Main commit:** `498a9c961fb20e895156e8e21060b6252db532c4` (PR #138 squash merge). **Live deployed commit:** `6b3be48` last confirmed; current main deployment SHA is unverified because the Wispbyte AI Pass has expired again.
+**Main commit:** `23826390cd773df93dfeb113828120f27ed9f622` (PR #143 merged). **Live deployed commit:** `2382639` confirmed by Wispbyte deployment metadata. AI Pass was active at 14:17 PHT on 26 December 2026.
 
 This file is the authoritative current checklist. Older audit reports and historical roadmap snapshots are not current acceptance evidence.
 
@@ -204,3 +204,16 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [x] Website guides, README, status facts, provider billing docs and provider policy matrix were updated with official billing evidence.
 - [x] Open PR search returned zero immediately after merge.
 - [ ] Wispbyte AI Pass has expired again; live deployment SHA and health for current main `498a9c96` remain unverified. Last confirmed live SHA remains `6b3be48`; no manual deploy/restart was performed.
+
+
+## Release checkpoint — PR #143 deployed (26 December 2026)
+
+- [x] PR #141 in-place Regenerate/Shorter behavior is on main.
+- [x] PR #143 amber animated loading state is on main as commit `23826390cd773df93dfeb113828120f27ed9f622`.
+- [x] Wispbyte auto-deploy from `main` completed successfully; live commit `2382639`, pull/install/restart all succeeded.
+- [x] Wispbyte server `f8cd3bb0` was running at 14:17 PHT; 73 slash commands synced and 114 application emojis were available.
+- [ ] Production console exposed a Components V2 error in the Starter “Connect my own provider” action: legacy `content` was sent together with a Components V2 LayoutView. Fix and regression tests are proposed in PR #144.
+- [ ] Production console also showed a failed OpenAI connection test due to exhausted provider credits. This is a provider-account billing/quota failure, not proof of a successful inference route. Verify that the failure is safely reported and that no key is saved.
+- [ ] Production console showed a deleted/unknown ephemeral source message while restoring the setup card after a failed connection test. PR #144 adds a follow-up fallback when the source message no longer exists.
+- [ ] Live provider-backed chat/image/voice, OAuth, and authenticated dashboard acceptance remain owner-controlled release gates. Do not mark these complete based on service health or CI.
+- [ ] Main branch is still unprotected according to the last verified GitHub branch metadata; no branch-protection write action is available through the connected GitHub integration. Configure required PR/CI rules in GitHub repository settings.
