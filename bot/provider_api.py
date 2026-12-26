@@ -626,7 +626,7 @@ async def _complete_with_personal_keys(
                     if credential_rejections >= len(entries):
                         blocked_providers.add(route_provider)
                     continue
-                if status_code == 404 and any(
+                if status_code in {400, 404} and any(
                     marker in str(exc).lower()
                     for marker in ("model not found", "unknown model", "model_not_found", "does not exist")
                 ):
