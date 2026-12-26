@@ -37,7 +37,7 @@ class GatewayError(Exception):
 
 
 def _quota_response_metadata(headers) -> dict:
-    """Extract only recognized numeric quota headers; never persist arbitrary headers."""
+    """Extract recognized quota and Retry-After headers; never persist arbitrary headers."""
     import re
     source = {str(key).lower(): str(value).strip() for key, value in headers.items()}
     aliases = {
