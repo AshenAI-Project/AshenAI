@@ -18,6 +18,15 @@ class UniversalAdapterRegistryTests(unittest.TestCase):
         self.assertEqual(model, "model-x")
         self.assertEqual(headers["Authorization"], "Bearer secret-key")
 
+    def test_cohere_chat_and_model_catalog_use_distinct_official_bases(self):
+        spec = get_adapter("cohere")
+        self.assertEqual(spec.base_url, "https://api.cohere.ai/compatibility/v1")
+        self.assertEqual(spec.model_list_base_url, "https://api.cohere.ai/v1")
+        url, model, headers = build_chat_target("cohere", "command-a-plus-05-2026", "secret-key")
+        self.assertEqual(url, "https://api.cohere.ai/compatibility/v1/chat/completions")
+        self.assertEqual(model, "command-a-plus-05-2026")
+        self.assertEqual(headers["Authorization"], "Bearer secret-key")
+
     def test_anthropic_native_protocol(self):
         url, model, headers = build_chat_target("anthropic", "claude-model", "secret-key")
         self.assertEqual(url, "https://api.anthropic.com/v1/messages")
