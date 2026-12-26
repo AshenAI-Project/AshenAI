@@ -87,5 +87,30 @@ class ProviderChainTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(mocked.call_count, 1)
 
 
+    async def test_does_not_retry_second_key_after_network_error_following_partial_delta(self):
+        calls = []
+
+        async def fake_impl(session, provider, model, api_key, messages, billing_mode="free"):
+            calls.append(api_key)
+            if api_key == "first-key":
+                yield ("delta", "partial")
+                raise aiohttp.ClientError("connection reset")
+            yield ("delta", "duplicate response")
+
+        with patch("core.gateway._check_circuit"), patch("core.gateway._record_health"), \
+             patch("core.gateway._stream_chat_impl", new=fake_impl):
+            events = []
+            with self.assertRaises(gateway.GatewayError):
+                async for event in gateway.stream_chat(
+                    None, "groq", "openai/gpt-oss-120b",
+                    ["first-key", "second-key"],
+                    [{"role": "user", "content": "hello"}],
+                ):
+                    events.append(event)
+
+        self.assertEqual(events, [("delta", "partial")])
+        self.assertEqual(calls, ["first-key"])
+
+
 if __name__ == "__main__":
     unittest.main()
