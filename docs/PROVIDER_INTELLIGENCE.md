@@ -42,9 +42,9 @@ The dashboard displays the integration and billing verification states. Native O
 
 FREE eligibility remains controlled by the explicit `FREE_MODELS` allow-list, reviewed billing classifications and `core.ai_policy.model_allowed_for_user`. The final billing authority is the provider's own current official documentation and account-specific billing terms. Where the provider's account tier cannot be inspected, the model must remain CONDITIONAL FREE or UNVERIFIED and must not be auto-authorized.
 
-### Account-tier-dependent free plans are not Free-mode eligible
+### Account-tier-dependent free plans require per-user attestation
 
-The current AshenAI API key flow cannot inspect the user's provider billing tier. Therefore, the following remain Paid-mode only even though those providers offer a no-charge tier to some accounts:
+The current AshenAI API key flow cannot inspect the user's provider billing tier. Therefore, models from these providers are labelled CONDITIONAL FREE rather than automatically FREE. During /setup, users must confirm that their provider account is still on the eligible Free plan, or explicitly authorize the exact model as PAID if their account may incur charges:
 
 - **Groq:** its Free tier has capped limits; upgrading to Developer tier requires a valid payment method and changes the service to pay-as-you-go token billing. AshenAI offers its reviewed conditional-CONDITIONAL FREE models only after per-user account-tier confirmation during `/setup`; a user on a billable tier can instead authorize the exact model as paid. See [Groq Billing FAQs](https://console.groq.com/docs/billing-faqs) and [rate limits](https://console.groq.com/docs/rate-limits).
 - **Gemini:** free-tier eligibility is evaluated per account/project; paid-tier use requires Cloud Billing and is billed. Google support confirms some projects are not eligible for Free tier and must upgrade to paid access. AshenAI cannot inspect this project-level state. See [Gemini API billing](https://ai.google.dev/gemini-api/docs/billing) and [Google's free-tier eligibility response](https://discuss.ai.google.dev/t/ai-studio-shows-free-tier-but-gemini-api-generation-returns-http-403/211152).
@@ -142,7 +142,7 @@ The matching is deliberately conservative and explainable:
 - General chat lists selectable catalog models without asserting a quality ranking.
 - Models are displayed with their per-model billing label. Only FREE, attested CONDITIONAL FREE, or explicitly consented PAID / UNVERIFIED models are eligible for a user's requests.
 
-When multiple candidates match, the list is ordered first by Free allow-list eligibility and then by reported context size where available. This ordering is a catalog-fit heuristic only. AshenAI does not invent speed, latency, quality, cost, uptime or benchmark scores. Unknown capability metadata remains unknown. The user must still explicitly select a suggestion; a suggestion never changes provider credentials, billing mode, model routing or fallback policy. Provider charges remain possible when the user has explicitly consented to that exact model.
+When multiple candidates match, the list is ordered first by Free allow-list eligibility and then by reported context size where available. This ordering is a catalog-fit heuristic only. AshenAI does not invent speed, latency, quality, cost, uptime or benchmark scores. Unknown capability metadata remains unknown. The user must still explicitly select a suggestion; a suggestion never changes provider credentials, per-model consent, model routing or fallback policy. Provider charges remain possible when the user has explicitly consented to that exact model.
 
 No inference request is made to generate these suggestions. They are computed from the local provider catalog and the signed-in user's per-model eligibility and consent.
 
@@ -165,7 +165,7 @@ Candidates are ordered using the user's own in-process gateway observations: pre
 
 The dashboard connection list represents each saved API key independently. It exposes only opaque credential IDs and non-secret metadata; decrypted key material is never returned to the browser. Users can test one selected saved key, make it the preferred key for that provider, disable it without deleting it, or remove that one key. A disabled key is excluded from the normal credential list and automatic fallback order but remains encrypted at rest until explicitly removed.
 
-Making a key primary raises its priority within that user's provider credentials. It does not change billing mode, select a paid model, or test the key. The explicit Test key action sends one small inference request through the native gateway using only the selected key and a model already authorized for that user; it does not fall back to another credential. The test may consume provider quota or incur charges, and a successful request does not verify free-tier status.
+Making a key primary raises its priority within that user's provider credentials. It does not change per-model consent, select a paid model, or test the key. The explicit Test key action sends one small inference request through the native gateway using only the selected key and a model already authorized for that user; it does not fall back to another credential. The test may consume provider quota or incur charges, and a successful request does not verify free-tier status.
 
 All management writes require the authenticated dashboard session and CSRF token. Every credential lookup and mutation is scoped by Discord user ID, provider, and credential ID. API responses contain no key values, ciphertext, nonce, or credential fingerprints. Existing legacy credentials are preserved; if a legacy entry cannot be managed individually, the dashboard requires reconnecting it rather than silently migrating or deleting it.
 
@@ -183,7 +183,7 @@ When a request uses a provider with multiple enabled saved credentials, AshenAI 
 
 - A credential currently in its gateway cooldown is skipped so an eligible backup can be tried without waiting for the cooldown to expire.
 - Retryable authentication, billing/credit, quota, timeout and upstream availability failures can move the request to the next saved key for the same provider and model.
-- The retry path does not change the selected model or billing mode. Free-mode allow-list checks still happen before inference; a backup key cannot authorize a Paid model.
+- The retry path does not change the selected model or its per-model authorization. Eligibility and consent checks still happen before inference; a backup key cannot authorize a PAID or UNVERIFIED model.
 - Streaming Discord responses are never restarted after a non-empty response delta has been emitted. This prevents duplicate or mixed answers.
 - Dashboard Playground/template generation buffers the complete answer before returning it, and uses the same provider/model across that provider's saved keys. A failed key is recorded in its own health history; a successful key clears its error state.
 - Credentials remain server-side and scoped to the signed-in user. No global Discord key is used for dashboard BYOK, and no key material or fingerprints are returned to the browser.
