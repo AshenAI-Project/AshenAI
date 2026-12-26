@@ -226,6 +226,136 @@ def model_description(provider: str, model: str) -> str:
     return f"{description} · Free route" if is_free_model(provider, model) else description
 
 
+def _context_tokens(value) -> int | None:
+    """Parse discovery context sizes without guessing unknown formats."""
+    import re
+    match = re.fullmatch(r"\s*([0-9]+(?:\.[0-9]+)?)\s*([KMG]?)\s*", str(value or ""), re.I)
+    if not match:
+        return None
+    try:
+        amount = float(match.group(1))
+        unit = match.group(2).upper()
+        return int(amount * {"": 1, "K": 1024, "M": 1024 ** 2, "G": 1024 ** 3}[unit])
+    except (OverflowError, ValueError):
+        return None
+
+
+def model_capabilities(provider: str, model: str) -> dict:
+    """Return conservative capability metadata from the discovery snapshot."""
+    provider_id = str(provider or "").strip().lower()
+    model_id = str(model or "").strip()
+    try:
+        from . import provider_intelligence
+        providers = provider_intelligence.snapshot().get("providers", {})
+        for item in providers.values():
+            if not isinstance(item, dict) or item.get("adapter_id") != provider_id:
+                continue
+            for discovered in item.get("models", []):
+                if not isinstance(discovered, dict) or discovered.get("id") != model_id:
+                    continue
+                modality = str(discovered.get("modality") or "").lower()
+                has_text = "text" in modality or "multimodal" in modality
+                has_vision = "vision" in modality or "image" in modality
+                has_audio = "audio" in modality
+                has_video = "video" in modality
+                return {
+                    "text_input": True if has_text else (False if modality else None),
+                    "vision_input": True if has_vision else (False if "text" in modality else None),
+                    "audio_input": True if has_audio else (False if "text" in modality else None),
+                    "video_input": True if has_video else (False if "text" in modality else None),
+                    "tool_calling": discovered.get("tool_calling") if isinstance(discovered.get("tool_calling"), bool) else None,
+                    "json_schema": discovered.get("json_schema") if isinstance(discovered.get("json_schema"), bool) else None,
+                    "context_window_tokens": _context_tokens(discovered.get("context")),
+                    "source": "provider_discovery",
+                }
+    except (ImportError, AttributeError, TypeError):
+        pass
+    if model_id in MODELS.get(provider_id, []):
+        return {
+            "text_input": True, "vision_input": None, "audio_input": None,
+            "video_input": None, "tool_calling": None, "json_schema": None,
+            "context_window_tokens": None, "source": "curated_chat_catalog",
+        }
+    return {
+        "text_input": None, "vision_input": None, "audio_input": None,
+        "video_input": None, "tool_calling": None, "json_schema": None,
+        "context_window_tokens": None, "source": "unknown",
+    }
+
+
+def model_supports_capabilities(provider: str, model: str, required) -> bool:
+    """Only return True when every requested capability is explicitly known."""
+    capabilities = model_capabilities(provider, model)
+    return all(capabilities.get(str(name)) is True for name in required)
+
+
+def infer_task_hint(prompt: str | None) -> str:
+    """Classify a prompt for fallback ranking; this never changes billing eligibility."""
+    value = str(prompt or "")
+    lowered = value.lower()
+    if len(value) >= 20000:
+        return "long_context"
+    if "```" in value or any(
+        token in lowered for token in (
+            "python", "javascript", "typescript", "sql", "debug",
+            "stack trace", "compile", "api endpoint", "write code",
+            "fix code", "review code", "refactor",
+        )
+    ):
+        return "coding"
+    if any(
+        token in lowered for token in (
+            "reason through", "prove that", "derive", "analyze",
+            "analyse", "evaluate", "compare the trade-offs",
+            "step by step", "logic puzzle",
+        )
+    ):
+        return "reasoning"
+    return "general"
+
+
+def task_affinity(provider: str, model: str, task_hint: str) -> int:
+    """Small transparent ranking heuristic; unknown models keep catalog order."""
+    name = str(model or "").lower()
+    description = MODEL_DESCRIPTIONS.get(provider, {}).get(model, "").lower()
+    if task_hint == "coding":
+        if any(token in name for token in ("codestral", "codex", "coder")):
+            return 3
+        if "code" in description or "coding" in description:
+            return 2
+        if provider in {"openai", "anthropic", "deepseek"} and any(
+            token in name for token in ("gpt-4.1", "sonnet", "opus", "deepseek")
+        ):
+            return 1
+    elif task_hint == "reasoning":
+        if any(token in name for token in (
+            "reasoner", "reasoning", "o1", "o3", "o4", "-r1", "deepseek-r1"
+        )):
+            return 3
+        if "reasoning" in description:
+            return 2
+        if provider in {"anthropic", "gemini"} and any(
+            token in name for token in ("sonnet", "opus", "gemini-3")
+        ):
+            return 1
+    elif task_hint == "long_context":
+        context = model_capabilities(provider, model).get("context_window_tokens")
+        return 2 if isinstance(context, int) and context >= 32 * 1024 else 0
+    return 0
+
+
+def rank_models_for_task(provider: str, model_ids: list[str], task_hint: str = "general") -> list[str]:
+    """Stable task-aware ordering while preserving catalog order for ties."""
+    if task_hint not in {"coding", "reasoning", "long_context"}:
+        return list(model_ids)
+    return [
+        model for _index, model in sorted(
+            enumerate(model_ids),
+            key=lambda item: (-task_affinity(provider, item[1], task_hint), item[0]),
+        )
+    ]
+
+
 def free_models(provider: str) -> list[str]:
     return list(FREE_MODELS.get(provider or "", []))
 

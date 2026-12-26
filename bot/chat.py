@@ -356,6 +356,7 @@ async def configured_provider_fallbacks(
     primary_provider: str,
     primary_model: str | None = None,
     primary_key: str | None = None,
+    task_hint: str = "general",
 ) -> list[dict]:
     """Build Discord fallback routes using the shared consent-aware selector."""
     from core import ai_policy, models as model_catalog, routing
@@ -383,7 +384,7 @@ async def configured_provider_fallbacks(
 
     candidates = await routing.authorized_model_candidates(
         user_id, primary_provider, primary_model, configured, ordered,
-        per_provider_limit=3,
+        per_provider_limit=3, task_hint=task_hint,
     )
     if not candidates:
         return []
@@ -419,7 +420,9 @@ async def configured_provider_fallbacks(
     return routes
 
 
-async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
+async def load_setup(
+    user_id: int, guild_id: int | None = None, task_hint: str = "general"
+) -> dict:
     from core.gateway import resolve_provider
     from core import models as model_catalog
 
@@ -435,7 +438,7 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
             owner_id = server["ai_owner_id"]
             if provider and not owner_id:
                 if server["allow_personal_fallback"]:
-                    return await load_setup(user_id)
+                    return await load_setup(user_id, task_hint=task_hint)
                 if not server["allow_global_free"]:
                     raise UserError("This server's provider owner is missing. Ask a server manager to reconnect the provider or enable an allowed fallback.")
             if provider and owner_id:
@@ -443,7 +446,7 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
                     key = await load_key(int(owner_id), provider)
                 except UserError:
                     if server["allow_personal_fallback"]:
-                        return await load_setup(user_id)
+                        return await load_setup(user_id, task_hint=task_hint)
                     if not server["allow_global_free"]:
                         raise UserError("This server's configured provider key is unavailable. Ask a server manager to reconnect it or enable an allowed fallback.")
                     provider = None
@@ -454,7 +457,7 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
                         int(owner_id), provider, server_model
                     ):
                         if server["allow_personal_fallback"]:
-                            return await load_setup(user_id)
+                            return await load_setup(user_id, task_hint=task_hint)
                         if not server["allow_global_free"]:
                             raise UserError(
                                 "This server's provider model is not authorized by the key owner. "
@@ -578,7 +581,7 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
             and await ai_policy.has_free_tier_attestation(user_id, provider)
         ),
         "fallbacks": (
-            await configured_provider_fallbacks(user_id, provider, model, key)
+            await configured_provider_fallbacks(user_id, provider, model, key, task_hint)
             if request_source in {"personal_byok", "personal_openrouter"} else []
         ),
     }
@@ -912,7 +915,8 @@ async def _answer(
         if scope.startswith("ch:"):
             channel = bot.get_channel(int(scope.split(":", 1)[1]))
             guild_id = getattr(channel, "guild_id", None)
-        setup = await load_setup(user_id, guild_id)
+        from core import models
+        setup = await load_setup(user_id, guild_id, models.infer_task_hint(user_text))
         check_starter_input(setup, user_text)
     except UserError as e:
         await send(f"{icons.custom('warn', '⚠️')} {e}", ephemeral=True)
@@ -1286,7 +1290,8 @@ async def simple_reply(bot, user_id, scope, user_text, system) -> str:
         if len(parts) > 1 and parts[1].isdigit():
             channel = bot.get_channel(int(parts[1]))
             guild_id = getattr(channel, "guild_id", None)
-    setup = await load_setup(user_id, guild_id)
+    from core import models
+    setup = await load_setup(user_id, guild_id, models.infer_task_hint(user_text))
     await history.add(user_id, scope, "user", user_text)
     msgs = [{"role": "system", "content": system}] + await history.recent(
         user_id, scope, config.HISTORY_LIMIT
