@@ -560,7 +560,7 @@
     metrics.textContent=item.requests+" requests · "+item.successes+" successful · "+item.failures+" failed · "+(item.successRatePercent===null?"success rate unavailable":item.successRatePercent+"% success")+" · "+(item.lastLatencyMs===null?"latency unavailable":item.lastLatencyMs+" ms last request")+(item.lastStatus?" · last HTTP "+item.lastStatus:"")+(item.coolingDown?" · circuit cooling down":"");
     row.append(identity,state,metrics);healthList.append(row);
    }
-   healthStatus.textContent="Process-memory observations only. They reset when AshenAI restarts and do not predict future availability or verify provider billing.";
+   healthStatus.textContent="Persisted recent observations for your saved credentials (up to 30 days). They do not predict future availability or verify provider billing.";
   }catch(e){healthStatus.textContent="Connection health unavailable: "+e.message;}
  }
 
