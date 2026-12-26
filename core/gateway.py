@@ -4,7 +4,9 @@ import asyncio
 import hashlib
 import json
 import logging
+import math
 import time
+from email.utils import parsedate_to_datetime
 
 import aiohttp
 
@@ -54,8 +56,18 @@ def _quota_response_metadata(headers) -> dict:
                 result[field] = value
                 break
     retry = source.get("retry-after")
-    if retry and len(retry) <= 32 and re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", retry):
-        result["retryAfterSeconds"] = min(86400, max(0, int(float(retry))))
+    if retry and len(retry) <= 128:
+        retry_seconds = None
+        if re.fullmatch(r"[0-9]+(?:\\.[0-9]+)?", retry):
+            retry_seconds = int(math.ceil(float(retry)))
+        else:
+            try:
+                retry_date = parsedate_to_datetime(retry)
+                retry_seconds = int(math.ceil(retry_date.timestamp() - time.time()))
+            except (TypeError, ValueError, OverflowError):
+                retry_seconds = None
+        if retry_seconds is not None:
+            result["retryAfterSeconds"] = min(86400, max(0, retry_seconds))
     return result
 
 
@@ -391,7 +403,10 @@ def _key_fingerprint(provider: str, api_key: str) -> tuple[str, str]:
 def _health_entry(provider: str, api_key: str) -> dict:
     return _KEY_HEALTH.setdefault(_key_fingerprint(provider, api_key), {"provider": provider, "requests": 0, "successes": 0, "failures": 0, "consecutive_failures": 0, "cooldown_until": 0.0, "last_status": None, "last_latency_ms": None, "last_success_at": None})
 
-def _record_health(provider: str, api_key: str, success: bool, status: int | None, latency_ms: int) -> None:
+def _record_health(
+    provider: str, api_key: str, success: bool, status: int | None,
+    latency_ms: int, quota: dict | None = None,
+) -> None:
     entry = _health_entry(provider, api_key)
     entry["requests"] += 1
     entry["last_latency_ms"] = max(0, int(latency_ms))
@@ -405,7 +420,11 @@ def _record_health(provider: str, api_key: str, success: bool, status: int | Non
     entry["failures"] += 1
     entry["consecutive_failures"] += 1
     cooldown = _STATUS_COOLDOWNS.get(status, 10)
-    if entry["consecutive_failures"] >= _CIRCUIT_THRESHOLD: cooldown = max(cooldown, _CIRCUIT_COOLDOWN)
+    retry_after = (quota or {}).get("retryAfterSeconds")
+    if isinstance(retry_after, (int, float)) and 0 <= retry_after <= 86400:
+        cooldown = max(cooldown, int(retry_after))
+    if entry["consecutive_failures"] >= _CIRCUIT_THRESHOLD:
+        cooldown = max(cooldown, _CIRCUIT_COOLDOWN)
     entry["cooldown_until"] = max(entry["cooldown_until"], time.time() + cooldown)
 
 def _check_circuit(provider: str, api_key: str) -> None:
@@ -566,7 +585,7 @@ async def stream_chat(session, provider: str, model: str, api_key: str | list[st
             _record_health(provider, key, True, None, int((time.monotonic() - started) * 1000))
             return
         except GatewayError as exc:
-            _record_health(provider, key, False, exc.status, int((time.monotonic() - started) * 1000))
+            _record_health(provider, key, False, exc.status, int((time.monotonic() - started) * 1000), exc.quota)
             last_error = exc
             if not _retry_failure(exc.status, scope="credential", emitted=emitted) or index == len(keys) - 1:
                 raise
