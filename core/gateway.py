@@ -11,7 +11,7 @@ from email.utils import parsedate_to_datetime
 import aiohttp
 
 from . import config
-from . import db, models
+from . import db, models, vault
 from .sse import AnthropicParser, parse_openai_line
 from .llm_adapters import (OPENAI_COMPAT_BASES, ANTHROPIC_MESSAGES_URL, NATIVE_ADAPTER_IDS, build_chat_target)
 
@@ -402,7 +402,9 @@ _CIRCUIT_COOLDOWN = 45
 _STATUS_COOLDOWNS = {401: 300, 403: 300, 402: 900, 429: 30, 502: 20, 503: 30, 504: 20}
 
 def _key_fingerprint(provider: str, api_key: str) -> tuple[str, str]:
-    digest = hashlib.sha256((provider + chr(0) + api_key).encode("utf-8")).hexdigest()
+    """Create a stable, purpose-separated keyed fingerprint without storing key material."""
+    purpose = f"provider-health:{str(provider).strip().lower()}"
+    digest = vault.keyed_mac(api_key, purpose)
     return provider, digest[:20]
 
 def _health_entry(provider: str, api_key: str) -> dict:
