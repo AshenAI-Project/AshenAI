@@ -106,7 +106,7 @@ SambaNova uses the existing direct OpenAI-compatible adapter at `https://api.sam
 - 404 / 400 model errors: retry another already-authorized model only when the response explicitly identifies a missing/unavailable model; otherwise report a model/setup issue.
 - 408 / 429 / 5xx: retry the next eligible key/model/provider before output begins; honor numeric or HTTP-date Retry-After headers (bounded to 24 hours) when supplied, otherwise use provider-specific cooldowns. Same-provider alternate models are capped to a small shortlist and are checked against exact consent.
 - After the first streamed delta, do not switch provider/model. Return an interruption error rather than combining answers.
-- Logs must redact API keys and Cloudflare account/token components. Health telemetry stores only one-way key fingerprints, counts, status, cooldown, and latency.
+- Logs must redact API keys and Cloudflare account/token components. Health telemetry stores only one-way hashed credential identifiers, counts, status, cooldown, and latency; records are retained for at most 30 days and never contain raw API keys.
 
 ## Current code paths
 
