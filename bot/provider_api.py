@@ -633,7 +633,6 @@ async def get_model_catalog(request: web.Request) -> web.Response:
         raise web.HTTPUnauthorized(text="Login required.")
     from core import models as model_catalog
     user_id = int(session["discord_user_id"])
-    billing_mode = await ai_policy.get_mode(user_id)
     providers = {}
     for provider in (*gateway.OPENAI_COMPAT.keys(), "anthropic", "cloudflare"):
         requires_confirmation = bool(model_catalog.free_tier_attestation(provider))
@@ -643,20 +642,19 @@ async def get_model_catalog(request: web.Request) -> web.Response:
         )
         entries = []
         for model_id in model_catalog.catalog(provider):
+            allowed = await ai_policy.model_allowed_for_user(user_id, provider, model_id)
             entries.append({
                 "id": model_id,
-                "freeEligible": (
-                    billing_mode == ai_policy.FREE
-                    and model_catalog.is_free_model(provider, model_id)
-                    and attested
-                ),
+                "billingLabel": model_catalog.billing_label(provider, model_id),
+                "freeEligible": model_catalog.is_free_model(provider, model_id) and attested,
+                "allowed": allowed,
+                "consentRequired": not allowed,
                 "freeTierConfirmationRequired": requires_confirmation,
             })
         providers[provider] = entries
     return web.json_response({
         "providers": providers,
-        "billingMode": billing_mode,
-        "freePolicy": "explicit_allowlist_and_account_attestation",
+        "billingPolicy": "per_model_consent_and_account_attestation",
     })
 
 
@@ -843,9 +841,20 @@ async def save_key(request: web.Request) -> web.Response:
     if not isinstance(model, str) or not model.strip() or len(model) > 160:
         raise web.HTTPBadRequest(text="Enter a valid model name.")
     user_id = int(session["discord_user_id"])
-    mode = await ai_policy.get_mode(user_id)
-    if not ai_policy.model_allowed(mode, provider, model.strip()):
-        raise web.HTTPBadRequest(text="This model is not in the verified free catalogue. Switch to Paid mode explicitly before testing or saving a paid model.")
+    selected_model = model.strip()
+    if not await ai_policy.model_allowed_for_user(user_id, provider, selected_model):
+        if payload.get("paidConsent") is True:
+            await ai_policy.set_paid_model_consent(user_id, provider, selected_model, True)
+        else:
+            return web.json_response({
+                "ok": False,
+                "consentRequired": True,
+                "provider": provider,
+                "model": selected_model,
+                "billingLabel": __import__("core.models", fromlist=["billing_label"]).billing_label(provider, selected_model),
+                "error": "This model is not verified Free. Explicitly approve provider charges for this exact model before testing or saving it.",
+            }, status=402)
+    mode = "paid"
     timeout = aiohttp.ClientTimeout(total=22)
     async with aiohttp.ClientSession(timeout=timeout) as client:
         try:
