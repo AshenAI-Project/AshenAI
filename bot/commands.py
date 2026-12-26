@@ -2837,7 +2837,7 @@ class AshenCog(commands.Cog):
             ephemeral=True,
         )
 
-    @app_commands.command(name="aimode", description="Choose Free mode or explicitly enable Paid AI models")
+    @app_commands.command(name="aimode", description="Choose Free mode or explicitly enable paid personal AI/media providers")
     @app_commands.choices(mode=[
         app_commands.Choice(name="Free (default, no paid fallback)", value="free"),
         app_commands.Choice(name="Paid (provider charges may apply)", value="paid"),
@@ -2849,8 +2849,8 @@ class AshenCog(commands.Cog):
         detail = ai_policy.describe_mode(selected)
         await interaction.followup.send(
             f"AI billing mode set to **{selected.title()}**.\n{detail}\n\n"
-            "This setting applies to your personal Discord AI requests. "
-            "It does not use another user's key or change the bot owner's global Discord key.",
+            "This setting applies to your personal Discord AI and media provider keys. "
+            "It does not use another user's key or change the bot owner's shared provider keys.",
             ephemeral=True,
         )
 
