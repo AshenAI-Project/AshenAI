@@ -14,6 +14,8 @@ class ProviderCatalogTests(unittest.TestCase):
         self.assertFalse(models.is_free_model("groq", "llama-3.3-70b-versatile"))
         self.assertTrue(models.is_free_model("groq", "openai/gpt-oss-120b"))
         self.assertFalse(models.is_free_model("cloudflare", "@cf/zai-org/glm-4.7-flash"))
+        self.assertFalse(models.is_free_model("cloudflare", "@cf/meta/llama-3.2-1b-instruct"))
+        self.assertIsNone(models.default_free_model("cloudflare"))
 
     def test_cloudflare_target_requires_account_id_and_token(self):
         url, model, headers = gateway._openai_target(
