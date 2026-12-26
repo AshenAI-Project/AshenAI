@@ -202,7 +202,7 @@ async def discover_personal_models(
     spec = get_adapter(provider)
     if spec is None:
         raise DashboardProviderError("This provider does not have a registered native adapter.")
-    model_list_base = spec.base_url
+    model_list_base = spec.model_list_base_url or spec.base_url
     if not spec.model_list_path or not model_list_base:
         return {"supported": False, "source": "curated", "models": [],
                 "message": "Live model listing is not enabled for this provider. Use the curated catalog."}
