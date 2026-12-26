@@ -1,8 +1,11 @@
 """Tests for conservative token estimates and output-budget enforcement."""
+import asyncio
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
-from core import limits
+from core import config, db, limits
 
 
 class TokenBudgetTests(unittest.IsolatedAsyncioTestCase):
@@ -63,6 +66,90 @@ class TokenBudgetTests(unittest.IsolatedAsyncioTestCase):
         ):
             cap = await limits.output_token_cap(42, [{"content": "x" * 90}], request_count=2)
         self.assertEqual(cap, 20)
+
+
+
+class PersonalBudgetReservationTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.db_path = str(Path(self.temp.name) / "ashen-budget-test.db")
+        db.close()
+        self.config_patch = patch.object(config, "DB_PATH", self.db_path)
+        self.config_patch.start()
+        await db.init()
+        self.daily_requests_patch = patch.object(config, "DAILY_REQUEST_CAP", 2)
+        self.daily_tokens_patch = patch.object(config, "DAILY_TOKEN_CAP", 10000)
+        self.daily_requests_patch.start()
+        self.daily_tokens_patch.start()
+
+    async def asyncTearDown(self):
+        db.close()
+        self.daily_requests_patch.stop()
+        self.daily_tokens_patch.stop()
+        self.config_patch.stop()
+        self.temp.cleanup()
+
+    async def test_concurrent_reservations_cannot_oversubscribe_request_cap(self):
+        results = await asyncio.gather(*(
+            limits.reserve_personal_budget(uid, [{"role": "user", "content": "hello"}])
+            for uid in (42, 42, 42, 42)
+        ))
+        self.assertEqual(sum(1 for cap, reservation in results if cap > 0 and reservation), 2)
+        row = await db.fetchone(
+            "SELECT COUNT(*) AS n FROM personal_budget_reservations WHERE user_id=42"
+        )
+        self.assertEqual(row["n"], 2)
+
+    async def test_settlement_inserts_usage_and_releases_reservation_atomically(self):
+        cap, reservation = await limits.reserve_personal_budget(
+            42, [{"role": "user", "content": "hello"}]
+        )
+        self.assertGreater(cap, 0)
+        await db.settle_personal_budget(reservation, [{
+            "user_id": 42, "provider": "openrouter", "model": "test",
+            "input_tokens": 10, "output_tokens": 20, "status": "success",
+            "request_source": "personal_openrouter",
+        }])
+        usage = await db.fetchone(
+            "SELECT COUNT(*) AS n, SUM(input_tokens+output_tokens) AS t FROM usage WHERE user_id=42"
+        )
+        pending = await db.fetchone(
+            "SELECT COUNT(*) AS n FROM personal_budget_reservations WHERE reservation_id=?",
+            (reservation,),
+        )
+        self.assertEqual(usage["n"], 1)
+        self.assertEqual(usage["t"], 30)
+        self.assertEqual(pending["n"], 0)
+        # Settlement is idempotent: the same reservation cannot double-insert.
+        self.assertFalse(await db.settle_personal_budget(reservation, []))
+        usage_after = await db.fetchone("SELECT COUNT(*) AS n FROM usage WHERE user_id=42")
+        self.assertEqual(usage_after["n"], 1)
+
+    async def test_missing_provider_usage_charges_the_reserved_ceiling(self):
+        self.daily_tokens_patch.stop()
+        self.daily_tokens_patch = patch.object(config, "DAILY_TOKEN_CAP", 500)
+        self.daily_tokens_patch.start()
+        cap, reservation = await limits.reserve_personal_budget(
+            42, [{"role": "user", "content": "hello"}]
+        )
+        self.assertGreater(cap, 0)
+        row = await db.fetchone(
+            "SELECT reserved_tokens FROM personal_budget_reservations WHERE reservation_id=?",
+            (reservation,),
+        )
+        await db.settle_personal_budget(reservation, [{
+            "user_id": 42, "provider": "test", "model": "test",
+            "input_tokens": None, "output_tokens": None, "status": "failed",
+        }])
+        usage = await db.fetchone(
+            "SELECT COALESCE(SUM(input_tokens+output_tokens),0) AS t FROM usage WHERE user_id=42"
+        )
+        self.assertEqual(usage["t"], row["reserved_tokens"])
+        blocked, next_reservation = await limits.reserve_personal_budget(
+            42, [{"role": "user", "content": "hello"}]
+        )
+        self.assertEqual(blocked, 0)
+        self.assertIsNone(next_reservation)
 
 
 if __name__ == "__main__":
