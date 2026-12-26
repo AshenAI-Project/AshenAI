@@ -1,9 +1,9 @@
 # AshenAI — active end-to-end completion checklist
 
-**Verified checkpoint:** 26 December 2026 — PRs #122–#133 merged; PR #136 media billing/API update in review  
+**Verified checkpoint:** 26 December 2026 — PRs #122–#136 merged; no open PRs at this checkpoint  
 **Canonical repository:** `AshenAI-Project/AshenAI`  
 **Production host:** Wispbyte only  
-**Main commit:** `d0674871b7f67c690b5f7ea8cac36e6dae9d9a9b` (PR #133 squash merge). **Live deployed commit:** `6b3be48` last confirmed; current main deployment SHA is unverified because Wispbyte status checks are rate-limited.
+**Main commit:** `e5a9fde2ccd61dccb7bd66a7c244ef3b2fbc83cf` (PR #136 squash merge). **Live deployed commit:** `6b3be48` last confirmed; current main deployment SHA is unverified because the Wispbyte AI Pass has expired again.
 
 This file is the authoritative current checklist. Older audit reports and historical roadmap snapshots are not current acceptance evidence.
 
@@ -18,7 +18,7 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [x] PR #124 post-merge Python/TypeScript tests, CodeQL and Docker image build passed.
 - [x] Wispbyte GitHub deployment is enabled for `AshenAI-Project/AshenAI`, branch `main`, repository root; install step is `pip install -r requirements.txt`.
 - [x] Historical Wispbyte deployment metadata confirmed PR #128 commit `dc0c705` at that checkpoint; this is not evidence that current main `d067487` is live.
-- [ ] Verify Wispbyte live SHA and health for current main `d067487`; the last confirmed live commit is `6b3be48` and the current main deployment is not yet verified.
+- [ ] Verify Wispbyte live SHA and health for current main `e5a9fde`; the last confirmed live commit is `6b3be48` and the current main deployment is not yet verified. The AI Pass must be renewed before read-only deployment checks can run.
 - [x] After PR #128 deployment, public homepage, `/healthz`, and `/readyz` returned HTTP 200; both health endpoints reported bot and gateway ready. This is service health evidence, not proof of provider/OAuth acceptance.
 - [ ] Complete a real browser-based Discord OAuth sign-in. A remote fetch of `/auth/discord` ended in HTTP 403; confirm the exact redirect URI in the Discord Developer Portal and test the full callback/session flow.
 - [x] Active runtime uses the in-process Python gateway. Bifrost/Render is not required.
@@ -115,17 +115,17 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [x] PR #123 merged by squash: [merge commit `5bbf1137d79794b499c5f6f66573fac6ad538b46`](https://github.com/AshenAI-Project/AshenAI/commit/5bbf1137d79794b499c5f6f66573fac6ad538b46).
 - [x] PR #123 post-merge `push` workflows all completed successfully: Python/TypeScript tests, Docker image build/publish and CodeQL.
 - [x] Repository-scoped open-PR search currently returns zero open PRs.
-- [ ] Confirm the live Wispbyte deployment SHA and health. AI Pass has been renewed; current deployment metadata checks are temporarily rate-limited, so the live SHA for `d067487` remains unverified.
+- [ ] Confirm the live Wispbyte deployment SHA and health. The AI Pass has expired again; current deployment metadata cannot be checked, so the live SHA for `e5a9fde` remains unverified.
 
 ## Release gate
 
 - [x] Legal baseline was delivered on isolated PR #122 and merged after exact-head checks passed; no direct push to `main` was made.
 - [x] PR #122 exact head `577b5f67` passed Python, TypeScript, CodeQL and Docker workflow before merge.
 - [x] Post-merge push checks on `5bbf1137` passed: Tests, Docker image build/publish and CodeQL.
-- [ ] Wispbyte live deployment SHA and health confirmation remain pending because current status/deployment metadata checks are rate-limited, not because AI Pass is inactive.
+- [ ] Wispbyte live deployment SHA and health confirmation remain pending because the AI Pass has expired again.
 - [ ] Dependency/security integration scans (SonarQube, GitGuardian, Snyk and CodeRabbit review) are operational and clean.
 - [ ] Owner-controlled Discord, OAuth, provider, media, quota, dashboard and recovery acceptance passes.
-- [ ] Confirm that configured Wispbyte auto-deploy completed for current main; current deployment evidence is pending until the status rate limit resets.
+- [ ] Confirm that configured Wispbyte auto-deploy completed for current main; current deployment evidence is pending until the AI Pass is renewed.
 - [ ] After release, verify deployed SHA and health using deployment metadata and safe health endpoints.
 - [ ] Publish release notes and update this checklist with evidence, not assumptions.
 
@@ -164,8 +164,21 @@ This file is the authoritative current checklist. Older audit reports and histor
 
 - [x] PR #133 merged as `d0674871b7f67c690b5f7ea8cac36e6dae9d9a9b`; exact-head and post-merge Python/TypeScript tests, Docker image build and CodeQL passed.
 - [x] Provider catalog contract matrix is now on main. Unknown or unsupported model-list endpoints remain curated fallback rather than being presented as verified.
-- [ ] Wispbyte deployment of current main `d067487` remains unverified. The last confirmed live commit is `6b3be48`; Wispbyte metadata checks were rate-limited. Do not claim current main is live until deployment metadata and health confirm it.
-- [ ] PR #136 is open: https://github.com/AshenAI-Project/AshenAI/pull/136. It gates personal paid media keys in Free mode, updates Z.AI to paid GLM-Image, adds required pseudonymous end-user identity, and migrates stale CogView selections to the current model.
-- [x] PR #136 exact-head Python/TypeScript tests and Docker build passed on `ec3ddcb`; this head was superseded after a Discord setup guard was added.
-- [x] PR #136 latest exact-head Python/TypeScript tests and Docker build passed on `b31a6ab`; CodeQL is still running. Revalidate if the branch changes.
-- [ ] Merge PR #136 only after exact-head CodeQL passes and the head SHA remains unchanged; then verify post-merge CI and Wispbyte auto-deploy metadata/health.
+- [ ] Wispbyte deployment of current main `e5a9fde` remains unverified. The last confirmed live commit is `6b3be48`; the AI Pass expired again. Do not claim current main is live until deployment metadata and health confirm it.
+- [x] PR #136 merged: it gates personal paid media keys in Free mode across Discord setup/generation and dashboard test/save paths, updates Z.AI to paid GLM-Image, adds required pseudonymous end-user identity, and migrates stale CogView selections to the current model.
+- [x] PR #136 final exact-head `eaa28e64` passed Python/TypeScript tests, Docker build and CodeQL.
+- [x] PR #136 squash merge commit is `e5a9fde2ccd61dccb7bd66a7c244ef3b2fbc83cf`; main equals this SHA.
+- [x] Post-merge push workflows for `e5a9fde2` all passed: Tests, Docker image build/publish and CodeQL.
+- [ ] Verify Wispbyte auto-deploy SHA and health after renewing the expired AI Pass; last confirmed live SHA remains `6b3be48`.
+
+
+## Release checkpoint — PR #136 merged (26 December 2026)
+
+- [x] PR #136 merged by squash as `e5a9fde2ccd61dccb7bd66a7c244ef3b2fbc83cf`; main equals this SHA.
+- [x] Exact-head Python/TypeScript tests, Docker build and CodeQL passed on `eaa28e64`.
+- [x] Post-merge Python/TypeScript tests, Docker image build/publish and CodeQL all passed on `e5a9fde2`.
+- [x] Personal media Free/Paid checks now cover Discord setup modal, Discord generation, dashboard test endpoint and dashboard save endpoint. Free mode currently allows only explicitly classified free personal media providers; shared operator credentials remain on the capped shared-quota path.
+- [x] Z.AI image adapter uses current GLM-Image API and required HMAC-derived pseudonymous end-user ID; legacy CogView saved selections fall back to the current catalog model.
+- [x] Provider documentation and this checklist distinguish GLM-Image paid pricing from unverified account billing for Z.AI text models.
+- [x] Open PR search returned zero after merge.
+- [ ] Wispbyte live SHA and health remain unverified. The AI Pass has expired again; last confirmed live SHA before this merge was `6b3be48`. No manual restart or deployment was performed.
