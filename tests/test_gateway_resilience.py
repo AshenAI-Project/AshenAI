@@ -109,6 +109,21 @@ class BuiltInGatewayHealthTests(unittest.TestCase):
         self.assertNotIn("tokensLimit", metadata)
         self.assertEqual(metadata["retryAfterSeconds"], 86400)
 
+    def test_retry_policy_distinguishes_credential_and_provider_failover(self):
+        self.assertTrue(gateway._retry_failure(401, scope="credential"))
+        self.assertTrue(gateway._retry_failure(402, scope="credential"))
+        self.assertTrue(gateway._retry_failure(429, scope="credential"))
+        self.assertFalse(gateway._retry_failure(403, scope="credential"))
+        self.assertTrue(gateway._retry_failure(403, scope="provider_chain"))
+        self.assertFalse(gateway._retry_failure(429, scope="provider_chain", emitted=True))
+        self.assertFalse(gateway._retry_failure(400, scope="provider_chain"))
+
+    def test_model_not_found_classifier_is_narrow(self):
+        self.assertTrue(gateway._model_not_found_response("model not found"))
+        self.assertTrue(gateway._model_not_found_response("unknown model id"))
+        self.assertFalse(gateway._model_not_found_response("invalid request payload"))
+        self.assertFalse(gateway._model_not_found_response("rate limit exceeded"))
+
 
 if __name__ == "__main__":
     unittest.main()

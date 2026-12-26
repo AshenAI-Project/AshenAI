@@ -25,6 +25,12 @@ class ProviderCatalogTests(unittest.TestCase):
         self.assertFalse(models.is_free_model("cloudflare", "@cf/meta/llama-3.2-1b-instruct"))
         self.assertIsNone(models.default_free_model("cloudflare"))
 
+    def test_model_billing_labels_are_conservative(self):
+        self.assertEqual(models.billing_label("openrouter", "openrouter/free"), "FREE")
+        self.assertEqual(models.billing_label("groq", "openai/gpt-oss-120b"), "CONDITIONAL FREE")
+        self.assertEqual(models.billing_label("openai", "gpt-4o"), "UNVERIFIED")
+        self.assertEqual(models.billing_label("", ""), "UNVERIFIED")
+
     def test_cloudflare_target_requires_account_id_and_token(self):
         url, model, headers = gateway._openai_target(
             "cloudflare", "@cf/zai-org/glm-4.7-flash", "a" * 32 + "|secret-token"
@@ -73,6 +79,12 @@ class ProviderChainTests(unittest.IsolatedAsyncioTestCase):
             "provider": "gemini",
             "model": "gemini-3.5-flash-lite",
             "request_source": "personal_byok",
+            "last_failure": {
+                "provider": "groq",
+                "model": "openai/gpt-oss-120b",
+                "status": 429,
+                "kind": "rate_limited",
+            },
         })
 
     async def test_free_chain_skips_account_tier_dependent_providers(self):
