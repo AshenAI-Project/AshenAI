@@ -819,16 +819,17 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
                             log.exception("failed to settle shared route token reservation")
             else:
                 route_max_tokens = route.get("max_tokens")
+                route_options = {"max_tokens": route_max_tokens} if route_max_tokens else {}
                 if route.get("free_tier_attested"):
                     route_stream = stream_chat(
                         session, provider, model, keys, messages,
                         billing_mode=billing_mode, free_tier_attested=True,
-                        max_tokens=route_max_tokens,
+                        **route_options,
                     )
                 else:
                     route_stream = stream_chat(
                         session, provider, model, keys, messages,
-                        billing_mode=billing_mode, max_tokens=route_max_tokens,
+                        billing_mode=billing_mode, **route_options,
                     )
                 async for event in route_stream:
                     if event[0] == "delta" and event[1]:
