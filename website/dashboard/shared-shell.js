@@ -44,7 +44,8 @@
     ["Template Marketplace", "templates.html"],
     ["Template Studio", "template-studio.html"],
     ["Usage Insights", "insights.html"],
-    ["Server Settings", "server-settings.html"]
+    ["Server Settings", "server-settings.html"],
+    ["Privacy center", "privacy.html"]
   ];
   const ownerPage = current === "owner.html" || current === "template-review.html";
   if (ownerPage) links.push(["Owner Tools", "owner.html"], ["Template Review", "template-review.html"]);
