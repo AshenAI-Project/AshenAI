@@ -2149,7 +2149,11 @@ class UnifiedSetupView(discord.ui.LayoutView):
     async def on_back(self, interaction):
         if not await self._owner(interaction):
             return
-        status = await _setup_connection_status(self.owner_id)
+        try:
+            status = await _setup_connection_status(self.owner_id)
+        except Exception as exc:  # noqa: BLE001 - navigation must remain available
+            log.warning("setup status refresh failed: %s", type(exc).__name__)
+            status = {}
         await interaction.response.edit_message(view=UnifiedSetupView(
             self.bot, self.owner_id, mode="overview", setup_status=status
         ))
@@ -2196,7 +2200,11 @@ class UnifiedSetupView(discord.ui.LayoutView):
     async def on_back_overview(self, interaction):
         if not await self._owner(interaction):
             return
-        status = await _setup_connection_status(self.owner_id)
+        try:
+            status = await _setup_connection_status(self.owner_id)
+        except Exception as exc:  # noqa: BLE001 - navigation must remain available
+            log.warning("setup status refresh failed: %s", type(exc).__name__)
+            status = {}
         await interaction.response.edit_message(view=UnifiedSetupView(
             self.bot, self.owner_id, mode="overview", setup_status=status
         ))
