@@ -58,7 +58,7 @@ _OPENAI_BASES = {
     "huggingface": ("Hugging Face", "https://router.huggingface.co/v1"),
     "chutes": ("Chutes", "https://llm.chutes.ai/v1"),
     "siliconflow": ("SiliconFlow", "https://api.siliconflow.com/v1"),
-    "zai": ("Z AI", "https://open.bigmodel.cn/api/paas/v4"),
+    "zai": ("Z AI", "https://api.z.ai/api/paas/v4"),
     "llm7": ("LLM7", "https://api.llm7.io/v1"),
 }
 _specs = {
