@@ -1,10 +1,10 @@
 # AshenAI end-to-end implementation roadmap
 
-**Updated:** 26 December 2026 — PR #138 merged; all post-merge CI passed; current Wispbyte deployment SHA unverified  
+**Updated:** 26 December 2026 — PR #143 merged and deployed; PR #144 setup reliability fix in progress  
 **Repository:** `AshenAI-Project/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main commit:** `498a9c961fb20e895156e8e21060b6252db532c4`  
-**Live deployed commit:** `6b3be48` (last confirmed live); deployment of current main `498a9c96` is not yet independently verified because the Wispbyte AI Pass has expired again.
+**Current main commit:** `23826390cd773df93dfeb113828120f27ed9f622`  
+**Live deployed commit:** `2382639` confirmed by Wispbyte deployment metadata; AI Pass active at 14:17 PHT on 26 December 2026.
 
 This is the current architecture and delivery roadmap. For the active task list and evidence-backed acceptance gates, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
@@ -293,3 +293,15 @@ PR: https://github.com/resheeruu/AshenAI/pull/110
 - Provider policy documentation, provider guides, README, status fact, and active checklist were updated with official billing evidence.
 - No open PRs remained immediately after PR #138 merge.
 - Wispbyte remains the sole production host, but the AI Pass has expired again. Last confirmed live SHA remains `6b3be48`; current main deployment SHA and health are not verified. No manual deployment/restart was performed.
+
+
+## Live release checkpoint — 26 December 2026 (PR #143)
+
+- Main: `23826390cd773df93dfeb113828120f27ed9f622`.
+- Wispbyte auto-deploy: successful; deployed short SHA `2382639`, with pull, dependency install and restart complete.
+- Runtime: server running; 73 slash commands synced; 114 application emojis available.
+- New production defect from console evidence: Starter BYOK button passes legacy `content` alongside a Components V2 LayoutView. PR #144 removes the incompatible content argument and supplies the AI provider category card directly.
+- Recovery defect: setup modal restoration can fail if the original ephemeral card was deleted. PR #144 adds a follow-up card fallback for Discord NotFound.
+- OpenAI test request returned insufficient_quota/credit_balance_exhausted. Do not classify provider inference as accepted until tested with an eligible credential/account and a successful response.
+- Branch protection remains a required repository-administration action; the available GitHub connector exposes GET-only ruleset/branch-protection reads and no write operation.
+- Provider-backed chat/media, complete OAuth and authenticated dashboard, Discord mobile, backup restore, and legal signoff remain explicit release gates.
