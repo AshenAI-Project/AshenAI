@@ -61,14 +61,14 @@
         <section class="card" aria-labelledby="table-heading">
           <h2 class="card-title" id="table-heading">Daily breakdown</h2>
           <div class="insight-table-wrap">
-            <table class="insight-table"><thead><tr><th scope="col">UTC date</th><th scope="col">Requests</th><th scope="col">Succeeded</th><th scope="col">Failed</th><th scope="col">Reported tokens</th></tr></thead>
+            <table class="insight-table"><thead><tr><th scope="col">UTC date</th><th scope="col">Requests</th><th scope="col">Succeeded</th><th scope="col">Failed</th><th scope="col">Reported usage</th><th scope="col">Estimated usage</th><th scope="col">Tokens (reported + estimated)</th></tr></thead>
               <tbody id="daily-rows"><tr><td colspan="5">Loading…</td></tr></tbody>
             </table>
           </div>
         </section>
         <section class="card">
           <h2 class="card-title">About token and cost reporting</h2>
-          <p class="form-hint">Token totals include only usage values explicitly returned by the AI provider. Missing usage is not estimated. AshenAI does not calculate currency costs because provider pricing, account plans, discounts, and billing adjustments cannot be verified here. Check your provider's billing dashboard for actual charges.</p>
+          <p class="form-hint">Token totals combine provider-reported usage with conservative text-based estimates for successful dashboard requests when a provider omits usage metadata. Reported and estimated request counts are shown separately. Estimates do not measure image/audio payloads, hidden reasoning, or provider-side accounting, and they are not a billing record. AshenAI does not calculate currency costs because provider pricing, account plans, discounts, and billing adjustments cannot be verified here. Check your provider's billing dashboard for actual charges.</p>
           <p class="form-hint">Daily aggregates use UTC and are retained for up to 90 days. Refreshing this page reads stored analytics and does not send a request to an AI provider.</p>
         </section>
       </div>
