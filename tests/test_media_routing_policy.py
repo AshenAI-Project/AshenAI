@@ -282,6 +282,17 @@ if __name__ == "__main__":
 
 
 class PersonalMediaBillingGuardTests(unittest.IsolatedAsyncioTestCase):
+    def make_cog(self):
+        bot = SimpleNamespace(http_session=object(), sem=asyncio.Semaphore(1))
+        return MediaCog(bot)
+
+    def make_interaction(self, user_id=42):
+        return SimpleNamespace(
+            user=SimpleNamespace(id=user_id, mention="<@42>"),
+            response=SimpleNamespace(defer=AsyncMock(), send_message=AsyncMock()),
+            followup=SimpleNamespace(send=AsyncMock()),
+        )
+
     async def test_free_mode_rejects_paid_personal_image_key_before_generation(self):
         cog = self.make_cog()
         interaction = self.make_interaction()
