@@ -22,6 +22,23 @@ class UniversalAdapterRegistryTests(unittest.TestCase):
         self.assertEqual(model, "model-x")
         self.assertEqual(headers["Authorization"], "Bearer secret-key")
 
+    def test_zai_uses_current_official_api_domain(self):
+        url, model, headers = build_chat_target("zai", "glm-5.4", "secret-key")
+        self.assertEqual(url, "https://api.z.ai/api/paas/v4/chat/completions")
+        self.assertEqual(model, "glm-5.4")
+        self.assertEqual(headers["Authorization"], "Bearer secret-key")
+
+    def test_xai_uses_its_documented_language_model_catalog(self):
+        self.assertEqual(get_adapter("xai").model_list_path, "/language-models")
+
+    def test_catalogs_without_chat_only_filter_use_curated_fallback(self):
+        for provider in ("openai", "groq", "nvidia", "fireworks", "sambanova", "chutes"):
+            self.assertIsNone(get_adapter(provider).model_list_path)
+
+    def test_unverified_catalogs_are_disabled_instead_of_guessing_models_path(self):
+        for provider in ("fireworks", "together", "deepinfra", "zai", "cloudflare"):
+            self.assertIsNone(get_adapter(provider).model_list_path)
+
     def test_cohere_chat_and_model_catalog_use_distinct_official_bases(self):
         spec = get_adapter("cohere")
         self.assertEqual(spec.base_url, "https://api.cohere.ai/compatibility/v1")
@@ -30,6 +47,7 @@ class UniversalAdapterRegistryTests(unittest.TestCase):
         self.assertEqual(url, "https://api.cohere.ai/compatibility/v1/chat/completions")
         self.assertEqual(model, "command-a-plus-05-2026")
         self.assertEqual(headers["Authorization"], "Bearer secret-key")
+
 
     def test_anthropic_native_protocol(self):
         url, model, headers = build_chat_target("anthropic", "claude-model", "secret-key")
@@ -84,12 +102,26 @@ class _FakeModelListResponse:
 
 
 class _FakeModelListSession:
-    def __init__(self):
+    def __init__(self, response=None):
         self.calls = []
+        self.response = response or _FakeModelListResponse()
 
     def get(self, url, **kwargs):
         self.calls.append((url, kwargs))
-        return _FakeModelListResponse()
+        return self.response
+
+
+class _FakeGeminiModelListResponse(_FakeModelListResponse):
+    async def json(self, content_type=None):
+        return {"models": [{
+            "name": "models/gemini-3.8-flash",
+            "baseModelId": "gemini-3.8-flash",
+            "supportedGenerationMethods": ["generateContent"],
+        }, {
+            "name": "models/text-embedding-004",
+            "baseModelId": "text-embedding-004",
+            "supportedGenerationMethods": ["embedContent"],
+        }]}
 
 
 class CohereModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
@@ -105,6 +137,140 @@ class CohereModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["models"], ["command-a-plus-05-2026"])
         self.assertEqual(result["source"], "live")
         self.assertFalse(result["billingVerified"])
+
+
+
+
+class FireworksModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_unfiltered_catalogs_use_curated_fallback_without_network(self):
+        for provider in ("fireworks", "sambanova", "chutes"):
+            clear_model_discovery_cache()
+            session = _FakeModelListSession()
+            result = await discover_personal_models(session, provider, "personal-test-key")
+            self.assertFalse(result["supported"], provider)
+            self.assertEqual(result["source"], "curated", provider)
+            self.assertEqual(session.calls, [], provider)
+
+
+
+class _FakeMistralModelListResponse(_FakeModelListResponse):
+    async def json(self, content_type=None):
+        return {"data": [
+            {"id": "mistral-chat", "capabilities": {"completion_chat": True}},
+            {"id": "mistral-embed", "capabilities": {"completion_chat": False, "embedding": True}},
+        ]}
+
+
+class _FakeSiliconFlowModelListResponse(_FakeModelListResponse):
+    async def json(self, content_type=None):
+        return {"data": [{"id": "Qwen/Qwen3.5-32B"}]}
+
+
+class _FakeLLM7ModelListResponse(_FakeModelListResponse):
+    async def json(self, content_type=None):
+        return {"data": [
+            {"id": "llm7-chat", "modalities": {"output": ["text"]}},
+            {"id": "llm7-video", "model_type": "video", "modalities": {"output": ["video"]}},
+        ]}
+
+
+class ProviderChatCatalogFilteringTests(unittest.IsolatedAsyncioTestCase):
+    async def test_mistral_catalog_keeps_only_models_with_chat_capability(self):
+        clear_model_discovery_cache()
+        session = _FakeModelListSession(_FakeMistralModelListResponse())
+        result = await discover_personal_models(session, "mistral", "personal-mistral-key")
+        self.assertEqual(session.calls[0][0], "https://api.mistral.ai/v1/models")
+        self.assertEqual(result["models"], ["mistral-chat"])
+
+    async def test_siliconflow_catalog_requests_text_chat_models(self):
+        clear_model_discovery_cache()
+        session = _FakeModelListSession(_FakeSiliconFlowModelListResponse())
+        result = await discover_personal_models(session, "siliconflow", "personal-siliconflow-key")
+        self.assertEqual(session.calls[0][0], "https://api.siliconflow.com/v1/models?type=text&sub_type=chat")
+        self.assertEqual(result["models"], ["Qwen/Qwen3.5-32B"])
+
+    async def test_llm7_catalog_keeps_only_text_output_models(self):
+        clear_model_discovery_cache()
+        session = _FakeModelListSession(_FakeLLM7ModelListResponse())
+        result = await discover_personal_models(session, "llm7", "personal-llm7-key")
+        self.assertEqual(session.calls[0][0], "https://api.llm7.io/v1/models")
+        self.assertEqual(result["models"], ["llm7-chat"])
+
+    async def test_openrouter_catalog_requests_chat_completions_endpoint(self):
+        clear_model_discovery_cache()
+        session = _FakeModelListSession()
+        result = await discover_personal_models(session, "openrouter", "personal-openrouter-key")
+        self.assertEqual(
+            session.calls[0][0],
+            "https://openrouter.ai/api/v1/models?endpoints=%2Fapi%2Fv1%2Fchat%2Fcompletions",
+        )
+        self.assertEqual(result["source"], "live")
+
+
+class DeepSeekModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_model_discovery_uses_official_catalog_root_not_chat_base(self):
+        clear_model_discovery_cache()
+        session = _FakeModelListSession()
+        result = await discover_personal_models(session, "deepseek", "personal-deepseek-key")
+
+        self.assertEqual(len(session.calls), 1)
+        url, kwargs = session.calls[0]
+        self.assertEqual(url, "https://api.deepseek.com/models")
+        self.assertEqual(kwargs["headers"]["Authorization"], "Bearer personal-deepseek-key")
+        self.assertEqual(result["models"], ["command-a-plus-05-2026"])
+        self.assertEqual(result["source"], "live")
+        self.assertFalse(result["billingVerified"])
+
+
+class AnthropicModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_model_discovery_uses_documented_bearer_auth_and_version(self):
+        clear_model_discovery_cache()
+        session = _FakeModelListSession()
+        result = await discover_personal_models(session, "anthropic", "personal-anthropic-key")
+
+        self.assertEqual(len(session.calls), 1)
+        url, kwargs = session.calls[0]
+        self.assertEqual(url, "https://api.anthropic.com/v1/models?limit=1000")
+        self.assertEqual(kwargs["headers"]["Authorization"], "Bearer personal-anthropic-key")
+        self.assertEqual(kwargs["headers"]["anthropic-version"], "2026-10-21")
+        self.assertNotIn("x-api-key", kwargs["headers"])
+        self.assertEqual(result["source"], "live")
+
+
+class GeminiModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_model_discovery_uses_native_catalog_and_api_key_header(self):
+        clear_model_discovery_cache()
+        session = _FakeModelListSession(_FakeGeminiModelListResponse())
+        result = await discover_personal_models(session, "gemini", "personal-gemini-key")
+
+        self.assertEqual(len(session.calls), 1)
+        url, kwargs = session.calls[0]
+        self.assertEqual(url, "https://generativelanguage.googleapis.com/v1beta/models")
+        self.assertEqual(kwargs["headers"]["x-goog-api-key"], "personal-gemini-key")
+        self.assertNotIn("Authorization", kwargs["headers"])
+        self.assertEqual(result["models"], ["gemini-3.8-flash"])
+        self.assertEqual(result["source"], "live")
+        self.assertFalse(result["billingVerified"])
+
+    async def test_xai_uses_chat_and_image_understanding_catalog(self):
+        clear_model_discovery_cache()
+        session = _FakeModelListSession()
+        result = await discover_personal_models(session, "xai", "personal-xai-key")
+
+        self.assertEqual(len(session.calls), 1)
+        url, kwargs = session.calls[0]
+        self.assertEqual(url, "https://api.x.ai/v1/language-models")
+        self.assertEqual(kwargs["headers"]["Authorization"], "Bearer personal-xai-key")
+        self.assertEqual(result["source"], "live")
+
+    async def test_unverified_provider_uses_curated_fallback_without_network(self):
+        clear_model_discovery_cache()
+        session = _FakeModelListSession()
+        result = await discover_personal_models(session, "together", "personal-test-key-123")
+
+        self.assertFalse(result["supported"])
+        self.assertEqual(result["source"], "curated")
+        self.assertEqual(session.calls, [])
 
 
 if __name__ == "__main__":
