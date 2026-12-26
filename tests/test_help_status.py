@@ -184,7 +184,7 @@ class SetupComponentsV2Tests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([button.label for button in actions.children], ["Open dashboard setup"])
         self.assertIn("Encrypted & Private", container.children[0].content)
         self.assertTrue(select.custom_id)
-        self.assertTrue(actions.children[0].custom_id)
+        self.assertTrue(actions.children[0].url)
 
     def test_category_pages_use_compact_controls_and_one_fixed_voice(self):
         import discord
