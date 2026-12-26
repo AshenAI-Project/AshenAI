@@ -229,43 +229,65 @@ class SetupModal(discord.ui.Modal):
         self.free_tier_confirmation = None
         if models.free_tier_attestation(provider):
             self.free_tier_confirmation = discord.ui.TextInput(
-                label="Confirm your provider Free tier",
-                placeholder=(models.free_tier_attestation(provider) or "Confirm provider Free tier")[:100],
+                label="Confirm conditional Free tier",
+                placeholder="Type FREE only if your provider dashboard confirms it",
                 min_length=4,
                 max_length=4,
                 required=False,
             )
+        self.paid_consent = discord.ui.TextInput(
+            label="Paid / unverified model consent",
+            placeholder="Type I AGREE to authorize this exact model (otherwise leave blank)",
+            min_length=7,
+            max_length=7,
+            required=False,
+        )
         self.add_item(self.api_key)
         self.add_item(self.model)
         if self.free_tier_confirmation is not None:
             self.add_item(self.free_tier_confirmation)
+        self.add_item(self.paid_consent)
 
     async def on_submit(self, interaction: discord.Interaction):
         await interaction.response.defer()
         uid, provider = interaction.user.id, self.provider
         key, model = self.api_key.value.strip(), self.model.value.strip()
         from core import ai_policy
-        billing_mode = await ai_policy.get_mode(uid)
-        if billing_mode == ai_policy.FREE and models.free_tier_attestation(provider):
+        billing_label = models.billing_label(provider, model)
+        is_conditional_free = billing_label == "CONDITIONAL FREE"
+        is_verified_free = billing_label == "FREE"
+        if is_conditional_free:
             confirmation = getattr(self, "free_tier_confirmation", None)
             if confirmation is None or confirmation.value.strip().upper() != "FREE":
                 await _replace_setup_card(interaction, UnifiedSetupView(
                     self.bot, uid, mode="model", category="ai", provider=provider,
                     selected_model=model,
+                    notice="This provider's Free tier depends on your account plan. Confirm its Free plan in the provider dashboard and type FREE."
+                ))
+                return
+            await ai_policy.set_free_tier_attestation(uid, provider, True)
+        elif not is_verified_free:
+            consent = getattr(self, "paid_consent", None)
+            if consent is None or consent.value.strip().upper() != "I AGREE":
+                await _replace_setup_card(interaction, UnifiedSetupView(
+                    self.bot, uid, mode="model", category="ai", provider=provider,
+                    selected_model=model,
                     notice=(
-                        "Free-tier setup was not confirmed. Only continue if your provider "
-                        "dashboard explicitly shows its Free plan and no payment method is linked. "
-                        "Type FREE in the confirmation field to proceed."
+                        f"{provider} / {model} is labelled {billing_label}. "
+                        "It may incur provider charges. Reopen setup and type I AGREE in the consent field "
+                        "to authorize this exact model; otherwise choose a verified Free model."
                     ),
                 ))
                 return
-        if not ai_policy.model_allowed(billing_mode, provider, model):
+            await ai_policy.set_paid_model_consent(uid, provider, model, True)
+        if not await ai_policy.model_allowed_for_user(uid, provider, model):
             await _replace_setup_card(interaction, UnifiedSetupView(
                 self.bot, uid, mode="model", category="ai", provider=provider,
                 selected_model=model,
-                notice="That model is not marked free. Free mode blocks it to prevent charges. Choose a listed free model or explicitly switch to /aimode paid.",
+                notice="This exact provider/model is not authorized. Choose a verified Free model or provide explicit consent."
             ))
             return
+        billing_mode = "free" if is_verified_free or is_conditional_free else "paid"
         try:
             existing_keys = await credentials.list_keys(uid, provider)
         except credentials.CredentialDecryptionError as exc:
@@ -289,15 +311,11 @@ class SetupModal(discord.ui.Modal):
             ))
             return
         try:
-            if billing_mode == ai_policy.FREE and models.free_tier_attestation(provider):
-                usage = await providers.chat.test_connection(
-                    self.bot.http_session, provider, model, key,
-                    billing_mode=billing_mode, free_tier_attested=True,
-                )
-            else:
-                usage = await providers.chat.test_connection(
-                    self.bot.http_session, provider, model, key, billing_mode=billing_mode,
-                )
+            usage = await providers.chat.test_connection(
+                self.bot.http_session, provider, model, key,
+                billing_mode=billing_mode,
+                free_tier_attested=is_conditional_free,
+            )
         except gateway.GatewayError as exc:
             await _replace_setup_card(interaction, UnifiedSetupView(
                 self.bot, uid, mode="model", category="ai", provider=provider,
@@ -305,8 +323,6 @@ class SetupModal(discord.ui.Modal):
                 notice=f"Connection test failed. Nothing was saved. {exc.user_message}",
             ))
             return
-        if billing_mode == ai_policy.FREE and models.free_tier_attestation(provider):
-            await ai_policy.set_free_tier_attestation(uid, provider, True)
         try:
             await credentials.add_key(uid, provider, key)
         except ValueError as exc:
