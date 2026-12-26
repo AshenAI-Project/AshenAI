@@ -649,7 +649,8 @@ class ReplaceReplyInPlaceFlowTests(unittest.IsolatedAsyncioTestCase):
             42, "dm:42", 77, "Updated answer in place."
         )
         self.assertEqual(record_meta.await_args.args[0], 123)
-        self.assertEqual(record_meta.await_args.args[5], 77)
+        self.assertEqual(record_meta.await_args.args[4], 77)
+        self.assertEqual(record_meta.await_args.args[5], [123])
         context.assert_awaited_once()
         self.assertEqual(
             context.await_args.kwargs["include_assistant"],
