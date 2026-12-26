@@ -59,6 +59,91 @@ async def budget_state(user_id: int) -> tuple[str | None, str | None]:
     return None, None
 
 
+MAX_OUTPUT_TOKENS_DEFAULT = 2048
+MAX_OUTPUT_TOKENS_MIN = 128
+MAX_OUTPUT_TOKENS_MAX = 8192
+
+
+def _max_output_tokens_key(user_id: int) -> str:
+    return f"ai_max_output_tokens:v1:{int(user_id)}"
+
+
+def estimate_text_tokens(value: str) -> int:
+    """Conservative text estimate used only when a provider omits usage metadata."""
+    return max(0, (len(value) + 2) // 3) if isinstance(value, str) else 0
+
+
+def estimate_message_tokens(messages) -> int:
+    """Estimate text tokens in a chat payload without serializing credentials or objects."""
+    total = 0
+    def visit(value):
+        nonlocal total
+        if isinstance(value, str):
+            total += estimate_text_tokens(value)
+        elif isinstance(value, dict):
+            for child in value.values():
+                visit(child)
+        elif isinstance(value, (list, tuple)):
+            for child in value:
+                visit(child)
+    visit(messages)
+    return total
+
+
+def estimate_usage(messages, output_text: str) -> dict[str, int]:
+    """Return conservative input/output token estimates when provider usage is absent."""
+    return {
+        "input_tokens": estimate_message_tokens(messages),
+        "output_tokens": estimate_text_tokens(output_text),
+    }
+
+
+async def configured_max_output_tokens(user_id: int) -> int:
+    row = await db.fetchone(
+        "SELECT value FROM meta WHERE key=?", (_max_output_tokens_key(user_id),)
+    )
+    try:
+        value = int(row["value"]) if row and row["value"] is not None else MAX_OUTPUT_TOKENS_DEFAULT
+    except (KeyError, TypeError, ValueError, IndexError):
+        value = MAX_OUTPUT_TOKENS_DEFAULT
+    return max(MAX_OUTPUT_TOKENS_MIN, min(MAX_OUTPUT_TOKENS_MAX, value))
+
+
+async def set_max_output_tokens(user_id: int, value: int) -> None:
+    cap = int(value)
+    if cap < MAX_OUTPUT_TOKENS_MIN or cap > MAX_OUTPUT_TOKENS_MAX:
+        raise ValueError(
+            f"Output token limit must be between {MAX_OUTPUT_TOKENS_MIN} and {MAX_OUTPUT_TOKENS_MAX}."
+        )
+    await db.execute(
+        "INSERT INTO meta(key,value) VALUES(?,?) "
+        "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        (_max_output_tokens_key(user_id), str(cap)),
+    )
+
+
+async def output_token_cap(user_id: int, messages, *, request_count: int = 1) -> int:
+    """Bound output by the user's configured cap and remaining daily/monthly token budget.
+
+    Prompt estimates are deducted for each concurrent comparison request. A zero
+    result means the request cannot safely fit within the remaining token budget.
+    """
+    count = max(1, min(2, int(request_count)))
+    request_count_today, used_today = await today(user_id)
+    if request_count_today + count > config.DAILY_REQUEST_CAP:
+        return 0
+    remaining = max(0, config.DAILY_TOKEN_CAP - used_today)
+    user_row = await db.fetchone(
+        "SELECT monthly_token_budget FROM users WHERE user_id=?", (user_id,)
+    )
+    monthly_budget = int(user_row["monthly_token_budget"] or 0) if user_row else 0
+    if monthly_budget > 0:
+        remaining = min(remaining, max(0, monthly_budget - await month_tokens(user_id)))
+    prompt_tokens = estimate_message_tokens(messages) * count
+    per_request_remaining = max(0, (remaining - prompt_tokens) // count)
+    return min(await configured_max_output_tokens(user_id), per_request_remaining)
+
+
 async def warning(user_id: int) -> str | None:
     _, w = await budget_state(user_id)
     return w

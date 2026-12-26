@@ -796,6 +796,9 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
                     reported_usage = None
                     completed = False
                     try:
+                        route_output_cap = route.get("max_tokens")
+                        if isinstance(route_output_cap, int) and route_output_cap > 0:
+                            max_output_tokens = min(max_output_tokens, route_output_cap)
                         async for event in stream_chat(
                             session, provider, model, keys, messages,
                             billing_mode="free", max_tokens=max_output_tokens,
@@ -815,14 +818,17 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
                         except Exception:  # noqa: BLE001 - do not mask the provider result
                             log.exception("failed to settle shared route token reservation")
             else:
+                route_max_tokens = route.get("max_tokens")
                 if route.get("free_tier_attested"):
                     route_stream = stream_chat(
                         session, provider, model, keys, messages,
                         billing_mode=billing_mode, free_tier_attested=True,
+                        max_tokens=route_max_tokens,
                     )
                 else:
                     route_stream = stream_chat(
-                        session, provider, model, keys, messages, billing_mode=billing_mode,
+                        session, provider, model, keys, messages,
+                        billing_mode=billing_mode, max_tokens=route_max_tokens,
                     )
                 async for event in route_stream:
                     if event[0] == "delta" and event[1]:

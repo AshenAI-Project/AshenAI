@@ -1047,6 +1047,15 @@ async def _answer(
             "user_id": user_id,
             "consent_user_id": setup.get("consent_user_id", user_id),
         }] + setup.get("fallbacks", [])
+        max_output_tokens = await limits.output_token_cap(user_id, msgs)
+        if max_output_tokens <= 0:
+            raise gateway.GatewayError(
+                "Your remaining daily or monthly token budget cannot cover this prompt. "
+                "Use /budget to review your limit or try again after it resets.",
+                402,
+            )
+        for route in route_list:
+            route["max_tokens"] = max_output_tokens
         loading_stop = asyncio.Event() if not replace_mode else None
         loading_task = None
         if loading_stop is not None:
@@ -1197,6 +1206,8 @@ async def _answer(
     assistant_history_id = None
     if not one_shot and not replace_mode:
         assistant_history_id = await history.add(user_id, scope, "assistant", text or "(empty)")
+    if not usage:
+        usage = limits.estimate_usage(msgs, text)
     await record_usage(
         user_id, provider, model, usage, "success", int((time.monotonic() - t0) * 1000),
         request_source=route_state.get("request_source", setup.get("request_source", "personal_byok")),

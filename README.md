@@ -45,7 +45,7 @@ Thanks to everyone who contributes to AshenAI.
 
 **Usage and money**
 
-- **`/usage` `/insights` `/ownerstats` `/topmodels` `/budget` `/retention`** — daily limits, per-model stats, streaks and tips (counts only, never message text), plus a monthly token budget and a data-retention window.
+- **`/usage` `/insights` `/ownerstats` `/topmodels` `/budget` `/retention`** — daily limits, per-model stats, streaks and tips (counts only, never message text), a monthly token budget, per-request output-token cap, and data-retention controls. Missing provider token reports are estimated conservatively; this is not a currency-denominated spending guarantee.
 
 **Web dashboard**
 

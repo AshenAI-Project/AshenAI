@@ -3206,6 +3206,7 @@ class AshenCog(commands.Cog):
         tokens="Tokens per month, e.g. 500000. Leave empty to only show status.",
         clear="Remove your monthly token budget",
         paid_auto_failover="Allow automatic fallback to paid/unknown models you already approved",
+        max_output_tokens="Maximum output tokens per request (128–8192)",
     )
     async def budget_cmd(
         self,
@@ -3213,6 +3214,7 @@ class AshenCog(commands.Cog):
         tokens: Optional[app_commands.Range[int, 1, 1_000_000_000]] = None,
         clear: Optional[bool] = None,
         paid_auto_failover: Optional[bool] = None,
+        max_output_tokens: Optional[app_commands.Range[int, 128, 8192]] = None,
     ):
         uid = interaction.user.id
         if clear:
@@ -3246,15 +3248,20 @@ class AshenCog(commands.Cog):
         if paid_auto_failover is not None:
             await ai_policy.set_paid_auto_failover(uid, bool(paid_auto_failover))
         auto_failover_enabled = await ai_policy.has_paid_auto_failover(uid)
+        if max_output_tokens is not None:
+            await limits.set_max_output_tokens(uid, int(max_output_tokens))
+        output_cap = await limits.configured_max_output_tokens(uid)
         content = (
             "### 💰 Monthly Token Budget\n"
             f"{budget_status_line}\n"
-            f"**This month so far:** `{used_tokens:,}` estimated tokens\n"
+            f"**This month so far:** `{used_tokens:,}` reported/estimated tokens\n"
+            f"**Max output per request:** `{output_cap:,}` tokens\n"
             f"**Paid auto-failover:** {'Enabled' if auto_failover_enabled else 'Off (default)'}\n\n"
-            "*Use `/budget tokens=500000` to set or update your monthly token limit. "
+            "*Use `/budget tokens=500000` to set your monthly token limit, or "
+            "`/budget max_output_tokens=1024` to cap each response. "
             "Use `/budget paid_auto_failover:true` only if you want automatic fallback "
             "to paid or unverified models that you have separately approved.*\n"
-            "*Token totals depend on provider-reported usage; this is not a currency-denominated bill cap.*"
+            "*Missing provider usage is conservatively estimated from text. This is not a currency-denominated bill cap.*"
         )
         view = discord.ui.LayoutView(timeout=300)
         view.add_item(discord.ui.Container(discord.ui.TextDisplay(content=content)))
@@ -3423,6 +3430,15 @@ class AshenCog(commands.Cog):
             {"role": "system", "content": a["system"]},
             {"role": "user", "content": question},
         ]
+        compare_output_cap = await limits.output_token_cap(uid, msgs, request_count=2)
+        if compare_output_cap <= 0:
+            await interaction.followup.send(
+                icons.custom("warn", "⚠️")
+                + " Your remaining daily or monthly token budget cannot cover both comparison requests. "
+                "Review /budget or try again after it resets.",
+                ephemeral=True,
+            )
+            return
 
         async def run(provider, model, key):
             request_source = (
@@ -3439,12 +3455,15 @@ class AshenCog(commands.Cog):
                 "request_source": request_source,
                 "user_id": uid,
                 "consent_user_id": uid,
+                "max_tokens": compare_output_cap,
             }
             try:
                 async with self.bot.sem:
                     text, usage = await gateway.complete_route(
                         self.bot.http_session, route, msgs, route_state
                     )
+                if not usage:
+                    usage = limits.estimate_usage(msgs, text)
                 await chat.record_usage(
                     uid, provider, route_state.get("model", model), usage, "success",
                     request_source=route_state.get("request_source", request_source),
