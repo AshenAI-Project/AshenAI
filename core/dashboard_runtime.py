@@ -153,7 +153,7 @@ _MODEL_DISCOVERY_MAX_ENTRIES = 128
 _MODEL_DISCOVERY_LIMIT = 2000
 
 
-def _model_ids_from_payload(payload: object) -> list[str]:
+def _model_ids_from_payload(payload: object, required_method: str | None = None) -> list[str]:
     """Extract conservative model identifiers from common provider list envelopes."""
     if not isinstance(payload, dict):
         return []
@@ -230,8 +230,6 @@ async def discover_personal_models(
         # Cohere's catalog spans multiple task types; expose chat models only.
         # page_size=1000 is the documented maximum page size.
         url += "?endpoint=chat&page_size=1000"
-    elif provider == "gemini":
-        url += "?pageSize=1000"
 
     try:
         request_kwargs = {"headers": headers, "timeout": timeout}
@@ -255,7 +253,9 @@ async def discover_personal_models(
         return {"supported": False, "source": "curated", "models": [],
                 "message": "The provider could not be reached for live discovery. Use the curated catalog."}
 
-    model_ids = _model_ids_from_payload(payload)
+    model_ids = _model_ids_from_payload(
+        payload, required_method="generateContent" if provider == "gemini" else None
+    )
     if not model_ids:
         return {"supported": False, "source": "curated", "models": [],
                 "message": "The provider returned no recognizable model IDs. Use the curated catalog."}
