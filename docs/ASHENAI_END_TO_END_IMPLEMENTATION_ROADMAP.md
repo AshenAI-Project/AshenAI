@@ -1,23 +1,24 @@
 # AshenAI end-to-end implementation roadmap
 
-**Updated:** 26 December 2026 — current-main legal-readiness PR checkpoint  
+**Updated:** 26 December 2026 — PR #122 merged; PR #123 checkpoint refresh; post-merge CI passed  
 **Repository:** `AshenAI-Project/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main / deployed commit:** `a6ee20b9a05bfafc338e0b867bf9a94a7d8c96d2`
+**Current main commit:** `7fd666a5b3cf65e18c5db0a305edb8269141d5af`  
+**Live deployed commit:** not independently verified; Wispbyte AI Pass is inactive.
 
-This is the current architecture and delivery roadmap. For the only active task list, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
+This is the current architecture and delivery roadmap. For the active task list and evidence-backed acceptance gates, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
 ## Verified repository checkpoint — 26 December 2026
 
-The authoritative task-by-task status is maintained in [`tasks/plan.md`](../tasks/plan.md).
-
 - The historical repository URL `resheeruu/AshenAI` resolves to the canonical repository `AshenAI-Project/AshenAI`; default branch is `main`.
-- Main remains at `a6ee20b9a05bfafc338e0b867bf9a94a7d8c96d2` at the start of this pass. No direct main push or production change was made.
-- PRs #114, #116 and #121 are merged. Current search finds one open PR: #122, legal/privacy readiness baseline.
-- PR #122 is being updated on its isolated branch with clearer Philippines NPC guidance: an individual PIC/PIP is a de facto DPO; assess mandatory DPS registration for automated decision-making/profiling; document the prescribed sworn declaration route where mandatory registration does not apply and voluntary registration is not chosen.
-- Initial PR head `8facad52e364a226799079818abc9b6fc22fe713` passed the Python test job, TypeScript test job, CodeQL and Docker workflow. Those results do not validate later commits; all required checks must pass again on the final PR head.
-- The PR is a documentation/readiness baseline only. Merging it must not be represented as legal certification, a determination that registration is or is not required, or permission to launch/monetize. Operator identity/disclosure, verified data-flow and subprocessor inventory, retention/deletion, age/cookies, transfers, breach/rights operations and qualified counsel remain independent acceptance gates.
-- Production remains Wispbyte-only. No deployment, restart, credential, database or hosting change is authorized by this engineering pass.
+- PR #122 was squash-merged after exact-head Python tests, TypeScript tests, CodeQL and Docker workflow all passed on head `577b5f67cd2a24e70c6b15c5ac763bb06f68d0fa`.
+- Merge commit: `7fd666a5b3cf65e18c5db0a305edb8269141d5af`. GitHub compare confirmed `main` was identical to this commit immediately after merge.
+- Repository-scoped open-PR search returned zero open PRs immediately after #122 merged; PR #123 is the subsequent documentation-only checkpoint PR.
+- Post-merge push workflows on `7fd666a5` all completed successfully: Python/TypeScript tests, Docker image build/publish and CodeQL.
+- PR #122 adds a legal/privacy readiness baseline, conditional Privacy Notice and Terms updates, pseudonymous public maintainer disclosures, Philippines NPC guidance for an individual PIC/PIP as a de facto DPO, mandatory DPS registration assessment for automated decision-making/profiling, the sworn declaration/undertaking path, and regression assertions.
+- PR #122 is documentation readiness only. It is not legal advice, legal certification, a determination that NPC registration is or is not required, or launch/monetization approval. Operator/controller disclosures, verified data flows and subprocessors, retention/deletion, age/cookies, transfers, rights/breach operations, NPC DPO/registration route and qualified counsel remain independent acceptance gates.
+- Wispbyte AI Pass is inactive. The server list confirms the Ashenai free server exists, but deployment history and status cannot be queried until the pass is renewed. No manual deploy or restart was performed.
+- No production settings, database, credentials, hosting, or secrets were changed.
 
 ## Product and architecture boundaries
 
