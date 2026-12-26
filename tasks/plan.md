@@ -1,20 +1,21 @@
 # AshenAI — active end-to-end completion checklist
 
-**Verified checkpoint:** 26 December 2026 — PRs #122 and #123 merged; latest post-merge CI passed  
+**Verified checkpoint:** 26 December 2026 — PRs #122–#124 merged; PR #124 post-merge CI pending  
 **Canonical repository:** `AshenAI-Project/AshenAI`  
 **Production host:** Wispbyte only  
-**Main commit:** `5bbf1137d79794b499c5f6f66573fac6ad538b46` (PR #123 squash merge). **Live deployed commit:** unverified; Wispbyte AI Pass inactive.
+**Main commit:** `15b1c1ecb1b556b97dcd5b962e22ee0492c61d8b` (PR #124 squash merge). **Live deployed commit:** unverified; Wispbyte AI Pass inactive.
 
 This file is the authoritative current checklist. Older audit reports and historical roadmap snapshots are not current acceptance evidence.
 
-## Verified complete
+## Completed repository work
 
 - [x] PR #114 — AshenAI developer plugin and Codex/ChatGPT workflow integration merged.
 - [x] PR #116 — GitHub automation and security integration configuration merged.
 - [x] PR #121 — validated Dependabot and GitHub Actions dependency refresh merged; stale action v11 and upload-artifact v7.0.2 are pinned to reviewed immutable SHAs.
 - [x] PR #122 — legal/privacy readiness baseline merged as documentation-only scope. Added conditional Privacy Notice/Terms, pseudonymous operator disclosures, Philippines NPC individual PIC/PIP de facto DPO guidance, automated decision-making/profiling registration assessment and sworn declaration/undertaking checks, plus regression coverage. Merge is not legal certification, a determination of registration applicability, or launch/monetization approval.
 - [x] Six third-party integrations reported installed by the repository owner: CodeRabbit, SonarQube Cloud, GitGuardian, Snyk, Imgbot and All Contributors. Their active scans/reviews and repository scope still need operational verification.
-- [x] Latest post-merge Python/TypeScript tests, CodeQL and Docker image build passed on main commit `5bbf1137d79794b499c5f6f66573fac6ad538b46`.
+- [x] PR #123 post-merge Python/TypeScript tests, CodeQL and Docker image build passed on commit `5bbf1137d79794b499c5f6f66573fac6ad538b46`.
+- [ ] PR #124 post-merge Python/TypeScript tests, CodeQL and Docker image build are running; verify before marking complete.
 - [x] Wispbyte GitHub deployment is enabled for `AshenAI-Project/AshenAI`, branch `main`, repository root; install step is `pip install -r requirements.txt`.
 - [ ] Current Wispbyte deployment SHA and runtime command/asset counts remain unverified; historical deployment observations are not evidence for current main.
 - [ ] Re-run public homepage/dashboard and authenticated health/readiness acceptance against the current deployment once Wispbyte AI Pass is active; historical HTTP checks do not prove current runtime health.
@@ -103,6 +104,9 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [ ] Review third-party asset/dependency licensing and confirm ownership/compatibility before treating the entire bundled distribution as cleared.
 
 ## Pull-request checkpoint — 26 December 2026
+
+- [x] PR #124 merged by squash: [merge commit `15b1c1ecb1b556b97dcd5b962e22ee0492c61d8b`](https://github.com/AshenAI-Project/AshenAI/commit/15b1c1ecb1b556b97dcd5b962e22ee0492c61d8b).
+- [ ] Verify PR #124 post-merge push workflows (Tests, Docker image build/publish, CodeQL).
 
 - [x] PR #122 merged by squash: [merge commit `7fd666a5b3cf65e18c5db0a305edb8269141d5af`](https://github.com/AshenAI-Project/AshenAI/commit/7fd666a5b3cf65e18c5db0a305edb8269141d5af).
 - [x] PR #123 merged by squash: [merge commit `5bbf1137d79794b499c5f6f66573fac6ad538b46`](https://github.com/AshenAI-Project/AshenAI/commit/5bbf1137d79794b499c5f6f66573fac6ad538b46).

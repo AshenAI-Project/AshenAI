@@ -1,9 +1,9 @@
 # AshenAI end-to-end implementation roadmap
 
-**Updated:** 26 December 2026 — PR #123 merged; post-merge CI passed  
+**Updated:** 26 December 2026 — PR #124 merged; post-merge CI pending  
 **Repository:** `AshenAI-Project/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main commit:** `5bbf1137d79794b499c5f6f66573fac6ad538b46`  
+**Current main commit:** `15b1c1ecb1b556b97dcd5b962e22ee0492c61d8b`  
 **Live deployed commit:** not independently verified; Wispbyte AI Pass is inactive.
 
 This is the current architecture and delivery roadmap. For the active task list and evidence-backed acceptance gates, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
@@ -12,8 +12,10 @@ This is the current architecture and delivery roadmap. For the active task list 
 
 - The historical repository URL `resheeruu/AshenAI` resolves to the canonical repository `AshenAI-Project/AshenAI`; default branch is `main`.
 - PR #122 was squash-merged as `7fd666a5b3cf65e18c5db0a305edb8269141d5af` after exact-head Python tests, TypeScript tests, CodeQL and Docker workflow passed.
-- PR #123 was squash-merged as `5bbf1137d79794b499c5f6f66573fac6ad538b46`; GitHub confirms this is the current `main` commit.
+- PR #123 was squash-merged as `5bbf1137d79794b499c5f6f66573fac6ad538b46`.
+- PR #124 was squash-merged as `15b1c1ecb1b556b97dcd5b962e22ee0492c61d8b`; GitHub confirms this is the current `main` commit.
 - Post-merge push workflows on `5bbf1137` all completed successfully: Python/TypeScript tests, Docker image build/publish and CodeQL.
+- Post-merge push workflows for PR #124 are pending verification.
 - Repository-scoped open-PR search currently returns zero open PRs.
 - PR #122 added a legal/privacy readiness baseline, conditional Privacy Notice and Terms updates, pseudonymous public maintainer disclosures, Philippines NPC guidance for an individual PIC/PIP as a de facto DPO, mandatory DPS registration assessment for automated decision-making/profiling, the sworn declaration/undertaking path, and regression assertions.
 - PR #122 is documentation readiness only. It is not legal advice, legal certification, a determination that NPC registration is or is not required, or launch/monetization approval. Operator/controller disclosures, verified data flows and subprocessors, retention/deletion, age/cookies, transfers, rights/breach operations, NPC DPO/registration route and qualified counsel remain independent acceptance gates.
