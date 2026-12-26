@@ -727,8 +727,22 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
     raise GatewayError("No configured provider has an available free model and working credential.", 503)
 
 
-async def complete(session, provider: str, model: str, api_key: str, messages: list, billing_mode: str = "free", free_tier_attested: bool = False):
-    """Non-streaming convenience: returns (full_text, usage_or_None)."""
+async def complete(
+    session, provider: str, model: str, api_key: str, messages: list,
+    billing_mode: str = "free", free_tier_attested: bool = False,
+    consent_user_id: int | None = None,
+):
+    """Non-streaming convenience with an optional exact user-consent guard."""
+    if consent_user_id is not None:
+        from . import ai_policy
+        if not await ai_policy.model_allowed_for_user(
+            int(consent_user_id), provider, model
+        ):
+            raise GatewayError(
+                "This exact provider/model is not authorized for this account. "
+                "Approve it in /setup before use.",
+                403,
+            )
     parts, usage = [], None
     if free_tier_attested:
         stream = stream_chat(
