@@ -88,7 +88,7 @@ a model-list route merely because a chat API is OpenAI-compatible.
 | Cerebras | `GET /v1/models` — https://inference-docs.cerebras.ai/api-reference/models/list-models | Verified |
 | Google Gemini | Native `GET /v1beta/models`, `x-goog-api-key`; use `baseModelId` — https://ai.google.dev/api/models | Verified |
 | Cohere | `GET /v1/models?endpoint=chat&page_size=1000` — https://docs.cohere.com/reference/list-models | Verified |
-| xAI | `GET /v1/models` — https://api.x.ai/docs/ | Verified |
+| xAI | `GET /v1/language-models` lists chat and image-understanding models for the authenticated key — https://api.x.ai/docs/ | Verified |
 | Fireworks AI | `GET /v1/accounts/fireworks/models`, Bearer auth, `pageSize` max 200 — https://docs.fireworks.ai/api-reference/list-models | Verified (public account catalog) |
 | DeepInfra | No official catalog path/auth contract verified in this audit | Curated fallback |
 | SambaNova | `GET /v1/models` — https://docs-prod.sambanova.ai/docs/api-reference/endpoints/model-list | Verified |
