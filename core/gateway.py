@@ -619,7 +619,7 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
         # Defense in depth: authorize the exact requested model before any
         # Free-route normalization can replace it with a different model.
         consent_user_id = route.get("consent_user_id")
-        if consent_user_id is not None and request_source != "global_free":
+        if consent_user_id is not None and request_source not in {"global_free", "starter"}:
             from . import ai_policy
             if not await ai_policy.model_allowed_for_user(
                 int(consent_user_id), provider, model
