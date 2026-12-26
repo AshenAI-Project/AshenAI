@@ -218,6 +218,7 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
             "outcome": "success",
             "prompt": "must never be persisted",
             "apiKey": "must-never-be-persisted",
+            "usage": {"inputTokens": 12, "outputTokens": 8, "estimated": True},
             "attempts": [{
                 "provider": "openai", "model": "gpt-4o-mini",
                 "credentialId": "cred-123", "status": None,
@@ -236,6 +237,7 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("prompt", serialized)
         self.assertIn("cred-123", serialized)
         self.assertIn('"latencyMs":45', serialized)
+        self.assertIn('"estimated":true', serialized)
 
     async def test_provider_usage_aggregates_reported_tokens_and_credential_attempts(self):
         stored = {"value": "{}"}
