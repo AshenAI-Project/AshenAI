@@ -3,8 +3,8 @@
 **Updated:** 26 December 2026  
 **Canonical repository:** AshenAI-Project/AshenAI  
 **Production host:** Wispbyte single-host deployment only  
-**Latest `main` commit:** `e584e5548817323dc4914c06273294a2ed2a6d7c`; Python/TypeScript tests, Docker image build and CodeQL all passed.  
-**Latest confirmed Wispbyte deployment:** commit `3142051`; this remains the last independently confirmed live deployment. `main` has advanced beyond it. The current Wispbyte connector reports the AI Pass is inactive, so the deployed SHA and live health cannot be rechecked until access is restored.
+**Latest `main` commit:** `c9978e727ac4f57c2b3833aa7f4927df62eb9a5a` (PR #173). Its PR-head Python/TypeScript analysis, unit tests, TypeScript tests and Docker build passed; main-branch CI for the merge commit was queued at the last check.  
+**Latest confirmed Wispbyte deployment:** commit `3142051`; the AI Pass is confirmed active, but Wispbyte reports its daily limit of 300 AI tool calls has been reached (reset in approximately 11 hours). The live deployed SHA and health therefore cannot yet be rechecked.
 
 The authoritative checklist is [tasks/plan.md](../tasks/plan.md). This roadmap summarizes the current architecture, verified releases and the remaining release gates. Older dated audits are historical snapshots and must not be treated as current status.
 
@@ -34,7 +34,7 @@ The authoritative checklist is [tasks/plan.md](../tasks/plan.md). This roadmap s
 | #164 | Refresh the current roadmap, historical review labels and Wispbyte recovery guidance | Merged; main tests, Docker and CodeQL passed |
 | #166 | Remove retired global `/aimode` instructions from the Gemini guide and align consent copy/tests | Merged; exact-head tests, Docker and CodeQL passed |
 
-The latest `main` push at `e584e554` passed Python/TypeScript tests, Docker image build and CodeQL (runs 2579, 2495 and 914). PR #166's exact-head tests, Docker and CodeQL also passed.
+PR #173 head `a31bfab` passed Python/TypeScript analysis, unit tests, TypeScript tests and Docker build, then merged as `c9978e7`. Main-branch tests, Docker build and CodeQL for the merge commit were queued at the last inspection. PR #166's exact-head tests, Docker and CodeQL also passed.
 
 ## Production status
 
