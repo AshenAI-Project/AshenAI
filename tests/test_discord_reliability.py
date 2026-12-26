@@ -292,7 +292,7 @@ class SetupViewErrorTests(unittest.TestCase):
         from bot.commands import _replace_setup_card, UnifiedSetupView
 
         source = SimpleNamespace(edit=AsyncMock(side_effect=discord.NotFound(
-            response=SimpleNamespace(status=404), message="Unknown Message"
+            response=SimpleNamespace(status=404, reason="Not Found"), message="Unknown Message"
         )))
         followup = AsyncMock()
         interaction = SimpleNamespace(
