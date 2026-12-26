@@ -31,7 +31,7 @@ def _dashboard_usage_lock(user_id: int) -> asyncio.Lock:
     if locks is None:
         locks = tuple(asyncio.Lock() for _ in range(64))
         _DASHBOARD_USAGE_LOCKS[loop] = locks
-    return locks[int(user_id) % len(locks)
+    return locks[int(user_id) % len(locks)]
 
 
 async def _write_session(request):
