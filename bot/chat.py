@@ -489,12 +489,6 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
     # against this user's exact model consent before any provider request.
     billing_mode = "paid"
     provider, model = await resolve_provider(user_id, billing_mode=billing_mode)
-    if provider and model and not await ai_policy.model_allowed_for_user(user_id, provider, model):
-        raise UserError(
-            f"The selected model {model!r} on {provider} is not authorized for this account. "
-            "Choose a verified Free model or explicitly approve this exact model in /setup."
-        )
-
     if not provider:
         starter_setup = await maybe_starter_setup(user_id)
         if starter_setup is not None:
@@ -509,6 +503,12 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
         oauth_key = await maybe_migrate_existing_oauth(user_id)
         if oauth_key:
             provider, model = "openrouter", "openrouter/free"
+
+    if provider and model and not await ai_policy.model_allowed_for_user(user_id, provider, model):
+        raise UserError(
+            f"The selected model {model!r} on {provider} is not authorized for this account. "
+            "Choose a verified Free model or explicitly approve this exact model in /setup."
+        )
 
     # OpenRouter always prefers the user's own OAuth credential when connected,
     # including in free mode: signing in should actually use that user's key.
