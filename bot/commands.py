@@ -35,7 +35,6 @@ from core import (
     models,
     personalities,
     provider_branding,
-    provider_intelligence,
     providers,
     starter,
     vault,
@@ -2042,7 +2041,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
             self.bot, self.owner_id, providers_list=self.providers_list,
             mode=self.mode, category=self.category,
             global_default=self.global_default, notice=self.notice,
-            provider_page=page,
+            provider_page=page, connected_providers=self.connected_providers,
         ))
 
     async def on_provider(self, interaction):
