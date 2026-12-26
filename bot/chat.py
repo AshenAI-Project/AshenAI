@@ -383,6 +383,7 @@ async def configured_provider_fallbacks(user_id: int, primary_provider: str, pri
                 "keys": primary_keys,
                 "billing_mode": "paid",
                 "request_source": "personal_openrouter" if primary_provider == "openrouter" else "personal_byok",
+                "consent_user_id": int(user_id),
                 "free_tier_attested": bool(
                     model_catalog.free_tier_attestation(primary_provider)
                     and await ai_policy.has_free_tier_attestation(user_id, primary_provider)
@@ -448,6 +449,7 @@ async def configured_provider_fallbacks(user_id: int, primary_provider: str, pri
                 "keys": keys,
                 "billing_mode": "paid",
                 "request_source": "personal_openrouter" if provider == "openrouter" else "personal_byok",
+                "consent_user_id": int(user_id),
                 "free_tier_attested": bool(
                     model_catalog.free_tier_attestation(provider)
                     and await ai_policy.has_free_tier_attestation(user_id, provider)
@@ -488,18 +490,34 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
                         raise UserError("This server's configured provider key is unavailable. Ask a server manager to reconnect it or enable an allowed fallback.")
                     provider = None
                 else:
-                    user_row = await db.fetchone(
-                        "SELECT personality, custom_prompt FROM users WHERE user_id=?", (user_id,)
-                    )
-                    personality = user_row["personality"] if user_row and user_row["personality"] else None
-                    custom_prompt = user_row["custom_prompt"] if user_row and user_row["custom_prompt"] else None
-                    return {
-                        "provider": provider,
-                        "model": server["ai_model"],
-                        "request_source": "server_byok",
-                        "system": personalities.get(personality, custom_prompt) if personality or custom_prompt else "",
-                        "key": key,
-                    }
+                    from core import ai_policy
+                    server_model = str(server["ai_model"] or "")
+                    if not server_model or not await ai_policy.model_allowed_for_user(
+                        int(owner_id), provider, server_model
+                    ):
+                        if server["allow_personal_fallback"]:
+                            return await load_setup(user_id)
+                        if not server["allow_global_free"]:
+                            raise UserError(
+                                "This server's provider model is not authorized by the key owner. "
+                                "Ask the server owner to approve that exact model in /setup or choose an eligible Free model."
+                            )
+                        provider = None
+                    else:
+                        user_row = await db.fetchone(
+                            "SELECT personality, custom_prompt FROM users WHERE user_id=?", (user_id,)
+                        )
+                        personality = user_row["personality"] if user_row and user_row["personality"] else None
+                        custom_prompt = user_row["custom_prompt"] if user_row and user_row["custom_prompt"] else None
+                        return {
+                            "provider": provider,
+                            "model": server_model,
+                            "request_source": "server_byok",
+                            "billing_mode": "paid",
+                            "consent_user_id": int(owner_id),
+                            "system": personalities.get(personality, custom_prompt) if personality or custom_prompt else "",
+                            "key": key,
+                        }
             if server["allow_global_free"]:
                 import os
                 global_key = os.getenv("OPENROUTER_API_KEY", config.OPENROUTER_API_KEY)
@@ -1065,6 +1083,7 @@ async def _answer(
             "request_source": setup.get("request_source", "personal_byok"),
             "free_tier_attested": bool(setup.get("free_tier_attested")),
             "user_id": user_id,
+            "consent_user_id": setup.get("consent_user_id", user_id),
         }] + setup.get("fallbacks", [])
         loading_stop = asyncio.Event() if not replace_mode else None
         loading_task = None
@@ -1138,6 +1157,7 @@ async def _answer(
                         "billing_mode": "free",
                         "request_source": fallback.get("request_source", "global_free"),
                         "user_id": user_id,
+                        "consent_user_id": fallback.get("consent_user_id", user_id),
                     }]
                     fb_stream = stream_chat_chain(
                         bot.http_session, fb_routes, msgs, fb_route_state
