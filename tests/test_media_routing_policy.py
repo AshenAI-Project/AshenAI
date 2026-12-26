@@ -314,13 +314,13 @@ class PersonalMediaBillingGuardTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch.object(cog, "_selected_provider", new=AsyncMock(return_value="deepgram")),
             patch.object(cog, "_selected_model", new=AsyncMock(return_value="flux-cliff-en")),
-            patch("bot.media_cog.ai_policy.get_mode", new=AsyncMock(return_value="free")),
+            patch("bot.media_cog.ai_policy.media_provider_allowed_for_user", new=AsyncMock(return_value=False)),
             patch.object(cog, "_personal_secret", new=AsyncMock(return_value=["personal-key"])),
             patch.object(cog, "_run_with_credentials", new=AsyncMock()) as run,
         ):
             await MediaCog.speak_cmd.callback(cog, interaction, "Hello Great Sage")
         run.assert_not_awaited()
-        self.assertIn("I AGREE", interaction.followup.send.await_args.args[0])
+        self.assertIn("Approve", interaction.followup.send.await_args.args[0])
 
 
 class DiscordMediaSetupBillingGuardTests(unittest.IsolatedAsyncioTestCase):
