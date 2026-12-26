@@ -700,6 +700,15 @@ class MediaCredentialModal(discord.ui.Modal):
         if self.global_default and (not config.OWNER_ID or uid != int(config.OWNER_ID)):
             await interaction.followup.send("Only the configured AshenAI owner can change shared media defaults.", ephemeral=True)
             return
+        if not self.global_default and not providers.catalog.media_provider_available(
+            self.service, self.provider, await ai_policy.get_mode(uid)
+        ):
+            await interaction.followup.send(
+                "Free mode blocks personal media providers that may incur charges. "
+                "Run /aimode paid only if you accept provider charges. Shared operator defaults are separate.",
+                ephemeral=True,
+            )
+            return
         storage_user_id = int(config.OWNER_ID) if self.global_default else uid
         storage_provider = (
             f"global_media_{self.service}_{self.provider}"
@@ -714,7 +723,11 @@ class MediaCredentialModal(discord.ui.Modal):
         # with a valid image/audio payload.
         try:
             if self.service == "image":
-                await providers.image.test_connection(self.bot.http_session, self.provider, self.model, secret)
+                pseudonymous_user_id = vault.keyed_fingerprint(str(uid), "zai-image-user-v1")
+                await providers.image.test_connection(
+                    self.bot.http_session, self.provider, self.model, secret,
+                    user_id=pseudonymous_user_id,
+                )
             else:
                 await providers.voice.test_connection(self.bot.http_session, self.provider, self.model, secret)
         except Exception as exc:
