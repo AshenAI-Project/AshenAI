@@ -103,6 +103,10 @@ class _FakeGeminiModelListResponse(_FakeModelListResponse):
             "name": "models/gemini-3.8-flash",
             "baseModelId": "gemini-3.8-flash",
             "supportedGenerationMethods": ["generateContent"],
+        }, {
+            "name": "models/text-embedding-004",
+            "baseModelId": "text-embedding-004",
+            "supportedGenerationMethods": ["embedContent"],
         }]}
 
 
@@ -130,7 +134,7 @@ class GeminiModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(len(session.calls), 1)
         url, kwargs = session.calls[0]
-        self.assertEqual(url, "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000")
+        self.assertEqual(url, "https://generativelanguage.googleapis.com/v1beta/models")
         self.assertEqual(kwargs["headers"]["x-goog-api-key"], "personal-gemini-key")
         self.assertNotIn("Authorization", kwargs["headers"])
         self.assertEqual(result["models"], ["gemini-3.8-flash"])
