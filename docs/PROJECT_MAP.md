@@ -9,7 +9,7 @@ AshenAI is a Discord bot with an authenticated web dashboard and a native, in-pr
 - Discord inference follows the bot's configured per-user and explicitly enabled shared-route policy.
 - The operator's optional global OpenRouter free route is for Discord bot traffic only.
 - Dashboard Playground and Template Studio inference use the signed-in user's own saved provider credentials.
-- Free mode is constrained by the application's explicit free-model policy. Paid mode is a separate, explicit user setting.
+- Models are labelled individually as FREE, CONDITIONAL FREE, PAID or UNVERIFIED. Paid and unverified models require exact-model consent; Conditional Free requires account-tier attestation.
 - Provider alternatives are recommendations only. Credential, model, provider, and billing-mode changes require user action.
 - LocalAI is not part of the intended production architecture.
 - No deployment is performed by repository-only changes.
@@ -50,7 +50,7 @@ AshenAI is a Discord bot with an authenticated web dashboard and a native, in-pr
 3. Provider credentials are isolated by signed-in Discord user and stored encrypted.
 4. The dashboard uses the user's saved credentials for inference and does not use the operator's Discord-only global key.
 5. Provider health, quota and attempt-history views are observational. Refreshing these views does not call the provider.
-6. Fallback recommendations are approval-only and must not change a provider or billing mode automatically.
+6. Dashboard fallback recommendations are advisory; live chat failover uses only per-user authorized provider/model routes.
 
 ### Dashboard analytics
 
