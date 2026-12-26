@@ -537,3 +537,26 @@ class MediaCredentialFailureTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MediaProviderBillingModeTests(unittest.TestCase):
+    def test_only_explicitly_free_media_provider_is_allowed_in_free_mode(self):
+        from core.providers.catalog import media_provider_available
+        self.assertTrue(media_provider_available("image", "aihorde", "free"))
+        self.assertFalse(media_provider_available("image", "zhipu", "free"))
+        self.assertFalse(media_provider_available("image", "fal", "free"))
+        self.assertFalse(media_provider_available("image", "cloudflare", "free"))
+        self.assertFalse(media_provider_available("voice", "deepgram", "free"))
+
+    def test_paid_mode_allows_known_paid_media_providers_only(self):
+        from core.providers.catalog import media_provider_available
+        self.assertTrue(media_provider_available("image", "zhipu", "paid"))
+        self.assertTrue(media_provider_available("image", "fal", "paid"))
+        self.assertTrue(media_provider_available("image", "cloudflare", "paid"))
+        self.assertTrue(media_provider_available("voice", "deepgram", "paid"))
+        self.assertFalse(media_provider_available("image", "unknown", "paid"))
+        self.assertFalse(media_provider_available("video", "unknown", "paid"))
+
+    def test_unknown_billing_mode_fails_closed_to_free(self):
+        from core.providers.catalog import media_provider_available
+        self.assertFalse(media_provider_available("image", "zhipu", "unknown"))
