@@ -199,14 +199,14 @@ class MediaCog(commands.Cog):
     @app_commands.choices(service=[
         app_commands.Choice(name="Image · fal.ai FLUX Schnell", value="media_image_fal"),
         app_commands.Choice(name="Image · Cloudflare Workers AI", value="media_image_cloudflare"),
-        app_commands.Choice(name="Image · Zhipu CogView-3-Flash", value="media_image_zhipu"),
+        app_commands.Choice(name="Image · Z.AI GLM-Image (Paid)", value="media_image_zhipu"),
         app_commands.Choice(name="Image · AI Horde", value="media_image_aihorde"),
         app_commands.Choice(name="Voice · Deepgram Flux Cliff (Great Sage)", value="media_voice_deepgram"),
         app_commands.Choice(name="Legacy voice key · Cloudflare (remove only)", value="media_voice_cloudflare"),
         app_commands.Choice(name="Legacy voice key · Google (remove only)", value="media_voice_google"),
         app_commands.Choice(name="OWNER · Revoke shared fal.ai image key", value="global_media_image_fal"),
         app_commands.Choice(name="OWNER · Revoke shared Cloudflare image key", value="global_media_image_cloudflare"),
-        app_commands.Choice(name="OWNER · Revoke shared Zhipu image key", value="global_media_image_zhipu"),
+        app_commands.Choice(name="OWNER · Revoke shared Z.AI image key", value="global_media_image_zhipu"),
         app_commands.Choice(name="OWNER · Revoke shared AI Horde image key", value="global_media_image_aihorde"),
         app_commands.Choice(name="OWNER · Revoke shared Deepgram voice key", value="global_media_voice_deepgram"),
     ])
@@ -294,7 +294,7 @@ class MediaCog(commands.Cog):
                 await interaction.followup.send("Connect your own Cloudflare key in /setup → Imagine, or ask the operator to set a shared default.", ephemeral=True)
                 return
         elif provider == "zhipu" and not personal and not shared:
-            await interaction.followup.send("Connect a Zhipu key in /setup → Imagine, or ask the operator to set a shared default.", ephemeral=True)
+            await interaction.followup.send("Connect a Z.AI key in /setup → Imagine, or ask the operator to set a shared default.", ephemeral=True)
             return
 
         # Personal keys use the user's own provider quota. Shared owner/env
