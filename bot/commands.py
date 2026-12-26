@@ -2856,18 +2856,16 @@ class AshenCog(commands.Cog):
             effective_model = selected_default
             if selected_default:
                 extra = (
-                    f"{'Free' if billing_mode == 'free' else 'Default'} model set to **{selected_default}**. "
+                    f"{models.billing_label(chosen, selected_default)} model set to **{selected_default}**. "
                     "You can change it anytime with `/model`."
                 )
             else:
                 extra = (
-                    "A Free-tier model exists, but this account has not been confirmed. "
-                    "Run /setup and type FREE only if your provider dashboard shows the eligible Free plan. "
-                    "Until then, this provider is blocked in Free mode."
+                    "No model is currently authorized for this provider. Use /setup to confirm a conditional Free tier or explicitly approve a paid/unverified model."
                 )
         elif chosen == "openrouter":
             effective_provider = "openrouter"
-            effective_model = free_default or "openrouter/free"
+            effective_model = selected_default or "openrouter/free"
             if oauth_error:
                 extra = f"Local OAuth check failed: {oauth_error}"
             elif oauth_key:
@@ -2882,15 +2880,15 @@ class AshenCog(commands.Cog):
             effective_model = selected_default
             extra = (
                 "You have no key for it yet: run `/setup`. "
-                f"Model default for {billing_mode.title()} mode: **{selected_default}**."
+                f"Model default: **{selected_default}** ({models.billing_label(chosen, selected_default)}). "
             )
         else:
             effective_provider = "openrouter"
             effective_model = "openrouter/free"
             extra = (
-                "No free model is available on "
+                "No currently authorized model is available on "
                 f"**{provider_branding.provider_label(chosen)}**, so "
-                "**openrouter/free** is your default. Run `/setup` to add a key "
+                "**openrouter/free** is the safe fallback. Run `/setup` to add a key "
                 "for that provider or connect OpenRouter OAuth."
             )
 
