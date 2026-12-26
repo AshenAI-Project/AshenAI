@@ -8,6 +8,26 @@ from unittest.mock import MagicMock, patch
 from core import dashboard_runtime, config
 
 
+
+class DashboardOutputTokenCapTests(unittest.IsolatedAsyncioTestCase):
+    async def test_dashboard_completion_uses_the_users_configured_output_cap(self):
+        from unittest.mock import AsyncMock
+        from core import gateway
+
+        with (
+            patch("core.limits.configured_max_output_tokens", new=AsyncMock(return_value=640)),
+            patch("core.ai_policy.model_allowed_for_user", new=AsyncMock(return_value=True)),
+            patch.object(gateway, "complete", new=AsyncMock(return_value=("answer", (3, 2)))) as complete,
+        ):
+            answer, usage = await dashboard_runtime.complete_personal(
+                object(), "openai", "gpt-4o-mini", "personal-key",
+                "system", "hello", billing_mode="paid", consent_user_id=123,
+            )
+        self.assertEqual(answer, "answer")
+        self.assertEqual(usage, {"inputTokens": 3, "outputTokens": 2})
+        self.assertEqual(complete.await_args.kwargs["max_tokens"], 640)
+
+
 class DashboardRuntimeIsolationTests(unittest.TestCase):
     def test_openai_compatible_provider_uses_supplied_personal_key(self):
         url, headers, payload = dashboard_runtime._request_target("openai", "gpt-4o-mini", "user-secret")
