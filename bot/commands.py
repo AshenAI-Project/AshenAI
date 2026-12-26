@@ -1314,7 +1314,7 @@ class AIProviderPriorityView(discord.ui.View):
                 discord.SelectOption(
                     label=provider_branding.get_provider_info(key).get("name", key.title())[:100],
                     value=key,
-                    description=f"Free fallback: {models.default_free_model(key)}"[:100],
+                    description="Per-model consent-eligible provider"[:100],
                     emoji=_provider_emoji(key) or icons.emoji(key),
                 )
                 for key in provider_keys[:25]
@@ -1328,9 +1328,18 @@ class AIProviderPriorityView(discord.ui.View):
             await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
             return
         provider = self.select.values[0]
-        model = models.default_free_model(provider)
-        if not model or provider not in gateway.PROVIDERS:
-            await interaction.response.send_message("That provider no longer has a supported free model.", ephemeral=True)
+        from core import ai_policy
+        model = None
+        if provider in gateway.PROVIDERS:
+            for candidate_model in models.catalog(provider):
+                if await ai_policy.model_allowed_for_user(self.owner_id, provider, candidate_model):
+                    model = candidate_model
+                    break
+        if not model:
+            await interaction.response.send_message(
+                "That provider no longer has a model authorized for this account. Reopen /setup to review its billing label and consent.",
+                ephemeral=True,
+            )
             return
         order_key = f"ai_provider_order:{self.owner_id}"
         row = await db.fetchone("SELECT value FROM meta WHERE key=?", (order_key,))
