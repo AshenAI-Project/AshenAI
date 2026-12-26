@@ -1,7 +1,11 @@
 """Tests for the provider-neutral LLM adapter registry."""
 import unittest
 from core.llm_adapters import ADAPTERS, NATIVE_ADAPTER_IDS, build_chat_target, capability_report, get_adapter, protocol_for
-from core.dashboard_runtime import success_diagnostic
+from core.dashboard_runtime import (
+    clear_model_discovery_cache,
+    discover_personal_models,
+    success_diagnostic,
+)
 
 class UniversalAdapterRegistryTests(unittest.TestCase):
     def test_all_existing_native_chat_providers_are_registered(self):
@@ -65,6 +69,43 @@ class UniversalAdapterRegistryTests(unittest.TestCase):
         self.assertEqual(result["modelVerification"]["streaming"], "verified_supported")
         self.assertEqual(result["modelVerification"]["vision"], "not_tested")
         self.assertFalse(result["billingVerified"])
+
+class _FakeModelListResponse:
+    status = 200
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc, tb):
+        return False
+
+    async def json(self, content_type=None):
+        return {"models": [{"name": "command-a-plus-05-2026"}]}
+
+
+class _FakeModelListSession:
+    def __init__(self):
+        self.calls = []
+
+    def get(self, url, **kwargs):
+        self.calls.append((url, kwargs))
+        return _FakeModelListResponse()
+
+
+class CohereModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_model_discovery_uses_official_catalog_base_and_bearer_key(self):
+        clear_model_discovery_cache()
+        session = _FakeModelListSession()
+        result = await discover_personal_models(session, "cohere", "personal-test-key-123")
+
+        self.assertEqual(len(session.calls), 1)
+        url, kwargs = session.calls[0]
+        self.assertEqual(url, "https://api.cohere.ai/v1/models")
+        self.assertEqual(kwargs["headers"]["Authorization"], "Bearer personal-test-key-123")
+        self.assertEqual(result["models"], ["command-a-plus-05-2026"])
+        self.assertEqual(result["source"], "live")
+        self.assertFalse(result["billingVerified"])
+
 
 if __name__ == "__main__":
     unittest.main()
