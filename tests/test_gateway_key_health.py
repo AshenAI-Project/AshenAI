@@ -7,10 +7,24 @@ from core import gateway
 
 class PerCredentialHealthTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
+        self.master_key_patch = patch(
+            "core.vault.config.master_key", return_value=b"gateway-health-test-master-key-32"
+        )
+        self.master_key_patch.start()
+        self.addCleanup(self.master_key_patch.stop)
         gateway.reset_health()
 
     def tearDown(self):
         gateway.reset_health()
+
+    def test_fingerprint_is_keyed_and_provider_scoped(self):
+        first = gateway._key_fingerprint("openai", "same-secret")[1]
+        repeat = gateway._key_fingerprint("openai", "same-secret")[1]
+        other_provider = gateway._key_fingerprint("groq", "same-secret")[1]
+        self.assertEqual(first, repeat)
+        self.assertNotEqual(first, other_provider)
+        self.assertEqual(len(first), 20)
+        self.assertNotIn("same-secret", first)
 
     def test_health_is_reported_individually_for_each_credential(self):
         gateway._record_health("openai", "secret-primary", True, None, 88)
