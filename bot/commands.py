@@ -257,14 +257,16 @@ class SetupModal(discord.ui.Modal):
         is_conditional_free = billing_label == "CONDITIONAL FREE" and bool(models.free_tier_attestation(provider))
         is_verified_free = billing_label == "FREE"
         conditional_free_attested = False
+        grant_conditional_free_attestation = False
+        grant_paid_model_consent = False
         if is_conditional_free:
             confirmation = getattr(self, "free_tier_confirmation", None)
             paid_consent = getattr(self, "paid_consent", None)
             if confirmation is not None and confirmation.value.strip().upper() == "FREE":
-                await ai_policy.set_free_tier_attestation(uid, provider, True)
+                grant_conditional_free_attestation = True
                 conditional_free_attested = True
             elif paid_consent is not None and paid_consent.value.strip().upper() == "I AGREE":
-                await ai_policy.set_paid_model_consent(uid, provider, model, True)
+                grant_paid_model_consent = True
             else:
                 await _replace_setup_card(interaction, UnifiedSetupView(
                     self.bot, uid, mode="model", category="ai", provider=provider,
@@ -289,8 +291,11 @@ class SetupModal(discord.ui.Modal):
                     ),
                 ))
                 return
-            await ai_policy.set_paid_model_consent(uid, provider, model, True)
-        if not await ai_policy.model_allowed_for_user(uid, provider, model):
+            grant_paid_model_consent = True
+        already_authorized = await ai_policy.model_allowed_for_user(uid, provider, model)
+        if not already_authorized and not (
+            grant_conditional_free_attestation or grant_paid_model_consent
+        ):
             await _replace_setup_card(interaction, UnifiedSetupView(
                 self.bot, uid, mode="model", category="ai", provider=provider,
                 selected_model=model,
@@ -342,6 +347,12 @@ class SetupModal(discord.ui.Modal):
                 notice=f"Key not saved. Your existing credentials were left unchanged. {exc}",
             ))
             return
+        # Persist new authorization only after the real provider test and
+        # encrypted key save succeed. Failed setup must not leave a consent grant.
+        if grant_conditional_free_attestation:
+            await ai_policy.set_free_tier_attestation(uid, provider, True)
+        if grant_paid_model_consent:
+            await ai_policy.set_paid_model_consent(uid, provider, model, True)
         now = int(time.time())
         await db.execute(
             "INSERT INTO users(user_id, provider, model, created_at) VALUES(?,?,?,?) "
@@ -760,6 +771,7 @@ class MediaCredentialModal(discord.ui.Modal):
         if self.global_default and (not config.OWNER_ID or uid != int(config.OWNER_ID)):
             await interaction.followup.send("Only the configured AshenAI owner can change shared media defaults.", ephemeral=True)
             return
+        grant_media_consent = False
         if not self.global_default and not await ai_policy.media_provider_allowed_for_user(uid, self.service, self.provider):
             consent = getattr(self, "paid_consent", None)
             if consent is None or consent.value.strip().upper() != "I AGREE":
@@ -769,7 +781,7 @@ class MediaCredentialModal(discord.ui.Modal):
                     ephemeral=True,
                 )
                 return
-            await ai_policy.set_paid_media_consent(uid, self.service, self.provider, True)
+            grant_media_consent = True
         storage_user_id = int(config.OWNER_ID) if self.global_default else uid
         storage_provider = (
             f"global_media_{self.service}_{self.provider}"
@@ -837,6 +849,10 @@ class MediaCredentialModal(discord.ui.Modal):
                     "INSERT INTO meta(key, value) VALUES(?, ?) "
                     "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                     (f"media_model:{self.service}:{uid}", self.model),
+                )
+            if grant_media_consent:
+                await ai_policy.set_paid_media_consent(
+                    uid, self.service, self.provider, True
                 )
         except Exception as exc:
             log.exception("media credential save failed user=%s type=%s", uid, type(exc).__name__)
@@ -1388,6 +1404,251 @@ class AIProviderPriorityView(discord.ui.View):
         )
 
 
+async def _setup_connection_status(user_id: int) -> dict[str, str]:
+    """Summarize saved setup state without decrypting or exposing credentials.
+
+    This is a presence indicator, not a live health probe. A saved key can
+    later expire or lose quota, so the UI deliberately avoids claiming that
+    every stored connection is currently healthy.
+    """
+    ai_rows = await db.fetchall(
+        "SELECT provider FROM user_keys WHERE user_id=? "
+        "UNION SELECT provider FROM provider_credentials WHERE user_id=? AND enabled=1",
+        (int(user_id), int(user_id)),
+    )
+    ai_providers = {
+        str(row["provider"]) for row in ai_rows
+        if row["provider"] in gateway.PROVIDERS
+    }
+    if await chat.has_oauth_marker(int(user_id)):
+        ai_providers.add("openrouter")
+
+    result = {
+        "ai": (
+            f"Already set up · {len(ai_providers)} provider(s) connected"
+            if ai_providers else "Not set up · add an AI provider key"
+        )
+    }
+    for service in ("image", "voice"):
+        prefix = f"media_{service}_"
+        rows = await db.fetchall(
+            "SELECT provider FROM user_keys WHERE user_id=? AND provider LIKE ?",
+            (int(user_id), prefix + "%"),
+        )
+        connected = {
+            str(row["provider"])[len(prefix):] for row in rows
+            if str(row["provider"] or "").startswith(prefix)
+        }
+        selected = await db.fetchone(
+            "SELECT value FROM meta WHERE key=?",
+            (f"media_provider:{service}:{int(user_id)}",),
+        )
+        selected_provider = str(selected["value"]) if selected and selected["value"] else None
+        # AI Horde can be configured for anonymous queue access without a key.
+        if selected_provider == "aihorde" or selected_provider in connected:
+            connected.add(selected_provider)
+        if connected:
+            result[service] = (
+                f"Already set up · {len(connected)} provider(s) configured"
+            )
+        else:
+            result[service] = (
+                "Not set up · choose an image provider"
+                if service == "image"
+                else "Not set up · configure Great Sage Voice"
+            )
+    return result
+
+
+async def _load_user_consent_records(user_id: int) -> list[dict[str, str]]:
+    """Load only this user's consent markers; never include credential material."""
+    uid = int(user_id)
+    records: list[dict[str, str]] = []
+    rows = await db.fetchall(
+        "SELECT key FROM meta WHERE key LIKE ? AND value='confirmed-v1'",
+        (f"ai_paid_model_consent:v1:{uid}:%",),
+    )
+    prefix = f"ai_paid_model_consent:v1:{uid}:"
+    for row in rows:
+        raw = str(row["key"] or "")
+        if not raw.startswith(prefix):
+            continue
+        provider, separator, model = raw[len(prefix):].partition(":")
+        if separator and provider and model:
+            records.append({"kind": "model", "provider": provider, "model": model})
+    rows = await db.fetchall(
+        "SELECT key FROM meta WHERE key LIKE ? AND value='confirmed-v1'",
+        (f"ai_paid_media_consent:v1:{uid}:%",),
+    )
+    prefix = f"ai_paid_media_consent:v1:{uid}:"
+    for row in rows:
+        raw = str(row["key"] or "")
+        if not raw.startswith(prefix):
+            continue
+        service, separator, provider = raw[len(prefix):].partition(":")
+        if separator and service in {"image", "voice"} and provider:
+            records.append({"kind": "media", "service": service, "provider": provider})
+    rows = await db.fetchall(
+        "SELECT key FROM meta WHERE key LIKE ? AND value='confirmed-v1'",
+        (f"free_tier_attestation:{uid}:%",),
+    )
+    prefix = f"free_tier_attestation:{uid}:"
+    for row in rows:
+        raw = str(row["key"] or "")
+        if raw.startswith(prefix):
+            provider = raw[len(prefix):]
+            if provider:
+                records.append({"kind": "conditional_free", "provider": provider})
+    return records[:75]
+
+
+class ConsentManagementView(discord.ui.View):
+    """Private review and revocation controls for the current user's billing consent."""
+
+    PAGE_SIZE = 25
+
+    def __init__(self, owner_id: int, records: list[dict[str, str]], page: int = 0):
+        super().__init__(timeout=300)
+        self.owner_id = int(owner_id)
+        self.records = records
+        page_count = max(1, (len(records) + self.PAGE_SIZE - 1) // self.PAGE_SIZE)
+        self.page = max(0, min(int(page), page_count - 1))
+        self.selected_index = self.page * self.PAGE_SIZE
+        start = self.page * self.PAGE_SIZE
+        visible = records[start:start + self.PAGE_SIZE]
+        if visible:
+            options = []
+            for index, item in enumerate(visible, start=start):
+                if item["kind"] == "model":
+                    label = f"{item['provider']} / {item['model']}"
+                    description = "Exact paid or unverified model authorization"
+                elif item["kind"] == "media":
+                    label = f"{item['service'].title()} / {item['provider']}"
+                    description = "Paid media-provider authorization"
+                else:
+                    label = f"{item['provider']} · Conditional Free"
+                    description = "Account-tier Free attestation"
+                options.append(discord.SelectOption(
+                    label=label[:100], value=str(index),
+                    description=description[:100], default=index == self.selected_index,
+                ))
+            select = discord.ui.Select(
+                placeholder="Choose an authorization to review or revoke",
+                min_values=1, max_values=1, options=options,
+            )
+            select.callback = self.on_select
+            self.add_item(select)
+            revoke = discord.ui.Button(
+                label="Revoke selected authorization",
+                style=discord.ButtonStyle.danger,
+                row=1,
+            )
+            revoke.callback = self.on_revoke
+            self.add_item(revoke)
+        if page_count > 1:
+            previous = discord.ui.Button(
+                label="Previous", style=discord.ButtonStyle.secondary,
+                row=1, disabled=self.page <= 0,
+            )
+            previous.callback = self.on_previous
+            following = discord.ui.Button(
+                label="Next", style=discord.ButtonStyle.secondary,
+                row=1, disabled=self.page >= page_count - 1,
+            )
+            following.callback = self.on_next
+            self.add_item(previous)
+            self.add_item(following)
+
+    def build_embed(self) -> discord.Embed:
+        if not self.records:
+            description = (
+                "No paid-model, paid-media, or conditional-Free authorizations are saved. "
+                "Verified Free models do not need paid consent."
+            )
+        else:
+            start = self.page * self.PAGE_SIZE
+            lines = []
+            for item in self.records[start:start + self.PAGE_SIZE]:
+                if item["kind"] == "model":
+                    lines.append(f"• **{item['provider']} / {item['model']}** — paid/unverified model")
+                elif item["kind"] == "media":
+                    lines.append(f"• **{item['service'].title()} / {item['provider']}** — media provider")
+                else:
+                    lines.append(f"• **{item['provider']}** — conditional Free-tier attestation")
+            description = "\n".join(lines)
+            page_count = max(1, (len(self.records) + self.PAGE_SIZE - 1) // self.PAGE_SIZE)
+            description += f"\n\nPage {self.page + 1} of {page_count}."
+            description += (
+                "\nRevoking takes effect on future requests. It does not cancel charges "
+                "already incurred with the provider."
+            )
+        return discord.Embed(
+            title="AshenAI · Your AI authorizations",
+            description=description[:4000],
+            color=EMBER,
+        )
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id == self.owner_id:
+            return True
+        await interaction.response.send_message(
+            "These authorization controls belong to another user.", ephemeral=True
+        )
+        return False
+
+    async def on_select(self, interaction: discord.Interaction):
+        try:
+            self.selected_index = max(
+                self.page * self.PAGE_SIZE,
+                min(self.page * self.PAGE_SIZE + self.PAGE_SIZE - 1,
+                    int(interaction.data["values"][0])),
+            )
+            if self.selected_index >= len(self.records):
+                raise ValueError("selection outside current page")
+        except (TypeError, ValueError, IndexError):
+            await interaction.response.send_message("Choose a valid authorization.", ephemeral=True)
+            return
+        await interaction.response.edit_message(embed=self.build_embed(), view=self)
+
+    async def on_previous(self, interaction: discord.Interaction):
+        self.page = max(0, self.page - 1)
+        self.selected_index = self.page * self.PAGE_SIZE
+        refreshed = ConsentManagementView(self.owner_id, self.records, self.page)
+        await interaction.response.edit_message(embed=refreshed.build_embed(), view=refreshed)
+
+    async def on_next(self, interaction: discord.Interaction):
+        self.page += 1
+        refreshed = ConsentManagementView(self.owner_id, self.records, self.page)
+        await interaction.response.edit_message(embed=refreshed.build_embed(), view=refreshed)
+
+    async def on_revoke(self, interaction: discord.Interaction):
+        if not self.records:
+            await interaction.response.send_message("There are no authorizations to revoke.", ephemeral=True)
+            return
+        item = self.records[self.selected_index]
+        from core import ai_policy
+        if item["kind"] == "model":
+            await ai_policy.set_paid_model_consent(
+                self.owner_id, item["provider"], item["model"], False
+            )
+            message = f"Revoked paid authorization for **{item['provider']} / {item['model']}**."
+        elif item["kind"] == "media":
+            await ai_policy.set_paid_media_consent(
+                self.owner_id, item["service"], item["provider"], False
+            )
+            message = f"Revoked **{item['service']} / {item['provider']}** media authorization."
+        else:
+            await ai_policy.set_free_tier_attestation(
+                self.owner_id, item["provider"], False
+            )
+            message = f"Revoked the conditional Free-tier attestation for **{item['provider']}**."
+        records = await _load_user_consent_records(self.owner_id)
+        refreshed = ConsentManagementView(self.owner_id, records, self.page)
+        await interaction.response.edit_message(
+            content=message, embed=refreshed.build_embed(), view=refreshed
+        )
+
+
 # ---------------- /setup: unified category-driven setup ----------------
 
 
@@ -1418,11 +1679,12 @@ class UnifiedSetupView(discord.ui.LayoutView):
         provider: str | None = None, model_names: list[str] | None = None,
         selected_model: str | None = None, global_default: bool = False,
         notice: str | None = None, credential_saved: bool = True,
-        provider_page: int = 0,
+        provider_page: int = 0, setup_status: dict[str, str] | None = None,
     ):
         super().__init__(timeout=300)
         self.bot, self.owner_id = bot, owner_id
         self.providers_list = providers_list
+        self.setup_status = setup_status or {}
         self.mode, self.category, self.provider = mode, category, provider
         self.model_names, self.selected_model = model_names, selected_model
         self.global_default = bool(
@@ -1588,6 +1850,11 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 f"{icons.custom('image', '')} **Image Generation**, Create images with Cloudflare Workers AI, Zhipu, or AI Horde.\n"
                 f"{icons.custom('spark', '')} **Great Sage Voice**, Set up Deepgram Flux Cliff for /speak.\n"
                 f"{icons.custom('lock', '')} **Encrypted & Private**, Keys are tested before saving and stored encrypted at rest.\n\n"
+                "**Your setup status**\n"
+                f"- **AI Chat:** {self.setup_status.get('ai', 'Checking saved connections…')}\n"
+                f"- **Imagine:** {self.setup_status.get('image', 'Checking saved connections…')}\n"
+                f"- **Great Sage Voice:** {self.setup_status.get('voice', 'Checking saved connections…')}\n"
+                "-# Status checks saved configuration only; use the provider test to confirm live access. API keys are never displayed.\n\n"
                 + discovery_line + "\n\n"
                 "Select a category below to get started."
             )
@@ -1882,8 +2149,13 @@ class UnifiedSetupView(discord.ui.LayoutView):
     async def on_back(self, interaction):
         if not await self._owner(interaction):
             return
+        try:
+            status = await _setup_connection_status(self.owner_id)
+        except Exception as exc:  # noqa: BLE001 - navigation must remain available
+            log.warning("setup status refresh failed: %s", type(exc).__name__)
+            status = {}
         await interaction.response.edit_message(view=UnifiedSetupView(
-            self.bot, self.owner_id, mode="overview"
+            self.bot, self.owner_id, mode="overview", setup_status=status
         ))
 
     async def on_toggle_default(self, interaction):
@@ -1928,8 +2200,13 @@ class UnifiedSetupView(discord.ui.LayoutView):
     async def on_back_overview(self, interaction):
         if not await self._owner(interaction):
             return
+        try:
+            status = await _setup_connection_status(self.owner_id)
+        except Exception as exc:  # noqa: BLE001 - navigation must remain available
+            log.warning("setup status refresh failed: %s", type(exc).__name__)
+            status = {}
         await interaction.response.edit_message(view=UnifiedSetupView(
-            self.bot, self.owner_id, mode="overview"
+            self.bot, self.owner_id, mode="overview", setup_status=status
         ))
 
     async def on_back_provider(self, interaction):
@@ -2808,6 +3085,17 @@ class AshenCog(commands.Cog):
     # ----- setup & account -----
 
     @app_commands.command(
+        name="consent", description="Review or revoke your AI model and media billing authorizations"
+    )
+    async def consent_cmd(self, interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        records = await _load_user_consent_records(interaction.user.id)
+        view = ConsentManagementView(interaction.user.id, records)
+        await interaction.followup.send(
+            embed=view.build_embed(), view=view, ephemeral=True
+        )
+
+    @app_commands.command(
         name="setup", description="Choose a provider, add your API key and pick a model"
     )
     async def setup_cmd(self, interaction: discord.Interaction):
@@ -2815,8 +3103,15 @@ class AshenCog(commands.Cog):
             await insights.record_event(interaction.user.id, "setup_started")
         except Exception as exc:  # noqa: BLE001 - analytics must not block setup
             log.warning("setup event record failed: %s", type(exc).__name__)
-        view = UnifiedSetupView(self.bot, interaction.user.id, mode="overview")
-        await interaction.response.defer(ephemeral=True)
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            status = await _setup_connection_status(interaction.user.id)
+        except Exception as exc:  # noqa: BLE001 - setup must remain available
+            log.warning("setup status lookup failed: %s", type(exc).__name__)
+            status = {}
+        view = UnifiedSetupView(
+            self.bot, interaction.user.id, mode="overview", setup_status=status
+        )
         await interaction.followup.send(view=view, ephemeral=True)
 
     @app_commands.command(
@@ -3352,6 +3647,12 @@ class AshenCog(commands.Cog):
                 raise chat.UserError(blocked)
             a = await chat.load_setup(uid)
             prov_b = other_provider.value if other_provider else a["provider"]
+            from core import ai_policy
+            if not await ai_policy.model_allowed_for_user(uid, prov_b, other_model.strip()):
+                raise chat.UserError(
+                    f"{prov_b} / {other_model.strip()} is not authorized for this account. "
+                    "Approve this exact model in /setup before using /compare."
+                )
             key_b = (
                 a["key"]
                 if prov_b == a["provider"]
@@ -3381,6 +3682,7 @@ class AshenCog(commands.Cog):
                 "billing_mode": a.get("billing_mode", "free"),
                 "request_source": request_source,
                 "user_id": uid,
+                "consent_user_id": uid,
             }
             try:
                 async with self.bot.sem:
@@ -4009,7 +4311,7 @@ class AshenCog(commands.Cog):
                 "eligible Discord requests may use the operator-managed OpenRouter free-only fallback "
                 "when available and within its caps. The starter backend is separate and only used "
                 "when enabled and accepted.\n\n"
-                "Use /setup to connect providers. Billing labels and consent are handled per model and media provider."
+                "Use /setup to connect providers. Billing labels and exact consent are per model; `/consent` reviews or revokes approvals."
             ),
         )
         await interaction.response.send_message(

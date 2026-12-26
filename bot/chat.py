@@ -351,47 +351,18 @@ def history_limit(setup: dict) -> int:
     return config.STARTER_HISTORY if setup.get("starter") else config.HISTORY_LIMIT
 
 
-async def configured_provider_fallbacks(user_id: int, primary_provider: str, primary_model: str | None = None, primary_key: str | None = None) -> list[dict]:
-    """Resolve this user's saved providers using per-model eligibility and consent."""
-    from core import ai_policy, models as model_catalog
+async def configured_provider_fallbacks(
+    user_id: int,
+    primary_provider: str,
+    primary_model: str | None = None,
+    primary_key: str | None = None,
+) -> list[dict]:
+    """Build Discord fallback routes using the shared consent-aware selector."""
+    from core import ai_policy, models as model_catalog, routing
     from core.gateway import PROVIDERS
-    # Routing is per-model consent, not a global billing mode. A fallback is
-    # eligible only when this user has explicitly authorized this exact model.
-    routes = []
 
-    # Try another already-authorized model on the same provider before moving
-    # to a different provider. This is useful when one model is rate-limited,
-    # unavailable, or has exhausted its provider quota.
-    if primary_provider in PROVIDERS and primary_model:
-        try:
-            primary_keys = await load_keys(user_id, primary_provider, primary_key)
-        except (UserError, KeyError, TypeError, ValueError):
-            # The already-resolved primary key remains usable if the optional
-            # backup-key lookup is absent or malformed.
-            primary_keys = [primary_key] if primary_key else []
-        added = 0
-        for candidate_model in model_catalog.catalog(primary_provider):
-            if candidate_model == primary_model:
-                continue
-            if not await ai_policy.model_allowed_for_user(user_id, primary_provider, candidate_model):
-                continue
-            if not primary_keys:
-                break
-            routes.append({
-                "provider": primary_provider,
-                "model": candidate_model,
-                "keys": primary_keys,
-                "billing_mode": "paid",
-                "request_source": "personal_openrouter" if primary_provider == "openrouter" else "personal_byok",
-                "free_tier_attested": bool(
-                    model_catalog.free_tier_attestation(primary_provider)
-                    and await ai_policy.has_free_tier_attestation(user_id, primary_provider)
-                ),
-            })
-            added += 1
-            if added >= 3:
-                break
-
+    if primary_provider not in PROVIDERS or not primary_model:
+        return []
     order_key = f"ai_provider_order:{user_id}"
     order_row = await db.fetchone("SELECT value FROM meta WHERE key=?", (order_key,))
     try:
@@ -407,55 +378,44 @@ async def configured_provider_fallbacks(user_id: int, primary_provider: str, pri
         (user_id, user_id),
     )
     configured = {str(row["provider"]) for row in rows if row["provider"]}
-    # Legacy OpenRouter OAuth credentials live in user_keys in this process.
     if await has_oauth_marker(user_id):
         configured.add("openrouter")
 
-    candidates = []
-    for provider in list(ordered) + sorted(configured):
-        if (
-            not isinstance(provider, str)
-            or provider == primary_provider
-            or provider not in PROVIDERS
-            or provider not in configured
-            or provider in candidates
-        ):
-            continue
-        fallback_model = None
-        for candidate_model in model_catalog.catalog(provider):
-            if await ai_policy.model_allowed_for_user(user_id, provider, candidate_model):
-                fallback_model = candidate_model
-                break
-        if not fallback_model:
-            continue
-        candidates.append(provider)
+    candidates = await routing.authorized_model_candidates(
+        user_id, primary_provider, primary_model, configured, ordered,
+        per_provider_limit=3,
+    )
+    if not candidates:
+        return []
+    try:
+        primary_keys = await load_keys(user_id, primary_provider, primary_key)
+    except (UserError, KeyError, TypeError, ValueError):
+        primary_keys = [primary_key] if primary_key else []
 
-    for provider in candidates:
-        try:
-            key = None
-            if provider == "openrouter":
-                key = await load_oauth_key(user_id)
-            keys = await load_keys(user_id, provider, key)
-        except UserError:
-            continue
-        added = 0
-        for route_model in model_catalog.catalog(provider):
-            if not await ai_policy.model_allowed_for_user(user_id, provider, route_model):
+    routes = []
+    for provider, model in candidates[1:]:
+        if provider == primary_provider:
+            keys = primary_keys
+        else:
+            try:
+                preferred = await load_oauth_key(user_id) if provider == "openrouter" else None
+                keys = await load_keys(user_id, provider, preferred)
+            except UserError:
                 continue
-            routes.append({
-                "provider": provider,
-                "model": route_model,
-                "keys": keys,
-                "billing_mode": "paid",
-                "request_source": "personal_openrouter" if provider == "openrouter" else "personal_byok",
-                "free_tier_attested": bool(
-                    model_catalog.free_tier_attestation(provider)
-                    and await ai_policy.has_free_tier_attestation(user_id, provider)
-                ),
-            })
-            added += 1
-            if added >= 3:
-                break
+        if not keys:
+            continue
+        routes.append({
+            "provider": provider,
+            "model": model,
+            "keys": keys,
+            "billing_mode": "paid",
+            "request_source": "personal_openrouter" if provider == "openrouter" else "personal_byok",
+            "consent_user_id": int(user_id),
+            "free_tier_attested": bool(
+                model_catalog.free_tier_attestation(provider)
+                and await ai_policy.has_free_tier_attestation(user_id, provider)
+            ),
+        })
     return routes
 
 
@@ -488,18 +448,34 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
                         raise UserError("This server's configured provider key is unavailable. Ask a server manager to reconnect it or enable an allowed fallback.")
                     provider = None
                 else:
-                    user_row = await db.fetchone(
-                        "SELECT personality, custom_prompt FROM users WHERE user_id=?", (user_id,)
-                    )
-                    personality = user_row["personality"] if user_row and user_row["personality"] else None
-                    custom_prompt = user_row["custom_prompt"] if user_row and user_row["custom_prompt"] else None
-                    return {
-                        "provider": provider,
-                        "model": server["ai_model"],
-                        "request_source": "server_byok",
-                        "system": personalities.get(personality, custom_prompt) if personality or custom_prompt else "",
-                        "key": key,
-                    }
+                    from core import ai_policy
+                    server_model = str(server["ai_model"] or "")
+                    if not server_model or not await ai_policy.model_allowed_for_user(
+                        int(owner_id), provider, server_model
+                    ):
+                        if server["allow_personal_fallback"]:
+                            return await load_setup(user_id)
+                        if not server["allow_global_free"]:
+                            raise UserError(
+                                "This server's provider model is not authorized by the key owner. "
+                                "Ask the server owner to approve that exact model in /setup or choose an eligible Free model."
+                            )
+                        provider = None
+                    else:
+                        user_row = await db.fetchone(
+                            "SELECT personality, custom_prompt FROM users WHERE user_id=?", (user_id,)
+                        )
+                        personality = user_row["personality"] if user_row and user_row["personality"] else None
+                        custom_prompt = user_row["custom_prompt"] if user_row and user_row["custom_prompt"] else None
+                        return {
+                            "provider": provider,
+                            "model": server_model,
+                            "request_source": "server_byok",
+                            "billing_mode": "paid",
+                            "consent_user_id": int(owner_id),
+                            "system": personalities.get(personality, custom_prompt) if personality or custom_prompt else "",
+                            "key": key,
+                        }
             if server["allow_global_free"]:
                 import os
                 global_key = os.getenv("OPENROUTER_API_KEY", config.OPENROUTER_API_KEY)
@@ -1065,6 +1041,7 @@ async def _answer(
             "request_source": setup.get("request_source", "personal_byok"),
             "free_tier_attested": bool(setup.get("free_tier_attested")),
             "user_id": user_id,
+            "consent_user_id": setup.get("consent_user_id", user_id),
         }] + setup.get("fallbacks", [])
         loading_stop = asyncio.Event() if not replace_mode else None
         loading_task = None
@@ -1138,6 +1115,7 @@ async def _answer(
                         "billing_mode": "free",
                         "request_source": fallback.get("request_source", "global_free"),
                         "user_id": user_id,
+                        "consent_user_id": fallback.get("consent_user_id", user_id),
                     }]
                     fb_stream = stream_chat_chain(
                         bot.http_session, fb_routes, msgs, fb_route_state

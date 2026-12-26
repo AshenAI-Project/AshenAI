@@ -45,7 +45,7 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
         ]
         attempts = []
 
-        async def complete(_client, _provider, _model, key, _system, _message, billing_mode="free"):
+        async def complete(_client, _provider, _model, key, _system, _message, billing_mode="free", **kwargs):
             attempts.append(key)
             if key == "personal-key-1":
                 raise dashboard_runtime.DashboardProviderError("Rate limited.", status=429)
@@ -75,7 +75,7 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
         ]
         attempts = []
 
-        async def complete(_client, _provider, _model, key, _system, _message, billing_mode="free"):
+        async def complete(_client, _provider, _model, key, _system, _message, billing_mode="free", **kwargs):
             attempts.append(key)
             raise dashboard_runtime.DashboardProviderError("Rate limited.", status=429)
 
@@ -249,7 +249,7 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
         ]
         attempts = []
 
-        async def complete(_client, _provider, _model, key, _system, _message, billing_mode="free"):
+        async def complete(_client, _provider, _model, key, _system, _message, billing_mode="free", **kwargs):
             attempts.append(key)
             raise dashboard_runtime.DashboardProviderError("Invalid request.", status=400)
 
@@ -277,7 +277,7 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
         async def list_keys(_user_id, provider):
             return entries_by_provider.get(provider, [])
 
-        async def complete(_client, provider, model, key, _system, _message, billing_mode="free"):
+        async def complete(_client, provider, model, key, _system, _message, billing_mode="free", **kwargs):
             calls.append((provider, model, key, billing_mode))
             if provider == "openrouter":
                 return "fallback answer", {"inputTokens": 4, "outputTokens": 5}

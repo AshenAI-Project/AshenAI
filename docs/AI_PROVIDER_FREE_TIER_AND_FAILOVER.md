@@ -28,9 +28,11 @@ The `/starter` command reports whether the optional starter backend is available
 
 ### Discord
 
+- `/setup` opens a private setup-status hub for AI Chat, Imagine and Great Sage Voice. Each category shows **Already set up** with the number of saved providers, or **Not set up** when no connection is saved. This is a saved-configuration indicator, not a live provider health check; use the provider test to confirm current access. It never displays API keys.
 - `/setup` → AI Chat Providers: connect a provider and choose a model. Every model option displays its billing label.
 - FREE models are eligible under their reviewed conditions. CONDITIONAL FREE requires typing `FREE` only when the provider dashboard confirms the eligible tier.
-- PAID and UNVERIFIED models require typing `I AGREE` to authorize charges for that exact provider/model before the connection test.
+- PAID and UNVERIFIED models require typing `I AGREE` to authorize charges for that exact provider/model before the connection test. A newly supplied consent grant is persisted only after the provider test and encrypted credential save succeed; failed setup does not leave a new authorization behind.
+- `/consent` privately lists paid-model, paid-media and conditional-Free authorizations. Users can revoke an individual record; revocation affects future AshenAI requests and does not reverse charges already incurred with the provider.
 - A CONDITIONAL FREE model can be used as paid when the user types `I AGREE` instead of attesting to the Free tier.
 - `/model` can select only a model already eligible or explicitly authorized. To grant consent for another model, use `/setup`.
 - Provider-priority selection and automatic failover include only providers with at least one model already authorized for the user.

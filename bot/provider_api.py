@@ -504,7 +504,7 @@ async def _complete_with_personal_keys(
 ) -> tuple[str, dict | None, str, str]:
     """Complete with this user's saved keys and record a redacted attempt trail."""
     await _enforce_usage_limits(user_id)
-    from core import models
+    from core import models, routing
     order_key = f"ai_provider_order:{user_id}"
     order_row = await db.fetchone("SELECT value FROM meta WHERE key=?", (order_key,))
     try:
@@ -516,28 +516,13 @@ async def _complete_with_personal_keys(
         (user_id, user_id),
     )
     configured = {str(row["provider"]) for row in configured_rows if row["provider"]}
-    candidate_routes = [(provider, model)]
-    # Same-provider model failover is allowed only for another exact model
-    # already eligible or consented for this user.
-    same_provider_alternates = 0
-    for candidate_model in models.catalog(provider):
-        if candidate_model != model and await ai_policy.model_allowed_for_user(user_id, provider, candidate_model):
-            candidate_routes.append((provider, candidate_model))
-            same_provider_alternates += 1
-            if same_provider_alternates >= 3:
-                break
-    seen_providers = {provider}
-    for item in list(ordered) + sorted(configured):
-        if not isinstance(item, str) or item not in configured or item in seen_providers:
-            continue
-        seen_providers.add(item)
-        added = 0
-        for candidate_model in models.catalog(item):
-            if await ai_policy.model_allowed_for_user(user_id, item, candidate_model):
-                candidate_routes.append((item, candidate_model))
-                added += 1
-                if added >= 3:
-                    break
+    candidate_routes = await routing.authorized_model_candidates(
+        user_id, provider, model, configured, ordered, per_provider_limit=3,
+    )
+    if not candidate_routes:
+        raise web.HTTPBadRequest(
+            text="No configured model is authorized for this request. Choose a verified Free model or approve this exact model in /setup."
+        )
     retryable = {401, 402, 408, 429, 500, 502, 503, 504}
     backup_keys_enabled = await get_backup_keys_enabled(user_id)
     attempts: list[dict] = []
@@ -587,12 +572,13 @@ async def _complete_with_personal_keys(
                     result = await dashboard_runtime.complete_personal(
                         client, route_provider, route_model, entry["key"],
                         system_prompt, user_message, billing_mode="paid",
-                        free_tier_attested=True,
+                        free_tier_attested=True, consent_user_id=user_id,
                     )
                 else:
                     result = await dashboard_runtime.complete_personal(
                         client, route_provider, route_model, entry["key"],
                         system_prompt, user_message, billing_mode="paid",
+                        consent_user_id=user_id,
                     )
             except dashboard_runtime.DashboardProviderError as exc:
                 status_code = getattr(exc, "status", None)

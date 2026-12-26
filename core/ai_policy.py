@@ -75,17 +75,18 @@ async def has_free_tier_attestation(user_id: int, provider: str) -> bool:
 
 
 async def set_free_tier_attestation(user_id: int, provider: str, confirmed: bool = True) -> None:
-    """Persist only a versioned confirmation marker; never store provider account details."""
-    if not models.free_tier_attestation(provider):
-        raise ValueError("This provider does not require a conditional Free-tier confirmation.")
+    """Persist or revoke a versioned confirmation marker; never store account details."""
     key = _free_tier_attestation_key(user_id, provider)
     if confirmed:
+        if not models.free_tier_attestation(provider):
+            raise ValueError("This provider does not require a conditional Free-tier confirmation.")
         await db.execute(
             "INSERT INTO meta(key,value) VALUES(?,?) "
             "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
             (key, "confirmed-v1"),
         )
     else:
+        # Revocation must remain possible even after provider policy changes.
         await db.execute("DELETE FROM meta WHERE key=?", (key,))
 
 
