@@ -22,6 +22,10 @@ class UniversalAdapterRegistryTests(unittest.TestCase):
         self.assertEqual(model, "model-x")
         self.assertEqual(headers["Authorization"], "Bearer secret-key")
 
+    def test_unverified_catalogs_are_disabled_instead_of_guessing_models_path(self):
+        for provider in ("together", "fireworks", "deepinfra", "zai", "cloudflare"):
+            self.assertIsNone(get_adapter(provider).model_list_path)
+
     def test_cohere_chat_and_model_catalog_use_distinct_official_bases(self):
         spec = get_adapter("cohere")
         self.assertEqual(spec.base_url, "https://api.cohere.ai/compatibility/v1")
@@ -84,12 +88,22 @@ class _FakeModelListResponse:
 
 
 class _FakeModelListSession:
-    def __init__(self):
+    def __init__(self, response=None):
         self.calls = []
+        self.response = response or _FakeModelListResponse()
 
     def get(self, url, **kwargs):
         self.calls.append((url, kwargs))
-        return _FakeModelListResponse()
+        return self.response
+
+
+class _FakeGeminiModelListResponse(_FakeModelListResponse):
+    async def json(self, content_type=None):
+        return {"models": [{
+            "name": "models/gemini-3.8-flash",
+            "baseModelId": "gemini-3.8-flash",
+            "supportedGenerationMethods": ["generateContent"],
+        }]}
 
 
 class CohereModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
@@ -105,6 +119,32 @@ class CohereModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["models"], ["command-a-plus-05-2026"])
         self.assertEqual(result["source"], "live")
         self.assertFalse(result["billingVerified"])
+
+
+
+class GeminiModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_model_discovery_uses_native_catalog_and_api_key_header(self):
+        clear_model_discovery_cache()
+        session = _FakeModelListSession(_FakeGeminiModelListResponse())
+        result = await discover_personal_models(session, "gemini", "personal-gemini-key")
+
+        self.assertEqual(len(session.calls), 1)
+        url, kwargs = session.calls[0]
+        self.assertEqual(url, "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000")
+        self.assertEqual(kwargs["headers"]["x-goog-api-key"], "personal-gemini-key")
+        self.assertNotIn("Authorization", kwargs["headers"])
+        self.assertEqual(result["models"], ["gemini-3.8-flash"])
+        self.assertEqual(result["source"], "live")
+        self.assertFalse(result["billingVerified"])
+
+    async def test_unverified_provider_uses_curated_fallback_without_network(self):
+        clear_model_discovery_cache()
+        session = _FakeModelListSession()
+        result = await discover_personal_models(session, "together", "personal-test-key-123")
+
+        self.assertFalse(result["supported"])
+        self.assertEqual(result["source"], "curated")
+        self.assertEqual(session.calls, [])
 
 
 if __name__ == "__main__":
