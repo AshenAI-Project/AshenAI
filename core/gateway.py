@@ -604,7 +604,7 @@ def health_for_credentials(credentials: list[tuple]) -> dict:
         "providers": providers,
         "credentials": per_key,
         "scope": "signed_in_user_credentials",
-        "retention": "30_days_persisted_fingerprint_only",
+        "retention": "30_days_persisted_hashed_ids_only",
     }
 
 def reset_health() -> None:
