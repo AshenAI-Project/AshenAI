@@ -116,6 +116,7 @@ async def _record_provider_attempt_history(user_id: int, event: dict) -> None:
         "usage": {
             "inputTokens": _safe_token_count((event.get("usage") or {}).get("inputTokens")),
             "outputTokens": _safe_token_count((event.get("usage") or {}).get("outputTokens")),
+            "estimated": event["usage"].get("estimated") is True,
         } if isinstance(event.get("usage"), dict)
           and _safe_token_count(event["usage"].get("inputTokens")) is not None
           and _safe_token_count(event["usage"].get("outputTokens")) is not None else None,
@@ -186,7 +187,7 @@ async def _record_provider_usage(
     if not isinstance(day, dict):
         day = {
             "requests": 0, "successes": 0, "failures": 0,
-            "reportedUsageRequests": 0, "inputTokens": 0, "outputTokens": 0,
+            "reportedUsageRequests": 0, "estimatedUsageRequests": 0, "inputTokens": 0, "outputTokens": 0,
             "providers": {}, "models": {}, "credentials": {},
         }
     success = outcome == "success"
@@ -210,7 +211,8 @@ async def _record_provider_usage(
         output_tokens = _safe_token_count(usage.get("outputTokens"))
         if input_tokens is not None and output_tokens is not None:
             valid_usage = {"inputTokens": input_tokens, "outputTokens": output_tokens}
-            day["reportedUsageRequests"] = int(day.get("reportedUsageRequests", 0)) + 1
+            usage_field = "estimatedUsageRequests" if usage.get("estimated") is True else "reportedUsageRequests"
+            day[usage_field] = int(day.get(usage_field, 0)) + 1
             day["inputTokens"] = int(day.get("inputTokens", 0)) + input_tokens
             day["outputTokens"] = int(day.get("outputTokens", 0)) + output_tokens
             for bucket in (provider_bucket, model_bucket):
@@ -242,13 +244,13 @@ async def _record_provider_usage(
 def _sum_usage_days(days: dict, start_date: str) -> dict:
     result = {
         "requests": 0, "successes": 0, "failures": 0,
-        "reportedUsageRequests": 0, "inputTokens": 0, "outputTokens": 0,
+        "reportedUsageRequests": 0, "estimatedUsageRequests": 0, "inputTokens": 0, "outputTokens": 0,
         "providers": {}, "models": {}, "credentials": {},
     }
     for date, day in days.items():
         if not isinstance(date, str) or date < start_date or not isinstance(day, dict):
             continue
-        for field in ("requests", "successes", "failures", "reportedUsageRequests", "inputTokens", "outputTokens"):
+        for field in ("requests", "successes", "failures", "reportedUsageRequests", "estimatedUsageRequests", "inputTokens", "outputTokens"):
             result[field] += int(day.get(field, 0) or 0)
         for field in ("providers", "models", "credentials"):
             values = day.get(field, {})
@@ -290,7 +292,7 @@ async def get_provider_usage_analytics(request: web.Request) -> web.Response:
         },
         "daily": [
             {"date": date, **{field: value for field, value in day.items()
-                              if field in ("requests", "successes", "failures", "reportedUsageRequests", "inputTokens", "outputTokens")}}
+                              if field in ("requests", "successes", "failures", "reportedUsageRequests", "estimatedUsageRequests", "inputTokens", "outputTokens")}}
             for date, day in sorted(days.items()) if isinstance(date, str) and date >= last_30_start and isinstance(day, dict)
         ],
         "retentionDays": 90,
@@ -669,8 +671,24 @@ async def _complete_with_personal_keys_locked(
                     "UPDATE provider_credentials SET last_used=?,last_error=NULL WHERE user_id=? AND provider=? AND credential_id=?",
                     (now, user_id, route_provider, entry["id"]),
                 )
-            await persist("success", route_provider, route_model, result[1])
-            return result[0], result[1], route_provider, route_model
+            from core import limits
+            usage_messages = (
+                ([{"role": "system", "content": system_prompt}] if system_prompt else [])
+                + [{"role": "user", "content": user_message}]
+            )
+            completed_usage = limits.complete_usage(result[1], usage_messages, result[0])
+            reported_usage = (
+                isinstance(result[1], dict)
+                and _safe_token_count(result[1].get("inputTokens")) is not None
+                and _safe_token_count(result[1].get("outputTokens")) is not None
+            )
+            usage = {
+                "inputTokens": completed_usage.get("input_tokens", completed_usage.get("inputTokens")),
+                "outputTokens": completed_usage.get("output_tokens", completed_usage.get("outputTokens")),
+                "estimated": not reported_usage,
+            }
+            await persist("success", route_provider, route_model, usage)
+            return result[0], usage, route_provider, route_model
     await persist("failed")
     if last_error:
         raise last_error

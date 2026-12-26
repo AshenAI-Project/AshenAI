@@ -87,7 +87,7 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
                 object(), 123, "openai", "primary-model", "", "hello", billing_mode="paid"
             )
         self.assertEqual(answer, "answer from alternate model")
-        self.assertEqual(usage, {"inputTokens": 4, "outputTokens": 2})
+        self.assertEqual(usage, {"inputTokens": 4, "outputTokens": 2, "estimated": False})
         self.assertEqual((used_provider, used_model), ("openai", "alternate-model"))
 
     async def test_playground_completion_rotates_to_backup_personal_key(self):
@@ -117,7 +117,7 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(attempts, ["personal-key-1", "personal-key-2"])
         self.assertEqual(answer, "answer from backup")
-        self.assertEqual(usage, {"inputTokens": 2, "outputTokens": 3})
+        self.assertEqual(usage, {"inputTokens": 2, "outputTokens": 3, "estimated": False})
         self.assertEqual((used_provider, used_model), ("openai", "gpt-4o-mini"))
 
     async def test_disabling_backup_keys_stops_after_primary_credential(self):
@@ -218,6 +218,7 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
             "outcome": "success",
             "prompt": "must never be persisted",
             "apiKey": "must-never-be-persisted",
+            "usage": {"inputTokens": 12, "outputTokens": 8, "estimated": True},
             "attempts": [{
                 "provider": "openai", "model": "gpt-4o-mini",
                 "credentialId": "cred-123", "status": None,
@@ -236,6 +237,7 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("prompt", serialized)
         self.assertIn("cred-123", serialized)
         self.assertIn('"latencyMs":45', serialized)
+        self.assertIn('"estimated":true', serialized)
 
     async def test_provider_usage_aggregates_reported_tokens_and_credential_attempts(self):
         stored = {"value": "{}"}
@@ -269,6 +271,35 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(day["credentials"]["groq|primary"]["failures"], 1)
         self.assertEqual(day["credentials"]["gemini|backup"]["successes"], 1)
         self.assertEqual(day["credentials"]["gemini|backup"]["inputTokens"], 12)
+
+
+    async def test_estimated_dashboard_usage_counts_toward_limits_without_claiming_provider_report(self):
+        stored = {"value": "{}"}
+
+        async def fetchone(_query, args):
+            return stored if args[0] == "dashboard_ai_usage_analytics:655" else None
+
+        async def execute(_query, args):
+            stored["value"] = args[1]
+            return 1
+
+        with (
+            patch("bot.provider_api.db.fetchone", new=AsyncMock(side_effect=fetchone)),
+            patch("bot.provider_api.db.execute", new=AsyncMock(side_effect=execute)),
+        ):
+            await provider_api._record_provider_usage(
+                655, "openai", "model", "openai", "model",
+                [{"provider": "openai", "credentialId": "key-1", "outcome": "success"}],
+                {"inputTokens": 12, "outputTokens": 8, "estimated": True},
+                "success",
+            )
+
+        day = next(iter(__import__("json").loads(stored["value"])["days"].values()))
+        self.assertEqual(day["inputTokens"], 12)
+        self.assertEqual(day["outputTokens"], 8)
+        self.assertEqual(day["reportedUsageRequests"], 0)
+        self.assertEqual(day["estimatedUsageRequests"], 1)
+
 
     async def test_provider_usage_does_not_invent_missing_or_invalid_tokens(self):
         stored = {"value": "{}"}

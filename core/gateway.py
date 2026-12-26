@@ -270,7 +270,7 @@ async def _stream_chat_impl(
     try:
         if provider == "anthropic":
             async for ev in _stream_anthropic(
-                session, model, api_key, messages, timeout
+                session, model, api_key, messages, timeout, max_tokens=max_tokens
             ):
                 yield ev
             return
@@ -362,11 +362,16 @@ def _anthropic_system(messages: list) -> str:
     return "\n".join(m["content"] for m in messages if m["role"] == "system")
 
 
-async def _stream_anthropic(session, model, api_key, messages, timeout):
+async def _stream_anthropic(session, model, api_key, messages, timeout, max_tokens: int | None = None):
     system = _anthropic_system(messages)
     turns = [m for m in messages if m["role"] != "system"]
     url, body_model, headers = _anthropic_target(model, api_key)
-    payload = {"model": body_model, "max_tokens": 2048, "messages": turns, "stream": True}
+    payload = {
+        "model": body_model,
+        "max_tokens": max(1, int(max_tokens)) if max_tokens is not None else 2048,
+        "messages": turns,
+        "stream": True,
+    }
     if system:
         payload["system"] = system
     parser = AnthropicParser()
@@ -866,7 +871,7 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
 async def complete(
     session, provider: str, model: str, api_key: str, messages: list,
     billing_mode: str = "free", free_tier_attested: bool = False,
-    consent_user_id: int | None = None,
+    consent_user_id: int | None = None, max_tokens: int | None = None,
 ):
     """Non-streaming convenience with an optional exact user-consent guard."""
     if consent_user_id is not None:
@@ -884,10 +889,12 @@ async def complete(
         stream = stream_chat(
             session, provider, model, api_key, messages,
             billing_mode=billing_mode, free_tier_attested=True,
+            max_tokens=max_tokens,
         )
     else:
         stream = stream_chat(
             session, provider, model, api_key, messages, billing_mode=billing_mode,
+            max_tokens=max_tokens,
         )
     async for kind, val in stream:
         if kind == "delta":

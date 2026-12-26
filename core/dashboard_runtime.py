@@ -119,6 +119,7 @@ async def complete_personal(
     billing_mode: str = "free",
     free_tier_attested: bool = False,
     consent_user_id: int | None = None,
+    max_tokens: int | None = None,
 ) -> tuple[str, dict | None]:
     """Run one Playground/template turn with this user's key and billing mode."""
     if not isinstance(user_message, str) or not user_message.strip() or len(user_message) > 8000:
@@ -134,17 +135,23 @@ async def complete_personal(
         raise DashboardProviderError("Enter a valid model name.")
     messages = ([{"role": "system", "content": system_prompt.strip()}] if system_prompt.strip() else [])
     messages.append({"role": "user", "content": user_message})
+    if max_tokens is None:
+        from core import limits
+        max_tokens = (
+            await limits.configured_max_output_tokens(consent_user_id)
+            if consent_user_id is not None else limits.MAX_OUTPUT_TOKENS_DEFAULT
+        )
     try:
         if free_tier_attested:
             answer, usage = await gateway.complete(
                 session, provider, model, api_key, messages,
                 billing_mode=billing_mode, free_tier_attested=True,
-                consent_user_id=consent_user_id,
+                consent_user_id=consent_user_id, max_tokens=max_tokens,
             )
         else:
             answer, usage = await gateway.complete(
                 session, provider, model, api_key, messages, billing_mode=billing_mode,
-                consent_user_id=consent_user_id,
+                consent_user_id=consent_user_id, max_tokens=max_tokens,
             )
     except GatewayError as exc:
         raise DashboardProviderError(exc.user_message, status=exc.status, quota=exc.quota) from exc
