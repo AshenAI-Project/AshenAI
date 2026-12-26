@@ -74,6 +74,9 @@ class PersonalBudgetReservationTests(unittest.IsolatedAsyncioTestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.db_path = str(Path(self.temp.name) / "ashen-budget-test.db")
         db.close()
+        # Each IsolatedAsyncioTestCase owns a fresh event loop; do not reuse
+        # the module-level asyncio lock after a previous test loop has closed.
+        db._lock = asyncio.Lock()
         self.config_patch = patch.object(config, "DB_PATH", self.db_path)
         self.config_patch.start()
         await db.init()
