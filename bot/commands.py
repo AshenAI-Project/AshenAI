@@ -746,6 +746,12 @@ class MediaCredentialModal(discord.ui.Modal):
                 required=False, placeholder="Leave blank to use the anonymous free queue",
             )
             self.add_item(self.api_key)
+        self.paid_consent = discord.ui.TextInput(
+            label="Paid / plan-dependent consent",
+            placeholder="Type I AGREE to authorize this provider (otherwise leave blank)",
+            min_length=7, max_length=7, required=False,
+        )
+        self.add_item(self.paid_consent)
 
     async def on_submit(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True, thinking=True)
@@ -753,15 +759,16 @@ class MediaCredentialModal(discord.ui.Modal):
         if self.global_default and (not config.OWNER_ID or uid != int(config.OWNER_ID)):
             await interaction.followup.send("Only the configured AshenAI owner can change shared media defaults.", ephemeral=True)
             return
-        if not self.global_default and not providers.catalog.media_provider_available(
-            self.service, self.provider, await ai_policy.get_mode(uid)
-        ):
-            await interaction.followup.send(
-                "Free mode blocks personal media providers that may incur charges. "
-                "Run /aimode paid only if you accept provider charges. Shared operator defaults are separate.",
-                ephemeral=True,
-            )
-            return
+        if not self.global_default and not await ai_policy.media_provider_allowed_for_user(uid, self.service, self.provider):
+            consent = getattr(self, "paid_consent", None)
+            if consent is None or consent.value.strip().upper() != "I AGREE":
+                await interaction.followup.send(
+                    f"{self.provider} is labelled {ai_policy.media_billing_label(self.service, self.provider)}. "
+                    "It may incur provider charges. Type I AGREE in this private setup form to authorize this provider for this media service.",
+                    ephemeral=True,
+                )
+                return
+            await ai_policy.set_paid_media_consent(uid, self.service, self.provider, True)
         storage_user_id = int(config.OWNER_ID) if self.global_default else uid
         storage_provider = (
             f"global_media_{self.service}_{self.provider}"
