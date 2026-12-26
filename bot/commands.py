@@ -1820,13 +1820,18 @@ class UnifiedSetupView(discord.ui.LayoutView):
         configured = {str(row["provider"]) for row in rows if row["provider"]}
         if await chat.has_oauth_marker(self.owner_id):
             configured.add("openrouter")
-        available = [
-            key for key in gateway.PROVIDERS
-            if key in configured and models.default_free_model(key)
-        ]
+        from core import ai_policy
+        available = []
+        for key in gateway.PROVIDERS:
+            if key not in configured:
+                continue
+            for candidate_model in models.catalog(key):
+                if await ai_policy.model_allowed_for_user(self.owner_id, key, candidate_model):
+                    available.append(key)
+                    break
         if not available:
             await interaction.response.send_message(
-                "Connect at least one free-tier AI provider first. Open /setup → AI Chat Providers to add providers.",
+                "Connect a provider and authorize at least one model first. Open /setup → AI Chat Providers to configure models.",
                 ephemeral=True,
             )
             return
