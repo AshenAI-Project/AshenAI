@@ -272,6 +272,32 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
         ])
 
 
+    async def test_free_dashboard_skips_account_tier_dependent_provider_keys(self):
+        entries_by_provider = {
+            "groq": [{"id": "groq-key", "key": "groq-personal-key"}],
+            "gemini": [{"id": "gemini-key", "key": "gemini-personal-key"}],
+            "sambanova": [{"id": "sambanova-key", "key": "sambanova-personal-key"}],
+        }
+
+        async def list_keys(_user_id, provider):
+            return entries_by_provider.get(provider, [])
+
+        with (
+            patch("bot.provider_api.credentials.list_keys", new=AsyncMock(side_effect=list_keys)),
+            patch("bot.provider_api.db.fetchall", new=AsyncMock(return_value=[
+                {"provider": "groq"}, {"provider": "gemini"}, {"provider": "sambanova"},
+            ])),
+            patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value=None)),
+            patch("bot.provider_api.db.execute", new=AsyncMock()),
+            patch("bot.provider_api.dashboard_runtime.complete_personal", new=AsyncMock()) as complete,
+        ):
+            with self.assertRaises(web.HTTPBadRequest):
+                await provider_api._complete_with_personal_keys(
+                    object(), 123, "groq", "openai/gpt-oss-120b", "", "hello", billing_mode="free"
+                )
+
+        complete.assert_not_awaited()
+
     async def test_usage_limit_validation_rejects_boolean_and_negative_values(self):
         with self.assertRaises(web.HTTPBadRequest):
             provider_api._clean_usage_limits({
