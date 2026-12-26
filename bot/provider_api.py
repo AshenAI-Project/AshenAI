@@ -755,6 +755,7 @@ async def get_provider_health(request: web.Request) -> web.Response:
     if not session:
         raise web.HTTPUnauthorized(text="Login required.")
     user_id = int(session["discord_user_id"])
+    await gateway.ensure_health_loaded()
     rows = await db.fetchall(
         """SELECT provider, 'legacy' AS credential_id FROM user_keys WHERE user_id=?
            AND NOT EXISTS (
@@ -794,6 +795,7 @@ async def recommend_provider_fallback(request: web.Request) -> web.Response:
     ):
         raise web.HTTPBadRequest(text="Unsupported failed provider.")
     user_id = int(session["discord_user_id"])
+    await gateway.ensure_health_loaded()
     rows = await db.fetchall(
         "SELECT provider FROM user_keys WHERE user_id=? UNION SELECT provider FROM provider_credentials WHERE user_id=? AND enabled=1",
         (user_id, user_id),
