@@ -386,6 +386,12 @@ async def configured_provider_fallbacks(user_id: int, primary_provider: str, bil
             or provider in candidates
         ):
             continue
+        if (
+            billing_mode == ai_policy.FREE
+            and model_catalog.free_tier_attestation(provider)
+            and not await ai_policy.has_free_tier_attestation(user_id, provider)
+        ):
+            continue
         fallback_model = ai_policy.fallback_model(billing_mode, provider)
         if not fallback_model:
             continue
@@ -406,12 +412,17 @@ async def configured_provider_fallbacks(user_id: int, primary_provider: str, bil
             "keys": keys,
             "billing_mode": billing_mode,
             "request_source": "personal_openrouter" if provider == "openrouter" else "personal_byok",
+            "free_tier_attested": bool(
+                model_catalog.free_tier_attestation(provider)
+                and await ai_policy.has_free_tier_attestation(user_id, provider)
+            ),
         })
     return routes
 
 
 async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
     from core.gateway import resolve_provider
+    from core import models as model_catalog
 
     # Server owner BYOK takes priority. Fallbacks are explicit per-server settings.
     if guild_id is not None:
@@ -540,6 +551,10 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
         "key": key,
         "request_source": request_source,
         "billing_mode": billing_mode,
+        "free_tier_attested": bool(
+            model_catalog.free_tier_attestation(provider)
+            and await ai_policy.has_free_tier_attestation(user_id, provider)
+        ),
         "fallbacks": await configured_provider_fallbacks(user_id, provider, billing_mode),
     }
 
@@ -999,6 +1014,7 @@ async def _answer(
             "keys": await load_keys(user_id, provider, key) if provider in gateway.PROVIDERS else [key],
             "billing_mode": setup.get("billing_mode", "free"),
             "request_source": setup.get("request_source", "personal_byok"),
+            "free_tier_attested": bool(setup.get("free_tier_attested")),
             "user_id": user_id,
         }] + setup.get("fallbacks", [])
         loading_stop = asyncio.Event() if not replace_mode else None

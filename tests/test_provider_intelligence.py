@@ -191,7 +191,7 @@ class ProviderIntelligenceTests(unittest.TestCase):
         self.assertIn("new-discovered-model", catalog)
         self.assertIn("openai/gpt-oss-120b", catalog)
         self.assertFalse(models.is_free_model("groq", "new-discovered-model"))
-        self.assertFalse(models.is_free_model("groq", "openai/gpt-oss-120b"))
+        self.assertTrue(models.is_free_model("groq", "openai/gpt-oss-120b"))
 
     def test_running_process_reloads_when_snapshot_file_changes(self):
         first = {

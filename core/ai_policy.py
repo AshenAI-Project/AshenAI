@@ -46,10 +46,53 @@ def fallback_model(mode: str, provider: str) -> str | None:
 def describe_mode(mode: str) -> str:
     return (
         "Free mode: only explicitly catalogued free routes/models and free media providers are allowed. "
-        "Personal media keys for paid or plan-dependent providers are blocked; shared operator keys "
-        "remain available only within the shared daily quota. When free capacity is exhausted, AshenAI "
-        "stops instead of choosing a paid model. AshenAI cannot inspect provider billing plans."
+        "Personal keys for paid-only providers are blocked. Groq and SambaNova are available only "
+        "when the user confirms the provider's Free plan during setup. Shared operator "
+        "media keys remain available only within the shared daily quota. When free capacity is exhausted, "
+        "AshenAI stops instead of choosing a paid model. AshenAI cannot inspect provider billing plans."
         if normalize_mode(mode) == FREE else
         "Paid mode: configured paid models and personal media providers may be used; "
         "provider charges are your responsibility."
     )
+
+
+def _free_tier_attestation_key(user_id: int, provider: str) -> str:
+    return f"free_tier_attestation:{int(user_id)}:{str(provider).strip().lower()}"
+
+
+async def has_free_tier_attestation(user_id: int, provider: str) -> bool:
+    """Check whether this user explicitly confirmed a conditional provider Free plan."""
+    if not models.free_tier_attestation(provider):
+        return True
+    row = await db.fetchone(
+        "SELECT value FROM meta WHERE key=?",
+        (_free_tier_attestation_key(user_id, provider),),
+    )
+    try:
+        return bool(row and row["value"] == "confirmed-v1")
+    except (KeyError, TypeError, IndexError):
+        return False
+
+
+async def set_free_tier_attestation(user_id: int, provider: str, confirmed: bool = True) -> None:
+    """Persist only a versioned confirmation marker; never store provider account details."""
+    if not models.free_tier_attestation(provider):
+        raise ValueError("This provider does not require a conditional Free-tier confirmation.")
+    key = _free_tier_attestation_key(user_id, provider)
+    if confirmed:
+        await db.execute(
+            "INSERT INTO meta(key,value) VALUES(?,?) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (key, "confirmed-v1"),
+        )
+    else:
+        await db.execute("DELETE FROM meta WHERE key=?", (key,))
+
+
+async def provider_allowed(user_id: int, mode: str, provider: str, model: str) -> bool:
+    """Apply the model allow-list and the user's conditional Free-tier attestation."""
+    if not model_allowed(mode, provider, model):
+        return False
+    if normalize_mode(mode) == FREE and models.free_tier_attestation(provider):
+        return await has_free_tier_attestation(user_id, provider)
+    return True

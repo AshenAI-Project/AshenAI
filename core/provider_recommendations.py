@@ -19,6 +19,11 @@ def recommend_alternatives(
         if not isinstance(provider, str) or provider == failed_provider or provider in seen:
             continue
         seen.add(provider)
+        # This helper has no user ID and cannot verify conditional provider
+        # attestations. Never recommend those routes as automatically eligible.
+        from core import models
+        if normalized == ai_policy.FREE and models.free_tier_attestation(provider):
+            continue
         model = ai_policy.fallback_model(normalized, provider)
         if not model or not ai_policy.model_allowed(normalized, provider, model):
             continue

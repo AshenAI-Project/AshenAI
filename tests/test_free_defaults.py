@@ -55,23 +55,26 @@ def sse(text):
 
 
 class FreeModelCatalogTests(unittest.TestCase):
-    def test_only_billing_tier_independent_routes_have_free_defaults(self):
+    def test_openrouter_and_conditional_providers_have_free_defaults(self):
         self.assertEqual(models.default_free_model("openrouter"), "openrouter/free")
-        for provider in ("groq", "gemini", "sambanova", "cerebras", "mistral"):
+        self.assertEqual(models.default_free_model("groq"), "openai/gpt-oss-120b")
+        self.assertEqual(models.default_free_model("sambanova"), "gpt-oss-120b")
+        for provider in ("gemini", "cerebras", "mistral"):
             self.assertIsNone(models.default_free_model(provider), provider)
 
     def test_paid_only_providers_have_no_free_default(self):
         for provider in ("openai", "anthropic", "deepseek", "together", "cerebras", "mistral", "xai", "fireworks", "deepinfra", "nvidia", "huggingface", "cloudflare"):
             self.assertIsNone(models.default_free_model(provider), provider)
 
-    def test_tier_dependent_providers_have_no_free_fallback_candidates(self):
+    def test_conditional_free_providers_are_allowlisted_but_require_attestation(self):
         for provider, model in (
             ("groq", "openai/gpt-oss-120b"),
-            ("gemini", "gemini-3.5-flash-lite"),
             ("sambanova", "gpt-oss-120b"),
         ):
-            self.assertEqual(models.free_candidates(provider, model), [])
-            self.assertEqual(models.free_models(provider), [])
+            self.assertIn(model, models.free_candidates(provider, model))
+            self.assertTrue(models.free_tier_attestation(provider))
+        self.assertEqual(models.free_candidates("gemini", "gemini-3.5-flash-lite"), [])
+        self.assertFalse(models.free_tier_attestation("gemini"))
 
     def test_is_free_model(self):
         self.assertTrue(models.is_free_model("openrouter", "openrouter/free"))
@@ -82,9 +85,9 @@ class FreeModelCatalogTests(unittest.TestCase):
         self.assertFalse(models.is_free_model("cloudflare", "@cf/meta/llama-3.2-1b-instruct"))
         self.assertFalse(models.is_free_model("cloudflare", "@cf/meta/llama-3.2-3b-instruct"))
         self.assertFalse(models.is_free_model("cloudflare", "@cf/meta/llama-3.1-8b-instruct-fp8-fast"))
-        self.assertFalse(models.is_free_model("groq", "openai/gpt-oss-120b"))
-        self.assertFalse(models.is_free_model("sambanova", "gpt-oss-120b"))
-        self.assertFalse(models.is_free_model("sambanova", "gemma-4-31B-it"))
+        self.assertTrue(models.is_free_model("groq", "openai/gpt-oss-120b"))
+        self.assertTrue(models.is_free_model("sambanova", "gpt-oss-120b"))
+        self.assertTrue(models.is_free_model("sambanova", "gemma-4-31B-it"))
         self.assertFalse(models.is_free_model("sambanova", "DeepSeek-R1"))
         self.assertFalse(models.is_free_model("cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"))
         self.assertFalse(models.is_free_model("openrouter", "openai/gpt-4o"))
@@ -108,11 +111,21 @@ class ResolveProviderFreeDefaultTests(unittest.TestCase):
             ("openrouter", "openrouter/free"),
         )
 
-    def test_explicit_model_is_respected(self):
+    def test_unconfirmed_conditional_provider_uses_global_free_route(self):
         self.assertEqual(
-            self._resolve({"provider": "groq", "model": "custom-model"}),
-            ("groq", "custom-model"),
+            self._resolve({"provider": "groq", "model": "openai/gpt-oss-120b"}),
+            ("openrouter", "openrouter/free"),
         )
+
+    def test_confirmed_conditional_provider_keeps_explicit_model(self):
+        with (
+            patch.object(gateway.db, "fetchone", AsyncMock(return_value={"provider": "groq", "model": "openai/gpt-oss-120b"})),
+            patch("core.ai_policy.has_free_tier_attestation", AsyncMock(return_value=True)),
+        ):
+            self.assertEqual(
+                asyncio.run(gateway.resolve_provider(42)),
+                ("groq", "openai/gpt-oss-120b"),
+            )
 
     def test_paid_openrouter_model_is_normalized_to_free(self):
         self.assertEqual(
@@ -188,7 +201,7 @@ class ProviderAndSetupFreeDefaultTests(unittest.TestCase):
         modal = SetupModal(None, "gemini")
         self.assertEqual(modal.model.value, "")
 
-    def test_provider_command_does_not_mark_groq_as_free(self):
+    def test_provider_command_requires_groq_free_tier_confirmation(self):
         from bot.commands import AshenCog
 
         interaction, send = self._interaction()
@@ -203,7 +216,7 @@ class ProviderAndSetupFreeDefaultTests(unittest.TestCase):
                 )
             )
         message = send.await_args.args[0]
-        self.assertIn("no verified Free model", message)
+        self.assertIn("has not been confirmed", message)
         inserted = execute.await_args.args[1]
         self.assertEqual(inserted[1:3], ("groq", None))
 
@@ -366,7 +379,9 @@ class SetupModelListTests(unittest.TestCase):
             asyncio.run(picker.on_select(interaction))
 
         send_modal.assert_not_awaited()
-        self.assertIn("No verified Free models", send_message.await_args.args[0])
+        self.assertTrue(send_message.await_args.kwargs["ephemeral"])
+        view = send_message.await_args.kwargs["view"]
+        self.assertIn("openai/gpt-oss-120b", [option.value for option in view.select.options])
 
     def test_model_selection_opens_setup_modal_with_chosen_model(self):
         from bot.commands import SetupModelSelectView

@@ -17,12 +17,37 @@ class AIBillingPolicyTests(unittest.TestCase):
 
     def test_free_mode_only_allows_catalogued_free_models(self):
         self.assertTrue(ai_policy.model_allowed("free", "openrouter", "openrouter/free"))
-        self.assertFalse(ai_policy.model_allowed("free", "groq", "openai/gpt-oss-120b"))
+        self.assertTrue(ai_policy.model_allowed("free", "groq", "openai/gpt-oss-120b"))
         self.assertFalse(ai_policy.model_allowed("free", "gemini", "gemini-3.5-flash-lite"))
-        self.assertFalse(ai_policy.model_allowed("free", "sambanova", "gpt-oss-120b"))
+        self.assertTrue(ai_policy.model_allowed("free", "sambanova", "gpt-oss-120b"))
         self.assertFalse(ai_policy.model_allowed("free", "openai", "gpt-4o"))
         self.assertFalse(ai_policy.model_allowed("free", "anthropic", "claude-sonnet-4-5"))
         self.assertFalse(ai_policy.model_allowed("free", "cloudflare", "@cf/meta/llama-3.2-1b-instruct"))
+
+    def test_conditional_free_providers_require_explicit_attestation(self):
+        from core import models
+        self.assertIn("Groq Free tier", models.free_tier_attestation("groq"))
+        self.assertIn("no payment method", models.free_tier_attestation("sambanova"))
+        self.assertIsNone(models.free_tier_attestation("openrouter"))
+        self.assertEqual(
+            models.free_models("groq"),
+            ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"],
+        )
+
+    async def test_conditional_free_provider_requires_stored_user_attestation(self):
+        with patch("core.ai_policy.db.fetchone", new=AsyncMock(return_value=None)):
+            self.assertFalse(await ai_policy.provider_allowed(
+                42, "free", "groq", "openai/gpt-oss-120b"
+            ))
+        with patch("core.ai_policy.db.fetchone", new=AsyncMock(return_value={"value": "confirmed-v1"})):
+            self.assertTrue(await ai_policy.provider_allowed(
+                42, "free", "groq", "openai/gpt-oss-120b"
+            ))
+        with patch("core.ai_policy.db.fetchone", new=AsyncMock()) as fetch:
+            self.assertTrue(await ai_policy.provider_allowed(
+                42, "free", "openrouter", "openrouter/free"
+            ))
+            fetch.assert_not_awaited()
 
     def test_paid_mode_allows_paid_models(self):
         self.assertTrue(ai_policy.model_allowed("paid", "openai", "gpt-4o"))
@@ -34,9 +59,9 @@ class AIBillingPolicyTests(unittest.TestCase):
 
     def test_free_fallback_skips_paid_only_provider(self):
         self.assertIsNone(ai_policy.fallback_model("free", "openai"))
-        self.assertIsNone(ai_policy.fallback_model("free", "groq"))
+        self.assertEqual(ai_policy.fallback_model("free", "groq"), "openai/gpt-oss-120b")
         self.assertIsNone(ai_policy.fallback_model("free", "gemini"))
-        self.assertIsNone(ai_policy.fallback_model("free", "sambanova"))
+        self.assertEqual(ai_policy.fallback_model("free", "sambanova"), "gpt-oss-120b")
         self.assertEqual(ai_policy.fallback_model("free", "openrouter"), "openrouter/free")
 
     def test_paid_fallback_uses_provider_catalog(self):
@@ -195,6 +220,35 @@ class SetupModalBillingGuardTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(setup_view.provider, "openai")
         self.assertEqual(setup_view.selected_model, "gpt-4o-mini")
         self.assertTrue(setup_view.credential_saved)
+
+    async def test_free_mode_requires_provider_tier_attestation_before_key_test(self):
+        from types import SimpleNamespace
+        from bot.commands import SetupModal
+
+        modal = SimpleNamespace(
+            bot=SimpleNamespace(http_session=object()),
+            provider="groq",
+            api_key=SimpleNamespace(value="test-api-key"),
+            model=SimpleNamespace(value="openai/gpt-oss-120b"),
+            free_tier_confirmation=SimpleNamespace(value=""),
+        )
+        interaction = SimpleNamespace(
+            user=SimpleNamespace(id=42),
+            response=SimpleNamespace(defer=AsyncMock()),
+            followup=SimpleNamespace(send=AsyncMock()),
+        )
+        with (
+            patch("core.ai_policy.get_mode", new=AsyncMock(return_value="free")),
+            patch("core.ai_policy.model_allowed", return_value=True),
+            patch("bot.commands.providers.chat.test_connection", new_callable=AsyncMock) as test_connection,
+            patch("bot.commands.credentials.add_key", new_callable=AsyncMock) as add_key,
+        ):
+            await SetupModal.on_submit(modal, interaction)
+
+        test_connection.assert_not_awaited()
+        add_key.assert_not_awaited()
+        setup_view = interaction.followup.send.await_args.kwargs["view"]
+        self.assertIn("Free-tier setup was not confirmed", setup_view.notice)
 
     async def test_free_mode_rejects_paid_model_before_testing_or_saving(self):
         from types import SimpleNamespace

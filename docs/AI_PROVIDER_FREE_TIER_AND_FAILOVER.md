@@ -38,7 +38,7 @@ The `/starter` command reports whether the optional starter backend is available
 
 - Dashboard → My AI Providers has a separate Free/Paid mode control.
 - The mode is saved per Discord user in the local SQLite `meta` table under `ai_billing_mode:<user_id>`; absent or invalid values normalize to Free.
-- Dashboard provider keys are tested and encrypted; Playground and Template Studio use only the authenticated user's saved key pool.
+- Dashboard provider keys are tested and encrypted; Playground and Template Studio use only the authenticated user's saved key pool. Conditional Free routes are hidden from the dashboard's Free-eligible model flags until the user has confirmed the provider plan through Discord /setup.
 - The dashboard gateway can rotate among that user's configured providers in priority order. It returns the provider/model that actually answered.
 - The dashboard never reads or falls back to the operator's global Discord OpenRouter key.
 - Free-mode model eligibility is checked before testing/sending a dashboard request. Paid mode is required for a paid model.
@@ -50,10 +50,10 @@ Provider IDs are grounded in `core/gateway.py` and `core/models.py`. The native 
 | Provider | Native adapter | Free-mode catalogue | Notes |
 |---|---:|---:|---|
 | OpenRouter | Yes | `openrouter/free` and explicit `:free` variants only | Dynamic free router preferred. Explicit `:free` model variants have $0 inference pricing; request caps depend on provider/model and credits purchased. A negative account credit balance can still return HTTP 402. Do not hard-code one daily limit. |
-| Groq | Yes | None — Paid mode only | Free tier has capped limits, but Developer tier requires a payment method and bills token usage. AshenAI cannot inspect the account tier from an API key. |
+| Groq | Yes | Conditional Free: `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b` | User must confirm the Groq Free plan is active and Developer tier is not enabled. AshenAI stores a per-user attestation and blocks the route until confirmed. Developer tier requires a valid payment method and bills token usage. |
 | Google Gemini | Yes | None — Paid mode only | Free eligibility and billing tier are project/account-specific; API keys inherit the project's billing status. AshenAI cannot inspect it. |
 | Cloudflare Workers AI | Yes | None — Paid mode only | Cloudflare provides 10,000 Neurons/day at no charge. Workers Free fails requests after the allocation; Workers Paid bills overage at $0.011/1,000 Neurons. AshenAI cannot detect account plan from the API key, so Cloudflare chat is excluded from Free mode to prevent possible overage charges. Credential format is `ACCOUNT_ID|API_TOKEN`. |
-| SambaNova | Yes | None — Paid mode only | Free Tier applies only when no payment method is linked; Developer Tier applies when one is linked. AshenAI cannot inspect that state from an API key. Hosted models are Preview/evaluation only. |
+| SambaNova | Yes | Conditional Free: `gpt-oss-120b`, `gemma-4-31B-it` | User must confirm no payment method is linked. AshenAI stores a per-user attestation and blocks the route until confirmed. Hosted models are Preview/evaluation only. |
 | Cohere | Yes | None currently | Trial and production key types are not reliably distinguished by AshenAI. Paid-mode only until trial eligibility can be verified. |
 | OpenAI | Yes | None | Paid API usage; Paid mode only. |
 | Anthropic | Yes | None | Paid API usage; Paid mode only. |
@@ -77,12 +77,12 @@ SambaNova uses the existing direct OpenAI-compatible adapter at `https://api.sam
 
 - `core/models.py` is the source of the current model list and explicit `FREE_MODELS` allow-list.
 - `core/ai_policy.py` normalizes billing mode, reads/writes per-user mode, checks model eligibility, and chooses fallback models.
-- Free eligibility is allow-list based, not inferred from a provider's name or whether the provider offers a free chat app.
+- Free eligibility is allow-list based, not inferred from a provider's name or whether the provider offers a free chat app. Groq and SambaNova additionally require a per-user account-tier attestation; unconfirmed keys are excluded from Discord routing, fallback chains and Dashboard inference.
 - OpenRouter's current Free collection is refreshed at https://openrouter.ai/collections/free-models. AshenAI's hand-curated model choices are snapshots; the `openrouter/free` dynamic route is the safer default when exact model IDs or provider availability change.
 - Gemini models remain Paid-mode only because the API key inherits project billing status and AshenAI cannot inspect whether that project is on a no-billing Free tier or a chargeable paid tier.
 - If a provider has no Free model, it is skipped in Free mode. The gateway never sends a paid-only provider/model in Free mode.
 - The primary route's billing mode governs the entire fallback chain. A stale or malformed fallback entry cannot upgrade a Free request to Paid mode; it is reduced to that provider's verified Free model or skipped.
-- SambaNova models remain Paid-mode only because the Free Tier requires no payment method and Developer Tier is activated when one is linked; AshenAI cannot inspect this account state.
+- Groq and SambaNova are conditional Free routes: setup requires an explicit account-tier confirmation, stored per user. That attestation gates Discord routing, cross-provider fallback and Dashboard inference. AshenAI cannot inspect the provider's billing dashboard, so users must repeat setup confirmation if their provider plan changes.
 - Cloudflare Workers AI chat is intentionally excluded from the Free allow-list because AshenAI cannot verify whether a credential belongs to Workers Free or Workers Paid. Workers Free requests fail after the 10,000-Neuron daily allocation; Workers Paid accounts are billed for overage. Users may connect Cloudflare in Paid mode, but should use a Workers Free account if they require a hard no-charge provider boundary. The separate Cloudflare image adapter remains available under its own provider/account billing caveats.
 - Mistral's official usage-limits documentation says API calls in its Free mode return HTTP 402; its free Vibe/Studio allowance is not free API inference. Do not include Mistral API models in Free mode unless Mistral changes its API pricing policy.
 - A Free provider's quota/billing error can advance to the next configured Free provider; when all configured Free routes fail, the request stops with a safe error.
@@ -142,3 +142,25 @@ The latest official source findings are maintained in [PROVIDER_BILLING_VERIFICA
 - Deepgram Flux TTS has promotional starting credits but is priced per 1,000 characters for ongoing use. The fixed voice remains flux-cliff-en (Cliff, American, male).
 - OpenRouter's explicit `:free` model variants have $0 inference pricing. Request caps depend on provider/model and account credit state; use `openrouter/free` or `:free` routes only in personal Free mode.
 - Groq, Gemini and SambaNova advertise free tiers, but their account/project billing tier is not visible from the API key. AshenAI keeps them Paid-mode only until reliable tier verification is available.
+
+## Conditional Free-tier provider enrollment (26 December 2026)
+
+Free mode is not synonymous with a provider brand. It is a model route plus an account-tier condition.
+
+| Provider | Free-mode model IDs | Condition required by provider |
+|---|---|---|
+| OpenRouter | `openrouter/free` and explicit `:free` variants | Explicit zero-price free route; provider rate limits and balance rules still apply. |
+| Groq | `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b` | Account must remain on Free plan; Developer tier is usage-billed and requires a payment method. Setup requires the user to confirm the Free plan and no linked payment method. |
+| SambaNova | `gpt-oss-120b`, `gemma-4-31B-it` | Official docs say Free Tier applies with no payment method; Developer Tier applies when one is linked. Setup requires explicit confirmation. |
+
+Gemini remains Paid/Unknown in AshenAI until account eligibility can be verified reliably. Google support documentation confirms that some projects return 403 because Free-tier access is unavailable, even when model listing succeeds. Cloudflare Workers AI chat remains excluded from personal Free mode because a Workers Paid account can incur overage beyond its daily allocation. Discovery feeds remain informational and never enroll models automatically.
+
+**Important:** AshenAI cannot inspect a provider's billing dashboard or guarantee that an account has not been upgraded after setup. The setup confirmation is an explicit user attestation, not a live billing-plan check. If a provider account is upgraded or a payment method is linked later, remove that key from Free-mode use or switch the provider back to a verified no-charge account. Free-mode routing never falls back to a paid model.
+
+Official evidence:
+- Groq billing tiers: https://console.groq.com/docs/billing-faqs
+- Groq Free/Developer rate limits: https://console.groq.com/docs/rate-limits
+- SambaNova tier conditions and per-model quotas: https://docs.sambanova.ai/docs/en/models/rate-limits
+- OpenRouter zero-price free variants and limits: https://openrouter.ai/docs/api_reference/limits
+- Gemini Free-tier availability may be denied per project: https://ai.google.dev/gemini-api/docs/billing
+

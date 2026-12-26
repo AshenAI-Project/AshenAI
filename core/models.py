@@ -101,19 +101,43 @@ MODELS: dict[str, list[str]] = {
 # Models eligible for a no-charge provider free tier or explicitly free route.
 # Only provider/model routes that can be safely identified as no-charge are listed.
 # Conditional account-level trials and quota-overage services remain Paid-mode only.
+# Providers whose published Free tier is conditional on the account staying
+# on a no-payment-method plan. Free-mode setup requires an explicit user
+# attestation before the credential is tested and saved. AshenAI cannot inspect
+# the provider's billing dashboard, so the user must keep this account state.
+FREE_TIER_ATTESTATION: dict[str, str] = {
+    "groq": (
+        "Groq Free tier only. Confirm your Groq console shows the Free plan "
+        "and Developer tier is not enabled; Developer tier is usage-billed."
+    ),
+    "sambanova": (
+        "SambaNova Free tier only. Confirm no payment method is linked; "
+        "Developer tier is selected when one is linked."
+    ),
+}
+
 FREE_MODELS: dict[str, list[str]] = {
     # Dynamic router avoids pinning stale free-model IDs. It selects an
     # available free endpoint at request time.
     "openrouter": ["openrouter/free"],
-    # Groq and Gemini free tiers depend on the account/project billing tier.
-    # AshenAI cannot inspect that tier, so these models stay Paid-mode only.
-    # Cloudflare Workers AI has a daily free allocation, but Workers Paid
-    # accounts incur overage charges and the API key does not reveal the plan.
-    # Keep Cloudflare chat Paid-mode only so Free mode cannot risk overage spend.
-    # SambaNova Free Tier requires no payment method; Developer Tier is activated
-    # when one is linked. The API key does not reveal the account tier, so do not
-    # enroll these model IDs in Free mode.
+    # Groq Free plan limits are distinct from its paid Developer plan.
+    # Setup requires the user to attest that their account remains Free.
+    "groq": [
+        "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b",
+        "qwen/qwen3.8-27b",
+    ],
+    # SambaNova applies Free Tier when no payment method is linked; Developer
+    # Tier is applied when one is linked. Model IDs follow its official catalog.
+    "sambanova": ["gpt-oss-120b", "gemma-4-31B-it"],
+    # Gemini is deliberately not enrolled: account/project Free-tier
+    # eligibility is not guaranteed and some otherwise-valid projects receive
+    # 403 with Free-tier-unavailable. Cloudflare Workers AI can incur overage.
 }
+
+def free_tier_attestation(provider: str) -> str | None:
+    """Return the required user confirmation for conditional free-tier providers."""
+    return FREE_TIER_ATTESTATION.get(str(provider or "").strip().lower())
 
 
 
@@ -140,9 +164,9 @@ MODEL_DESCRIPTIONS = {
         "openrouter/free": "Automatically routes to available free models",
     },
     "groq": {
-        "openai/gpt-oss-120b": "Groq Free tier has capped quotas; Developer tier bills token usage. Account tier is not visible to AshenAI · Paid mode required",
-        "openai/gpt-oss-20b": "Groq Free tier has capped quotas; Developer tier bills token usage. Account tier is not visible to AshenAI · Paid mode required",
-        "qwen/qwen3.8-27b": "Groq Free tier has capped quotas; Developer tier bills token usage. Account tier is not visible to AshenAI · Paid mode required",
+        "openai/gpt-oss-120b": "Groq Free plan · capped quota · no payment method; confirm account tier during setup",
+        "openai/gpt-oss-20b": "Groq Free plan · capped quota · no payment method; confirm account tier during setup",
+        "qwen/qwen3.8-27b": "Groq Free plan · capped quota · no payment method; confirm account tier during setup",
     },
     "cloudflare": {
         "@cf/zai-org/glm-4.7-flash": "Cloudflare Workers AI model · account billing plan applies",
@@ -151,8 +175,8 @@ MODEL_DESCRIPTIONS = {
         "@cf/meta/llama-3.1-8b-instruct-fp8-fast": "Balanced open model · Cloudflare daily free allocation",
     },
     "sambanova": {
-        "gpt-oss-120b": "SambaNova Free tier requires no payment method; Developer tier is selected when one is linked. Account tier is not visible to AshenAI · Paid mode required",
-        "gemma-4-31B-it": "SambaNova Free tier requires no payment method; Developer tier is selected when one is linked. Account tier is not visible to AshenAI · Paid mode required",
+        "gpt-oss-120b": "SambaNova Free tier · no payment method linked; confirm account tier during setup",
+        "gemma-4-31B-it": "SambaNova Free tier · no payment method linked; confirm account tier during setup",
     },
     "cohere": {
         "command-r7b-12-2024": "Trial eligibility cannot be verified · Paid mode required",

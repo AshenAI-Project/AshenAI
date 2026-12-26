@@ -183,8 +183,18 @@ async def _stream_chat_impl(
     messages: list,
     billing_mode: str = "free",
     max_tokens: int | None = None,
+    free_tier_attested: bool = False,
 ):
     """Async generator of ("delta", text) and ("usage", (in, out)) events."""
+    if (
+        billing_mode != "paid"
+        and models.free_tier_attestation(provider)
+        and not free_tier_attested
+    ):
+        raise GatewayError(
+            "This provider's Free plan has not been confirmed for this account. Reopen /setup and confirm its Free tier.",
+            403,
+        )
     # The caller's explicit billing mode controls whether paid models are eligible.
     if billing_mode != "paid" and provider in models.FREE_MODELS and not models.is_free_model(provider, model):
         free_model = models.default_free_model(provider)
@@ -472,12 +482,17 @@ def reset_health() -> None:
     """Clear in-memory health state for deterministic tests."""
     _KEY_HEALTH.clear()
 
-async def stream_chat(session, provider: str, model: str, api_key: str | list[str], messages: list, billing_mode: str = "free", max_tokens: int | None = None):
+async def stream_chat(session, provider: str, model: str, api_key: str | list[str], messages: list, billing_mode: str = "free", max_tokens: int | None = None, free_tier_attested: bool = False):
     """Try this user's eligible credentials in priority order.
 
     A different key is attempted only before the first output token is yielded;
     this prevents duplicated or mixed answers when a stream fails mid-response.
     """
+    if billing_mode != "paid" and models.free_tier_attestation(provider) and not free_tier_attested:
+        raise GatewayError(
+            "This provider's Free plan has not been confirmed for this account. Reopen /setup and confirm its Free tier.",
+            403,
+        )
     if billing_mode != "paid" and provider != "starter" and not models.is_free_model(provider, model):
         free_model = models.default_free_model(provider)
         if not free_model:
@@ -500,11 +515,18 @@ async def stream_chat(session, provider: str, model: str, api_key: str | list[st
         started = time.monotonic()
         emitted = False
         try:
-            stream = (
-                _stream_chat_impl(session, provider, model, key, messages, billing_mode)
-                if max_tokens is None
-                else _stream_chat_impl(session, provider, model, key, messages, billing_mode, max_tokens)
-            )
+            if free_tier_attested:
+                stream = (
+                    _stream_chat_impl(session, provider, model, key, messages, billing_mode, None, True)
+                    if max_tokens is None
+                    else _stream_chat_impl(session, provider, model, key, messages, billing_mode, max_tokens, True)
+                )
+            else:
+                stream = (
+                    _stream_chat_impl(session, provider, model, key, messages, billing_mode)
+                    if max_tokens is None
+                    else _stream_chat_impl(session, provider, model, key, messages, billing_mode, max_tokens)
+                )
             async for event in stream:
                 if event[0] == "delta" and event[1]:
                     emitted = True
@@ -560,6 +582,13 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
             keys = [keys]
         if not provider or not model or not keys:
             continue
+        if (
+            chain_billing_mode == "free"
+            and models.free_tier_attestation(provider)
+            and not bool(route.get("free_tier_attested"))
+        ):
+            log.info("skipping provider=%s in Free mode: account Free-tier confirmation missing", provider)
+            continue
         billing_mode = chain_billing_mode
         if billing_mode == "free" and provider != "starter" and not models.is_free_model(provider, model):
             safe_model = models.default_free_model(provider)
@@ -611,7 +640,16 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
                         except Exception:  # noqa: BLE001 - do not mask the provider result
                             log.exception("failed to settle shared route token reservation")
             else:
-                async for event in stream_chat(session, provider, model, keys, messages, billing_mode=billing_mode):
+                if route.get("free_tier_attested"):
+                    route_stream = stream_chat(
+                        session, provider, model, keys, messages,
+                        billing_mode=billing_mode, free_tier_attested=True,
+                    )
+                else:
+                    route_stream = stream_chat(
+                        session, provider, model, keys, messages, billing_mode=billing_mode,
+                    )
+                async for event in route_stream:
                     if event[0] == "delta" and event[1]:
                         emitted = True
                     yield event
@@ -629,10 +667,19 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
     raise GatewayError("No configured provider has an available free model and working credential.", 503)
 
 
-async def complete(session, provider: str, model: str, api_key: str, messages: list, billing_mode: str = "free"):
+async def complete(session, provider: str, model: str, api_key: str, messages: list, billing_mode: str = "free", free_tier_attested: bool = False):
     """Non-streaming convenience: returns (full_text, usage_or_None)."""
     parts, usage = [], None
-    async for kind, val in stream_chat(session, provider, model, api_key, messages, billing_mode=billing_mode):
+    if free_tier_attested:
+        stream = stream_chat(
+            session, provider, model, api_key, messages,
+            billing_mode=billing_mode, free_tier_attested=True,
+        )
+    else:
+        stream = stream_chat(
+            session, provider, model, api_key, messages, billing_mode=billing_mode,
+        )
+    async for kind, val in stream:
         if kind == "delta":
             parts.append(val)
         else:
@@ -692,6 +739,14 @@ async def resolve_provider(user_id: int, guild_id: int | None = None, billing_mo
     continue working. All AI features must use this resolver.
     """
     personal_provider, personal_model = await _get_user_provider_async(user_id)
+    if (
+        billing_mode != "paid"
+        and personal_provider
+        and models.free_tier_attestation(personal_provider)
+    ):
+        from . import ai_policy
+        if not await ai_policy.has_free_tier_attestation(user_id, personal_provider):
+            personal_provider, personal_model = None, None
 
     if personal_provider and personal_model:
         if (

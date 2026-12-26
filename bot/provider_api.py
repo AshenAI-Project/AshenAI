@@ -12,7 +12,7 @@ import aiohttp
 from aiohttp import web
 
 from bot.dashboard_auth import current_session
-from core import ai_policy, credentials, dashboard_runtime, db, gateway, providers, vault
+from core import ai_policy, credentials, dashboard_runtime, db, gateway, models, providers, vault
 from core.templates import TemplateValidationError, encode_template
 
 log = logging.getLogger("ashen.provider_api")
@@ -554,7 +554,10 @@ async def _complete_with_personal_keys(
 
     for route_provider in candidates:
         route_model = model if route_provider == provider else ai_policy.fallback_model(billing_mode, route_provider)
-        if not route_model or not ai_policy.model_allowed(billing_mode, route_provider, route_model):
+        if (
+            not route_model
+            or not await ai_policy.provider_allowed(user_id, billing_mode, route_provider, route_model)
+        ):
             continue
         entries = await credentials.list_keys(user_id, route_provider)
         if not backup_keys_enabled:
@@ -562,10 +565,17 @@ async def _complete_with_personal_keys(
         for entry in entries:
             started = time.monotonic()
             try:
-                result = await dashboard_runtime.complete_personal(
-                    client, route_provider, route_model, entry["key"],
-                    system_prompt, user_message, billing_mode=billing_mode,
-                )
+                if models.free_tier_attestation(route_provider):
+                    result = await dashboard_runtime.complete_personal(
+                        client, route_provider, route_model, entry["key"],
+                        system_prompt, user_message, billing_mode=billing_mode,
+                        free_tier_attested=True,
+                    )
+                else:
+                    result = await dashboard_runtime.complete_personal(
+                        client, route_provider, route_model, entry["key"],
+                        system_prompt, user_message, billing_mode=billing_mode,
+                    )
             except dashboard_runtime.DashboardProviderError as exc:
                 status_code = getattr(exc, "status", None)
                 attempts.append({
@@ -622,19 +632,31 @@ async def get_model_catalog(request: web.Request) -> web.Response:
     if not session:
         raise web.HTTPUnauthorized(text="Login required.")
     from core import models as model_catalog
+    user_id = int(session["discord_user_id"])
+    billing_mode = await ai_policy.get_mode(user_id)
     providers = {}
     for provider in (*gateway.OPENAI_COMPAT.keys(), "anthropic", "cloudflare"):
+        requires_confirmation = bool(model_catalog.free_tier_attestation(provider))
+        attested = (
+            await ai_policy.has_free_tier_attestation(user_id, provider)
+            if requires_confirmation else True
+        )
         entries = []
         for model_id in model_catalog.catalog(provider):
             entries.append({
                 "id": model_id,
-                "freeEligible": model_catalog.is_free_model(provider, model_id),
+                "freeEligible": (
+                    billing_mode == ai_policy.FREE
+                    and model_catalog.is_free_model(provider, model_id)
+                    and attested
+                ),
+                "freeTierConfirmationRequired": requires_confirmation,
             })
         providers[provider] = entries
     return web.json_response({
         "providers": providers,
-        "billingMode": await ai_policy.get_mode(int(session["discord_user_id"])),
-        "freePolicy": "explicit_allowlist_only",
+        "billingMode": billing_mode,
+        "freePolicy": "explicit_allowlist_and_account_attestation",
     })
 
 
