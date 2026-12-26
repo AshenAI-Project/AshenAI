@@ -98,6 +98,16 @@ def estimate_usage(messages, output_text: str) -> dict[str, int]:
     }
 
 
+def complete_usage(usage, messages, output_text: str) -> dict[str, int]:
+    """Fill missing provider usage fields with conservative text-based estimates."""
+    estimated = estimate_usage(messages, output_text)
+    result = dict(usage) if isinstance(usage, dict) else {}
+    for field, value in estimated.items():
+        if not isinstance(result.get(field), int) or isinstance(result.get(field), bool) or result[field] < 0:
+            result[field] = value
+    return result
+
+
 async def configured_max_output_tokens(user_id: int) -> int:
     row = await db.fetchone(
         "SELECT value FROM meta WHERE key=?", (_max_output_tokens_key(user_id),)
