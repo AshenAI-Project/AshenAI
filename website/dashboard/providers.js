@@ -1,11 +1,11 @@
 (() => {
  "use strict";
  const api=window.location.origin,form=document.getElementById("provider-form"),status=document.getElementById("form-status"),list=document.getElementById("keys"),listStatus=document.getElementById("keys-status"),save=document.getElementById("save");
- const provider=document.getElementById("provider"),oauthPanel=document.getElementById("openrouter-oauth"),oauthButton=document.getElementById("openrouter-auth"),oauthStatus=document.getElementById("oauth-status"),aiMode=null,aiModeStatus=null;
+ const provider=document.getElementById("provider"),oauthPanel=document.getElementById("openrouter-oauth"),oauthButton=document.getElementById("openrouter-auth"),oauthStatus=document.getElementById("oauth-status");
  const backupKeysEnabled=document.getElementById("backup-keys-enabled"),backupKeysStatus=document.getElementById("backup-keys-status");
  let csrf="",oauthState="not_connected",savedKeys=[],credentialHealth=new Map();
  const catalogSearch=document.getElementById("provider-catalog-search"),catalogList=document.getElementById("provider-catalog-list"),catalogStatus=document.getElementById("provider-catalog-status"),catalogResults=document.getElementById("provider-catalog-results"),resetCatalogFilters=document.getElementById("reset-provider-catalog-filters");
- let catalogProviders=[],pickerCatalog={},currentBillingMode="per_model",approvedModelConsent=null,modelPreferences={favorites:[],recent:[]},compareModels=[];
+ let catalogProviders=[],pickerCatalog={},approvedModelConsent=null,modelPreferences={favorites:[],recent:[]},compareModels=[];
  const recommendationTask=document.getElementById("recommendation-task"),recommendationContext=document.getElementById("recommendation-context"),recommendationResults=document.getElementById("model-recommendation-results");
  const billingFilter=document.getElementById("catalog-billing-filter"),modalityFilter=document.getElementById("catalog-modality-filter"),contextFilter=document.getElementById("catalog-context-filter"),scopeFilter=document.getElementById("catalog-scope-filter"),selectionStatus=document.getElementById("catalog-selection-status"),comparisonItems=document.getElementById("model-comparison-items");
  const serviceCatalogList=document.getElementById("service-provider-discovery-list");
@@ -337,7 +337,7 @@
      request("/api/v1/dashboard/model-preferences")
     ]);
     pickerCatalog=picker.providers||{};
-    currentBillingMode="per_model";
+    
     modelPreferences=preferences||{favorites:[],recent:[]};
    }catch(error){
     if(error.status!==401)throw error;
