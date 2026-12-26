@@ -25,6 +25,7 @@ class ServerProviderRoutingTests(unittest.IsolatedAsyncioTestCase):
 
         with patch.object(chat.db, "fetchone", AsyncMock(side_effect=fetchone)), \
              patch.object(chat.db, "fetchall", AsyncMock(return_value=[])), \
+             patch("core.ai_policy.model_allowed_for_user", new=AsyncMock(return_value=True)), \
              patch.object(chat, "load_key", AsyncMock(return_value="server-owner-key")) as load_key, \
              patch("core.gateway.resolve_provider", AsyncMock(side_effect=AssertionError("member provider must not win"))):
             setup = await chat.load_setup(222, 333)
