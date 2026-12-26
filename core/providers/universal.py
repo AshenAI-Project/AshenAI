@@ -53,6 +53,7 @@ class ChatRequest:
     credential: str
     messages: tuple[Mapping[str, Any], ...]
     billing_mode: str = "free"
+    free_tier_attested: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -148,6 +149,7 @@ async def invoke_chat(session, provider: str, request: ChatRequest) -> ChatResul
     text, usage = await gateway.complete(
         session, provider, request.model, request.credential,
         list(request.messages), billing_mode=request.billing_mode,
+        free_tier_attested=request.free_tier_attested,
     )
     return ChatResult(text=text, usage=_normalize_usage(usage))
 
