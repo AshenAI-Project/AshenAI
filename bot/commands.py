@@ -168,7 +168,7 @@ _PROVIDER_KEY_URLS = {
     "together": "https://api.together.ai/settings/api-keys",
     "cerebras": "https://cloud.cerebras.ai/platform/",
     "meta": "https://llama.developer.meta.com/",
-    "zhipu": "https://open.bigmodel.cn/usercenter/apikeys",
+    "zhipu": "https://z.ai/manage-apikey/apikey-list",
     "aihorde": "https://aihorde.net/register",
     "deepgram": "https://console.deepgram.com/",
 }
@@ -661,7 +661,7 @@ class MediaCredentialModal(discord.ui.Modal):
         label = "Shared Default" if global_default else ("Image Generation" if service == "image" else "Great Sage Voice")
         provider_name = {
             "cloudflare": "Cloudflare Workers AI",
-            "zhipu": "Zhipu BigModel",
+            "zhipu": "Z.AI",
             "aihorde": "AI Horde",
             "deepgram": "Deepgram",
         }[provider]
@@ -681,7 +681,7 @@ class MediaCredentialModal(discord.ui.Modal):
             self.add_item(self.account_id)
             self.add_item(self.api_key)
         elif provider != "aihorde":
-            label = {"zhipu": "Zhipu BigModel API key", "deepgram": "Deepgram API key"}[provider]
+            label = {"zhipu": "Z.AI API key", "deepgram": "Deepgram API key"}[provider]
             self.api_key = discord.ui.TextInput(
                 label=label, min_length=8, max_length=300,
                 placeholder="Paste your API key; provider quota and billing depend on your account",
@@ -893,7 +893,7 @@ class MediaProviderPicker(discord.ui.View):
         registry = providers.catalog.IMAGE_PROVIDERS if service == "image" else providers.catalog.VOICE_PROVIDERS
         links = {
             "cloudflare": ("Cloudflare API", "https://dash.cloudflare.com/"),
-            "zhipu": ("Zhipu API", "https://open.bigmodel.cn/usercenter/apikeys"),
+            "zhipu": ("Z.AI API", "https://z.ai/manage-apikey/apikey-list"),
             "aihorde": ("AI Horde", "https://aihorde.net/register"),
             "deepgram": ("Deepgram", "https://console.deepgram.com/"),
         }
@@ -1319,7 +1319,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
         },
         "image": {
             "label": "Image Generation", "icon": "image",
-            "description": "Connect Cloudflare Workers AI, Zhipu BigModel, or AI Horde.",
+            "description": "Connect Cloudflare Workers AI, Z.AI, or AI Horde.",
             "placeholder": "Choose an image provider",
         },
         "voice": {
@@ -1368,7 +1368,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
                                  description="OpenRouter, Gemini, Groq, DeepSeek, OpenAI, and more",
                                  emoji=icons.emoji("chat")),
             discord.SelectOption(label="Image Generation", value="image",
-                                 description="Cloudflare Workers AI, Zhipu, and AI Horde",
+                                 description="Cloudflare Workers AI, Z.AI, and AI Horde",
                                  emoji=icons.emoji("image")),
             discord.SelectOption(label="Great Sage Voice", value="voice",
                                  description="Configure a supported /speak voice provider",
@@ -2417,7 +2417,7 @@ class AboutLayoutView(discord.ui.LayoutView):
                 "Maintainers and project contributors.\n\n"
                 "**AI & Media Providers**\n"
                 "OpenAI • Anthropic • Google • OpenRouter\n"
-                "Cloudflare Workers AI • Zhipu BigModel • AI Horde"
+                "Cloudflare Workers AI • Z.AI • AI Horde"
             )
 
         container = discord.ui.Container(
