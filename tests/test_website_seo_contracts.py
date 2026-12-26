@@ -70,6 +70,7 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         groq = " ".join((ROOT / "website" / "guides" / "groq.html").read_text(encoding="utf-8").lower().split())
         self.assertIn("blocked in ashenai free mode", gemini)
         self.assertIn("cannot inspect project billing", gemini)
+        self.assertIn("requires paid mode for gemini", gemini)
         self.assertIn("developer tier", groq)
         self.assertIn("cannot inspect your organization's billing tier", groq)
 
