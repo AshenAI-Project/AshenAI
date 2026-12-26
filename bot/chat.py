@@ -422,6 +422,7 @@ async def configured_provider_fallbacks(user_id: int, primary_provider: str, bil
 
 async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
     from core.gateway import resolve_provider
+    from core import models as model_catalog
 
     # Server owner BYOK takes priority. Fallbacks are explicit per-server settings.
     if guild_id is not None:
@@ -551,7 +552,7 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
         "request_source": request_source,
         "billing_mode": billing_mode,
         "free_tier_attested": bool(
-            __import__("core.models", fromlist=["free_tier_attestation"]).free_tier_attestation(provider)
+            model_catalog.free_tier_attestation(provider)
             and await ai_policy.has_free_tier_attestation(user_id, provider)
         ),
         "fallbacks": await configured_provider_fallbacks(user_id, provider, billing_mode),
