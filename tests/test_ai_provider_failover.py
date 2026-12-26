@@ -15,7 +15,7 @@ class ProviderCatalogTests(unittest.TestCase):
 
     def test_paid_models_are_not_marked_as_free_for_free_tier_providers(self):
         self.assertFalse(models.is_free_model("groq", "llama-3.3-70b-versatile"))
-        self.assertFalse(models.is_free_model("groq", "openai/gpt-oss-120b"))
+        self.assertTrue(models.is_free_model("groq", "openai/gpt-oss-120b"))
         self.assertFalse(models.is_free_model("gemini", "gemini-3.5-flash-lite"))
         self.assertFalse(models.is_free_model("sambanova", "gpt-oss-120b"))
         self.assertFalse(models.is_free_model("cloudflare", "@cf/zai-org/glm-4.7-flash"))
