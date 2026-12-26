@@ -47,6 +47,13 @@ class PublicProductCopyTests(unittest.TestCase):
         self.assertIn("consent for that exact provider/model", guides)
         self.assertIn("starter backend is disabled by default", guides)
 
+    def test_gemini_guide_uses_per_model_consent_not_retired_global_mode(self):
+        guide = " ".join(self.read("website/guides/gemini.html").split())
+        self.assertNotIn("/aimode", guide)
+        self.assertIn("there is no global free/paid mode command.", guide)
+        self.assertIn("explicitly approve", guide)
+        self.assertIn("billing label", guide)
+
     def test_mistral_guide_does_not_advertise_free_api_usage(self):
         guide = " ".join(self.read("website/guides/mistral.html").split())
         self.assertIn("does not include api inference", guide)

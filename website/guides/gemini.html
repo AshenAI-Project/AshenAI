@@ -135,18 +135,19 @@
     <main>
       <h1>Gemini (Google AI Studio)</h1>
       <p>
-        Google AI Studio issues Gemini API keys. New accounts may begin on a Free
-        Tier for certain models, subject to project eligibility and model-specific limits.
-        AshenAI cannot inspect project billing, so Gemini is blocked in AshenAI Free mode.
+        Google AI Studio issues Gemini API keys. Free-tier eligibility depends on
+        the Google Cloud project and model. AshenAI cannot inspect project billing,
+        so Gemini is not treated as verified Free usage.
       </p>
 
       <h2>Who it is for</h2>
       <p>
         Use this if you can verify the project's billing tier and accept possible
         provider charges. Not every project is eligible for Free Tier; API keys
-        inherit their project's billing status. Run <code>/aimode paid</code> only
-        if you accept possible provider billing. AshenAI does not infer Free-tier
-        eligibility from a working key.
+        inherit their project's billing status. AshenAI does not infer Free-tier
+        eligibility from a working key. Review the exact provider and model billing
+        label in <code>/setup</code> and explicitly approve the model if it is Paid
+        or Unverified. There is no global Free/Paid mode command.
       </p>
 
       <h2>Check the current terms first</h2>
@@ -201,10 +202,11 @@
 
       <h2>Pick a model</h2>
       <p>
-        Google may list some Gemini models on its Free Tier, but AshenAI
-        requires Paid mode for Gemini because it cannot inspect project billing.
-        Use <code>/aimode paid</code> only if you accept possible provider charges.
-        Then choose a model supported by your project and the current AshenAI catalog.
+        Google may list some Gemini models on its Free Tier, but AshenAI cannot
+        verify the billing tier of your specific project. In <code>/setup</code>,
+        review the billing label for the exact Gemini model and explicitly approve
+        it if it is marked Paid or Unverified. Only choose a model supported by your
+        project and the current AshenAI catalog.
       </p>
 
       <h2>Use it</h2>

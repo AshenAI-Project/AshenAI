@@ -68,9 +68,10 @@ class WebsiteSeoContractsTests(unittest.TestCase):
     def test_gemini_and_groq_guides_qualify_account_specific_free_limits(self):
         gemini = " ".join((ROOT / "website" / "guides" / "gemini.html").read_text(encoding="utf-8").lower().split())
         groq = " ".join((ROOT / "website" / "guides" / "groq.html").read_text(encoding="utf-8").lower().split())
-        self.assertIn("blocked in ashenai free mode", gemini)
+        self.assertIn("not treated as verified free usage", gemini)
         self.assertIn("cannot inspect project billing", gemini)
-        self.assertIn("requires paid mode for gemini", gemini)
+        self.assertIn("explicitly approve", gemini)
+        self.assertIn("there is no global free/paid mode command", gemini)
         self.assertIn("developer tier", groq)
         self.assertIn("cannot inspect your organization's billing tier", groq)
 
