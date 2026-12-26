@@ -701,7 +701,8 @@ class MediaCredentialModal(discord.ui.Modal):
             "zhipu": "Z.AI",
             "aihorde": "AI Horde",
             "deepgram": "Deepgram",
-        }[provider]
+            "fal": "fal.ai",
+        }.get(provider, provider)
         super().__init__(title=f"{label}: {provider_name}"[:45])
         self.account_id = None
         self.api_key = None
@@ -718,7 +719,7 @@ class MediaCredentialModal(discord.ui.Modal):
             self.add_item(self.account_id)
             self.add_item(self.api_key)
         elif provider != "aihorde":
-            label = {"zhipu": "Z.AI API key", "deepgram": "Deepgram API key"}[provider]
+            label = {"zhipu": "Z.AI API key", "deepgram": "Deepgram API key", "fal": "fal.ai API key"}.get(provider, f"{provider} API key")
             self.api_key = discord.ui.TextInput(
                 label=label, min_length=8, max_length=300,
                 placeholder="Paste your API key; provider quota and billing depend on your account",
