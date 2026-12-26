@@ -56,20 +56,20 @@ Provider IDs are grounded in `core/gateway.py` and `core/models.py`. The native 
 | OpenRouter | Yes | `openrouter/free` and explicit `:free` variants only | Dynamic free router preferred. Explicit `:free` model variants have $0 inference pricing; request caps depend on provider/model and credits purchased. A negative account credit balance can still return HTTP 402. Do not hard-code one daily limit. |
 | Groq | Yes | Conditional Free: `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b` | User must confirm the Groq Free plan is active and Developer tier is not enabled. AshenAI stores a per-user attestation and blocks the route until confirmed. Developer tier requires a valid payment method and bills token usage. |
 | Google Gemini | Yes | PAID / UNVERIFIED; exact-model consent required | Free eligibility and billing tier are project/account-specific; API keys inherit the project's billing status. AshenAI cannot inspect it. |
-| Cloudflare Workers AI | Yes | None — Paid mode only | Cloudflare provides 10,000 Neurons/day at no charge. Workers Free fails requests after the allocation; Workers Paid bills overage at $0.011/1,000 Neurons. AshenAI cannot detect account plan from the API key, so Cloudflare chat is excluded from Free mode to prevent possible overage charges. Credential format is `ACCOUNT_ID|API_TOKEN`. |
+| Cloudflare Workers AI | Yes | None — PAID / UNVERIFIED; exact consent required | Cloudflare provides 10,000 Neurons/day at no charge. Workers Free fails requests after the allocation; Workers Paid bills overage at $0.011/1,000 Neurons. AshenAI cannot detect account plan from the API key, so Cloudflare chat is not in the verified FREE catalogue. Credential format is `ACCOUNT_ID|API_TOKEN`. |
 | SambaNova | Yes | Conditional Free: `gpt-oss-120b`, `gemma-4-31B-it` | User must confirm no payment method is linked. AshenAI stores a per-user attestation and blocks the route until confirmed. Hosted models are Preview/evaluation only. |
 | Cohere | Yes | None currently | Trial and production key types are not reliably distinguished by AshenAI. UNVERIFIED until trial eligibility can be verified; exact-model consent required. |
 | OpenAI | Yes | None | PAID; exact-model consent required. |
 | Anthropic | Yes | None | Paid API usage; PAID / UNVERIFIED; exact-model consent required. |
 | DeepSeek | Yes | None | Paid API usage; PAID / UNVERIFIED; exact-model consent required unless a no-charge API model is reviewed and added. |
 | Mistral | Yes | None | Do not label API usage as permanently free; PAID / UNVERIFIED. |
-| Together AI | Yes | None | Paid API usage; Paid mode only. |
+| Together AI | Yes | None | Paid API usage; PAID / UNVERIFIED. |
 | Cerebras | Yes | None | Do not treat temporary credits as a permanent free tier; PAID / UNVERIFIED in the current catalogue. |
-| xAI | Yes | None | Grok API through OpenAI-compatible chat endpoint; Paid mode only. |
-| Fireworks AI | Yes | None | OpenAI-compatible hosted model inference; Paid mode only. |
-| DeepInfra | Yes | None | OpenAI-compatible API at `/v1/openai`; Paid mode only. |
-| NVIDIA NIM | Yes | None | OpenAI-compatible hosted NIM endpoint; Paid mode only. |
-| Hugging Face Inference Providers | Yes | None | Router supports OpenAI-compatible chat completions; provider billing applies, Paid mode only. |
+| xAI | Yes | None | Grok API through OpenAI-compatible chat endpoint; PAID / UNVERIFIED. |
+| Fireworks AI | Yes | None | OpenAI-compatible hosted model inference; PAID / UNVERIFIED. |
+| DeepInfra | Yes | None | OpenAI-compatible API at `/v1/openai`; PAID / UNVERIFIED. |
+| NVIDIA NIM | Yes | None | OpenAI-compatible hosted NIM endpoint; PAID / UNVERIFIED. |
+| Hugging Face Inference Providers | Yes | None | Router supports OpenAI-compatible chat completions; provider billing applies; PAID / UNVERIFIED. |
 | Chutes | Yes | None currently | OpenAI-compatible adapter is available; no model is in the verified Free allow-list. Check account terms and pricing. |
 | SiliconFlow | Yes | None currently | OpenAI-compatible adapter is available; no model is in the verified Free allow-list. Check account terms and pricing. |
 | Z.ai | Yes | None currently | OpenAI-compatible adapter is available; no model is in the verified Free allow-list. Check account terms and pricing. |
