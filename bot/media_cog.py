@@ -131,6 +131,86 @@ class MediaCog(commands.Cog):
             raise last_error
         raise media.MediaError("No eligible provider credential is configured.")
 
+    async def _run_personal_image_with_failover(
+        self,
+        user_id: int,
+        primary_provider: str,
+        primary_model: str,
+        prompt: str,
+        primary_keys: list[str],
+    ):
+        """Try only this user's authorized image providers after definitive rejection.
+
+        Network timeouts and 5xx responses are intentionally terminal because
+        the provider may already have accepted and billed the image job.
+        Shared operator credentials and anonymous queues are never fallback
+        targets for a personal-key request.
+        """
+        retryable = {401, 402, 403, 429}
+        routes = [(primary_provider, primary_model, primary_keys)]
+        for candidate in providers.catalog.IMAGE_PROVIDERS:
+            if candidate == primary_provider:
+                continue
+            try:
+                keys = await self._personal_secret(
+                    user_id, f"media_image_{candidate}"
+                )
+            except media.MediaError as exc:
+                log.warning(
+                    "image fallback key unavailable user=%s provider=%s error=%s",
+                    user_id, candidate, type(exc).__name__,
+                )
+                continue
+            if not keys:
+                continue
+            if not await ai_policy.media_provider_allowed_for_user(
+                user_id, "image", candidate
+            ):
+                continue
+            candidate_model = await self._selected_model(
+                user_id, "image", candidate
+            )
+            if candidate_model:
+                routes.append((candidate, candidate_model, keys))
+
+        last_error = None
+        for index, (candidate, candidate_model, keys) in enumerate(routes):
+            async def generate(credential):
+                return await invoke_image(
+                    self.bot.http_session,
+                    candidate,
+                    ImageRequest(
+                        model=candidate_model,
+                        credential=credential,
+                        prompt=prompt,
+                        user_id=vault.keyed_fingerprint(
+                            str(user_id), "zai-image-user-v1"
+                        ),
+                    ),
+                )
+            try:
+                result = await self._run_with_credentials(
+                    candidate, keys, generate
+                )
+                if candidate != primary_provider:
+                    log.info(
+                        "image request failed over user=%s from=%s to=%s",
+                        user_id, primary_provider, candidate,
+                    )
+                return result, candidate, candidate_model
+            except (media.MediaError, gateway.GatewayError) as exc:
+                last_error = exc
+                status = getattr(exc, "status", None)
+                if status not in retryable or index == len(routes) - 1:
+                    raise
+                log.warning(
+                    "image provider rejected request user=%s provider=%s status=%s; trying next authorized personal provider",
+                    user_id, candidate, status,
+                )
+        if last_error:
+            raise last_error
+        raise media.MediaError("No authorized personal image provider is available.")
+
     async def _global_secret(self, service: str, provider: str) -> str | None:
         owner_id = int(config.OWNER_ID or 0)
         if owner_id <= 0:
@@ -316,18 +396,23 @@ class MediaCog(commands.Cog):
         )
         key_pool = personal or [fallback_credential]
         async def generate(credential):
-            result = await invoke_image(
+            return await invoke_image(
                 self.bot.http_session, provider,
                 ImageRequest(
                     model=model, credential=credential, prompt=prompt.strip(),
                     user_id=vault.keyed_fingerprint(str(uid), "zai-image-user-v1"),
                 ),
             )
-            return result
+        used_provider, used_model = provider, model
         try:
             try:
                 async with self.bot.sem:
-                    result = await self._run_with_credentials(provider, key_pool, generate)
+                    if personal:
+                        result, used_provider, used_model = await self._run_personal_image_with_failover(
+                            uid, provider, model, prompt.strip(), personal
+                        )
+                    else:
+                        result = await self._run_with_credentials(provider, key_pool, generate)
             except Exception:
                 if reserved_day:
                     await self._refund_global_use(uid, "image", reserved_day)
@@ -335,7 +420,7 @@ class MediaCog(commands.Cog):
             data = result.content
             ext = media_extension(result.content_type)
             await interaction.followup.send(
-                content=f"**Image generated · {provider.title()}** · {interaction.user.mention}\n{prompt[:900]}",
+                content=f"**Image generated · {used_provider.title()}** · {interaction.user.mention}\n{prompt[:900]}",
                 file=discord.File(io.BytesIO(data), filename=f"ashenai-image.{ext}"),
                 allowed_mentions=discord.AllowedMentions.none(),
             )
