@@ -1,6 +1,6 @@
 """Tests for the provider-neutral LLM adapter registry."""
 import unittest
-from core.llm_adapters import ADAPTERS, NATIVE_ADAPTER_IDS, build_chat_target, capability_report, get_adapter, protocol_for
+from core.llm_adapters import ADAPTERS, NATIVE_ADAPTER_IDS, _VERIFIED_MODEL_LIST_PROVIDERS, build_chat_target, capability_report, get_adapter, protocol_for
 from core.dashboard_runtime import (
     clear_model_discovery_cache,
     discover_personal_models,
@@ -15,6 +15,15 @@ class UniversalAdapterRegistryTests(unittest.TestCase):
                     "zai", "llm7", "anthropic", "cloudflare"}
         self.assertEqual(NATIVE_ADAPTER_IDS, expected)
         self.assertEqual(len(ADAPTERS), 21)
+
+    def test_live_model_discovery_is_limited_to_documented_catalog_endpoints(self):
+        verified = _VERIFIED_MODEL_LIST_PROVIDERS | {"cohere", "anthropic"}
+        for provider_id, spec in ADAPTERS.items():
+            self.assertEqual(
+                bool(spec.model_list_path), provider_id in verified,
+                f"Unexpected live model-list setting for {provider_id}",
+            )
+        self.assertEqual(get_adapter("deepseek").model_list_base_url, "https://api.deepseek.com")
 
     def test_openai_compatible_target(self):
         url, model, headers = build_chat_target("groq", "model-x", "secret-key")
@@ -93,6 +102,22 @@ class _FakeModelListSession:
 
 
 class CohereModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_deepseek_model_discovery_uses_official_root_catalog_url(self):
+        clear_model_discovery_cache()
+        session = _FakeModelListSession()
+        result = await discover_personal_models(session, "deepseek", "personal-test-key-456")
+        self.assertEqual(session.calls[0][0], "https://api.deepseek.com/models")
+        self.assertEqual(session.calls[0][1]["headers"]["Authorization"], "Bearer personal-test-key-456")
+        self.assertEqual(result["models"], ["command-a-plus-05-2026"])
+
+    async def test_unverified_provider_uses_curated_catalog_without_network_request(self):
+        clear_model_discovery_cache()
+        session = _FakeModelListSession()
+        result = await discover_personal_models(session, "together", "personal-test-key-789")
+        self.assertFalse(result["supported"])
+        self.assertEqual(result["source"], "curated")
+        self.assertEqual(session.calls, [])
+
     async def test_model_discovery_uses_official_catalog_base_and_bearer_key(self):
         clear_model_discovery_cache()
         session = _FakeModelListSession()
