@@ -29,6 +29,35 @@ log = logging.getLogger("ashen.chat")
 
 LIMIT = 1850  # stay under Discord's 2000-character message cap
 EDIT_EVERY = 1.4  # seconds between live edits (Discord rate-limits edits)
+LOADING_AMBER = 0xF59E0B
+LOADING_FRAMES = ("◌", "◔", "◑", "◕")
+
+
+def loading_embed(frame: int, label: str = "Generating your answer") -> discord.Embed:
+    """Build AshenAI's compact amber loading card."""
+    indicator = LOADING_FRAMES[frame % len(LOADING_FRAMES)]
+    embed = discord.Embed(
+        title=f"{indicator}  AshenAI is thinking",
+        description=label,
+        color=LOADING_AMBER,
+    )
+    embed.set_footer(text="AshenAI • live generation")
+    return embed
+
+
+async def animate_loading(message, stop: asyncio.Event, stopped: asyncio.Event, label: str) -> None:
+    """Pulse an amber loading card until the first token, stop, or message removal."""
+    frame = 0
+    while not stop.is_set() and not stopped.is_set():
+        try:
+            await message.edit(embed=loading_embed(frame, label))
+        except (discord.HTTPException, AttributeError):
+            return
+        frame += 1
+        try:
+            await asyncio.wait_for(stopped.wait(), timeout=0.85)
+        except asyncio.TimeoutError:
+            continue
 
 
 class UserError(Exception):
@@ -691,7 +720,7 @@ async def build_system(bot, user_id: int, scope: str, setup: dict) -> tuple[str,
 
 async def stream_to_discord(
     first, send, agen, footer: str, view, stop: asyncio.Event | None = None,
-    sent_messages_out: list | None = None,
+    sent_messages_out: list | None = None, loading_stop: asyncio.Event | None = None,
 ):
     """Edits `first` as text arrives; starts new messages when one fills up.
 
@@ -714,6 +743,8 @@ async def stream_to_discord(
             if kind == "usage":
                 usage = val
                 continue
+            if kind == "delta" and val and loading_stop is not None:
+                loading_stop.set()
             full.append(val)
             buf += val
             while len(buf) > LIMIT:
@@ -722,11 +753,11 @@ async def stream_to_discord(
                     # Whitespace-heavy edge case the splitter cannot cut safely:
                     # fall back to a plain cut so the loop still makes progress.
                     head, buf = buf[:LIMIT], buf[LIMIT:]
-                    await cur.edit(content=head)
+                    await cur.edit(content=head, embed=None)
                 else:
                     # Emit every complete piece, keep the last (possibly reopened
                     # code fence) as the buffer for the next split.
-                    await cur.edit(content=parts[0])
+                    await cur.edit(content=parts[0], embed=None)
                     for mid in parts[1:-1]:
                         sent_messages.append(await send(mid))
                     buf = parts[-1]
@@ -735,7 +766,7 @@ async def stream_to_discord(
                 last = time.monotonic()
             now = time.monotonic()
             if now - last >= EDIT_EVERY and buf.strip():
-                await cur.edit(content=buf + " " + icons.custom("cursor", "▌"))
+                await cur.edit(content=buf + " " + icons.custom("cursor", "▌"), embed=None)
                 last = now
     finally:
         if sent_messages_out is not None:
@@ -759,7 +790,7 @@ async def stream_to_discord(
         else icons.custom("dots", "…")
     )
     footer_text = footer() if callable(footer) else footer
-    await cur.edit(content=final + footer_text, view=view)
+    await cur.edit(content=final + footer_text, view=view, embed=None)
     return "".join(full), usage, cur
 
 
@@ -927,9 +958,7 @@ async def _answer(
             pass
     else:
         if thinking is None:
-            thinking = await send(
-                icons.custom("ai_dots", "<:ai_dots:1580214565113692170>") + " Thinking"
-            )
+            thinking = await send(None, embed=loading_embed(0))
         try:
             await thinking.edit(view=StopView(user_id))
         except discord.HTTPException:
@@ -972,6 +1001,12 @@ async def _answer(
             "request_source": setup.get("request_source", "personal_byok"),
             "user_id": user_id,
         }] + setup.get("fallbacks", [])
+        loading_stop = asyncio.Event() if not replace_mode else None
+        loading_task = None
+        if loading_stop is not None:
+            loading_task = asyncio.create_task(
+                animate_loading(thinking, stop, loading_stop, "Generating your answer")
+            )
         def routed_footer():
             current_provider = route_state.get("provider", provider)
             current_model = route_state.get("model", model)
@@ -988,8 +1023,11 @@ async def _answer(
                 last = replace_message
             else:
                 text, usage, last = await stream_to_discord(
-                    thinking, stream_send, stream, routed_footer, None, stop, answer_messages
+                    thinking, stream_send, stream, routed_footer, None, stop, answer_messages, loading_stop
                 )
+            if loading_stop is not None:
+                loading_stop.set()
+                await loading_task
         if replace_mode and stopped:
             await restore_replacement_view()
             return
@@ -1044,8 +1082,11 @@ async def _answer(
                         last = replace_message
                     else:
                         text, usage, last = await stream_to_discord(
-                            thinking, stream_send, fb_stream, fb_footer, None, stop, answer_messages
+                            thinking, stream_send, fb_stream, fb_footer, None, stop, answer_messages, loading_stop
                         )
+                    if loading_stop is not None:
+                        loading_stop.set()
+                        await loading_task
                 if replace_mode and stopped:
                     await restore_replacement_view()
                     return
@@ -1061,6 +1102,9 @@ async def _answer(
                     error_status=fb_error.status,
                     request_source=fallback.get("request_source", "global_free"),
                 )
+                if loading_stop is not None:
+                    loading_stop.set()
+                    await loading_task
                 await cleanup_staging()
                 if replace_mode:
                     await restore_replacement_view()
@@ -1083,6 +1127,9 @@ async def _answer(
         else:
             if added_user:
                 await history.pop_last(user_id, scope, "user")
+            if loading_stop is not None:
+                loading_stop.set()
+                await loading_task
             await cleanup_staging()
             if replace_mode:
                 await restore_replacement_view()
@@ -1092,6 +1139,9 @@ async def _answer(
             return
 
     if stop.is_set():
+        if loading_stop is not None:
+            loading_stop.set()
+            await loading_task
         await cleanup_staging()
         if replace_mode:
             await restore_replacement_view()
