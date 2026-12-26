@@ -62,6 +62,8 @@ describe("dashboard Usage Insights", () => {
           failures: 1,
           inputTokens: 120,
           outputTokens: 340,
+          reportedUsageRequests: 6,
+          estimatedUsageRequests: 4,
         },
       },
       daily: [
@@ -72,13 +74,15 @@ describe("dashboard Usage Insights", () => {
           failures: 1,
           inputTokens: 20,
           outputTokens: 30,
+          reportedUsageRequests: 2,
+          estimatedUsageRequests: 1,
         },
       ],
       timezone: "UTC",
     });
 
     await vi.waitFor(() => {
-      expect(elements["month-summary"].children).toHaveLength(4);
+      expect(elements["month-summary"].children).toHaveLength(6);
       expect(
         elements["month-summary"].children[1].children[0].textContent,
       ).toBe("90.0%");
@@ -86,6 +90,8 @@ describe("dashboard Usage Insights", () => {
     expect(api).toHaveBeenCalledWith("/api/v1/dashboard/provider-usage");
     expect(elements["insights-status"].textContent).toContain("Updated from stored dashboard analytics");
     expect(elements["daily-summary"].textContent).toContain("busiest day: 2026-12-18 (4)");
+    expect(elements["daily-summary"].textContent).toContain("2 provider-reported usage requests");
+    expect(elements["daily-summary"].textContent).toContain("1 estimated usage requests");
   });
 
   it("renders an em dash when there are no requests in the month", async () => {
