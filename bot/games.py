@@ -131,6 +131,12 @@ class GamesCog(commands.Cog):
                 raise chat.UserError(blocked)
             setup = await chat.load_setup(uid)
             prov_b = other_provider.value if other_provider else setup["provider"]
+            from core import ai_policy
+            if not await ai_policy.model_allowed_for_user(uid, prov_b, other_model.strip()):
+                raise chat.UserError(
+                    f"{prov_b} / {other_model.strip()} is not authorized for this account. "
+                    "Approve this exact model in /setup before entering it in the arena."
+                )
             key_b = (
                 setup["key"]
                 if prov_b == setup["provider"]
@@ -153,7 +159,8 @@ class GamesCog(commands.Cog):
             try:
                 async with self.bot.sem:
                     text, usage = await gateway.complete(
-                        self.bot.http_session, provider, model, key, msgs
+                        self.bot.http_session, provider, model, key, msgs,
+                        billing_mode="paid", consent_user_id=uid,
                     )
                 await chat.record_usage(uid, provider, model, usage, "success")
                 return True, text.strip() or "(empty reply)"
