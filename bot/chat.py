@@ -351,7 +351,7 @@ def history_limit(setup: dict) -> int:
     return config.STARTER_HISTORY if setup.get("starter") else config.HISTORY_LIMIT
 
 
-async def configured_provider_fallbacks(user_id: int, primary_provider: str, primary_model: str | None = None) -> list[dict]:
+async def configured_provider_fallbacks(user_id: int, primary_provider: str, primary_model: str | None = None, primary_key: str | None = None) -> list[dict]:
     """Resolve this user's saved providers using per-model eligibility and consent."""
     from core import ai_policy, models as model_catalog
     from core.gateway import PROVIDERS
@@ -364,8 +364,7 @@ async def configured_provider_fallbacks(user_id: int, primary_provider: str, pri
     # unavailable, or has exhausted its provider quota.
     if primary_provider in PROVIDERS and primary_model:
         try:
-            oauth_key = await load_oauth_key(user_id) if primary_provider == "openrouter" else None
-            primary_keys = await load_keys(user_id, primary_provider, oauth_key)
+            primary_keys = await load_keys(user_id, primary_provider, primary_key)
         except UserError:
             primary_keys = []
         added = 0
@@ -600,7 +599,7 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
             model_catalog.free_tier_attestation(provider)
             and await ai_policy.has_free_tier_attestation(user_id, provider)
         ),
-        "fallbacks": await configured_provider_fallbacks(user_id, provider, model),
+        "fallbacks": await configured_provider_fallbacks(user_id, provider, model, key),
     }
 
 
