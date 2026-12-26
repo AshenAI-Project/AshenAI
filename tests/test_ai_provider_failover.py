@@ -156,10 +156,6 @@ class ProviderChainTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("did not switch credentials", caught.exception.user_message)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class ConfiguredModelFallbackTests(unittest.IsolatedAsyncioTestCase):
     async def test_same_provider_fallback_includes_only_consent_authorized_models(self):
         with (
@@ -180,3 +176,7 @@ class ConfiguredModelFallbackTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(routes[0]["keys"], ["openai-key"])
         self.assertEqual(routes[0]["billing_mode"], "paid")
 
+
+
+if __name__ == "__main__":
+    unittest.main()
