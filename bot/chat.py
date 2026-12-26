@@ -1134,6 +1134,7 @@ async def _answer(
                         "request_source": fallback.get("request_source", "global_free"),
                         "user_id": user_id,
                         "consent_user_id": fallback.get("consent_user_id", user_id),
+                        "max_tokens": max_output_tokens,
                     }]
                     fb_stream = stream_chat_chain(
                         bot.http_session, fb_routes, msgs, fb_route_state
