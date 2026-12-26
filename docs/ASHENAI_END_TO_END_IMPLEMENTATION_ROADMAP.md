@@ -4,7 +4,7 @@
 **Canonical repository:** AshenAI-Project/AshenAI  
 **Production host:** Wispbyte single-host deployment only  
 **Main application release checkpoint:** 314205185e544479bd02364a976a74cb6e967f0a  
-**Latest successful Wispbyte deployment record:** commit 3142051; install and restart succeeded and the new process came online. The last independent public HTTP health/readiness smoke test was performed after 149ed07, before this documentation-only release.
+**Latest successful Wispbyte application deployment:** commit 3142051; install and restart succeeded, the bot came online, and the post-deploy public smoke test passed.
 
 The authoritative checklist is [tasks/plan.md](../tasks/plan.md). This roadmap summarizes the current architecture, verified releases and the remaining release gates. Older dated audits are historical snapshots and must not be treated as current status.
 
@@ -44,7 +44,7 @@ The latest successful Wispbyte deployment record is commit 3142051. Its console 
 - 73 global slash commands synced.
 - 114 application emojis available.
 
-After deployment 89fd6334 (149ed07), the homepage, dashboard shell, privacy center, Usage Insights, /healthz and /readyz were re-checked successfully; both health endpoints reported the bot and gateway ready. The 3142051 restart was confirmed from the deployment record and startup console, but the public HTTP smoke test has not yet been repeated after that restart. Service health is not proof that a provider inference or authenticated OAuth journey has succeeded.
+After deployment a60b05dc (3142051), the homepage rendered, /healthz returned status=ok, /readyz returned status=ready, and both reported bot_ready=true and gateway_ready=true. The Gemini guide also passed a live public check: no /aimode command remains and the per-model billing-consent instructions are present. Service health is not proof that a provider inference or authenticated OAuth journey has succeeded.
 
 ## Remaining delivery phases
 
