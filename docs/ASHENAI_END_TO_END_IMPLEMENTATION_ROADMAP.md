@@ -1,10 +1,10 @@
 # AshenAI end-to-end implementation roadmap
 
-**Updated:** 26 December 2026 — PR #124 merged; post-merge CI pending  
+**Updated:** 26 December 2026 — PRs #127–#128 merged; provider discovery audit continuing  
 **Repository:** `AshenAI-Project/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main commit:** `15b1c1ecb1b556b97dcd5b962e22ee0492c61d8b`  
-**Live deployed commit:** not independently verified; Wispbyte AI Pass is inactive.
+**Current main commit:** `dc0c705264ee85f1ae4b1570de3384e88ad7818f`  
+**Live deployed commit:** `dc0c705`; Wispbyte auto-deployment succeeded and public health/readiness are ready.
 
 This is the current architecture and delivery roadmap. For the active task list and evidence-backed acceptance gates, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
@@ -19,8 +19,8 @@ This is the current architecture and delivery roadmap. For the active task list 
 - Repository-scoped open-PR search currently returns zero open PRs.
 - PR #122 added a legal/privacy readiness baseline, conditional Privacy Notice and Terms updates, pseudonymous public maintainer disclosures, Philippines NPC guidance for an individual PIC/PIP as a de facto DPO, mandatory DPS registration assessment for automated decision-making/profiling, the sworn declaration/undertaking path, and regression assertions.
 - PR #122 is documentation readiness only. It is not legal advice, legal certification, a determination that NPC registration is or is not required, or launch/monetization approval. Operator/controller disclosures, verified data flows and subprocessors, retention/deletion, age/cookies, transfers, rights/breach operations, NPC DPO/registration route and qualified counsel remain independent acceptance gates.
-- Wispbyte AI Pass is inactive. Deployment history, deployed SHA and live health cannot currently be independently verified. No manual deploy or restart was performed.
-- No production settings, database, credentials, hosting, or secrets were changed.
+- Wispbyte AI Pass renewal is recognized. Automatic deployment for `dc0c705` completed successfully; Wispbyte live SHA matches current main. Public homepage, `/healthz` and `/readyz` returned live application content with `bot_ready=true` and `gateway_ready=true`.
+- No manual deploy/restart or production settings, database, credentials, hosting, or secrets changes were performed.
 
 ## Product and architecture boundaries
 
