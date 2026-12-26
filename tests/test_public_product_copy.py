@@ -50,7 +50,7 @@ class PublicProductCopyTests(unittest.TestCase):
     def test_gemini_guide_uses_per_model_consent_not_retired_global_mode(self):
         guide = " ".join(self.read("website/guides/gemini.html").split())
         self.assertNotIn("/aimode", guide)
-        self.assertIn("There is no global Free/Paid mode command.", guide)
+        self.assertIn("there is no global free/paid mode command.", guide)
         self.assertIn("explicitly approve", guide)
         self.assertIn("billing label", guide)
 
