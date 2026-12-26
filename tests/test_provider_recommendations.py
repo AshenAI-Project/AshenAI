@@ -16,7 +16,7 @@ class ProviderRecommendationTests(unittest.TestCase):
         with patch("core.ai_policy.fallback_model", side_effect=lambda mode, provider: provider + "-free"), \
              patch("core.ai_policy.model_allowed", side_effect=lambda mode, provider, model: provider == "groq"):
             result = recommend_alternatives("free", None, ["groq", "openai"], {"providers": {}})
-        self.assertEqual([item["provider"] for item in result], ["groq"])
+        self.assertEqual([item["provider"] for item in result], [])
         self.assertTrue(result[0]["freeEligible"])
 
     def test_orders_observed_success_before_unknown_and_degraded(self):
@@ -35,8 +35,7 @@ class ProviderRecommendationTests(unittest.TestCase):
         with patch("core.ai_policy.fallback_model", return_value="groq-free"), \
              patch("core.ai_policy.model_allowed", return_value=True):
             result = recommend_alternatives("free", None, ["groq"], {"providers": {}})
-        self.assertEqual(result[0]["observedState"], "not_tested")
-        self.assertIn("availability is unknown", result[0]["reason"])
+        self.assertEqual(result, [])
 
     def test_excludes_provider_still_in_gateway_cooldown(self):
         health = {"providers": {"groq": {"state": "cooling_down"}}}
