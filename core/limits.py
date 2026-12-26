@@ -103,7 +103,9 @@ def complete_usage(usage, messages, output_text: str) -> dict[str, int]:
     estimated = estimate_usage(messages, output_text)
     result = dict(usage) if isinstance(usage, dict) else {}
     for field, value in estimated.items():
-        if not isinstance(result.get(field), int) or isinstance(result.get(field), bool) or result[field] < 0:
+        camel_field = "inputTokens" if field == "input_tokens" else "outputTokens"
+        reported = result.get(field, result.get(camel_field))
+        if not isinstance(reported, int) or isinstance(reported, bool) or reported < 0:
             result[field] = value
     return result
 
