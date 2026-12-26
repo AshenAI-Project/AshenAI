@@ -412,7 +412,10 @@ async def configured_provider_fallbacks(user_id: int, primary_provider: str, bil
             "keys": keys,
             "billing_mode": billing_mode,
             "request_source": "personal_openrouter" if provider == "openrouter" else "personal_byok",
-            "free_tier_attested": await ai_policy.has_free_tier_attestation(user_id, provider),
+            "free_tier_attested": bool(
+                model_catalog.free_tier_attestation(provider)
+                and await ai_policy.has_free_tier_attestation(user_id, provider)
+            ),
         })
     return routes
 
@@ -547,7 +550,10 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
         "key": key,
         "request_source": request_source,
         "billing_mode": billing_mode,
-        "free_tier_attested": await ai_policy.has_free_tier_attestation(user_id, provider),
+        "free_tier_attested": bool(
+            __import__("core.models", fromlist=["free_tier_attestation"]).free_tier_attestation(provider)
+            and await ai_policy.has_free_tier_attestation(user_id, provider)
+        ),
         "fallbacks": await configured_provider_fallbacks(user_id, provider, billing_mode),
     }
 
