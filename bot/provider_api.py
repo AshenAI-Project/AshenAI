@@ -1191,6 +1191,23 @@ def _media_provider_available(service: str, provider: str, billing_mode: str) ->
     return providers.catalog.media_provider_available(service, provider, billing_mode)
 
 
+async def _media_consent_response(user_id: int, service: str, provider: str, payload: dict):
+    """Return a consent-required response unless this exact media provider was approved."""
+    if await ai_policy.media_provider_allowed_for_user(user_id, service, provider):
+        return None
+    if payload.get("paidConsent") is True:
+        await ai_policy.set_paid_media_consent(user_id, service, provider, True)
+        return None
+    return web.json_response({
+        "ok": False,
+        "consentRequired": True,
+        "service": service,
+        "provider": provider,
+        "billingLabel": ai_policy.media_billing_label(service, provider),
+        "error": "This media provider may incur charges or depends on your provider account plan. Explicitly approve this provider for this service before sending a test generation.",
+    }, status=402)
+
+
 def _media_storage_provider(service: str, provider: str) -> str:
     return f"media_{service}_{provider}"
 
@@ -1452,13 +1469,9 @@ async def test_media_provider_setup(request: web.Request) -> web.Response:
             text="Invalid media setup. Choose a supported provider and model and enter the required credential."
         )
     user_id = int(session["discord_user_id"])
-    billing_mode = await ai_policy.get_mode(user_id)
-    if not _media_provider_available(service, provider, billing_mode):
-        return web.json_response({
-            "ok": False,
-            "error": "Paid mode required. This personal media provider may incur charges or depends on account billing plan. Run /aimode paid only if you accept provider charges.",
-            "billingMode": billing_mode,
-        }, status=403)
+    consent_response = await _media_consent_response(user_id, service, provider, payload)
+    if consent_response is not None:
+        return consent_response
     await _reserve_media_setup_test_slot(user_id, service)
     try:
         await _run_media_setup_test(service, provider, model, secret, user_id=user_id)
@@ -1495,13 +1508,9 @@ async def save_media_provider_setup(request: web.Request) -> web.Response:
         raise web.HTTPBadRequest(
             text="Invalid media setup. Choose a supported provider and model and enter the required credential."
         )
-    billing_mode = await ai_policy.get_mode(user_id)
-    if not _media_provider_available(service, provider, billing_mode):
-        return web.json_response({
-            "ok": False,
-            "error": "Paid mode required. This personal media provider may incur charges or depends on account billing plan. Run /aimode paid only if you accept provider charges.",
-            "billingMode": billing_mode,
-        }, status=403)
+    consent_response = await _media_consent_response(user_id, service, provider, payload)
+    if consent_response is not None:
+        return consent_response
     ticket = payload.get("testTicket", "")
     test_already_passed = await _consume_media_test_ticket(
         user_id, service, provider, model, secret, ticket
