@@ -190,7 +190,7 @@ def free_candidates(
 ) -> list[str]:
     """Ordered models to try: the selected model first, then free fallbacks."""
     out: list[str] = []
-    if current_model:
+    if current_model and is_free_model(provider, current_model):
         out.append(current_model)
     for model in free_models(provider):
         if model not in out:
