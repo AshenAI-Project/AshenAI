@@ -990,6 +990,18 @@ async def _answer(
         if replace_mode and edit_mode == "shorter" and user_text:
             msgs.append({"role": "user", "content": user_text})  # transient instruction
 
+    max_output_tokens = await limits.output_token_cap(user_id, msgs)
+    if max_output_tokens <= 0:
+        if added_user:
+            await history.pop_last(user_id, scope, "user")
+        await send(
+            icons.custom("warn", "⚠️")
+            + " Your remaining daily or monthly token budget cannot cover this prompt. "
+            "Use /budget to review your limit or try again after it resets.",
+            ephemeral=True,
+        )
+        return
+
     stream_send = send
     answer_messages = []
     if replace_mode:
@@ -1047,13 +1059,6 @@ async def _answer(
             "user_id": user_id,
             "consent_user_id": setup.get("consent_user_id", user_id),
         }] + setup.get("fallbacks", [])
-        max_output_tokens = await limits.output_token_cap(user_id, msgs)
-        if max_output_tokens <= 0:
-            raise gateway.GatewayError(
-                "Your remaining daily or monthly token budget cannot cover this prompt. "
-                "Use /budget to review your limit or try again after it resets.",
-                402,
-            )
         for route in route_list:
             route["max_tokens"] = max_output_tokens
         loading_stop = asyncio.Event() if not replace_mode else None
