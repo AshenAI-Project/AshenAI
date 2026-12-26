@@ -213,7 +213,7 @@
      reason="General-purpose catalog entry; no quality or latency score is available.";
     }
     if(!match)continue;
-    if(currentBillingMode==="free"&&!entry.freeEligible)continue;
+    
     const score=(entry.freeEligible?1000:0)+(context?Math.min(context/1024,512):0);
     candidates.push({providerId,providerName:item.name||providerId,model,entry,reason,score});
    }
@@ -222,7 +222,7 @@
   const chosen=candidates.slice(0,6);
   if(!chosen.length){
    const empty=document.createElement("p");empty.className="form-hint";
-   empty.textContent=currentBillingMode==="free"?"No native model matches these catalog requirements on the Free allow-list. Try another task or reduce the context requirement. Paid models are intentionally excluded while Free mode is active.":"No native model has enough catalog information to match these requirements. Try another task or reduce the context requirement.";
+   empty.textContent="No native model has enough catalog information to match these requirements. Try another task or reduce the context requirement.";
    recommendationResults.append(empty);return;
   }
   for(const item of chosen){
@@ -414,7 +414,7 @@
   const service=mediaService.value,items=mediaCatalog[service]||[];
   mediaProvider.replaceChildren();
   const empty=document.createElement("option");empty.value="";empty.textContent="Choose provider";mediaProvider.append(empty);
-  for(const item of items){const option=document.createElement("option");option.value=item.id;option.textContent=item.name;option.disabled=item.enabled===false;if(item.disabledReason)option.title=item.disabledReason;mediaProvider.append(option);}
+  for(const item of items){const option=document.createElement("option");option.value=item.id;option.textContent=item.name+" · "+(item.billingLabel||"UNVERIFIED");option.disabled=item.enabled===false;if(item.requiresConsent)option.title="Explicit consent is required before testing or saving this provider.";mediaProvider.append(option);}
   const saved=mediaConnections[service]||{};
   mediaProvider.value=(preferred&&items.some(item=>item.id===preferred)?preferred:(saved.provider||""));
   renderMediaModelOptions();
