@@ -44,6 +44,8 @@ The `/starter` command reports whether the optional starter backend is available
 - Selecting or saving a PAID / UNVERIFIED model triggers a separate exact-model consent prompt. The backend rechecks consent when testing, saving and running inference.
 - CONDITIONAL FREE models require either an account-tier attestation or exact paid-model consent.
 - Image and Great Sage Voice provider consent is separate and scoped by user, service and provider.
+- Personal image generation may fail over to another provider only when the user has that provider's own key and has authorized that exact media provider. Only definitive 401, 402, 403 and 429 rejections permit cross-provider retry; timeouts and 5xx responses stop to avoid duplicate billable jobs. Shared operator credentials are never a fallback target for a personal-key request.
+- Great Sage Voice remains one fixed Deepgram Flux Cliff voice. It may rotate the user's saved Deepgram keys after a definitive credential/quota rejection, but it never switches to a different voice provider or identity.
 - Playground, Template Studio and saved-key tests use only the authenticated user's own saved credentials and authorized models.
 - Dashboard fallback recommendations are advisory. Live Discord routing can fail over automatically only to routes already eligible or authorized for that user.
 - The dashboard never reads or falls back to the operator's global Discord OpenRouter key.
