@@ -32,12 +32,34 @@ and streaming for that exact model only; it does not verify tool calling,
 vision, JSON-schema output, or the context limit. Protocol compatibility is
 not proof that every model supports every feature.
 
-Model listing is attempted only for registered adapters with a known model
-list path. A provider may use a different base URL for its catalog than for
-chat: Cohere chat uses its OpenAI-compatible `/compatibility/v1` base, while
-its official model catalog uses `/v1/models`; dashboard discovery filters this catalog with `endpoint=chat` so embedding and transcription models do not appear in the chat selector. Unsupported endpoints fall back
-to curated metadata. Cloudflare's account-scoped model-list endpoint is
-intentionally not guessed.
+Live model discovery is deliberately allow-listed rather than inferred from
+OpenAI-compatible chat support. The current documented catalog set is OpenAI,
+Groq, DeepSeek, OpenRouter, Mistral, Cerebras, Hugging Face, LLM7, Anthropic,
+and Cohere. DeepSeek uses the root `https://api.deepseek.com/models` catalog
+URL, separate from its chat base URL. Cohere chat uses its OpenAI-compatible
+`/compatibility/v1` base, while its official catalog uses `/v1/models`; the
+request filters with `endpoint=chat&page_size=1000` so embedding and audio
+models do not appear in the chat selector.
+
+Other registered chat adapters remain available, but their live model-list
+request is disabled until the provider-specific endpoint, authentication,
+response envelope, and chat-only filtering behavior are verified against
+official documentation. These providers use curated model metadata instead.
+This is intentional: a working `/chat/completions` route does not prove that
+`/models` exists at the same base URL or returns only chat models. Cloudflare's
+account-scoped model-list endpoint is also intentionally not guessed.
+
+Official catalog references:
+- [OpenAI models](https://developers.openai.com/api/reference/resources/models/methods/list)
+- [Groq models](https://console.groq.com/docs/api-reference)
+- [DeepSeek models](https://api-docs.deepseek.com/api/list-models/)
+- [OpenRouter models](https://openrouter.ai/docs/api_reference/models)
+- [Mistral models](https://docs.mistral.ai/api/endpoint/models)
+- [Cerebras models](https://inference-docs.cerebras.ai/api-reference/models/list-models)
+- [Hugging Face OpenAI-compatible model listing](https://huggingface.co/docs/inference-providers/hub-api)
+- [LLM7 model catalog](https://docs.llm7.io/api-reference/introduction)
+- [Anthropic models](https://platform.claude.com/docs/en/api/models/list)
+- [Cohere models](https://docs.cohere.com/reference/list-models)
 
 ## Billing and Free mode
 
