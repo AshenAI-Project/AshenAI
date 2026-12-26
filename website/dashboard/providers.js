@@ -127,13 +127,13 @@
   for(const item of compareModels){
    const card=document.createElement("div");card.className="model-comparison-item";
    const title=document.createElement("strong");title.textContent=item.model;card.append(title);
-   const meta=document.createElement("p");meta.className="form-hint";meta.textContent=item.provider+" · "+(item.freeEligible?"Free allow-listed":"Not Free allow-listed")+" · Context "+(item.context||"not reported")+" · Output "+(item.max_output||"not reported")+" · "+(item.modality||"modality not reported");card.append(meta);
+   const meta=document.createElement("p");meta.className="form-hint";meta.textContent=item.provider+" · "+(item.billingLabel||"UNVERIFIED")+" · Context "+(item.context||"not reported")+" · Output "+(item.max_output||"not reported")+" · "+(item.modality||"modality not reported");card.append(meta);
    const remove=document.createElement("button");remove.type="button";remove.className="btn btn-secondary btn-sm";remove.textContent="Remove";remove.addEventListener("click",()=>{compareModels=compareModels.filter(value=>modelKey(value)!==modelKey(item));renderComparison();renderProviderCatalog();});card.append(remove);
    comparisonItems.append(card);
   }
  }
  function toggleCompare(providerId,model,providerName){
-  const item={provider:providerId,model:model.id,providerName,freeEligible:!!pickerCatalog[providerId]?.find(entry=>entry.id===model.id)?.freeEligible,context:model.context||"",max_output:model.max_output||"",modality:model.modality||""};
+  const eligibility=pickerCatalog[providerId]?.find(entry=>entry.id===model.id);const item={provider:providerId,model:model.id,providerName,freeEligible:!!eligibility?.freeEligible,billingLabel:eligibility?.billingLabel||"UNVERIFIED",context:model.context||"",max_output:model.max_output||"",modality:model.modality||""};
   const key=modelKey(item);
   if(compareModels.some(value=>modelKey(value)===key))compareModels=compareModels.filter(value=>modelKey(value)!==key);
   else if(compareModels.length>=3){selectionStatus.textContent="Compare up to three models at a time. Remove one to add another.";return;}
@@ -157,7 +157,7 @@
    discoveredModels.hidden=true;
    updateProviderMode();
    recordRecent(providerId,model.id);
-   selectionStatus.textContent=(entry.freeEligible?"Free allow-listed model selected: ":"Model selected in Paid mode: ")+model.id+" · "+providerId+". Save and test the connection above.";
+   selectionStatus.textContent=model.id+" · "+providerId+" · "+(entry.billingLabel||"UNVERIFIED")+". Save and test the connection above.";
    catalogList.querySelectorAll(".provider-catalog-model-card").forEach(card=>card.classList.remove("is-selected"));
    button.closest(".provider-catalog-model-card")?.classList.add("is-selected");
    document.getElementById("provider").scrollIntoView({behavior:"smooth",block:"center"});
@@ -228,7 +228,7 @@
   for(const item of chosen){
    const card=document.createElement("article");card.className="model-recommendation-card";
    const name=document.createElement("strong");name.textContent=item.model.id;card.append(name);
-   const meta=document.createElement("p");meta.className="form-hint";meta.textContent=item.providerName+" · "+(item.entry.freeEligible?"AshenAI Free allow-listed":"Not Free allow-listed");card.append(meta);
+   const meta=document.createElement("p");meta.className="form-hint";meta.textContent=item.providerName+" · "+(item.entry.billingLabel||"UNVERIFIED");card.append(meta);
    const capability=document.createElement("p");capability.className="form-hint";capability.textContent=item.reason+(item.model.context?" · Context "+item.model.context:" · Context unknown")+(item.model.max_output?" · Max output "+item.model.max_output:"");card.append(capability);
    const action=document.createElement("button");action.type="button";action.className="btn btn-secondary btn-sm";action.textContent="Select model";action.addEventListener("click",()=>{
     selectCatalogModel(item.providerId,item.model,{closest:()=>null});
@@ -283,8 +283,8 @@
     const name=document.createElement("strong");name.className="provider-catalog-model";name.textContent=model.id||"Unnamed model";card.append(name);
     const details=[];if(model.context)details.push("Context "+model.context);if(model.max_output)details.push("Max output "+model.max_output);if(model.modality)details.push("Modalities "+model.modality);if(model.rate_limit)details.push("Reported limits "+model.rate_limit);
     if(details.length){const detail=document.createElement("p");detail.className="form-hint";detail.textContent=details.join(" · ");card.append(detail);}
-    const eligible=!!pickerCatalog[providerId]?.find(entry=>entry.id===model.id)?.freeEligible;
-    const trust=document.createElement("p");trust.className="form-hint";trust.textContent=(eligible?"AshenAI Free allow-list":"Not on AshenAI Free allow-list")+" · Catalog billing: "+String(model.billing_classification||billingClass||"unverified").replaceAll("_"," ")+" · "+(model.routable===false?"Discovery record only":"Availability and billing still depend on provider account");card.append(trust);
+    const eligibility=pickerCatalog[providerId]?.find(entry=>entry.id===model.id);
+    const trust=document.createElement("p");trust.className="form-hint";trust.textContent="AshenAI billing: "+(eligibility?.billingLabel||"UNVERIFIED")+" · Catalog billing: "+String(model.billing_classification||billingClass||"unverified").replaceAll("_"," ")+" · "+(model.routable===false?"Discovery record only":"Availability and billing still depend on provider account");card.append(trust);
     const actions=document.createElement("div");actions.className="model-card-actions";
     const favorite=document.createElement("button");favorite.type="button";favorite.className="btn btn-secondary btn-sm";favorite.textContent=hasPreference("favorites",providerId,model.id)?"★ Favorited":"☆ Favorite";favorite.setAttribute("aria-pressed",String(hasPreference("favorites",providerId,model.id)));favorite.addEventListener("click",()=>toggleFavorite(providerId,model.id,favorite));actions.append(favorite);
     const compare=document.createElement("button");compare.type="button";compare.className="btn btn-secondary btn-sm";compare.textContent=compareModels.some(entry=>modelKey(entry)===modelKey({provider:providerId,model:model.id}))?"Remove compare":"Compare";compare.setAttribute("aria-pressed",String(compareModels.some(entry=>modelKey(entry)===modelKey({provider:providerId,model:model.id}))));compare.addEventListener("click",()=>toggleCompare(providerId,model,item.name));actions.append(compare);
