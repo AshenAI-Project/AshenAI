@@ -1505,14 +1505,20 @@ async def _load_user_consent_records(user_id: int) -> list[dict[str, str]]:
 class ConsentManagementView(discord.ui.View):
     """Private review and revocation controls for the current user's billing consent."""
 
-    def __init__(self, owner_id: int, records: list[dict[str, str]]):
+    PAGE_SIZE = 25
+
+    def __init__(self, owner_id: int, records: list[dict[str, str]], page: int = 0):
         super().__init__(timeout=300)
         self.owner_id = int(owner_id)
         self.records = records
-        self.selected_index = 0
-        if records:
+        page_count = max(1, (len(records) + self.PAGE_SIZE - 1) // self.PAGE_SIZE)
+        self.page = max(0, min(int(page), page_count - 1))
+        self.selected_index = self.page * self.PAGE_SIZE
+        start = self.page * self.PAGE_SIZE
+        visible = records[start:start + self.PAGE_SIZE]
+        if visible:
             options = []
-            for index, item in enumerate(records[:25]):
+            for index, item in enumerate(visible, start=start):
                 if item["kind"] == "model":
                     label = f"{item['provider']} / {item['model']}"
                     description = "Exact paid or unverified model authorization"
@@ -1524,7 +1530,7 @@ class ConsentManagementView(discord.ui.View):
                     description = "Account-tier Free attestation"
                 options.append(discord.SelectOption(
                     label=label[:100], value=str(index),
-                    description=description[:100], default=index == 0,
+                    description=description[:100], default=index == self.selected_index,
                 ))
             select = discord.ui.Select(
                 placeholder="Choose an authorization to review or revoke",
@@ -1535,9 +1541,23 @@ class ConsentManagementView(discord.ui.View):
             revoke = discord.ui.Button(
                 label="Revoke selected authorization",
                 style=discord.ButtonStyle.danger,
+                row=1,
             )
             revoke.callback = self.on_revoke
             self.add_item(revoke)
+        if page_count > 1:
+            previous = discord.ui.Button(
+                label="Previous", style=discord.ButtonStyle.secondary,
+                row=1, disabled=self.page <= 0,
+            )
+            previous.callback = self.on_previous
+            following = discord.ui.Button(
+                label="Next", style=discord.ButtonStyle.secondary,
+                row=1, disabled=self.page >= page_count - 1,
+            )
+            following.callback = self.on_next
+            self.add_item(previous)
+            self.add_item(following)
 
     def build_embed(self) -> discord.Embed:
         if not self.records:
@@ -1546,8 +1566,9 @@ class ConsentManagementView(discord.ui.View):
                 "Verified Free models do not need paid consent."
             )
         else:
+            start = self.page * self.PAGE_SIZE
             lines = []
-            for item in self.records[:25]:
+            for item in self.records[start:start + self.PAGE_SIZE]:
                 if item["kind"] == "model":
                     lines.append(f"• **{item['provider']} / {item['model']}** — paid/unverified model")
                 elif item["kind"] == "media":
@@ -1555,10 +1576,10 @@ class ConsentManagementView(discord.ui.View):
                 else:
                     lines.append(f"• **{item['provider']}** — conditional Free-tier attestation")
             description = "\n".join(lines)
-            if len(self.records) > 25:
-                description += f"\n\nShowing 25 of {len(self.records)} records."
+            page_count = max(1, (len(self.records) + self.PAGE_SIZE - 1) // self.PAGE_SIZE)
+            description += f"\n\nPage {self.page + 1} of {page_count}."
             description += (
-                "\n\nRevoking takes effect on future requests. It does not cancel charges "
+                "\nRevoking takes effect on future requests. It does not cancel charges "
                 "already incurred with the provider."
             )
         return discord.Embed(
@@ -1577,11 +1598,28 @@ class ConsentManagementView(discord.ui.View):
 
     async def on_select(self, interaction: discord.Interaction):
         try:
-            self.selected_index = max(0, min(len(self.records) - 1, int(interaction.data["values"][0])))
+            self.selected_index = max(
+                self.page * self.PAGE_SIZE,
+                min(self.page * self.PAGE_SIZE + self.PAGE_SIZE - 1,
+                    int(interaction.data["values"][0])),
+            )
+            if self.selected_index >= len(self.records):
+                raise ValueError("selection outside current page")
         except (TypeError, ValueError, IndexError):
             await interaction.response.send_message("Choose a valid authorization.", ephemeral=True)
             return
         await interaction.response.edit_message(embed=self.build_embed(), view=self)
+
+    async def on_previous(self, interaction: discord.Interaction):
+        self.page = max(0, self.page - 1)
+        self.selected_index = self.page * self.PAGE_SIZE
+        refreshed = ConsentManagementView(self.owner_id, self.records, self.page)
+        await interaction.response.edit_message(embed=refreshed.build_embed(), view=refreshed)
+
+    async def on_next(self, interaction: discord.Interaction):
+        self.page += 1
+        refreshed = ConsentManagementView(self.owner_id, self.records, self.page)
+        await interaction.response.edit_message(embed=refreshed.build_embed(), view=refreshed)
 
     async def on_revoke(self, interaction: discord.Interaction):
         if not self.records:
@@ -1605,7 +1643,7 @@ class ConsentManagementView(discord.ui.View):
             )
             message = f"Revoked the conditional Free-tier attestation for **{item['provider']}**."
         records = await _load_user_consent_records(self.owner_id)
-        refreshed = ConsentManagementView(self.owner_id, records)
+        refreshed = ConsentManagementView(self.owner_id, records, self.page)
         await interaction.response.edit_message(
             content=message, embed=refreshed.build_embed(), view=refreshed
         )
@@ -4265,7 +4303,7 @@ class AshenCog(commands.Cog):
                 "eligible Discord requests may use the operator-managed OpenRouter free-only fallback "
                 "when available and within its caps. The starter backend is separate and only used "
                 "when enabled and accepted.\n\n"
-                "Use /setup to connect providers. Billing labels and consent are handled per model and media provider."
+                "Use /setup to connect providers. Billing labels and exact consent are per model; `/consent` reviews or revokes approvals."
             ),
         )
         await interaction.response.send_message(
