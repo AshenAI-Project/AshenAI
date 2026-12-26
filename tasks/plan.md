@@ -1,9 +1,9 @@
 # AshenAI — active end-to-end completion checklist
 
-**Verified checkpoint:** 26 December 2026 — PRs #122–#129 merged; PR #130 model-catalog audit in review  
+**Verified checkpoint:** 26 December 2026 — PRs #122–#131 merged; PR #130 model-catalog audit rebased for current main  
 **Canonical repository:** `AshenAI-Project/AshenAI`  
 **Production host:** Wispbyte only  
-**Main commit:** `752bc4d7ca252915e1ddab65c874c122c6dacd43` (PR #129 squash merge). **Live deployed commit:** `dc0c705` last confirmed; PR #129 automatic deployment queued.
+**Main commit:** `6b3be48faa997d8d7a5c9767a6f09b523d7f635e` (PR #131 merge, containing PR #129). **Live deployed commit:** `6b3be48` verified by Wispbyte.
 
 This file is the authoritative current checklist. Older audit reports and historical roadmap snapshots are not current acceptance evidence.
 
@@ -18,7 +18,7 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [x] PR #124 post-merge Python/TypeScript tests, CodeQL and Docker image build passed.
 - [x] Wispbyte GitHub deployment is enabled for `AshenAI-Project/AshenAI`, branch `main`, repository root; install step is `pip install -r requirements.txt`.
 - [x] Wispbyte deployment metadata confirms live commit `dc0c705`, matching PR #128 merge commit prefix; automatic deployment completed successfully.
-- [ ] PR #129 deployment of `752bc4d` is queued; verify live SHA and health after the host processes it.
+- [x] Wispbyte automatic deployment of `6b3be48` completed successfully; it contains PR #129's post-stream failover guard. Live SHA matches main.
 - [x] After PR #128 deployment, public homepage, `/healthz`, and `/readyz` returned HTTP 200; both health endpoints reported bot and gateway ready. This is service health evidence, not proof of provider/OAuth acceptance.
 - [ ] Complete a real browser-based Discord OAuth sign-in. A remote fetch of `/auth/discord` ended in HTTP 403; confirm the exact redirect URI in the Discord Developer Portal and test the full callback/session flow.
 - [x] Active runtime uses the in-process Python gateway. Bifrost/Render is not required.
@@ -38,6 +38,8 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [ ] Verify All Contributors can add a test contribution without corrupting README markers.
 
 ## Priority 1 — AI provider and gateway acceptance
+
+- [x] Add an evidence-backed model-catalog contract matrix for all 21 adapters; enable only documented catalogs, use separate DeepSeek/Cohere/Gemini/Fireworks roots and xAI/Anthropic-specific paths/auth, filter Gemini to generation-capable models, and keep unverified providers on curated fallback (PR #130; merge gated on exact-head Tests, Docker and CodeQL).
 
 - [ ] Audit all 21 registered chat provider adapters against current official API contracts, supported auth, model IDs, streaming and error handling.
 - [x] Extend discovery refresh to the two `awesome-free-llm-apis` catalogs plus the structured MIT-licensed `freellm-apis` directory; record FreeLLMAPI as a reference-only source because its live catalog is distributed through its own signed-feed product. All imported claims remain unverified and non-routable.
@@ -147,12 +149,12 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [x] Wispbyte automatic deployment of dc0c705 completed successfully; live deployment metadata matches the merge commit.
 - [x] Public homepage, /healthz, and /readyz returned HTTP 200 after deployment; bot and gateway readiness were true.
 - [ ] Complete the broader chat, streaming, error, capability and billing contract audit for all 21 provider adapters. PR #130 documents model-catalog endpoints/auth and uses curated fallback where official catalog contracts are not verified.
-- [ ] PR #130 provider model-catalog audit and this documentation checkpoint PR #131 remain open; re-check exact-head CI before merge.
+- [x] PR #131 documentation checkpoint merged as `6b3be48`; Wispbyte deployment and health/readiness checks passed. PR #130 is rebased in a fresh branch so CI can run against current main.
 
 
 ## Release checkpoint — PR #129 and PR #130 (26 December 2026)
 
 - [x] PR #129 merged as `752bc4d7ca252915e1ddab65c874c122c6dacd43`; streamed credential failover stops after first emitted delta, with a truthful retry message.
 - [x] PR #129 exact-head and post-merge Python/TypeScript tests, Docker and CodeQL passed.
-- [ ] Wispbyte automatic deployment for PR #129 is queued; last confirmed live commit remains `dc0c705` until metadata and health confirm the new SHA.
-- [ ] PR #130 current head `0163027c1c4c4d950b2b9f43d6e4eea2510adc1a` has exact-head Python/TypeScript and Docker success; CodeQL is running. Revalidate if the branch changes.
+- [x] PR #129's code is included in main and live deployment commit `6b3be48`; public homepage, `/healthz`, and `/readyz` returned HTTP 200 with bot/gateway ready.
+- [ ] PR #130 provider catalog changes have been rebased onto current main in `fix/provider-model-discovery-contracts-rebased-20261226`; fresh exact-head Tests, Docker and CodeQL are required.
