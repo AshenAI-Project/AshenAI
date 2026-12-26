@@ -1211,8 +1211,7 @@ async def _answer(
     assistant_history_id = None
     if not one_shot and not replace_mode:
         assistant_history_id = await history.add(user_id, scope, "assistant", text or "(empty)")
-    if not usage:
-        usage = limits.estimate_usage(msgs, text)
+    usage = limits.complete_usage(usage, msgs, text)
     await record_usage(
         user_id, provider, model, usage, "success", int((time.monotonic() - t0) * 1000),
         request_source=route_state.get("request_source", setup.get("request_source", "personal_byok")),
