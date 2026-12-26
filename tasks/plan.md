@@ -3,9 +3,8 @@
 **Updated:** 26 December 2026  
 **Canonical repository:** AshenAI-Project/AshenAI  
 **Production host:** Wispbyte only  
-**Current main:** 314205185e544479bd02364a976a74cb6e967f0a  
-**Latest confirmed live commit:** 149ed075d384b31b86cd362c91a102957055efc8  
-**Latest Wispbyte deployment:** commit 3142051 is in progress; keep 149ed07 as the last confirmed live SHA until Wispbyte reports success and post-deploy checks pass.
+**Main application release checkpoint:** 314205185e544479bd02364a976a74cb6e967f0a  
+**Latest successful Wispbyte deployment record:** commit 3142051; install and restart succeeded and the new process came online. The last independent public HTTP health/readiness smoke test was performed after 149ed07, before this documentation-only release.
 
 This is the current source of truth. Dated audit reports and old roadmap snapshots are historical, not current acceptance evidence.
 
@@ -41,9 +40,9 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 
 ## CI and repository state
 
-- [x] PRs #156 through #166 were merged; main commit 3142051 passed Python/TypeScript tests and Docker image build.
+- [x] PRs #156 through #166 were merged; main application release 3142051 passed Python/TypeScript tests, Docker image build and CodeQL.
 - [x] Exact-head Python/TypeScript tests, Docker image build and CodeQL passed for PRs #157–#163 and #166.
-- [x] Main push CodeQL run for commit 3142051 is still running (run 51957250865); do not mark it passed until completed.
+- [x] Main push CodeQL run for commit 3142051 passed (run 51957250865).
 - [x] PRs #156–#166 are merged; PR #168 is the active documentation follow-up. No open issues were returned.
 - [ ] Configure an ACTIVE branch ruleset for main: PR required, strict required checks (unit-tests, typescript-tests, build-and-push, Analyze Python and TypeScript), block force-pushes and deletion, and no required approval count (individual maintainer). GitHub's rulesets API currently returns an empty list. The browser attempt stopped at GitHub's sudo/Confirm access verification; no rule was saved.
 - [ ] Verify CodeRabbit, SonarQube Cloud, GitGuardian, Snyk, Imgbot and All Contributors are enabled for this repository and actively running. Config files alone are not evidence of active scans.
@@ -53,9 +52,9 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 
 - [x] Wispbyte GitHub deployment follows AshenAI-Project/AshenAI, branch main, repository root, with pip install -r requirements.txt and restart.
 - [x] Wispbyte AI Pass renewal restored read-only server and deployment access.
-- [x] Wispbyte server is running on confirmed live commit 149ed07; the deployment started the website/dashboard API, connected Discord as AshenAI#1467, synced 73 slash commands and confirmed 114 application emojis.
-- [x] After deployment 89fd6334, /healthz and /readyz both returned HTTP 200 with bot and gateway ready; the public homepage, dashboard shell, privacy center and Usage Insights page all loaded.
-- [ ] Confirm the current main commit 3142051 deployment succeeds; its Wispbyte deployment is still in progress. Re-check server status, console startup, homepage, dashboard, /healthz and /readyz.
+- [x] Wispbyte deployment record for commit 3142051 reports success; console confirms the website/dashboard API started, Discord connected as AshenAI#1467, 73 slash commands synced and 114 application emojis available.
+- [x] After deployment 89fd6334 (149ed07), /healthz and /readyz both returned HTTP 200 with bot and gateway ready; the public homepage, dashboard shell, privacy center and Usage Insights page all loaded.
+- [ ] Re-run public HTTP health/readiness and page smoke tests after the 3142051 restart; provider inference and authenticated OAuth are still separate acceptance gates.
 - [ ] Verify restart persistence for SQLite, provider credentials, emoji map, provider intelligence and dashboard sessions.
 - [ ] Complete a live Discord command and authenticated dashboard smoke test after the latest deployment.
 
