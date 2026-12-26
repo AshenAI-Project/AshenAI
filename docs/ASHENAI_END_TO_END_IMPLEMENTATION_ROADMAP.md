@@ -3,8 +3,8 @@
 **Updated:** 26 December 2026  
 **Canonical repository:** AshenAI-Project/AshenAI  
 **Production host:** Wispbyte single-host deployment only  
-**Main application release checkpoint:** 314205185e544479bd02364a976a74cb6e967f0a  
-**Latest successful Wispbyte application deployment:** commit 3142051; install and restart succeeded, the bot came online, and the post-deploy public smoke test passed.
+**Latest `main` commit:** `e584e5548817323dc4914c06273294a2ed2a6d7c`; Python/TypeScript tests, Docker image build and CodeQL all passed.  
+**Latest confirmed Wispbyte deployment:** commit `3142051`; this remains the last independently confirmed live deployment. `main` has advanced beyond it. The current Wispbyte connector reports the AI Pass is inactive, so the deployed SHA and live health cannot be rechecked until access is restored.
 
 The authoritative checklist is [tasks/plan.md](../tasks/plan.md). This roadmap summarizes the current architecture, verified releases and the remaining release gates. Older dated audits are historical snapshots and must not be treated as current status.
 
@@ -34,11 +34,11 @@ The authoritative checklist is [tasks/plan.md](../tasks/plan.md). This roadmap s
 | #164 | Refresh the current roadmap, historical review labels and Wispbyte recovery guidance | Merged; main tests, Docker and CodeQL passed |
 | #166 | Remove retired global `/aimode` instructions from the Gemini guide and align consent copy/tests | Merged; exact-head tests, Docker and CodeQL passed |
 
-The latest main push for 3142051 passed Python/TypeScript tests, Docker image build and CodeQL (run 51957250865). PR #166's exact-head tests, Docker and CodeQL all passed.
+The latest `main` push at `e584e554` passed Python/TypeScript tests, Docker image build and CodeQL (runs 2579, 2495 and 914). PR #166's exact-head tests, Docker and CodeQL also passed.
 
 ## Production status
 
-The latest successful Wispbyte deployment record is commit 3142051. Its console confirmed:
+The latest successful Wispbyte deployment record that has been independently confirmed is commit 3142051. The repository has since advanced to `e584e554`; the current Wispbyte connector reports the AI Pass inactive and blocks a fresh deployed-SHA check. Renew access before claiming the latest `main` commit is live. Its console confirmed:
 - Single-host website/dashboard API startup.
 - Discord connected as AshenAI#1467.
 - 73 global slash commands synced.
