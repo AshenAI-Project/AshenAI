@@ -1444,6 +1444,157 @@ async def _setup_connection_status(user_id: int) -> dict[str, str]:
     return result
 
 
+async def _load_user_consent_records(user_id: int) -> list[dict[str, str]]:
+    """Load only this user's consent markers; never include credential material."""
+    uid = int(user_id)
+    records: list[dict[str, str]] = []
+    rows = await db.fetchall(
+        "SELECT key FROM meta WHERE key LIKE ? AND value='confirmed-v1'",
+        (f"ai_paid_model_consent:v1:{uid}:%",),
+    )
+    prefix = f"ai_paid_model_consent:v1:{uid}:"
+    for row in rows:
+        raw = str(row["key"] or "")
+        if not raw.startswith(prefix):
+            continue
+        provider, separator, model = raw[len(prefix):].partition(":")
+        if separator and provider and model:
+            records.append({"kind": "model", "provider": provider, "model": model})
+    rows = await db.fetchall(
+        "SELECT key FROM meta WHERE key LIKE ? AND value='confirmed-v1'",
+        (f"ai_paid_media_consent:v1:{uid}:%",),
+    )
+    prefix = f"ai_paid_media_consent:v1:{uid}:"
+    for row in rows:
+        raw = str(row["key"] or "")
+        if not raw.startswith(prefix):
+            continue
+        service, separator, provider = raw[len(prefix):].partition(":")
+        if separator and service in {"image", "voice"} and provider:
+            records.append({"kind": "media", "service": service, "provider": provider})
+    rows = await db.fetchall(
+        "SELECT key FROM meta WHERE key LIKE ? AND value='confirmed-v1'",
+        (f"free_tier_attestation:{uid}:%",),
+    )
+    prefix = f"free_tier_attestation:{uid}:"
+    for row in rows:
+        raw = str(row["key"] or "")
+        if raw.startswith(prefix):
+            provider = raw[len(prefix):]
+            if provider:
+                records.append({"kind": "conditional_free", "provider": provider})
+    return records[:75]
+
+
+class ConsentManagementView(discord.ui.View):
+    """Private review and revocation controls for the current user's billing consent."""
+
+    def __init__(self, owner_id: int, records: list[dict[str, str]]):
+        super().__init__(timeout=300)
+        self.owner_id = int(owner_id)
+        self.records = records
+        self.selected_index = 0
+        if records:
+            options = []
+            for index, item in enumerate(records[:25]):
+                if item["kind"] == "model":
+                    label = f"{item['provider']} / {item['model']}"
+                    description = "Exact paid or unverified model authorization"
+                elif item["kind"] == "media":
+                    label = f"{item['service'].title()} / {item['provider']}"
+                    description = "Paid media-provider authorization"
+                else:
+                    label = f"{item['provider']} · Conditional Free"
+                    description = "Account-tier Free attestation"
+                options.append(discord.SelectOption(
+                    label=label[:100], value=str(index),
+                    description=description[:100], default=index == 0,
+                ))
+            select = discord.ui.Select(
+                placeholder="Choose an authorization to review or revoke",
+                min_values=1, max_values=1, options=options,
+            )
+            select.callback = self.on_select
+            self.add_item(select)
+            revoke = discord.ui.Button(
+                label="Revoke selected authorization",
+                style=discord.ButtonStyle.danger,
+            )
+            revoke.callback = self.on_revoke
+            self.add_item(revoke)
+
+    def build_embed(self) -> discord.Embed:
+        if not self.records:
+            description = (
+                "No paid-model, paid-media, or conditional-Free authorizations are saved. "
+                "Verified Free models do not need paid consent."
+            )
+        else:
+            lines = []
+            for item in self.records[:25]:
+                if item["kind"] == "model":
+                    lines.append(f"• **{item['provider']} / {item['model']}** — paid/unverified model")
+                elif item["kind"] == "media":
+                    lines.append(f"• **{item['service'].title()} / {item['provider']}** — media provider")
+                else:
+                    lines.append(f"• **{item['provider']}** — conditional Free-tier attestation")
+            description = "\n".join(lines)
+            if len(self.records) > 25:
+                description += f"\n\nShowing 25 of {len(self.records)} records."
+            description += (
+                "\n\nRevoking takes effect on future requests. It does not cancel charges "
+                "already incurred with the provider."
+            )
+        return discord.Embed(
+            title="AshenAI · Your AI authorizations",
+            description=description[:4000],
+            color=EMBER,
+        )
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id == self.owner_id:
+            return True
+        await interaction.response.send_message(
+            "These authorization controls belong to another user.", ephemeral=True
+        )
+        return False
+
+    async def on_select(self, interaction: discord.Interaction):
+        try:
+            self.selected_index = max(0, min(len(self.records) - 1, int(interaction.data["values"][0])))
+        except (TypeError, ValueError, IndexError):
+            await interaction.response.send_message("Choose a valid authorization.", ephemeral=True)
+            return
+        await interaction.response.edit_message(embed=self.build_embed(), view=self)
+
+    async def on_revoke(self, interaction: discord.Interaction):
+        if not self.records:
+            await interaction.response.send_message("There are no authorizations to revoke.", ephemeral=True)
+            return
+        item = self.records[self.selected_index]
+        from core import ai_policy
+        if item["kind"] == "model":
+            await ai_policy.set_paid_model_consent(
+                self.owner_id, item["provider"], item["model"], False
+            )
+            message = f"Revoked paid authorization for **{item['provider']} / {item['model']}**."
+        elif item["kind"] == "media":
+            await ai_policy.set_paid_media_consent(
+                self.owner_id, item["service"], item["provider"], False
+            )
+            message = f"Revoked **{item['service']} / {item['provider']}** media authorization."
+        else:
+            await ai_policy.set_free_tier_attestation(
+                self.owner_id, item["provider"], False
+            )
+            message = f"Revoked the conditional Free-tier attestation for **{item['provider']}**."
+        records = await _load_user_consent_records(self.owner_id)
+        refreshed = ConsentManagementView(self.owner_id, records)
+        await interaction.response.edit_message(
+            content=message, embed=refreshed.build_embed(), view=refreshed
+        )
+
+
 # ---------------- /setup: unified category-driven setup ----------------
 
 
@@ -2870,6 +3021,17 @@ class AshenCog(commands.Cog):
         )
 
     # ----- setup & account -----
+
+    @app_commands.command(
+        name="consent", description="Review or revoke your AI model and media billing authorizations"
+    )
+    async def consent_cmd(self, interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        records = await _load_user_consent_records(interaction.user.id)
+        view = ConsentManagementView(interaction.user.id, records)
+        await interaction.followup.send(
+            embed=view.build_embed(), view=view, ephemeral=True
+        )
 
     @app_commands.command(
         name="setup", description="Choose a provider, add your API key and pick a model"
