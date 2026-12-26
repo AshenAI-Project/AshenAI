@@ -17,7 +17,7 @@ class ProviderRecommendationTests(unittest.TestCase):
              patch("core.ai_policy.model_allowed", side_effect=lambda mode, provider, model: provider == "groq"):
             result = recommend_alternatives("free", None, ["groq", "openai"], {"providers": {}})
         self.assertEqual([item["provider"] for item in result], [])
-        self.assertTrue(result[0]["freeEligible"])
+        self.assertEqual(result, [])
 
     def test_orders_observed_success_before_unknown_and_degraded(self):
         health = {"providers": {
