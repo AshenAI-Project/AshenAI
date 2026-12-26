@@ -1,17 +1,17 @@
 # AshenAI end-to-end implementation roadmap
 
-**Updated:** 26 December 2026 — PR #144 merged and deployed; authenticated acceptance and CodeQL completion remain  
+**Updated:** 26 December 2026 — PR #156 merged; post-merge Tests, Docker build and CodeQL are queued/running at the latest check.  
 **Repository:** `AshenAI-Project/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main commit:** `d7a2f2631464519396a8f65f23867e019f65f492`  
-**Live deployed commit:** `d7a2f26` confirmed by Wispbyte deployment metadata on 26 December 2026.
+**Current main commit:** `1aea4cb983e4e6db20fe6b5a4163198ea5e92c8c`  
+**Live deployed commit:** not verified. Wispbyte AI Pass is expired (0 minutes), so live deployment metadata and health cannot currently be read.
 
 This is the current architecture and delivery roadmap. For the active task list and evidence-backed acceptance gates, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
 ## Verified repository checkpoint — 26 December 2026
 
 - The canonical repository is `AshenAI-Project/AshenAI`; default branch is `main`.
-- PR #122, #123, #124, #125, #126, #127 and #128 are merged. The latest merge is PR #138, commit `498a9c961fb20e895156e8e21060b6252db532c4`.
+- PRs through #156 are merged, including PR #156 (`1aea4cb983e4e6db20fe6b5a4163198ea5e92c8c`), which adds paid auto-failover consent and token-budget safeguards. There are currently no open PRs or open issues in the repository.
 - PR #127 corrected Cohere's distinct chat and model-catalog base URLs. Its exact-head Tests, Docker and CodeQL checks passed; all three post-merge push workflows passed.
 - PR #128 filters Cohere's catalog to endpoint=chat and requests page_size=1000. Exact-head and all post-merge Tests, Docker and CodeQL checks passed.
 - PR #129 prevents provider-key failover after streamed output begins and returns a truthful retry message. Exact-head Python/TypeScript, Docker and CodeQL passed; post-merge Tests, Docker and CodeQL also passed.
@@ -317,3 +317,14 @@ PR: https://github.com/resheeruu/AshenAI/pull/110
 - Discord OAuth entry is protected behind sign-in; this inspection did not complete a user-authenticated OAuth callback or session test.
 - The CodeRabbit check on PR #144 was skipped because the OSS repository requires manual review. Installed security integrations still need operational validation.
 - The main branch remains without an enforced protection rule/ruleset per the latest verified metadata. This connector has no branch-protection write action.
+
+
+## Release checkpoint — PR #156 merged (26 December 2026)
+
+- PR #156 merged by squash as `1aea4cb983e4e6db20fe6b5a4163198ea5e92c8c`.
+- Paid and unverified automatic fallback is off by default; fallback requires exact model consent and a separate per-user opt-in. Conditional-Free fallback requires explicit free-tier attestation or that separate opt-in.
+- Per-request output tokens are capped (default 2,048; configurable 128–8,192) and preflight checks account for daily/monthly token budgets in chat and two-model comparisons.
+- Missing/partial usage reports receive conservative text estimates, including a higher allowance for Unicode/CJK. Token estimates and caps are not a currency-denominated spend guarantee; provider APIs may not honor token caps.
+- Exact-head Tests, Docker build and CodeQL passed before merge. Post-merge push workflows are queued/running at the latest check and must be verified separately.
+- Wispbyte AI Pass is expired (0 minutes). No post-merge deployment, restart, live SHA, provider inference, OAuth or dashboard acceptance is claimed.
+- Current repository searches show zero open PRs and zero open issues. Remaining work is primarily operational acceptance, security administration, provider credentials, website/OAuth testing, legal signoff and Wispbyte deployment verification.
