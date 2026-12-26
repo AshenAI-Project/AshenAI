@@ -12,6 +12,13 @@ from core.providers.universal import MediaResult
 
 
 class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.billing_mode_patch = patch(
+            "bot.media_cog.ai_policy.get_mode", new=AsyncMock(return_value="paid")
+        )
+        self.billing_mode_patch.start()
+        self.addCleanup(self.billing_mode_patch.stop)
+
     def make_cog(self):
         bot = SimpleNamespace(http_session=object(), sem=asyncio.Semaphore(1))
         return MediaCog(bot)
@@ -29,7 +36,7 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
         png = b"\x89PNG\r\n\x1a\n" + b"test-image"
         with (
             patch.object(cog, "_selected_provider", new=AsyncMock(return_value="zhipu")),
-            patch.object(cog, "_selected_model", new=AsyncMock(return_value="cogview-3-flash")),
+            patch.object(cog, "_selected_model", new=AsyncMock(return_value="glm-image")),
             patch("bot.media_cog.ai_policy.get_mode", new=AsyncMock(return_value="paid")),
             patch.object(cog, "_personal_secret", new=AsyncMock(return_value=["personal-key"])),
             patch.object(cog, "_global_secret", new=AsyncMock()) as shared,
@@ -49,7 +56,7 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
         png = b"\\x89PNG\\r\\n\\x1a\\n" + b"test-image"
         with (
             patch.object(cog, "_selected_provider", new=AsyncMock(return_value="zhipu")),
-            patch.object(cog, "_selected_model", new=AsyncMock(return_value="cogview-3-flash")),
+            patch.object(cog, "_selected_model", new=AsyncMock(return_value="glm-image")),
             patch.object(cog, "_personal_secret", new=AsyncMock(return_value=["personal-key"])),
             patch.object(cog, "_run_with_credentials", new=AsyncMock(return_value=MediaResult(content=png, content_type="image/png"))),
         ):
@@ -67,7 +74,7 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
         png = b"\x89PNG\r\n\x1a\n" + b"shared-image"
         with (
             patch.object(cog, "_selected_provider", new=AsyncMock(return_value="zhipu")),
-            patch.object(cog, "_selected_model", new=AsyncMock(return_value="cogview-3-flash")),
+            patch.object(cog, "_selected_model", new=AsyncMock(return_value="glm-image")),
             patch.object(cog, "_personal_secret", new=AsyncMock(return_value=None)),
             patch.object(cog, "_global_secret", new=AsyncMock(return_value="shared-key")),
             patch.object(cog, "_reserve_global_use", new=AsyncMock(return_value=True)) as reserve,
@@ -102,7 +109,7 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
         interaction = self.make_interaction()
         with (
             patch.object(cog, "_selected_provider", new=AsyncMock(return_value="zhipu")),
-            patch.object(cog, "_selected_model", new=AsyncMock(return_value="cogview-3-flash")),
+            patch.object(cog, "_selected_model", new=AsyncMock(return_value="glm-image")),
             patch.object(cog, "_personal_secret", new=AsyncMock(return_value=["rejected-personal-key"])),
             patch.object(cog, "_global_secret", new=AsyncMock()) as shared,
             patch.object(cog, "_reserve_global_use", new=AsyncMock()) as reserve,
@@ -119,7 +126,7 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
         interaction = self.make_interaction()
         with (
             patch.object(cog, "_selected_provider", new=AsyncMock(return_value="zhipu")),
-            patch.object(cog, "_selected_model", new=AsyncMock(return_value="cogview-3-flash")),
+            patch.object(cog, "_selected_model", new=AsyncMock(return_value="glm-image")),
             patch.object(cog, "_personal_secret", new=AsyncMock(return_value=None)),
             patch.object(cog, "_global_secret", new=AsyncMock(return_value="shared-key")),
             patch.object(cog, "_reserve_global_use", new=AsyncMock(return_value="2026-12-17")),
@@ -222,7 +229,7 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
             await MediaCog.mediareset_cmd.callback(
                 cog,
                 interaction,
-                app_commands.Choice(name="Image · Zhipu CogView", value="media_image_zhipu"),
+                app_commands.Choice(name="Image · Z.AI GLM-Image", value="media_image_zhipu"),
             )
         self.assertEqual(execute.await_count, 3)
         self.assertEqual(execute.await_args_list[0].args[1], (42, "media_image_zhipu"))
@@ -239,7 +246,7 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
         interaction = self.make_interaction()
         with (
             patch.object(cog, "_selected_provider", new=AsyncMock(return_value="zhipu")),
-            patch.object(cog, "_selected_model", new=AsyncMock(return_value="cogview-3-flash")),
+            patch.object(cog, "_selected_model", new=AsyncMock(return_value="glm-image")),
             patch.object(cog, "_personal_secret", new=AsyncMock(return_value=None)),
             patch.object(cog, "_global_secret", new=AsyncMock(return_value="shared-key")),
             patch.object(cog, "_reserve_global_use", new=AsyncMock(return_value=False)),
