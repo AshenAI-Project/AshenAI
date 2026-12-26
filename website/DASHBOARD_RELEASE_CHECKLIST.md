@@ -1,13 +1,15 @@
 # AshenAI website and dashboard release checklist
 
-Last reviewed: 26 December 2026 (deployment checkpoint; authenticated acceptance still pending).
+Last reviewed: 26 December 2026 (latest code CI verified; live deployment and authenticated acceptance pending).
 
-## Latest production checkpoint — 26 December 2026
+## Latest verified release checkpoint — 26 December 2026
 
-- Wispbyte deployment metadata confirms main commit `d7a2f26` deployed successfully; public `/healthz` and `/readyz` subsequently reported bot and gateway ready.
-- Homepage and dashboard shell were previously observed to load, but this does not establish authenticated OAuth or provider CRUD acceptance.
-- Runtime console exposed a Components V2 error in the Starter BYOK action and a deleted ephemeral-card recovery error. PR #144 merged as `d7a2f26` and was deployed successfully; owner-controlled Discord interaction acceptance remains pending.
-- A provider test request returned insufficient OpenAI credits. Use a valid provider account for successful inference acceptance.
+- Latest `main`: `e584e554`.
+- Latest `main` Python/TypeScript tests, Docker image build and CodeQL all passed.
+- Latest independently confirmed Wispbyte deployment remains `3142051`; `main` has advanced since that deployment.
+- The current Wispbyte connector reports the AI Pass inactive, so the live deployed SHA and current health cannot be rechecked until the pass is renewed.
+- Homepage/dashboard shell and public health/readiness were previously observed healthy after deployment `3142051`; this does not establish authenticated OAuth or provider CRUD acceptance.
+- PR #144's Starter BYOK recovery fix is historical and deployed at `d7a2f26`; subsequent releases are tracked in `docs/ASHENAI_END_TO_END_IMPLEMENTATION_ROADMAP.md` and `tasks/plan.md`.
 - Keep all authenticated account, provider, and media tests owner-controlled.
 
 ## Production topology
@@ -64,7 +66,7 @@ Last reviewed: 26 December 2026 (deployment checkpoint; authenticated acceptance
 Never expose secrets, restart the server without approval, or modify the persistent database during a website release.
 
 
-## PR #144 post-deploy verification
+## PR #144 historical post-deploy verification
 
 - [x] Fix merged and deployed to Wispbyte.
 - [x] Homepage and dashboard shell render.
