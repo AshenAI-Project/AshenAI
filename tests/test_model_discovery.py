@@ -69,9 +69,10 @@ class ModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
         session = FakeSession(FakeResponse(payload={"data": [{"id": "claude-model"}]}))
         result = await dashboard_runtime.discover_personal_models(session, "anthropic", "anthropic-secret")
         url, headers, _ = session.calls[0]
-        self.assertEqual(url, "https://api.anthropic.com/v1/models?limit=100")
-        self.assertEqual(headers["x-api-key"], "anthropic-secret")
-        self.assertEqual(headers["anthropic-version"], "2023-06-01")
+        self.assertEqual(url, "https://api.anthropic.com/v1/models?limit=1000")
+        self.assertEqual(headers["Authorization"], "Bearer anthropic-secret")
+        self.assertEqual(headers["anthropic-version"], "2026-10-21")
+        self.assertNotIn("x-api-key", headers)
         self.assertEqual(result["models"], ["claude-model"])
 
     async def test_auth_rejection_is_safe_and_status_is_preserved(self):
