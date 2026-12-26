@@ -96,3 +96,86 @@ async def provider_allowed(user_id: int, mode: str, provider: str, model: str) -
     if normalize_mode(mode) == FREE and models.free_tier_attestation(provider):
         return await has_free_tier_attestation(user_id, provider)
     return True
+
+
+def _paid_model_consent_key(user_id: int, provider: str, model: str) -> str:
+    """Stable, provider/model-scoped key; values never contain credentials."""
+    provider_id = str(provider or "").strip().lower()
+    model_id = str(model or "").strip()
+    if not provider_id or not model_id or len(provider_id) > 128 or len(model_id) > 256:
+        raise ValueError("A valid provider and model are required.")
+    return f"ai_paid_model_consent:v1:{int(user_id)}:{provider_id}:{model_id}"
+
+
+async def has_paid_model_consent(user_id: int, provider: str, model: str) -> bool:
+    """Check consent for exactly one paid/unverified provider-model pair."""
+    row = await db.fetchone(
+        "SELECT value FROM meta WHERE key=?",
+        (_paid_model_consent_key(user_id, provider, model),),
+    )
+    try:
+        return bool(row and row["value"] == "confirmed-v1")
+    except (KeyError, TypeError, IndexError):
+        return False
+
+
+async def set_paid_model_consent(
+    user_id: int, provider: str, model: str, confirmed: bool = True
+) -> None:
+    """Grant or revoke paid-use consent for one exact provider/model pair."""
+    key = _paid_model_consent_key(user_id, provider, model)
+    if confirmed:
+        await db.execute(
+            "INSERT INTO meta(key,value) VALUES(?,?) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (key, "confirmed-v1"),
+        )
+    else:
+        await db.execute("DELETE FROM meta WHERE key=?", (key,))
+
+
+async def model_allowed_for_user(user_id: int, provider: str, model: str) -> bool:
+    """Billing gate for automatic routing: verified free or exact paid consent.
+
+    Conditional-Free providers additionally require their existing per-user tier
+    attestation. Unknown models are never auto-enrolled.
+    """
+    if models.is_free_model(provider, model):
+        if models.free_tier_attestation(provider):
+            return await has_free_tier_attestation(user_id, provider)
+        return True
+    return await has_paid_model_consent(user_id, provider, model)
+
+
+def _paid_media_consent_key(user_id: int, service: str, provider: str) -> str:
+    service_id = str(service or "").strip().lower()
+    provider_id = str(provider or "").strip().lower()
+    if service_id not in ("image", "voice") or not provider_id or len(provider_id) > 128:
+        raise ValueError("A valid media service and provider are required.")
+    return f"ai_paid_media_consent:v1:{int(user_id)}:{service_id}:{provider_id}"
+
+
+async def has_paid_media_consent(user_id: int, service: str, provider: str) -> bool:
+    row = await db.fetchone(
+        "SELECT value FROM meta WHERE key=?",
+        (_paid_media_consent_key(user_id, service, provider),),
+    )
+    try:
+        return bool(row and row["value"] == "confirmed-v1")
+    except (KeyError, TypeError, IndexError):
+        return False
+
+
+async def set_paid_media_consent(
+    user_id: int, service: str, provider: str, confirmed: bool = True
+) -> None:
+    key = _paid_media_consent_key(user_id, service, provider)
+    if confirmed:
+        await db.execute(
+            "INSERT INTO meta(key,value) VALUES(?,?) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (key, "confirmed-v1"),
+        )
+    else:
+        await db.execute("DELETE FROM meta WHERE key=?", (key,))
+
