@@ -230,7 +230,7 @@ class SetupModal(discord.ui.Modal):
         if models.free_tier_attestation(provider):
             self.free_tier_confirmation = discord.ui.TextInput(
                 label="Confirm your provider Free tier",
-                placeholder="Type FREE only if no payment method is linked",
+                placeholder=(models.free_tier_attestation(provider) or "Confirm provider Free tier")[:100],
                 min_length=4,
                 max_length=4,
                 required=False,
@@ -2859,8 +2859,9 @@ class AshenCog(commands.Cog):
                 )
             else:
                 extra = (
-                    "This provider has no verified Free model. It will not be used in Free mode; "
-                    "run /aimode paid to enable its paid models."
+                    "A Free-tier model exists, but this account has not been confirmed. "
+                    "Run /setup and type FREE only if your provider dashboard shows the eligible Free plan. "
+                    "Until then, this provider is blocked in Free mode."
                 )
         elif chosen == "openrouter":
             effective_provider = "openrouter"
