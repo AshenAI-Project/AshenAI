@@ -587,6 +587,25 @@ async def load_setup(
     }
 
 
+def _usage_row(
+    user_id, provider, model, usage, status: str, latency_ms=None,
+    error_status: int | None = None, request_source: str = "personal_byok",
+) -> dict:
+    if provider == "starter":
+        request_source = "starter"
+    if isinstance(usage, dict):
+        inp = usage.get("input_tokens", usage.get("inputTokens"))
+        out = usage.get("output_tokens", usage.get("outputTokens"))
+    else:
+        inp, out = usage if usage else (None, None)
+    return {
+        "user_id": int(user_id), "provider": provider, "model": model,
+        "input_tokens": inp, "output_tokens": out, "status": status,
+        "latency_ms": latency_ms, "request_source": request_source,
+        "created_at": int(time.time()), "error_status": error_status,
+    }
+
+
 async def record_usage(
     user_id,
     provider,
@@ -596,33 +615,44 @@ async def record_usage(
     latency_ms=None,
     error_status: int | None = None,
     request_source: str = "personal_byok",
+    reservation_id: str | None = None,
 ) -> None:
-    # Route origin is explicit: identical OpenRouter models may use personal or
-    # operator credentials and must never be conflated.
-    if provider == "starter":
-        request_source = "starter"
-
-    if isinstance(usage, dict):
-        inp = usage.get("input_tokens", usage.get("inputTokens"))
-        out = usage.get("output_tokens", usage.get("outputTokens"))
-    else:
-        inp, out = usage if usage else (None, None)
+    row = _usage_row(
+        user_id, provider, model, usage, status, latency_ms,
+        error_status, request_source,
+    )
+    if reservation_id:
+        await db.settle_personal_budget(reservation_id, [row])
+        return
     await db.execute(
         "INSERT INTO usage(user_id, provider, model, input_tokens, output_tokens, status, latency_ms, request_source, created_at, error_status) "
         "VALUES(?,?,?,?,?,?,?,?,?,?)",
         (
-            user_id,
-            provider,
-            model,
-            inp,
-            out,
-            status,
-            latency_ms,
-            request_source,
-            int(time.time()),
-            error_status,
+            row["user_id"], row["provider"], row["model"], row["input_tokens"],
+            row["output_tokens"], row["status"], row["latency_ms"],
+            row["request_source"], row["created_at"], row["error_status"],
         ),
     )
+
+
+async def record_usage_batch(
+    user_id: int, entries: list[dict], reservation_id: str
+) -> None:
+    """Atomically record all provider attempts and settle one user request."""
+    rows = [
+        _usage_row(
+            user_id,
+            entry.get("provider"),
+            entry.get("model"),
+            entry.get("usage"),
+            entry.get("status", "failed"),
+            entry.get("latency_ms"),
+            entry.get("error_status"),
+            entry.get("request_source", "personal_byok"),
+        )
+        for entry in entries
+    ]
+    await db.settle_personal_budget(reservation_id, rows)
 
 
 async def record_answer_meta(
