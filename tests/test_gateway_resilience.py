@@ -148,6 +148,40 @@ class BuiltInGatewayHealthTests(unittest.IsolatedAsyncioTestCase):
         allowed.assert_awaited_once_with(42, "openai", "gpt-4o")
         provider_call.assert_not_called()
 
+
+    async def test_anthropic_stream_receives_the_configured_output_token_cap(self):
+        captured = {}
+
+        async def fake_anthropic(_session, _model, _key, _messages, _timeout, max_tokens=None):
+            captured["max_tokens"] = max_tokens
+            yield ("delta", "ok")
+
+        with patch.object(gateway, "_stream_anthropic", new=fake_anthropic):
+            events = [
+                event async for event in gateway._stream_chat_impl(
+                    None, "anthropic", "claude-sonnet-4-6", "personal-key", [],
+                    billing_mode="paid", max_tokens=384,
+                )
+            ]
+        self.assertEqual(events, [("delta", "ok")])
+        self.assertEqual(captured["max_tokens"], 384)
+
+    async def test_non_streaming_completion_forwards_output_token_cap(self):
+        captured = {}
+
+        async def fake_stream(*args, **kwargs):
+            captured.update(kwargs)
+            yield ("delta", "answer")
+
+        with patch.object(gateway, "stream_chat", new=fake_stream):
+            answer, usage = await gateway.complete(
+                None, "openai", "gpt-4o-mini", "personal-key", [],
+                billing_mode="paid", max_tokens=512,
+            )
+        self.assertEqual(answer, "answer")
+        self.assertIsNone(usage)
+        self.assertEqual(captured["max_tokens"], 512)
+
     async def test_direct_completion_requires_consent_when_user_identity_is_supplied(self):
         with patch(
             "core.ai_policy.model_allowed_for_user",
