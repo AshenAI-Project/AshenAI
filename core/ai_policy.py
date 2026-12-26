@@ -179,3 +179,17 @@ async def set_paid_media_consent(
     else:
         await db.execute("DELETE FROM meta WHERE key=?", (key,))
 
+
+
+async def media_provider_allowed_for_user(user_id: int, service: str, provider: str) -> bool:
+    """Allow verified no-charge media routes or an exact per-user provider consent."""
+    from core.providers import catalog as media_catalog
+    if media_catalog.media_provider_available(service, provider, FREE):
+        return True
+    return await has_paid_media_consent(user_id, service, provider)
+
+
+def media_billing_label(service: str, provider: str) -> str:
+    """Conservative billing label for a personal media provider."""
+    from core.providers import catalog as media_catalog
+    return "FREE" if media_catalog.media_provider_available(service, provider, FREE) else "PAID / PLAN-DEPENDENT"
