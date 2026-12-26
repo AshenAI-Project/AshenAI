@@ -101,6 +101,8 @@ a model-list route merely because a chat API is OpenAI-compatible.
 | Anthropic | `GET /v1/models?limit=1000`, Bearer auth plus `anthropic-version: 2026-10-21` — https://platform.claude.com/docs/en/api/models/list | Verified |
 | Cloudflare Workers AI | Account-scoped catalog route is intentionally not guessed | Curated fallback |
 
+For OpenAI and Groq, the documented model-list endpoints return the provider catalog rather than a guaranteed chat-only subset; a catalog result is not proof that every listed model supports AshenAI chat. The dashboard connection test remains the per-model text-generation check. NVIDIA NIM container documentation is not evidence for the separate hosted API hostname, so that catalog stays on curated fallback until the hosted contract is documented.
+
 The curated fallback is intentional, not an adapter failure: users can still
 select a curated model ID and test inference. Discovery results do not certify
 availability, free billing, entitlement, or per-model capabilities. Gemini's
