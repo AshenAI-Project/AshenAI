@@ -180,7 +180,10 @@ class MediaCog(commands.Cog):
                 (f"media_model:{service}:{user_id}",),
             )
             if row and row["value"]:
-                return str(row["value"])
+                selected = str(row["value"])
+                spec = registry.get(provider)
+                if spec and selected in {model for model, _label in spec.models}:
+                    return selected
         shared_provider = await db.fetchone(
             "SELECT value FROM meta WHERE key=?",
             (f"media_global_provider:{service}",),
@@ -191,7 +194,10 @@ class MediaCog(commands.Cog):
                 (f"media_global_model:{service}",),
             )
             if shared and shared["value"]:
-                return str(shared["value"])
+                selected = str(shared["value"])
+                spec = registry.get(provider)
+                if spec and selected in {model for model, _label in spec.models}:
+                    return selected
         spec = registry.get(provider)
         return spec.models[0][0] if spec and spec.models else ""
 
@@ -199,14 +205,14 @@ class MediaCog(commands.Cog):
     @app_commands.choices(service=[
         app_commands.Choice(name="Image · fal.ai FLUX Schnell", value="media_image_fal"),
         app_commands.Choice(name="Image · Cloudflare Workers AI", value="media_image_cloudflare"),
-        app_commands.Choice(name="Image · Zhipu CogView-3-Flash", value="media_image_zhipu"),
+        app_commands.Choice(name="Image · Z.AI GLM-Image (Paid)", value="media_image_zhipu"),
         app_commands.Choice(name="Image · AI Horde", value="media_image_aihorde"),
         app_commands.Choice(name="Voice · Deepgram Flux Cliff (Great Sage)", value="media_voice_deepgram"),
         app_commands.Choice(name="Legacy voice key · Cloudflare (remove only)", value="media_voice_cloudflare"),
         app_commands.Choice(name="Legacy voice key · Google (remove only)", value="media_voice_google"),
         app_commands.Choice(name="OWNER · Revoke shared fal.ai image key", value="global_media_image_fal"),
         app_commands.Choice(name="OWNER · Revoke shared Cloudflare image key", value="global_media_image_cloudflare"),
-        app_commands.Choice(name="OWNER · Revoke shared Zhipu image key", value="global_media_image_zhipu"),
+        app_commands.Choice(name="OWNER · Revoke shared Z.AI image key", value="global_media_image_zhipu"),
         app_commands.Choice(name="OWNER · Revoke shared AI Horde image key", value="global_media_image_aihorde"),
         app_commands.Choice(name="OWNER · Revoke shared Deepgram voice key", value="global_media_voice_deepgram"),
     ])
@@ -280,12 +286,21 @@ class MediaCog(commands.Cog):
         if provider not in providers.catalog.IMAGE_PROVIDERS:
             await interaction.followup.send("That image provider is not enabled. Run /setup again.", ephemeral=True)
             return
+        if personal and not providers.catalog.media_provider_available(
+            "image", provider, await ai_policy.get_mode(uid)
+        ):
+            await interaction.followup.send(
+                "This personal image provider may incur charges. Free mode blocks paid or plan-dependent personal media keys. "
+                "Run /aimode paid only if you accept provider charges. Shared operator keys remain available under the shared daily limit.",
+                ephemeral=True,
+            )
+            return
         if provider == "cloudflare" and not personal and not shared:
             if not config.CLOUDFLARE_ACCOUNT_ID or not config.CLOUDFLARE_API_TOKEN:
                 await interaction.followup.send("Connect your own Cloudflare key in /setup → Imagine, or ask the operator to set a shared default.", ephemeral=True)
                 return
         elif provider == "zhipu" and not personal and not shared:
-            await interaction.followup.send("Connect a Zhipu key in /setup → Imagine, or ask the operator to set a shared default.", ephemeral=True)
+            await interaction.followup.send("Connect a Z.AI key in /setup → Imagine, or ask the operator to set a shared default.", ephemeral=True)
             return
 
         # Personal keys use the user's own provider quota. Shared owner/env
@@ -304,7 +319,10 @@ class MediaCog(commands.Cog):
         async def generate(credential):
             result = await invoke_image(
                 self.bot.http_session, provider,
-                ImageRequest(model=model, credential=credential, prompt=prompt.strip()),
+                ImageRequest(
+                    model=model, credential=credential, prompt=prompt.strip(),
+                    user_id=vault.keyed_fingerprint(str(uid), "zai-image-user-v1"),
+                ),
             )
             return result
         try:
@@ -347,6 +365,15 @@ class MediaCog(commands.Cog):
         model = await self._selected_model(uid, "voice", provider)
         if provider not in providers.catalog.VOICE_PROVIDERS:
             await interaction.followup.send("That voice provider is not enabled. Run /setup again.", ephemeral=True)
+            return
+        if personal and not providers.catalog.media_provider_available(
+            "voice", provider, await ai_policy.get_mode(uid)
+        ):
+            await interaction.followup.send(
+                "Your personal voice provider key may incur charges. Free mode blocks paid personal media keys. "
+                "Run /aimode paid only if you accept provider charges. Shared Great Sage voice keys remain available under the shared daily limit.",
+                ephemeral=True,
+            )
             return
         environment_key = config.DEEPGRAM_API_KEY if provider == "deepgram" else None
         if not personal and not shared and not environment_key:

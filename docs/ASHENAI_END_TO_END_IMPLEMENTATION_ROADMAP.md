@@ -1,24 +1,25 @@
 # AshenAI end-to-end implementation roadmap
 
-**Updated:** 26 December 2026 — PR #129 merged; PR #130 provider audit in review; Wispbyte #129 deployment queued  
+**Updated:** 26 December 2026 — PR #133 merged; PR #136 media billing/API update in review; current Wispbyte deployment SHA unverified  
 **Repository:** `AshenAI-Project/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main commit:** `752bc4d7ca252915e1ddab65c874c122c6dacd43`  
-**Live deployed commit:** `dc0c705` (last confirmed live); Wispbyte's automatic deployment of PR #129 commit `752bc4d` is queued, not yet live.
+**Current main commit:** `d0674871b7f67c690b5f7ea8cac36e6dae9d9a9b`  
+**Live deployed commit:** `6b3be48` (last confirmed live); deployment of current main `d067487` is not yet independently verified.
 
 This is the current architecture and delivery roadmap. For the active task list and evidence-backed acceptance gates, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
 ## Verified repository checkpoint — 26 December 2026
 
 - The canonical repository is `AshenAI-Project/AshenAI`; default branch is `main`.
-- PR #122, #123, #124, #125, #126, #127 and #128 are merged. The latest merge is PR #129, commit `752bc4d7ca252915e1ddab65c874c122c6dacd43`.
+- PR #122, #123, #124, #125, #126, #127 and #128 are merged. The latest merge is PR #133, commit `d0674871b7f67c690b5f7ea8cac36e6dae9d9a9b`.
 - PR #127 corrected Cohere's distinct chat and model-catalog base URLs. Its exact-head Tests, Docker and CodeQL checks passed; all three post-merge push workflows passed.
 - PR #128 filters Cohere's catalog to endpoint=chat and requests page_size=1000. Exact-head and all post-merge Tests, Docker and CodeQL checks passed.
 - PR #129 prevents provider-key failover after streamed output begins and returns a truthful retry message. Exact-head Python/TypeScript, Docker and CodeQL passed; post-merge Tests, Docker and CodeQL also passed.
-- Wispbyte remains the sole production host. Its deployment of PR #128 commit `dc0c705` completed successfully and remains the last confirmed live SHA. The PR #129 deployment is queued; do not claim it is live until metadata and health checks confirm it.
+- Wispbyte remains the sole production host. The last confirmed live SHA is `6b3be48`; Wispbyte metadata checks for current main `d067487` were rate-limited, so do not claim the latest main is live until metadata and health checks confirm it.
 - After deployment, the public homepage, /healthz, and /readyz returned HTTP 200. Both health endpoints reported bot_ready=true and gateway_ready=true.
 - No manual deployment/restart, production settings change, database operation or secret change was performed.
-- PR #130 is open for the provider model-catalog contract audit; its current head has passing Python/TypeScript and Docker checks while CodeQL runs. Its 21-provider matrix distinguishes verified catalog endpoints from curated fallbacks.
+- PR #133 merged the provider model-catalog contract audit. Its 21-provider matrix distinguishes verified catalog endpoints from curated fallbacks; exact-head and post-merge Python/TypeScript, Docker and CodeQL passed.
+- PR #136 is open for personal media Free/Paid enforcement and the current Z.AI GLM-Image API. Latest exact-head Python/TypeScript and Docker checks passed; CodeQL is still running.
 - PR #122 remains a documentation/readiness baseline only, not legal certification or launch approval. The remaining NPC, data-flow, subprocessors, retention, transfer, rights/breach and qualified-counsel gates remain open.
 - The active provider registry contains 21 adapters. PR #130 covers model-catalog URL/auth contracts; the broader chat, streaming, error, capability and billing audit remains incomplete.
 
@@ -254,3 +255,11 @@ PR: https://github.com/resheeruu/AshenAI/pull/110
 - PR #109 is a docs-only snapshot now superseded by this branch's roadmap/checklist reconciliation; close it only after this PR contains the full current-main release record.
 - PR #106 remains a draft legal-readiness change on a stale base. It is not mergeable and is blocked on verified operator identity/contact/jurisdiction/subprocessor facts and qualified legal review.
 - PR #110 remains draft until its exact latest head passes all CI and receives owner-controlled Discord acceptance.
+
+
+## Verified release checkpoint — PR #133 and PR #136 (26 December 2026)
+
+- PR #133 is merged as `d0674871b7f67c690b5f7ea8cac36e6dae9d9a9b`; its exact-head and post-merge Python/TypeScript, Docker and CodeQL workflows passed.
+- PR #136 remains open. It applies Free/Paid checks to personal media setup and generation in Discord and dashboard, replaces the stale CogView integration with paid GLM-Image, passes a stable pseudonymous Z.AI end-user ID, and safely falls back from old saved model IDs.
+- On PR #136 latest exact head `b31a6ab77e3f41630cb42a15ce14bc9e35e2ae1b`, Python/TypeScript tests and Docker build passed; CodeQL is running. Do not merge until CodeQL passes and the head remains unchanged.
+- Wispbyte remains the only production host. Current main `d067487` is not yet verified live; last confirmed live SHA remains `6b3be48` due to rate-limited deployment metadata checks.

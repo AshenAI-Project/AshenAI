@@ -1155,12 +1155,9 @@ def _media_registry(service: str):
     raise ValueError("Choose image or voice.")
 
 
-def _media_provider_enabled(provider: str) -> bool:
-    return True
-
-
-def _media_provider_available(provider: str, billing_mode: str) -> bool:
-    return True
+def _media_provider_available(service: str, provider: str, billing_mode: str) -> bool:
+    """Personal media credentials are free-mode eligible only for explicit free providers."""
+    return providers.catalog.media_provider_available(service, provider, billing_mode)
 
 
 def _media_storage_provider(service: str, provider: str) -> str:
@@ -1206,12 +1203,13 @@ def _validate_media_setup(service: str, payload: dict) -> tuple[str, str, str]:
     return provider, model, secret
 
 
-async def _run_media_setup_test(service: str, provider: str, model: str, secret: str) -> None:
+async def _run_media_setup_test(service: str, provider: str, model: str, secret: str, user_id: int | None = None) -> None:
     """Make a real, bounded generation request; success verifies this exact model only."""
     timeout = aiohttp.ClientTimeout(total=150 if service == "image" and provider == "fal" else 65 if service == "image" else 35)
     async with aiohttp.ClientSession(timeout=timeout) as client:
         if service == "image":
-            await providers.image.test_connection(client, provider, model, secret)
+            pseudonymous_user_id = vault.keyed_fingerprint(str(user_id), "zai-image-user-v1") if user_id is not None else None
+            await providers.image.test_connection(client, provider, model, secret, user_id=pseudonymous_user_id)
         else:
             await providers.voice.test_connection(client, provider, model, secret)
 
@@ -1357,10 +1355,11 @@ async def get_media_provider_settings(request: web.Request) -> web.Response:
             "name": spec.name,
             "description": spec.description,
             "logoUrl": spec.logo_url,
-            "enabled": (
-                _media_provider_available(key, billing_mode)
+            "enabled": _media_provider_available(service, key, billing_mode),
+            "requiresPaidMode": spec.requires_paid_mode,
+            "disabledReason": None if _media_provider_available(service, key, billing_mode) else (
+                "Paid mode required: this personal media provider may incur charges or depends on account billing plan."
             ),
-            "disabledReason": None,
             "models": [{"id": model, "label": label} for model, label in spec.models],
         } for key, spec in registry.items()]
         provider_row = await db.fetchone(
@@ -1422,9 +1421,16 @@ async def test_media_provider_setup(request: web.Request) -> web.Response:
             text="Invalid media setup. Choose a supported provider and model and enter the required credential."
         )
     user_id = int(session["discord_user_id"])
+    billing_mode = await ai_policy.get_mode(user_id)
+    if not _media_provider_available(service, provider, billing_mode):
+        return web.json_response({
+            "ok": False,
+            "error": "Paid mode required. This personal media provider may incur charges or depends on account billing plan. Run /aimode paid only if you accept provider charges.",
+            "billingMode": billing_mode,
+        }, status=403)
     await _reserve_media_setup_test_slot(user_id, service)
     try:
-        await _run_media_setup_test(service, provider, model, secret)
+        await _run_media_setup_test(service, provider, model, secret, user_id=user_id)
     except Exception as exc:
         log.warning("dashboard media test failed error_type=%s", type(exc).__name__)
         message = _safe_media_setup_failure(exc)
@@ -1458,6 +1464,13 @@ async def save_media_provider_setup(request: web.Request) -> web.Response:
         raise web.HTTPBadRequest(
             text="Invalid media setup. Choose a supported provider and model and enter the required credential."
         )
+    billing_mode = await ai_policy.get_mode(user_id)
+    if not _media_provider_available(service, provider, billing_mode):
+        return web.json_response({
+            "ok": False,
+            "error": "Paid mode required. This personal media provider may incur charges or depends on account billing plan. Run /aimode paid only if you accept provider charges.",
+            "billingMode": billing_mode,
+        }, status=403)
     ticket = payload.get("testTicket", "")
     test_already_passed = await _consume_media_test_ticket(
         user_id, service, provider, model, secret, ticket
@@ -1465,7 +1478,7 @@ async def save_media_provider_setup(request: web.Request) -> web.Response:
     try:
         if not test_already_passed:
             await _reserve_media_setup_test_slot(user_id, service)
-            await _run_media_setup_test(service, provider, model, secret)
+            await _run_media_setup_test(service, provider, model, secret, user_id=user_id)
     except web.HTTPTooManyRequests:
         raise
     except Exception as exc:

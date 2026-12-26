@@ -161,7 +161,7 @@ PROVIDER_DETAILS = {
     "sambanova": ("SambaNova", "OpenAI-compatible accelerated inference · paid usage"),
     "nvidia": ("NVIDIA NIM", "Hosted NVIDIA inference microservices · account billing applies"),
     "huggingface": ("Hugging Face", "Inference Providers router · provider billing applies"),
-    "zhipu": ("Zhipu BigModel", "BigModel API and CogView image generation"),
+    "zhipu": ("Z.AI", "GLM-Image paid image generation and GLM text models"),
     "aihorde": ("AI Horde", "Volunteer-run community image generation queue"),
 }
 
@@ -198,7 +198,7 @@ def model_logo_url(model: str, provider: str | None = None) -> str | None:
     family_tokens = (
         ("black-forest-labs", "flux"), ("flux", "flux"),
         ("stable-diffusion", "stability"), ("stability", "stability"),
-        ("cogview", "cogview"), ("aura-", "deepgram"),
+        ("cogview", "cogview"), ("glm-image", "zai"), ("aura-", "deepgram"),
         ("gemini", "google"), ("claude", "anthropic"),
         ("gpt-", "openai"), ("llama", "meta"), ("qwen", "qwen"),
     )

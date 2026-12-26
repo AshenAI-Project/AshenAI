@@ -45,11 +45,11 @@ def fallback_model(mode: str, provider: str) -> str | None:
 
 def describe_mode(mode: str) -> str:
     return (
-        "Free mode: only explicitly catalogued free routes/models are allowed; "
-        "when free capacity is exhausted AshenAI stops instead of choosing a paid model. "
-        "AshenAI cannot inspect a provider account's billing plan, so connect only keys "
-        "from genuinely free/no-billing accounts."
+        "Free mode: only explicitly catalogued free routes/models and free media providers are allowed. "
+        "Personal media keys for paid or plan-dependent providers are blocked; shared operator keys "
+        "remain available only within the shared daily quota. When free capacity is exhausted, AshenAI "
+        "stops instead of choosing a paid model. AshenAI cannot inspect provider billing plans."
         if normalize_mode(mode) == FREE else
-        "Paid mode: configured providers and paid models may be used; "
+        "Paid mode: configured paid models and personal media providers may be used; "
         "provider charges are your responsibility."
     )

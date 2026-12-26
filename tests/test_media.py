@@ -114,7 +114,7 @@ class ProviderModelRoutingTests(unittest.TestCase):
         from core.provider_branding import model_logo_url
         self.assertIn("/flux.png", model_logo_url("@cf/black-forest-labs/flux-1-schnell", "cloudflare"))
         self.assertIn("/stability-color.png", model_logo_url("stable-diffusion", "aihorde"))
-        self.assertIn("/cogview-color.png", model_logo_url("cogview-3-flash", "zhipu"))
+        self.assertIn("/zai.png", model_logo_url("glm-image", "zhipu"))
         self.assertIn("deepgram", model_logo_url("flux-cliff-en", "deepgram"))
 
 
@@ -204,10 +204,10 @@ class GreatSageIdentityTests(unittest.IsolatedAsyncioTestCase):
 
         cog = MediaCog(object())
         with patch("bot.media_cog.db.fetchone", new=AsyncMock(side_effect=[
-            None, {"value": "zhipu"}, {"value": "cogview-3-flash"},
+            None, {"value": "zhipu"}, {"value": "cogview-3-flash"}, None,
         ])):
             model = await cog._selected_model(123, "image", "zhipu")
-        self.assertEqual(model, "cogview-3-flash")
+        self.assertEqual(model, "glm-image")
 
 
 class MediaPayloadTests(unittest.TestCase):
@@ -537,3 +537,44 @@ class MediaCredentialFailureTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MediaProviderBillingModeTests(unittest.TestCase):
+    def test_only_explicitly_free_media_provider_is_allowed_in_free_mode(self):
+        from core.providers.catalog import media_provider_available
+        self.assertTrue(media_provider_available("image", "aihorde", "free"))
+        self.assertFalse(media_provider_available("image", "zhipu", "free"))
+        self.assertFalse(media_provider_available("image", "fal", "free"))
+        self.assertFalse(media_provider_available("image", "cloudflare", "free"))
+        self.assertFalse(media_provider_available("voice", "deepgram", "free"))
+
+    def test_paid_mode_allows_known_paid_media_providers_only(self):
+        from core.providers.catalog import media_provider_available
+        self.assertTrue(media_provider_available("image", "zhipu", "paid"))
+        self.assertTrue(media_provider_available("image", "fal", "paid"))
+        self.assertTrue(media_provider_available("image", "cloudflare", "paid"))
+        self.assertTrue(media_provider_available("voice", "deepgram", "paid"))
+        self.assertFalse(media_provider_available("image", "unknown", "paid"))
+        self.assertFalse(media_provider_available("video", "unknown", "paid"))
+
+    def test_unknown_billing_mode_fails_closed_to_free(self):
+        from core.providers.catalog import media_provider_available
+        self.assertFalse(media_provider_available("image", "zhipu", "unknown"))
+
+
+class ZaiImageContractTests(unittest.IsolatedAsyncioTestCase):
+    async def test_glm_image_uses_current_endpoint_and_pseudonymous_user_id(self):
+        from core.media import generate_zhipu_image
+        png = b"\\x89PNG\\r\\n\\x1a\\nimage-data"
+        response = FakeResponse(json.dumps({"data": [{"url": "https://cdn.bigmodel.cn/image.png"}]}).encode(), content_type="application/json")
+        session = FakeSession(response)
+        with patch("core.media._fetch_remote_image", new=AsyncMock(return_value=png)) as fetch:
+            result = await generate_zhipu_image(session, "a small orange flame", "zai-test-key", user_id="pseudonymous-user-123")
+        self.assertEqual(result, png)
+        url, kwargs = session.calls[0]
+        self.assertEqual(url, "https://api.z.ai/api/paas/v4/images/generations")
+        self.assertEqual(kwargs["json"]["model"], "glm-image")
+        self.assertEqual(kwargs["json"]["size"], "1280x1280")
+        self.assertEqual(kwargs["json"]["user_id"], "pseudonymous-user-123")
+        self.assertEqual(kwargs["headers"]["Authorization"], "Bearer zai-test-key")
+        fetch.assert_awaited_once_with(session, "https://cdn.bigmodel.cn/image.png", timeout=60, allowed_domains=("z.ai", "bigmodel.cn"))

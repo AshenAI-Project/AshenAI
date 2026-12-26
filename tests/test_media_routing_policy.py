@@ -12,6 +12,13 @@ from core.providers.universal import MediaResult
 
 
 class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.billing_mode_patch = patch(
+            "bot.media_cog.ai_policy.get_mode", new=AsyncMock(return_value="paid")
+        )
+        self.billing_mode_patch.start()
+        self.addCleanup(self.billing_mode_patch.stop)
+
     def make_cog(self):
         bot = SimpleNamespace(http_session=object(), sem=asyncio.Semaphore(1))
         return MediaCog(bot)
@@ -29,7 +36,8 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
         png = b"\x89PNG\r\n\x1a\n" + b"test-image"
         with (
             patch.object(cog, "_selected_provider", new=AsyncMock(return_value="zhipu")),
-            patch.object(cog, "_selected_model", new=AsyncMock(return_value="cogview-3-flash")),
+            patch.object(cog, "_selected_model", new=AsyncMock(return_value="glm-image")),
+            patch("bot.media_cog.ai_policy.get_mode", new=AsyncMock(return_value="paid")),
             patch.object(cog, "_personal_secret", new=AsyncMock(return_value=["personal-key"])),
             patch.object(cog, "_global_secret", new=AsyncMock()) as shared,
             patch.object(cog, "_reserve_global_use", new=AsyncMock()) as reserve,
@@ -48,7 +56,7 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
         png = b"\\x89PNG\\r\\n\\x1a\\n" + b"test-image"
         with (
             patch.object(cog, "_selected_provider", new=AsyncMock(return_value="zhipu")),
-            patch.object(cog, "_selected_model", new=AsyncMock(return_value="cogview-3-flash")),
+            patch.object(cog, "_selected_model", new=AsyncMock(return_value="glm-image")),
             patch.object(cog, "_personal_secret", new=AsyncMock(return_value=["personal-key"])),
             patch.object(cog, "_run_with_credentials", new=AsyncMock(return_value=MediaResult(content=png, content_type="image/png"))),
         ):
@@ -66,7 +74,7 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
         png = b"\x89PNG\r\n\x1a\n" + b"shared-image"
         with (
             patch.object(cog, "_selected_provider", new=AsyncMock(return_value="zhipu")),
-            patch.object(cog, "_selected_model", new=AsyncMock(return_value="cogview-3-flash")),
+            patch.object(cog, "_selected_model", new=AsyncMock(return_value="glm-image")),
             patch.object(cog, "_personal_secret", new=AsyncMock(return_value=None)),
             patch.object(cog, "_global_secret", new=AsyncMock(return_value="shared-key")),
             patch.object(cog, "_reserve_global_use", new=AsyncMock(return_value=True)) as reserve,
@@ -101,7 +109,7 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
         interaction = self.make_interaction()
         with (
             patch.object(cog, "_selected_provider", new=AsyncMock(return_value="zhipu")),
-            patch.object(cog, "_selected_model", new=AsyncMock(return_value="cogview-3-flash")),
+            patch.object(cog, "_selected_model", new=AsyncMock(return_value="glm-image")),
             patch.object(cog, "_personal_secret", new=AsyncMock(return_value=["rejected-personal-key"])),
             patch.object(cog, "_global_secret", new=AsyncMock()) as shared,
             patch.object(cog, "_reserve_global_use", new=AsyncMock()) as reserve,
@@ -118,7 +126,7 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
         interaction = self.make_interaction()
         with (
             patch.object(cog, "_selected_provider", new=AsyncMock(return_value="zhipu")),
-            patch.object(cog, "_selected_model", new=AsyncMock(return_value="cogview-3-flash")),
+            patch.object(cog, "_selected_model", new=AsyncMock(return_value="glm-image")),
             patch.object(cog, "_personal_secret", new=AsyncMock(return_value=None)),
             patch.object(cog, "_global_secret", new=AsyncMock(return_value="shared-key")),
             patch.object(cog, "_reserve_global_use", new=AsyncMock(return_value="2026-12-17")),
@@ -221,7 +229,7 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
             await MediaCog.mediareset_cmd.callback(
                 cog,
                 interaction,
-                app_commands.Choice(name="Image · Zhipu CogView", value="media_image_zhipu"),
+                app_commands.Choice(name="Image · Z.AI GLM-Image", value="media_image_zhipu"),
             )
         self.assertEqual(execute.await_count, 3)
         self.assertEqual(execute.await_args_list[0].args[1], (42, "media_image_zhipu"))
@@ -238,7 +246,7 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
         interaction = self.make_interaction()
         with (
             patch.object(cog, "_selected_provider", new=AsyncMock(return_value="zhipu")),
-            patch.object(cog, "_selected_model", new=AsyncMock(return_value="cogview-3-flash")),
+            patch.object(cog, "_selected_model", new=AsyncMock(return_value="glm-image")),
             patch.object(cog, "_personal_secret", new=AsyncMock(return_value=None)),
             patch.object(cog, "_global_secret", new=AsyncMock(return_value="shared-key")),
             patch.object(cog, "_reserve_global_use", new=AsyncMock(return_value=False)),
@@ -255,6 +263,7 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch.object(cog, "_selected_provider", new=AsyncMock(return_value="deepgram")),
             patch.object(cog, "_selected_model", new=AsyncMock(return_value="flux-cliff-en")),
+            patch("bot.media_cog.ai_policy.get_mode", new=AsyncMock(return_value="paid")),
             patch.object(cog, "_personal_secret", new=AsyncMock(return_value=["personal-voice-key"])),
             patch.object(cog, "_global_secret", new=AsyncMock()) as shared,
             patch.object(cog, "_reserve_global_use", new=AsyncMock()) as reserve,
@@ -270,3 +279,66 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PersonalMediaBillingGuardTests(unittest.IsolatedAsyncioTestCase):
+    def make_cog(self):
+        bot = SimpleNamespace(http_session=object(), sem=asyncio.Semaphore(1))
+        return MediaCog(bot)
+
+    def make_interaction(self, user_id=42):
+        return SimpleNamespace(
+            user=SimpleNamespace(id=user_id, mention="<@42>"),
+            response=SimpleNamespace(defer=AsyncMock(), send_message=AsyncMock()),
+            followup=SimpleNamespace(send=AsyncMock()),
+        )
+
+    async def test_free_mode_rejects_paid_personal_image_key_before_generation(self):
+        cog = self.make_cog()
+        interaction = self.make_interaction()
+        with (
+            patch.object(cog, "_selected_provider", new=AsyncMock(return_value="zhipu")),
+            patch.object(cog, "_selected_model", new=AsyncMock(return_value="glm-image")),
+            patch("bot.media_cog.ai_policy.get_mode", new=AsyncMock(return_value="free")),
+            patch.object(cog, "_personal_secret", new=AsyncMock(return_value=["personal-key"])),
+            patch.object(cog, "_run_with_credentials", new=AsyncMock()) as run,
+        ):
+            await MediaCog.imagine_cmd.callback(cog, interaction, "a dragon")
+        run.assert_not_awaited()
+        self.assertIn("Free mode", interaction.followup.send.await_args.args[0])
+
+    async def test_free_mode_rejects_paid_personal_voice_key_before_synthesis(self):
+        cog = self.make_cog()
+        interaction = self.make_interaction()
+        with (
+            patch.object(cog, "_selected_provider", new=AsyncMock(return_value="deepgram")),
+            patch.object(cog, "_selected_model", new=AsyncMock(return_value="flux-cliff-en")),
+            patch("bot.media_cog.ai_policy.get_mode", new=AsyncMock(return_value="free")),
+            patch.object(cog, "_personal_secret", new=AsyncMock(return_value=["personal-key"])),
+            patch.object(cog, "_run_with_credentials", new=AsyncMock()) as run,
+        ):
+            await MediaCog.speak_cmd.callback(cog, interaction, "Hello Great Sage")
+        run.assert_not_awaited()
+        self.assertIn("Free mode", interaction.followup.send.await_args.args[0])
+
+
+class DiscordMediaSetupBillingGuardTests(unittest.IsolatedAsyncioTestCase):
+    async def test_free_mode_blocks_paid_personal_media_setup_before_provider_test(self):
+        from bot.commands import MediaCredentialModal
+        modal = SimpleNamespace(
+            service="image", provider="zhipu", model="glm-image", global_default=False,
+            account_id=None, api_key=SimpleNamespace(value="personal-key"),
+            bot=SimpleNamespace(http_session=object()),
+        )
+        interaction = SimpleNamespace(
+            user=SimpleNamespace(id=42),
+            response=SimpleNamespace(defer=AsyncMock()),
+            followup=SimpleNamespace(send=AsyncMock()),
+        )
+        with patch("bot.commands.ai_policy.get_mode", new=AsyncMock(return_value="free")), patch(
+            "bot.commands.providers.image.test_connection", new=AsyncMock()
+        ) as test_connection, patch("bot.commands.db.execute", new=AsyncMock()) as save:
+            await MediaCredentialModal.on_submit(modal, interaction)
+        test_connection.assert_not_awaited()
+        save.assert_not_awaited()
+        self.assertIn("Free mode", interaction.followup.send.await_args.args[0])

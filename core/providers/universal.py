@@ -60,6 +60,7 @@ class ImageRequest:
     model: str
     credential: str
     prompt: str
+    user_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -183,7 +184,7 @@ async def invoke_image(session, provider: str, request: ImageRequest) -> MediaRe
     if get_provider(provider, ProviderService.IMAGE) is None:
         raise ValueError("Image provider is not registered for this service.")
     from core.providers import image
-    content = await image.generate(session, provider, request.model, request.prompt, request.credential)
+    content = await image.generate(session, provider, request.model, request.prompt, request.credential, user_id=request.user_id)
     if not isinstance(content, bytes) or not content:
         raise ValueError("Image adapter returned an empty or invalid payload.")
     return MediaResult(content=content, content_type=_detect_image_type(content))

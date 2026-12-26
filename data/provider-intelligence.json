@@ -3220,12 +3220,12 @@
     },
     "z-ai-zhipu-ai": {
       "id": "z-ai-zhipu-ai",
-      "name": "Z AI (Zhipu AI)",
+      "name": "Z.AI",
       "category": "provider_api",
       "country": "CN",
-      "website": "https://open.bigmodel.cn/usercenter/apikeys",
-      "base_url": "https://open.bigmodel.cn/api/paas/v4",
-      "description": "Permanent free models, no credit card required.",
+      "website": "https://z.ai/manage-apikey/apikey-list",
+      "base_url": "https://api.z.ai/api/paas/v4",
+      "description": "Current pricing lists free text-model tiers with account eligibility and quotas unverified; GLM-Image generation is paid at $0.015 per image.",
       "models": [
         {
           "id": "glm-4.7-flash",
@@ -3267,12 +3267,6 @@
       "billing_classification": "unverified",
       "free_tier_claim": "claimed_by_upstream_not_verified",
       "evidence": [
-        {
-          "model": null,
-          "fact": "freeTier",
-          "value": "Permanent free models, no credit card required.",
-          "url": "https://docs.z.ai/guides/overview/pricing.md"
-        },
         {
           "model": "glm-4.7-flash",
           "fact": "listed",
@@ -3326,6 +3320,30 @@
           "fact": "modality",
           "value": "Multimodal",
           "url": "https://docs.z.ai/guides/vlm/glm-4.6v.md"
+        },
+        {
+          "model": null,
+          "fact": "freeTier",
+          "value": "Pricing lists free text-model tiers; account eligibility, key-creation requirements and overage conditions are not verified by AshenAI.",
+          "url": "https://docs.z.ai/guides/overview/pricing"
+        },
+        {
+          "model": "glm-image",
+          "fact": "imagePrice",
+          "value": "$0.015 per image; paid",
+          "url": "https://docs.z.ai/guides/overview/pricing"
+        },
+        {
+          "model": null,
+          "fact": "apiKeyPortal",
+          "value": "Z.AI API key management portal",
+          "url": "https://z.ai/manage-apikey/apikey-list"
+        },
+        {
+          "model": null,
+          "fact": "imageEndpoint",
+          "value": "POST /api/paas/v4/images/generations using model glm-image",
+          "url": "https://docs.z.ai/api-reference/image/generate-image"
         }
       ],
       "sources": [

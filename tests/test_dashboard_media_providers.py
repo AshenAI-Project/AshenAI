@@ -111,6 +111,8 @@ class MediaSetupEndpointTests(unittest.IsolatedAsyncioTestCase):
             }),
         )
         with patch("bot.provider_api._write_session", new=AsyncMock(return_value={"discord_user_id": 123})), patch(
+            "bot.provider_api.ai_policy.get_mode", new=AsyncMock(return_value="paid")
+        ), patch(
             "bot.provider_api._validate_media_setup",
             return_value=("cloudflare", "model-x", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|high-entropy-key"),
         ), patch("bot.provider_api._reserve_media_setup_test_slot", new=AsyncMock()) as reserve, patch(
@@ -137,6 +139,8 @@ class MediaSetupEndpointTests(unittest.IsolatedAsyncioTestCase):
             }),
         )
         with patch("bot.provider_api._write_session", new=AsyncMock(return_value={"discord_user_id": 123})), patch(
+            "bot.provider_api.ai_policy.get_mode", new=AsyncMock(return_value="paid")
+        ), patch(
             "bot.provider_api._validate_media_setup",
             return_value=("cloudflare", "model-x", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|high-entropy-key"),
         ), patch(
@@ -325,3 +329,68 @@ class MediaTestTicketTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MediaProviderBillingGateTests(unittest.IsolatedAsyncioTestCase):
+    async def test_free_mode_blocks_paid_personal_provider_before_generation(self):
+        request = SimpleNamespace(
+            match_info={"service": "image"},
+            json=AsyncMock(return_value={"provider": "zhipu", "model": "glm-image", "apiKey": "valid-test-key"}),
+        )
+        with patch("bot.provider_api._write_session", new=AsyncMock(return_value={"discord_user_id": 123})), patch(
+            "bot.provider_api._validate_media_setup", return_value=("zhipu", "glm-image", "valid-test-key")
+        ), patch("bot.provider_api.ai_policy.get_mode", new=AsyncMock(return_value="free")), patch(
+            "bot.provider_api._run_media_setup_test", new=AsyncMock()
+        ) as run_test, patch("bot.provider_api._reserve_media_setup_test_slot", new=AsyncMock()) as reserve:
+            response = await provider_api.test_media_provider_setup(request)
+        self.assertEqual(response.status, 403)
+        run_test.assert_not_awaited()
+        reserve.assert_not_awaited()
+
+    async def test_paid_mode_passes_pseudonymous_user_id_to_zai_setup_test(self):
+        request = SimpleNamespace(
+            match_info={"service": "image"},
+            json=AsyncMock(return_value={"provider": "zhipu", "model": "glm-image", "apiKey": "valid-test-key"}),
+        )
+        with patch("bot.provider_api._write_session", new=AsyncMock(return_value={"discord_user_id": 123})), patch(
+            "bot.provider_api._validate_media_setup", return_value=("zhipu", "glm-image", "valid-test-key")
+        ), patch("bot.provider_api.ai_policy.get_mode", new=AsyncMock(return_value="paid")), patch(
+            "bot.provider_api._reserve_media_setup_test_slot", new=AsyncMock()
+        ), patch("bot.provider_api._run_media_setup_test", new=AsyncMock()) as run_test, patch(
+            "bot.provider_api.vault.keyed_fingerprint", return_value="pseudonymous-user-id"
+        ), patch("bot.provider_api._issue_media_test_ticket", new=AsyncMock(return_value=("ticket", int(time.time()) + 180))):
+            response = await provider_api.test_media_provider_setup(request)
+        self.assertEqual(response.status, 200)
+        self.assertEqual(run_test.await_args.kwargs["user_id"], 123)
+
+    async def test_free_mode_blocks_paid_provider_save_before_ticket_or_generation(self):
+        request = SimpleNamespace(
+            match_info={"service": "image"},
+            json=AsyncMock(return_value={"provider": "zhipu", "model": "glm-image", "apiKey": "valid-test-key"}),
+        )
+        with patch("bot.provider_api._write_session", new=AsyncMock(return_value={"discord_user_id": 123})), patch(
+            "bot.provider_api._validate_media_setup", return_value=("zhipu", "glm-image", "valid-test-key")
+        ), patch("bot.provider_api.ai_policy.get_mode", new=AsyncMock(return_value="free")), patch(
+            "bot.provider_api._consume_media_test_ticket", new=AsyncMock()
+        ) as consume, patch("bot.provider_api._run_media_setup_test", new=AsyncMock()) as run_test:
+            response = await provider_api.save_media_provider_setup(request)
+        self.assertEqual(response.status, 403)
+        consume.assert_not_awaited()
+        run_test.assert_not_awaited()
+
+
+class MediaSetupPseudonymousIdentityTests(unittest.IsolatedAsyncioTestCase):
+    async def test_zai_setup_test_hashes_discord_user_id_before_provider_call(self):
+        with patch("bot.provider_api.aiohttp.ClientSession") as client_session, patch(
+            "bot.provider_api.vault.keyed_fingerprint", return_value="stable-pseudonymous-id"
+        ) as fingerprint, patch(
+            "bot.provider_api.providers.image.test_connection", new=AsyncMock()
+        ) as test_connection:
+            await provider_api._run_media_setup_test(
+                "image", "zhipu", "glm-image", "secret", user_id=123
+            )
+        fingerprint.assert_called_once_with("123", "zai-image-user-v1")
+        test_connection.assert_awaited_once_with(
+            client_session.return_value.__aenter__.return_value,
+            "zhipu", "glm-image", "secret", user_id="stable-pseudonymous-id"
+        )

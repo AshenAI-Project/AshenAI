@@ -41,7 +41,7 @@ MEDIA_CANDIDATES = {
 DOCS = {
     "fal": "https://fal.ai/models/fal-ai/flux/schnell/api",
     "cloudflare": "https://developers.cloudflare.com/workers-ai/",
-    "zhipu": "https://open.bigmodel.cn/dev/api",
+    "zhipu": "https://docs.z.ai/",
     "aihorde": "https://aihorde.net/api/",
     "deepgram": "https://developers.deepgram.com/docs/text-to-speech",
 }

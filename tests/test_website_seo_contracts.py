@@ -73,10 +73,15 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         self.assertIn("organization level", groq)
         self.assertIn("cannot inspect your provider billing tier", groq)
 
-    def test_zhipu_media_copy_matches_current_free_model_listing(self):
+    def test_zai_media_uses_current_paid_glm_image_contract(self):
         source = (ROOT / "core" / "media.py").read_text(encoding="utf-8").lower()
-        self.assertIn("documented free cogview-3-flash", source)
-        self.assertNotIn("zhipu free image generation failed", source)
+        catalog = (ROOT / "core" / "providers" / "catalog.py").read_text(encoding="utf-8").lower()
+        self.assertIn("https://api.z.ai/api/paas/v4/images/generations", source)
+        self.assertIn('"model": model', source)
+        self.assertIn('"user_id": user_id or secrets.token_hex(16)', source)
+        self.assertIn('"glm-image"', catalog)
+        self.assertIn("paid image generation", catalog)
+        self.assertIn("requires_paid_mode", catalog)
 
     def test_dashboard_global_navigation_has_accessible_mobile_menu(self):
         shell = (ROOT / "website" / "dashboard" / "shared-shell.js").read_text(encoding="utf-8")

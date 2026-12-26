@@ -13,6 +13,7 @@ import ipaddress
 import json
 import logging
 import re
+import secrets
 import socket
 from urllib.parse import quote, urljoin, urlparse
 from typing import Any
@@ -544,35 +545,42 @@ async def synthesize_speech(session, text: str, api_key: str, model: str = "flux
         raise MediaError("Deepgram speech generation is temporarily unavailable. Try again later.") from exc
 
 
-async def generate_zhipu_image(session, prompt: str, api_key: str, model: str = "cogview-3-flash") -> bytes:
-    """Use BigModel documented free CogView-3-Flash; account quota and availability remain provider-controlled."""
+async def generate_zhipu_image(
+    session, prompt: str, api_key: str, model: str = "glm-image", user_id: str | None = None,
+) -> bytes:
+    """Use Z.AI's current paid GLM-Image API; callers must enforce Paid-mode policy."""
     if not api_key:
-        raise MediaError("Zhipu API key is missing.")
-    url = "https://open.bigmodel.cn/api/paas/v4/images/generations"
+        raise MediaError("Z.AI API key is missing.")
+    url = "https://api.z.ai/api/paas/v4/images/generations"
     try:
         async with session.post(
             url,
             headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-            json={"model": model, "prompt": prompt, "size": "1024x1024"},
+            json={
+                "model": model,
+                "prompt": prompt,
+                "size": "1280x1280",
+                "user_id": user_id or secrets.token_hex(16),
+            },
             timeout=120,
         ) as response:
             body = await _read_bounded(response, 1024 * 1024)
             if response.status >= 400:
-                log.warning("Zhipu image HTTP failure status=%s", response.status)
-                raise MediaError(f"Zhipu image generation failed (HTTP {response.status}).")
+                log.warning("Z.AI image HTTP failure status=%s", response.status)
+                raise MediaError(f"Z.AI image generation failed (HTTP {response.status}).")
             try:
                 payload = json.loads(body)
                 image_url = payload["data"][0]["url"]
             except (ValueError, KeyError, IndexError, TypeError) as exc:
-                raise MediaError("Zhipu returned an unexpected image response.") from exc
+                raise MediaError("Z.AI returned an unexpected image response.") from exc
         return await _fetch_remote_image(
-            session, image_url, timeout=60, allowed_domains=("bigmodel.cn",)
+            session, image_url, timeout=60, allowed_domains=("z.ai", "bigmodel.cn")
         )
     except MediaError:
         raise
     except Exception as exc:
-        log.warning("Zhipu image request failed error_type=%s", type(exc).__name__)
-        raise MediaError("Zhipu image generation is temporarily unavailable.") from exc
+        log.warning("Z.AI image request failed error_type=%s", type(exc).__name__)
+        raise MediaError("Z.AI image generation is temporarily unavailable.") from exc
 
 
 async def generate_ai_horde_image(session, prompt: str, api_key: str = "0000000000", model: str = "stable-diffusion") -> bytes:
