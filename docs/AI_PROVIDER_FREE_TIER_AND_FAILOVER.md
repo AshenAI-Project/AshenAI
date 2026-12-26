@@ -28,7 +28,8 @@ The `/starter` command reports whether the optional starter backend is available
 
 ### Discord
 
-- `/setup` opens a private setup-status hub for AI Chat, Imagine and Great Sage Voice. Each category shows **Already set up** with the number of saved providers, or **Not set up** when no connection is saved. This is a saved-configuration indicator, not a live provider health check; use the provider test to confirm current access. It never displays API keys.
+- `/setup` opens a private setup-status hub for AI Chat, Imagine and Great Sage Voice. Each category shows **Already set up** with the number of saved providers, or **Not set up** when no connection is saved. Provider choices are marked **Already set up** when a saved connection exists. This is a saved-configuration indicator, not a live provider health check; use the provider test to confirm current access. It never displays API keys.
+- Provider/model discovery is automatic and does not require a Search providers or View discovered providers action in Discord setup. `/setup` lists only integrations AshenAI can currently connect to; the Dashboard remains the place to browse the full discovery catalog and model metadata.
 - `/setup` → AI Chat Providers: connect a provider and choose a model. Every model option displays its billing label.
 - FREE models are eligible under their reviewed conditions. CONDITIONAL FREE requires typing `FREE` only when the provider dashboard confirms the eligible tier.
 - PAID and UNVERIFIED models require typing `I AGREE` to authorize charges for that exact provider/model before the connection test. A newly supplied consent grant is persisted only after the provider test and encrypted credential save succeed; failed setup does not leave a new authorization behind.
@@ -103,7 +104,7 @@ SambaNova uses the existing direct OpenAI-compatible adapter at `https://api.sam
 - 402: account billing/credit exhausted; skip that credential and try another route only if that exact model is eligible or consented. Never upgrade an unapproved Free route to paid.
 - 403: permission denied; do not retry another key for the same provider, but a separately authorized provider may be tried.
 - 404 / 400 model errors: retry another already-authorized model only when the response explicitly identifies a missing/unavailable model; otherwise report a model/setup issue.
-- 408 / 429 / 5xx: retry the next eligible key/model/provider before output begins; honor provider cooldown state where available. Same-provider alternate models are capped to a small shortlist and are checked against exact consent.
+- 408 / 429 / 5xx: retry the next eligible key/model/provider before output begins; honor numeric or HTTP-date Retry-After headers (bounded to 24 hours) when supplied, otherwise use provider-specific cooldowns. Same-provider alternate models are capped to a small shortlist and are checked against exact consent.
 - After the first streamed delta, do not switch provider/model. Return an interruption error rather than combining answers.
 - Logs must redact API keys and Cloudflare account/token components. Health telemetry stores only one-way key fingerprints, counts, status, cooldown, and latency.
 
@@ -134,10 +135,10 @@ GitHub Actions is the authoritative verification path. Do not mark deployment co
 
 ## Known limitations / follow-up work
 
-- Provider and model discovery is now refreshed daily into `data/provider-intelligence.json` from the open-free status feed and mnfst catalog/evidence feed. Discovered model IDs are merged into the catalog for existing native adapters and shown in Dashboard → My AI Providers. Imported entries remain discovery-only: they are not automatically Free, routable, or connectable. Official billing verification and deliberate adapter implementation remain manual approval gates.
+- Provider and model discovery is refreshed automatically into `data/provider-intelligence.json` from the open-free status feed and mnfst catalog/evidence feed. Discovered model IDs are merged into the catalog for existing native adapters and shown in Dashboard → My AI Providers. Imported entries remain discovery-only: they are not automatically Free, routable, or connectable. Official billing verification and deliberate adapter implementation remain manual approval gates.
 - Free quotas are provider-managed and often project/model specific. AshenAI can stop before intentionally selecting a paid model, but cannot guarantee a provider will not change its own billing rules or retroactively charge for an allowance that the provider labels free.
 - Exact-model consent does not impose a universal per-user USD budget or spend ceiling. Add provider pricing metadata and enforce a configurable per-user budget before presenting paid usage as cost-controlled.
-- Dashboard and Discord share policy and provider priority, but they do not yet expose one unified visual provider registry with live quota and cost estimates.
+- Dashboard and Discord share consent policy and routing candidates. Discord setup intentionally shows only connectable integrations and saved-connection indicators; the Dashboard provides the browsable discovery catalog. Neither surface can guarantee live provider quota or account-specific billing.
 - Bifrost is not configured as an active production inference gateway in this repository. Keep the native gateway unless a later measured need justifies an optional proxy.
 
 
