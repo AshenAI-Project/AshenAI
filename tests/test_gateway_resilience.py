@@ -143,6 +143,20 @@ class BuiltInGatewayHealthTests(unittest.IsolatedAsyncioTestCase):
         allowed.assert_awaited_once_with(42, "openai", "gpt-4o")
         provider_call.assert_not_called()
 
+    async def test_direct_completion_requires_consent_when_user_identity_is_supplied(self):
+        with patch(
+            "core.ai_policy.model_allowed_for_user",
+            new=AsyncMock(return_value=False),
+        ) as allowed, patch.object(gateway, "stream_chat") as provider_call:
+            with self.assertRaises(gateway.GatewayError) as caught:
+                await gateway.complete(
+                    None, "openai", "gpt-4o", "user-secret", [],
+                    billing_mode="paid", consent_user_id=77,
+                )
+        self.assertEqual(caught.exception.status, 403)
+        allowed.assert_awaited_once_with(77, "openai", "gpt-4o")
+        provider_call.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()
