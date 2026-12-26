@@ -599,7 +599,10 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
             model_catalog.free_tier_attestation(provider)
             and await ai_policy.has_free_tier_attestation(user_id, provider)
         ),
-        "fallbacks": await configured_provider_fallbacks(user_id, provider, model, key),
+        "fallbacks": (
+            await configured_provider_fallbacks(user_id, provider, model, key)
+            if request_source in {"personal_byok", "personal_openrouter"} else []
+        ),
     }
 
 
