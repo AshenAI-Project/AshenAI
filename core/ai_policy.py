@@ -144,7 +144,11 @@ async def model_allowed_for_user(user_id: int, provider: str, model: str) -> boo
     if label == "FREE":
         return True
     if label == "CONDITIONAL FREE" and models.free_tier_attestation(provider):
-        return await has_free_tier_attestation(user_id, provider)
+        if await has_free_tier_attestation(user_id, provider):
+            return True
+        # A user whose account is on a billable tier may still use this model
+        # after explicitly authorizing charges for the exact provider/model.
+        return await has_paid_model_consent(user_id, provider, model)
     return await has_paid_model_consent(user_id, provider, model)
 
 
