@@ -1626,8 +1626,10 @@ class UnifiedSetupView(discord.ui.LayoutView):
             else:
                 spec = registry[key]
                 label, description = spec.name, spec.description
-            if key in self.connected_providers:
-                description = "Already set up · " + description
+            connection_label = (
+                "Already set up" if key in self.connected_providers else "Not set up"
+            )
+            description = f"{connection_label} · {description}"
             options.append(discord.SelectOption(
                 label=label[:100], value=key,
                 description=description[:100] or None,
