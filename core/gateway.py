@@ -615,6 +615,20 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
             keys = [keys]
         if not provider or not model or not keys:
             continue
+        request_source = str(route.get("request_source") or "personal_byok")
+        # Defense in depth: authorize the exact requested model before any
+        # Free-route normalization can replace it with a different model.
+        consent_user_id = route.get("consent_user_id")
+        if consent_user_id is not None and request_source != "global_free":
+            from . import ai_policy
+            if not await ai_policy.model_allowed_for_user(
+                int(consent_user_id), provider, model
+            ):
+                log.warning(
+                    "blocked unauthorized route user=%s provider=%s model=%s",
+                    int(consent_user_id), provider, model,
+                )
+                continue
         if (
             chain_billing_mode == "free"
             and models.free_tier_attestation(provider)
@@ -630,21 +644,6 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
                 continue
             log.info("free mode changed provider=%s model=%s to free model=%s", provider, model, safe_model)
             model = safe_model
-        request_source = str(route.get("request_source") or "personal_byok")
-        # Defense in depth: every user-owned route carries the identity whose
-        # billing consent pays for it. This catches stale/malformed fallback
-        # routes even when a caller forgot to filter its candidate list.
-        consent_user_id = route.get("consent_user_id")
-        if consent_user_id is not None and request_source != "global_free":
-            from . import ai_policy
-            if not await ai_policy.model_allowed_for_user(
-                int(consent_user_id), provider, model
-            ):
-                log.warning(
-                    "blocked unauthorized route user=%s provider=%s model=%s",
-                    int(consent_user_id), provider, model,
-                )
-                continue
         if route_state is not None:
             route_state.update({
                 "provider": provider,
