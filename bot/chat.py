@@ -231,7 +231,7 @@ async def has_oauth_marker(user_id: int) -> bool:
 
 
 async def mark_oauth_connected(user_id: int) -> None:
-    """Record OAuth state and auto-select OpenRouter free mode for this user."""
+    """Record OAuth state and auto-select the OpenRouter free-only route for this user."""
     now = int(time.time())
     await db.execute(
         "INSERT INTO meta(key, value) VALUES(?, ?) "
@@ -247,7 +247,7 @@ async def mark_oauth_connected(user_id: int) -> None:
 
 
 async def maybe_migrate_existing_oauth(user_id: int) -> str | None:
-    """Migrate an already-connected OAuth user to OpenRouter free mode once.
+    """Migrate an already-connected OAuth user to the OpenRouter free-only route once.
 
     Users who connected before auto-setup existed may still have another
     provider selected. If their gateway credential is now available, switch
@@ -352,7 +352,7 @@ def history_limit(setup: dict) -> int:
 
 
 async def configured_provider_fallbacks(user_id: int, primary_provider: str, billing_mode: str = "free") -> list[dict]:
-    """Resolve this user's saved providers under their explicit billing mode."""
+    """Resolve this user's saved providers using per-model eligibility and consent."""
     from core import ai_policy, models as model_catalog
     from core.gateway import PROVIDERS
     # Routing is per-model consent, not a global billing mode. A fallback is
@@ -511,7 +511,7 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
         )
 
     # OpenRouter always prefers the user's own OAuth credential when connected,
-    # including in free mode: signing in should actually use that user's key.
+    # including for free-only models: signing in should actually use that user's key.
     # The owner's global key is only a fallback for users without OAuth.
     if provider == "openrouter":
         # The OAuth callback persists the encrypted credential in this same-host
@@ -540,7 +540,7 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
                 request_source = "global_free"
                 if not key:
                     raise UserError(
-                        "Global free mode is configured but OPENROUTER_API_KEY is not set. "
+                        "The shared OpenRouter free-only route is configured but OPENROUTER_API_KEY is not set. "
                         "Contact the bot owner to set the global API key."
                     )
         else:
