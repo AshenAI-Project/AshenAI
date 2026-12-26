@@ -47,12 +47,16 @@ class ModelCatalogAdapterTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(model, "test-model")
                 self.assertEqual(headers["Authorization"], "Bearer personal-secret")
 
-    def test_new_adapters_do_not_become_free_automatically(self):
+    def test_only_reviewed_conditional_free_providers_are_allowlisted(self):
         from core import models
-        for provider in ("chutes", "siliconflow", "zai", "llm7", "groq", "gemini", "sambanova"):
+        for provider in ("chutes", "siliconflow", "zai", "llm7", "gemini"):
             with self.subTest(provider=provider):
                 self.assertFalse(models.free_models(provider))
                 self.assertFalse(models.is_free_model(provider, "any-model"))
+        self.assertTrue(models.free_tier_attestation("groq"))
+        self.assertTrue(models.free_tier_attestation("sambanova"))
+        self.assertTrue(models.is_free_model("groq", "openai/gpt-oss-120b"))
+        self.assertTrue(models.is_free_model("sambanova", "gpt-oss-120b"))
 
     async def asyncSetUp(self):
         self.original_key = config.OPENROUTER_API_KEY
