@@ -16,6 +16,18 @@ class UniversalAdapterRegistryTests(unittest.TestCase):
         self.assertEqual(NATIVE_ADAPTER_IDS, expected)
         self.assertEqual(len(ADAPTERS), 21)
 
+    def test_provider_chat_bases_match_current_official_contracts(self):
+        self.assertEqual(get_adapter("deepseek").base_url, "https://api.deepseek.com")
+        self.assertEqual(get_adapter("xai").base_url, "https://api.grok.com/v1")
+        self.assertEqual(get_adapter("zai").base_url, "https://api.z.ai/api/paas/v4")
+        url, _, _ = build_chat_target("xai", "grok-model", "secret-key")
+        self.assertEqual(url, "https://api.grok.com/v1/chat/completions")
+
+    def test_sambanova_catalog_uses_cloud_catalog_root(self):
+        spec = get_adapter("sambanova")
+        self.assertEqual(spec.model_list_base_url, "https://api.sambanovacloud.com")
+        self.assertEqual(spec.model_list_path, "/api/v1/models")
+
     def test_openai_compatible_target(self):
         url, model, headers = build_chat_target("groq", "model-x", "secret-key")
         self.assertEqual(url, "https://api.groq.com/openai/v1/chat/completions")
@@ -26,7 +38,7 @@ class UniversalAdapterRegistryTests(unittest.TestCase):
         self.assertEqual(get_adapter("xai").model_list_path, "/language-models")
 
     def test_unverified_catalogs_are_disabled_instead_of_guessing_models_path(self):
-        for provider in ("openai", "groq", "fireworks", "nvidia", "together", "deepinfra", "zai", "cloudflare"):
+        for provider in ("openai", "groq", "fireworks", "nvidia", "together", "deepinfra", "siliconflow", "zai", "cloudflare"):
             self.assertIsNone(get_adapter(provider).model_list_path)
 
     def test_cohere_chat_and_model_catalog_use_distinct_official_bases(self):
@@ -101,6 +113,14 @@ class _FakeModelListSession:
     def get(self, url, **kwargs):
         self.calls.append((url, kwargs))
         return self.response
+
+
+class _FakeSambaNovaModelListResponse(_FakeModelListResponse):
+    async def json(self, content_type=None):
+        return {"models": [{
+            "metadata": {"name": "resource-id"},
+            "spec": {"name": "sambanova-chat-model"},
+        }]}
 
 
 class _FakeGeminiModelListResponse(_FakeModelListResponse):
@@ -228,6 +248,21 @@ class AnthropicModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["source"], "live")
 
 
+class SambaNovaModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_model_discovery_uses_cloud_catalog_and_serving_model_name(self):
+        clear_model_discovery_cache()
+        session = _FakeModelListSession(_FakeSambaNovaModelListResponse())
+        result = await discover_personal_models(session, "sambanova", "personal-sambanova-key")
+
+        self.assertEqual(len(session.calls), 1)
+        url, kwargs = session.calls[0]
+        self.assertEqual(url, "https://api.sambanovacloud.com/api/v1/models?pageSize=50")
+        self.assertEqual(kwargs["headers"]["Authorization"], "Bearer personal-sambanova-key")
+        self.assertEqual(result["models"], ["sambanova-chat-model"])
+        self.assertEqual(result["source"], "live")
+        self.assertFalse(result["billingVerified"])
+
+
 class GeminiModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
     async def test_model_discovery_uses_native_catalog_and_api_key_header(self):
         clear_model_discovery_cache()
@@ -236,7 +271,7 @@ class GeminiModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(len(session.calls), 1)
         url, kwargs = session.calls[0]
-        self.assertEqual(url, "https://generativelanguage.googleapis.com/v1beta/models")
+        self.assertEqual(url, "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000")
         self.assertEqual(kwargs["headers"]["x-goog-api-key"], "personal-gemini-key")
         self.assertNotIn("Authorization", kwargs["headers"])
         self.assertEqual(result["models"], ["gemini-3.8-flash"])
@@ -250,7 +285,7 @@ class GeminiModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(len(session.calls), 1)
         url, kwargs = session.calls[0]
-        self.assertEqual(url, "https://api.x.ai/v1/language-models")
+        self.assertEqual(url, "https://api.grok.com/v1/language-models")
         self.assertEqual(kwargs["headers"]["Authorization"], "Bearer personal-xai-key")
         self.assertEqual(result["source"], "live")
 
