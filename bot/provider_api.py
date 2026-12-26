@@ -12,7 +12,7 @@ import aiohttp
 from aiohttp import web
 
 from bot.dashboard_auth import current_session
-from core import ai_policy, credentials, dashboard_runtime, db, gateway, providers, vault
+from core import ai_policy, credentials, dashboard_runtime, db, gateway, models, providers, vault
 from core.templates import TemplateValidationError, encode_template
 
 log = logging.getLogger("ashen.provider_api")
