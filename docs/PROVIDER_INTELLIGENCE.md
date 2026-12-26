@@ -42,6 +42,16 @@ The dashboard displays the integration and billing verification states. Native O
 
 Free-mode eligibility remains controlled by the explicit `FREE_MODELS` allow-list and `core.ai_policy`. The final billing authority is the provider's own current official documentation and account-specific billing terms. Where the provider's account tier cannot be inspected, the model must remain conditional or unverified and must not be enrolled in Free mode.
 
+### Account-tier-dependent free plans are not Free-mode eligible
+
+The current AshenAI API key flow cannot inspect the user's provider billing tier. Therefore, the following remain Paid-mode only even though those providers offer a no-charge tier to some accounts:
+
+- **Groq:** its Free tier has capped limits, but upgrading to Developer tier requires a payment method and changes the service to pay-as-you-go token billing. An AshenAI API key does not prove the account is still on Free tier. See [Groq Billing FAQs](https://console.groq.com/docs/billing-faqs).
+- **Gemini:** free-tier eligibility is evaluated per account/project; paid-tier use requires Cloud Billing and is billed. Google support confirms some projects are not eligible for Free tier and must upgrade to paid access. AshenAI cannot inspect this project-level state. See [Gemini API billing](https://ai.google.dev/gemini-api/docs/billing) and [Google's free-tier eligibility response](https://discuss.ai.google.dev/t/ai-studio-shows-free-tier-but-gemini-api-generation-returns-http-403/211152).
+- **SambaNova:** its Free tier applies only when no payment method is linked; linking a payment method selects Developer tier. AshenAI cannot inspect that account state. See [SambaNova rate-limit tiers](https://docs.sambanova.ai/docs/en/models/rate-limits).
+
+Only explicit provider/model routes whose no-charge behavior is independent of the user's hidden account tier remain in `FREE_MODELS` (currently OpenRouter's `openrouter/free` and explicit `:free` variants). Users can still connect Groq, Gemini and SambaNova keys in Paid mode.
+
 ## Local validation
 
 ```bash

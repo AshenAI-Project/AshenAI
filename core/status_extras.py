@@ -20,7 +20,7 @@ FAN_FACTS: tuple[str, ...] = (
     "AshenAI `/trivia` + `/quiz` support topic + `count` 1–5, auto-advance, scoring, timeout, + 300-second auto-delete.",
     "AshenAI `/help`, `/status`, `/usage`, `/setup`, `/provider`, `/model`, `/trivia`, `/quiz`, `/compare`, + `/global_status` are slash commands.",
     "AshenAI supports OpenAI, Groq, DeepSeek, OpenRouter, Mistral, Together, Cerebras, Gemini, + Anthropic providers.",
-    "AshenAI free-model routing includes `openrouter/free`, provider free models, + free fallbacks on `402`, `429`, `503`.",
+    "AshenAI Free-mode BYOK uses OpenRouter's explicit `openrouter/free` route and `:free` variants; account-tier-dependent provider plans require Paid mode.",
     "AshenAI `/setup` keys are encrypted + never shown again.",
     "AshenAI `/revoke`, `/privacy`, `/deletedata`, `/retention`, `/export`, `/reset`, `/budget`, `/feedback`, + `/insights` are available where listed in `/help`.",
     "AshenAI can generate GIF reactions from `nekos.best` + includes safe error handling + reusable webhook output.",

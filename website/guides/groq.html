@@ -135,16 +135,17 @@
     <main>
       <h1>Groq</h1>
       <p>
-        A fast inference API for your own key. Groq offers a Free tier with
-        model-specific limits; its Developer tier is pay-as-you-go.
+        A fast inference API for your own key. Groq offers a Free tier and a
+        Developer tier that bills token usage. AshenAI cannot inspect your
+        organization's billing tier, so Groq is blocked in AshenAI Free mode.
       </p>
 
       <h2>Who it is for</h2>
       <p>
-        Use this if your Groq organization is on the Free tier. Limits are applied
-        at the organization level and vary by model, requests and tokens. Paid
-        Developer tier usage is billed separately; AshenAI cannot inspect your
-        provider billing tier.
+        Use this if you can verify your Groq billing tier and accept possible
+        provider charges. Even if your organization is currently on the Free tier,
+        AshenAI cannot verify that from the API key; Free mode blocks Groq models.
+        Run <code>/aimode paid</code> only if you accept possible provider billing.
       </p>
 
       <h2>Check the current terms first</h2>
@@ -156,7 +157,9 @@
           rel="noopener"
           >console.groq.com/docs/rate-limits</a
         >
-        for current limits and
+        for current limits, the
+        <a href="https://console.groq.com/docs/billing-faqs" target="_blank" rel="noopener">billing FAQs</a>
+        for Developer-tier payment requirements, and
         <a
           href="https://groq.com/terms-of-service"
           target="_blank"

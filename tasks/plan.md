@@ -1,9 +1,9 @@
 # AshenAI — active end-to-end completion checklist
 
-**Verified checkpoint:** 26 December 2026 — PRs #122–#136 merged; no open PRs at this checkpoint  
+**Verified checkpoint:** 26 December 2026 — PRs #122–#137 merged; PR #138 account-tier Free-mode safety in review  
 **Canonical repository:** `AshenAI-Project/AshenAI`  
 **Production host:** Wispbyte only  
-**Main commit:** `e5a9fde2ccd61dccb7bd66a7c244ef3b2fbc83cf` (PR #136 squash merge). **Live deployed commit:** `6b3be48` last confirmed; current main deployment SHA is unverified because the Wispbyte AI Pass has expired again.
+**Main commit:** `3c3f093734ec4c422077ac8c2dfe5ca867b08bec` (PR #137 squash merge). **Live deployed commit:** `6b3be48` last confirmed; current main deployment SHA is unverified because the Wispbyte AI Pass has expired again.
 
 This file is the authoritative current checklist. Older audit reports and historical roadmap snapshots are not current acceptance evidence.
 
@@ -18,7 +18,7 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [x] PR #124 post-merge Python/TypeScript tests, CodeQL and Docker image build passed.
 - [x] Wispbyte GitHub deployment is enabled for `AshenAI-Project/AshenAI`, branch `main`, repository root; install step is `pip install -r requirements.txt`.
 - [x] Historical Wispbyte deployment metadata confirmed PR #128 commit `dc0c705` at that checkpoint; this is not evidence that current main `d067487` is live.
-- [ ] Verify Wispbyte live SHA and health for current main `e5a9fde`; the last confirmed live commit is `6b3be48` and the current main deployment is not yet verified. The AI Pass must be renewed before read-only deployment checks can run.
+- [ ] Verify Wispbyte live SHA and health for current main `3c3f093`; the last confirmed live commit is `6b3be48` and the current main deployment is not yet verified. The AI Pass must be renewed before read-only deployment checks can run.
 - [x] After PR #128 deployment, public homepage, `/healthz`, and `/readyz` returned HTTP 200; both health endpoints reported bot and gateway ready. This is service health evidence, not proof of provider/OAuth acceptance.
 - [ ] Complete a real browser-based Discord OAuth sign-in. A remote fetch of `/auth/discord` ended in HTTP 403; confirm the exact redirect URI in the Discord Developer Portal and test the full callback/session flow.
 - [x] Active runtime uses the in-process Python gateway. Bifrost/Render is not required.
@@ -40,11 +40,11 @@ This file is the authoritative current checklist. Older audit reports and histor
 ## Priority 1 — AI provider and gateway acceptance
 
 - [ ] Audit all 21 registered chat provider adapters against current official API contracts, supported auth, model IDs, streaming and error handling.
-- [x] Add an evidence-backed model-catalog contract matrix for all 21 adapters; enable only documented catalogs, use separate DeepSeek/Cohere/Gemini roots, xAI/Anthropic-specific paths/auth, and Fireworks curated fallback, filter Gemini to generation-capable models, and keep unverified providers on curated fallback (PR #133; merge gated on exact-head Tests, Docker and CodeQL).
+- [x] Add an evidence-backed model-catalog contract matrix for all 21 adapters; enable only documented catalogs, use separate DeepSeek/Cohere/Gemini roots, xAI/Anthropic-specific paths/auth, and Fireworks curated fallback, filter Gemini to generation-capable models, and keep unverified providers on curated fallback (PR #133 merged; exact-head and post-merge Tests, Docker and CodeQL passed).
 - [x] Extend discovery refresh to the two `awesome-free-llm-apis` catalogs plus the structured MIT-licensed `freellm-apis` directory; record FreeLLMAPI as a reference-only source because its live catalog is distributed through its own signed-feed product. All imported claims remain unverified and non-routable.
 - [x] PR #133 merged the 21-provider model-catalog contract audit, with documented catalog URLs/auth, curated fallbacks where official list endpoints are unverified, and capability filters. Exact-head and post-merge Python/TypeScript, Docker and CodeQL checks passed.
 - [ ] Continue refreshing provider-intelligence metadata against official provider documentation. Discovery must remain informational until an adapter and billing/capability evidence are verified.
-- [ ] Verify the Free/Paid boundary for every route: Free is the default, paid models require explicit opt-in, and exhausted Free routes never silently switch to paid. PR #136 adds personal media guards across Discord setup/generation and dashboard test/save paths; do not mark complete until merged and acceptance-tested.
+- [ ] Verify the Free/Paid boundary for every route: Free is the default, paid models require explicit opt-in, and exhausted Free routes never silently switch to paid. PR #136 added personal media guards across Discord setup/generation and dashboard test/save paths. PR #138 removes account-tier-dependent Groq, Gemini and SambaNova models from the Free allow-list; do not mark complete until merged and acceptance-tested.
 - [ ] Verify provider failover across eligible personal credentials and configured providers; never fail over after user-visible streamed output begins.
 - [ ] Verify credential encryption, per-user isolation, backup-key priority, disable/remove/reset behavior, and redacted logs.
 - [ ] Verify OpenRouter OAuth state/PKCE, one-time callback handling, encrypted persistence, dashboard return path, and revocation.
@@ -95,7 +95,7 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [ ] Inventory retained legacy Cloudflare Worker, D1/KV resources and callback traffic. Do not delete or migrate them until users, stored credentials and external consumers have a safe migration/revocation path.
 - [ ] Review dependency and container supply-chain findings; pin or constrain critical dependencies and document upgrade policy.
 - [ ] Test Wispbyte restart recovery, persistent SQLite state, disk headroom, health/readiness and rollback procedure.
-- [x] Wispbyte AI Pass renewed and read-only status/deployment verification is available; recheck before expiry.
+- [ ] Wispbyte AI Pass has expired again; renew before read-only status/deployment verification can resume.
 
 ## Priority 6 — legal, licensing and public release
 
@@ -109,13 +109,13 @@ This file is the authoritative current checklist. Older audit reports and histor
 ## Pull-request checkpoint — 26 December 2026
 
 - [x] PR #124 merged by squash: [merge commit `15b1c1ecb1b556b97dcd5b962e22ee0492c61d8b`](https://github.com/AshenAI-Project/AshenAI/commit/15b1c1ecb1b556b97dcd5b962e22ee0492c61d8b).
-- [ ] Verify PR #124 post-merge push workflows (Tests, Docker image build/publish, CodeQL).
+- [x] PR #124 post-merge push workflows (Tests, Docker image build/publish, CodeQL) passed.
 
 - [x] PR #122 merged by squash: [merge commit `7fd666a5b3cf65e18c5db0a305edb8269141d5af`](https://github.com/AshenAI-Project/AshenAI/commit/7fd666a5b3cf65e18c5db0a305edb8269141d5af).
 - [x] PR #123 merged by squash: [merge commit `5bbf1137d79794b499c5f6f66573fac6ad538b46`](https://github.com/AshenAI-Project/AshenAI/commit/5bbf1137d79794b499c5f6f66573fac6ad538b46).
 - [x] PR #123 post-merge `push` workflows all completed successfully: Python/TypeScript tests, Docker image build/publish and CodeQL.
 - [x] Repository-scoped open-PR search currently returns zero open PRs.
-- [ ] Confirm the live Wispbyte deployment SHA and health. The AI Pass has expired again; current deployment metadata cannot be checked, so the live SHA for `e5a9fde` remains unverified.
+- [ ] Confirm the live Wispbyte deployment SHA and health. The AI Pass has expired again; current deployment metadata cannot be checked, so the live SHA for `3c3f093` remains unverified.
 
 ## Release gate
 
@@ -160,7 +160,7 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [x] PR #133 merged after exact-head and post-merge Python/TypeScript, Docker and CodeQL success.
 
 
-## Release checkpoint — PR #133 and PR #136 (26 December 2026)
+## Release checkpoint — PR #133, #136 and #137 (26 December 2026)
 
 - [x] PR #133 merged as `d0674871b7f67c690b5f7ea8cac36e6dae9d9a9b`; exact-head and post-merge Python/TypeScript tests, Docker image build and CodeQL passed.
 - [x] Provider catalog contract matrix is now on main. Unknown or unsupported model-list endpoints remain curated fallback rather than being presented as verified.
@@ -182,3 +182,12 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [x] Provider documentation and this checklist distinguish GLM-Image paid pricing from unverified account billing for Z.AI text models.
 - [x] Open PR search returned zero after merge.
 - [ ] Wispbyte live SHA and health remain unverified. The AI Pass has expired again; last confirmed live SHA before this merge was `6b3be48`. No manual restart or deployment was performed.
+
+
+## PR #138 checkpoint — account-tier Free-mode safety (26 December 2026)
+
+- [ ] PR #138 open: https://github.com/AshenAI-Project/AshenAI/pull/138. It removes Groq, Gemini and SambaNova models from the personal Free-mode allow-list because their no-charge tiers depend on account/project billing state that AshenAI cannot inspect.
+- [ ] PR #138 keeps those providers/models available in Paid mode after explicit opt-in; personal Free BYOK is limited to OpenRouter's explicit `openrouter/free` route and `:free` model variants.
+- [ ] PR #138 hardens `free_candidates` so it never returns an unverified or non-free selected model, and adds regression coverage for Free-mode blocking and Paid-mode failover.
+- [ ] Merge only after exact-head Python/TypeScript tests, Docker and CodeQL pass; then verify post-merge CI.
+- [ ] Update the roadmap after PR #138 merge. Wispbyte AI Pass is expired; current main deployment SHA remains unverified.

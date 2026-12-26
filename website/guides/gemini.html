@@ -135,16 +135,18 @@
     <main>
       <h1>Gemini (Google AI Studio)</h1>
       <p>
-        Google AI Studio issues Gemini API keys. New accounts begin on a Free Tier
-        for certain models, subject to project eligibility and model-specific limits.
+        Google AI Studio issues Gemini API keys. New accounts may begin on a Free
+        Tier for certain models, subject to project eligibility and model-specific limits.
+        AshenAI cannot inspect project billing, so Gemini is blocked in AshenAI Free mode.
       </p>
 
       <h2>Who it is for</h2>
       <p>
-        Use this if your Google AI Studio project is eligible for the Free Tier.
-        Not every model is included, some projects require verification, and
-        region and account billing status can change eligibility. AshenAI cannot
-        inspect your Google billing tier; a billing-enabled project may incur charges.
+        Use this if you can verify the project's billing tier and accept possible
+        provider charges. Not every project is eligible for Free Tier; API keys
+        inherit their project's billing status. Run <code>/aimode paid</code> only
+        if you accept possible provider billing. AshenAI does not infer Free-tier
+        eligibility from a working key.
       </p>
 
       <h2>Check the current terms first</h2>
@@ -199,10 +201,10 @@
 
       <h2>Pick a model</h2>
       <p>
-        In AshenAI, the provider is <code>gemini</code>. Popular free-tier
-        models include <code>gemini-2.5-flash</code> and
-        <code>gemini-2.5-pro</code>. Copy the model name exactly as Google lists
-        it.
+        Google may list some Gemini models on its Free Tier, but AshenAI
+        requires Paid mode for Gemini because it cannot inspect project billing.
+        Use <code>/aimode paid</code> only if you accept possible provider charges.
+        Then choose a model supported by your project and the current AshenAI catalog.
       </p>
 
       <h2>Use it</h2>

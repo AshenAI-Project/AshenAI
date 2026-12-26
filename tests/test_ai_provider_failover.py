@@ -8,13 +8,16 @@ from core import gateway, models
 
 
 class ProviderCatalogTests(unittest.TestCase):
-    def test_free_catalog_contains_supported_free_tier_providers(self):
-        for provider in ("openrouter", "groq", "gemini"):
-            self.assertTrue(models.free_models(provider), provider)
+    def test_free_catalog_contains_only_billing_tier_independent_routes(self):
+        self.assertTrue(models.free_models("openrouter"))
+        for provider in ("groq", "gemini", "sambanova"):
+            self.assertFalse(models.free_models(provider), provider)
 
     def test_paid_models_are_not_marked_as_free_for_free_tier_providers(self):
         self.assertFalse(models.is_free_model("groq", "llama-3.3-70b-versatile"))
-        self.assertTrue(models.is_free_model("groq", "openai/gpt-oss-120b"))
+        self.assertFalse(models.is_free_model("groq", "openai/gpt-oss-120b"))
+        self.assertFalse(models.is_free_model("gemini", "gemini-3.5-flash-lite"))
+        self.assertFalse(models.is_free_model("sambanova", "gpt-oss-120b"))
         self.assertFalse(models.is_free_model("cloudflare", "@cf/zai-org/glm-4.7-flash"))
         self.assertFalse(models.is_free_model("cloudflare", "@cf/meta/llama-3.2-1b-instruct"))
         self.assertIsNone(models.default_free_model("cloudflare"))
@@ -44,7 +47,7 @@ class ProviderCatalogTests(unittest.TestCase):
 
 
 class ProviderChainTests(unittest.IsolatedAsyncioTestCase):
-    async def test_quota_failure_switches_to_next_configured_provider(self):
+    async def test_paid_mode_quota_failure_switches_to_next_configured_provider(self):
         async def fake_stream(session, provider, model, keys, messages, billing_mode="free"):
             if provider == "groq":
                 raise gateway.GatewayError("quota exhausted", 429)
@@ -53,8 +56,8 @@ class ProviderChainTests(unittest.IsolatedAsyncioTestCase):
 
         route_state = {}
         routes = [
-            {"provider": "groq", "model": "openai/gpt-oss-120b", "keys": ["groq-key"]},
-            {"provider": "gemini", "model": "gemini-3.5-flash-lite", "keys": ["gemini-key"]},
+            {"provider": "groq", "model": "openai/gpt-oss-120b", "keys": ["groq-key"], "billing_mode": "paid"},
+            {"provider": "gemini", "model": "gemini-3.5-flash-lite", "keys": ["gemini-key"], "billing_mode": "paid"},
         ]
         with patch("core.gateway.stream_chat", side_effect=fake_stream):
             events = [
@@ -69,14 +72,36 @@ class ProviderChainTests(unittest.IsolatedAsyncioTestCase):
             "request_source": "personal_byok",
         })
 
+    async def test_free_chain_skips_account_tier_dependent_providers(self):
+        calls = []
+
+        async def fake_stream(session, provider, model, keys, messages, billing_mode="free"):
+            calls.append((provider, model, billing_mode))
+            yield ("delta", "safe OpenRouter free response")
+
+        routes = [
+            {"provider": "groq", "model": "openai/gpt-oss-120b", "keys": ["groq-key"]},
+            {"provider": "gemini", "model": "gemini-3.5-flash-lite", "keys": ["gemini-key"]},
+            {"provider": "sambanova", "model": "gpt-oss-120b", "keys": ["sambanova-key"]},
+            {"provider": "openrouter", "model": "openrouter/free", "keys": ["openrouter-key"]},
+        ]
+        with patch("core.gateway.stream_chat", side_effect=fake_stream):
+            events = [
+                event async for event in gateway.stream_chat_chain(
+                    None, routes, [{"role": "user", "content": "hi"}], {}
+                )
+            ]
+        self.assertEqual(calls, [("openrouter", "openrouter/free", "free")])
+        self.assertEqual(events[0], ("delta", "safe OpenRouter free response"))
+
     async def test_does_not_switch_after_output_has_started(self):
         async def fake_stream(session, provider, model, keys, messages, billing_mode="free"):
             yield ("delta", "partial")
             raise gateway.GatewayError("stream interrupted", 429)
 
         routes = [
-            {"provider": "groq", "model": "openai/gpt-oss-120b", "keys": ["groq-key"]},
-            {"provider": "gemini", "model": "gemini-3.5-flash-lite", "keys": ["gemini-key"]},
+            {"provider": "groq", "model": "openai/gpt-oss-120b", "keys": ["groq-key"], "billing_mode": "paid"},
+            {"provider": "gemini", "model": "gemini-3.5-flash-lite", "keys": ["gemini-key"], "billing_mode": "paid"},
         ]
         with patch("core.gateway.stream_chat", side_effect=fake_stream) as mocked:
             with self.assertRaises(gateway.GatewayError):
@@ -106,6 +131,7 @@ class ProviderChainTests(unittest.IsolatedAsyncioTestCase):
                     None, "groq", "openai/gpt-oss-120b",
                     ["first-key", "second-key"],
                     [{"role": "user", "content": "hello"}],
+                    billing_mode="paid",
                 ):
                     events.append(event)
 

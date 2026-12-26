@@ -105,20 +105,14 @@ FREE_MODELS: dict[str, list[str]] = {
     # Dynamic router avoids pinning stale free-model IDs. It selects an
     # available free endpoint at request time.
     "openrouter": ["openrouter/free"],
-    "groq": [
-        "openai/gpt-oss-120b",
-        "openai/gpt-oss-20b",
-        "qwen/qwen3.8-27b",
-    ],
-    "gemini": [
-        "gemini-3.5-flash-lite",
-        "gemini-3.8-flash",
-    ],
+    # Groq and Gemini free tiers depend on the account/project billing tier.
+    # AshenAI cannot inspect that tier, so these models stay Paid-mode only.
     # Cloudflare Workers AI has a daily free allocation, but Workers Paid
     # accounts incur overage charges and the API key does not reveal the plan.
     # Keep Cloudflare chat Paid-mode only so Free mode cannot risk overage spend.
-    # SambaNova Free Tier is no-card/no-payment-method, with strict daily request caps.
-    "sambanova": ["gpt-oss-120b", "gemma-4-31B-it"],
+    # SambaNova Free Tier requires no payment method; Developer Tier is activated
+    # when one is linked. The API key does not reveal the account tier, so do not
+    # enroll these model IDs in Free mode.
 }
 
 
@@ -139,16 +133,16 @@ MODEL_DESCRIPTIONS = {
         "claude-3-5-haiku-latest": "Fast, lightweight Claude model",
     },
     "gemini": {
-        "gemini-3.8-flash": "Free-tier model · use a project without paid billing to avoid charges",
-        "gemini-3.5-flash-lite": "Free-tier model · use a project without paid billing to avoid charges",
+        "gemini-3.8-flash": "Gemini Free tier is project/account eligibility dependent; paid tier is billed. AshenAI cannot inspect tier · Paid mode required",
+        "gemini-3.5-flash-lite": "Gemini Free tier is project/account eligibility dependent; paid tier is billed. AshenAI cannot inspect tier · Paid mode required",
     },
     "openrouter": {
         "openrouter/free": "Automatically routes to available free models",
     },
     "groq": {
-        "openai/gpt-oss-120b": "High-capability open model · free plan quota",
-        "openai/gpt-oss-20b": "Fast open model · free plan quota",
-        "qwen/qwen3.8-27b": "Qwen reasoning model · free plan quota",
+        "openai/gpt-oss-120b": "Groq Free tier has capped quotas; Developer tier bills token usage. Account tier is not visible to AshenAI · Paid mode required",
+        "openai/gpt-oss-20b": "Groq Free tier has capped quotas; Developer tier bills token usage. Account tier is not visible to AshenAI · Paid mode required",
+        "qwen/qwen3.8-27b": "Groq Free tier has capped quotas; Developer tier bills token usage. Account tier is not visible to AshenAI · Paid mode required",
     },
     "cloudflare": {
         "@cf/zai-org/glm-4.7-flash": "Cloudflare Workers AI model · account billing plan applies",
@@ -157,8 +151,8 @@ MODEL_DESCRIPTIONS = {
         "@cf/meta/llama-3.1-8b-instruct-fp8-fast": "Balanced open model · Cloudflare daily free allocation",
     },
     "sambanova": {
-        "gpt-oss-120b": "High-capability open model · cardless free tier, 20 requests/day",
-        "gemma-4-31B-it": "Open multimodal model · cardless free tier, 20 requests/day",
+        "gpt-oss-120b": "SambaNova Free tier requires no payment method; Developer tier is selected when one is linked. Account tier is not visible to AshenAI · Paid mode required",
+        "gemma-4-31B-it": "SambaNova Free tier requires no payment method; Developer tier is selected when one is linked. Account tier is not visible to AshenAI · Paid mode required",
     },
     "cohere": {
         "command-r7b-12-2024": "Trial eligibility cannot be verified · Paid mode required",
@@ -196,7 +190,7 @@ def free_candidates(
 ) -> list[str]:
     """Ordered models to try: the selected model first, then free fallbacks."""
     out: list[str] = []
-    if current_model:
+    if current_model and is_free_model(provider, current_model):
         out.append(current_model)
     for model in free_models(provider):
         if model not in out:
