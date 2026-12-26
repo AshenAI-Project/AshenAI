@@ -11,5 +11,26 @@
       "explicit_paid_overage_policy"
     ]
   },
-  "providers": {}
+  "providers": {
+    "groq": {
+      "reviewed": true,
+      "reviewed_at": "2026-12-26",
+      "official_docs_url": "https://console.groq.com/docs/billing-faqs",
+      "billing_evidence": "https://console.groq.com/docs/rate-limits",
+      "billing_classification": "conditional_free",
+      "payment_method_required": false,
+      "paid_overage_possible": true,
+      "notes": "Groq Free tier has capped model quotas. Developer tier requires a valid payment method and usage is billed. AshenAI requires a per-user confirmation of Free plan status and gates all Free-mode routes; account tier cannot be inspected from the API key."
+    },
+    "sambanova": {
+      "reviewed": true,
+      "reviewed_at": "2026-12-26",
+      "official_docs_url": "https://docs.sambanova.ai/docs/en/models/rate-limits",
+      "billing_evidence": "https://docs.sambanova.ai/docs/en/models/rate-limits",
+      "billing_classification": "conditional_free",
+      "payment_method_required": false,
+      "paid_overage_possible": true,
+      "notes": "SambaNova Free Tier applies when no payment method is linked; Developer Tier applies when a payment method is linked and has different quotas. AshenAI requires a per-user confirmation and gates all Free-mode routes; account tier cannot be inspected from the API key."
+    }
+  }
 }
