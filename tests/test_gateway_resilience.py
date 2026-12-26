@@ -1,7 +1,7 @@
 """Regression tests for AshenAI's built-in gateway resilience and credential isolation."""
 
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from core import gateway
 
@@ -123,6 +123,25 @@ class BuiltInGatewayHealthTests(unittest.TestCase):
         self.assertTrue(gateway._model_not_found_response("unknown model id"))
         self.assertFalse(gateway._model_not_found_response("invalid request payload"))
         self.assertFalse(gateway._model_not_found_response("rate limit exceeded"))
+
+    async def test_user_route_is_blocked_before_provider_request_without_exact_consent(self):
+        route = {
+            "provider": "openai",
+            "model": "gpt-4o",
+            "keys": ["user-secret"],
+            "billing_mode": "paid",
+            "request_source": "personal_byok",
+            "consent_user_id": 42,
+        }
+        with patch(
+            "core.ai_policy.model_allowed_for_user",
+            new=AsyncMock(return_value=False),
+        ) as allowed, patch.object(gateway, "stream_chat") as provider_call:
+            with self.assertRaises(gateway.GatewayError):
+                async for _event in gateway.stream_chat_chain(None, [route], []):
+                    pass
+        allowed.assert_awaited_once_with(42, "openai", "gpt-4o")
+        provider_call.assert_not_called()
 
 
 if __name__ == "__main__":
