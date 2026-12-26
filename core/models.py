@@ -232,9 +232,12 @@ def _context_tokens(value) -> int | None:
     match = re.fullmatch(r"\s*([0-9]+(?:\.[0-9]+)?)\s*([KMG]?)\s*", str(value or ""), re.I)
     if not match:
         return None
-    amount = float(match.group(1))
-    unit = match.group(2).upper()
-    return int(amount * {"": 1, "K": 1024, "M": 1024 ** 2, "G": 1024 ** 3}[unit])
+    try:
+        amount = float(match.group(1))
+        unit = match.group(2).upper()
+        return int(amount * {"": 1, "K": 1024, "M": 1024 ** 2, "G": 1024 ** 3}[unit])
+    except (OverflowError, ValueError):
+        return None
 
 
 def model_capabilities(provider: str, model: str) -> dict:
