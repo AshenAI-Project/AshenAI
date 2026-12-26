@@ -27,6 +27,7 @@ class CompareProviderLabelTests(unittest.TestCase):
         cog.allowed_here = AsyncMock(return_value=True)
         setup = {"provider": "openai", "model": "gpt-4o", "key": "k", "system": ""}
         with (
+            patch("core.ai_policy.model_allowed_for_user", AsyncMock(return_value=True)),
             patch("bot.commands.chat.load_setup", AsyncMock(return_value=setup)),
             patch("bot.commands.chat.load_key", AsyncMock(return_value="k")),
             patch("bot.commands.limits.check", AsyncMock(return_value=None)),
