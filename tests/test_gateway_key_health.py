@@ -109,6 +109,23 @@ class PerCredentialHealthTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("never-store-this-secret", str(params))
         self.assertEqual(len(params[1]), 20)
 
+    async def test_media_provider_health_is_restored_and_persisted(self):
+        with (
+            patch("core.gateway.db.fetchall", new=AsyncMock(return_value=[])),
+            patch("core.gateway.db.execute", new=AsyncMock(return_value=1)) as execute,
+        ):
+            result = await gateway.run_media(
+                "cloudflare", "media-secret", AsyncMock(return_value=b"image-bytes")
+            )
+        self.assertEqual(result, b"image-bytes")
+        self.assertGreaterEqual(execute.await_count, 2)
+        persisted = execute.await_args_list[-1].args[1]
+        self.assertEqual(persisted[0], "cloudflare")
+        self.assertEqual(persisted[1], gateway._key_fingerprint(
+            "cloudflare", "media-secret"
+        )[1])
+        self.assertNotIn("media-secret", str(persisted))
+
     def test_legacy_two_field_input_remains_supported(self):
         gateway._record_health("anthropic", "legacy-secret", True, None, 12)
         result = gateway.health_for_credentials([("anthropic", "legacy-secret")])
