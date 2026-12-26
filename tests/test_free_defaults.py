@@ -70,7 +70,7 @@ class FreeModelCatalogTests(unittest.TestCase):
             ("gemini", "gemini-3.5-flash-lite"),
             ("sambanova", "gpt-oss-120b"),
         ):
-            self.assertEqual(models.free_candidates(provider, model), [model])
+            self.assertEqual(models.free_candidates(provider, model), [])
             self.assertEqual(models.free_models(provider), [])
 
     def test_is_free_model(self):
@@ -96,7 +96,7 @@ class ResolveProviderFreeDefaultTests(unittest.TestCase):
         with patch.object(gateway.db, "fetchone", AsyncMock(return_value=row)):
             return asyncio.run(gateway.resolve_provider(42))
 
-    def test_provider_without_model_uses_its_free_default(self):
+    def test_provider_without_verified_free_model_uses_global_free_route(self):
         self.assertEqual(
             self._resolve({"provider": "gemini", "model": None}),
             ("openrouter", "openrouter/free"),
@@ -565,15 +565,13 @@ class CrossProviderFallbackTests(unittest.TestCase):
 
         async def fake_stream(session, provider, model, keys, messages, billing_mode="free"):
             calls.append((provider, model, billing_mode))
-            if provider == "groq":
-                raise gateway.GatewayError("quota exhausted", 429)
-            yield ("delta", "safe free fallback")
+            raise gateway.GatewayError("quota exhausted", 429)
 
         routes = [
             {
-                "provider": "groq",
-                "model": "openai/gpt-oss-120b",
-                "keys": ["groq-key"],
+                "provider": "openrouter",
+                "model": "openrouter/free",
+                "keys": ["openrouter-key"],
                 "billing_mode": "free",
             },
             {
@@ -593,15 +591,9 @@ class CrossProviderFallbackTests(unittest.TestCase):
                     )
                 ]
 
-        events = asyncio.run(collect())
-        self.assertEqual(
-            calls,
-            [
-                ("groq", "openai/gpt-oss-120b", "free"),
-                ("sambanova", "gpt-oss-120b", "free"),
-            ],
-        )
-        self.assertEqual(events, [("delta", "safe free fallback")])
+        with self.assertRaises(gateway.GatewayError):
+            asyncio.run(collect())
+        self.assertEqual(calls, [("openrouter", "openrouter/free", "free")])
 
     def test_openrouter_exhaustion_is_not_a_cross_provider_fallback(self):
         setup = asyncio.run(chat.fallback_free_setup(42, "openrouter"))
