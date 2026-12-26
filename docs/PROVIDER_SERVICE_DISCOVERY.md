@@ -44,7 +44,7 @@ AshenAI exposes three separate provider catalogs through the public
 
 - fal.ai FLUX.1 Schnell (`fal-ai/flux/schnell`)
 - Cloudflare Workers AI
-- Zhipu BigModel
+- Z.AI (current GLM-Image model is paid; personal keys require Paid mode)
 - AI Horde
 
 ### Great Sage voice
