@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, patch
 from core import gateway
 
 
-class BuiltInGatewayHealthTests(unittest.TestCase):
+class BuiltInGatewayHealthTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         gateway.reset_health()
 
