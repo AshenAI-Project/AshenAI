@@ -180,7 +180,10 @@ class MediaCog(commands.Cog):
                 (f"media_model:{service}:{user_id}",),
             )
             if row and row["value"]:
-                return str(row["value"])
+                selected = str(row["value"])
+                spec = registry.get(provider)
+                if spec and selected in {model for model, _label in spec.models}:
+                    return selected
         shared_provider = await db.fetchone(
             "SELECT value FROM meta WHERE key=?",
             (f"media_global_provider:{service}",),
@@ -191,7 +194,10 @@ class MediaCog(commands.Cog):
                 (f"media_global_model:{service}",),
             )
             if shared and shared["value"]:
-                return str(shared["value"])
+                selected = str(shared["value"])
+                spec = registry.get(provider)
+                if spec and selected in {model for model, _label in spec.models}:
+                    return selected
         spec = registry.get(provider)
         return spec.models[0][0] if spec and spec.models else ""
 
