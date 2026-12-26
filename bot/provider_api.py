@@ -518,6 +518,7 @@ async def _complete_with_personal_keys(
     configured = {str(row["provider"]) for row in configured_rows if row["provider"]}
     candidate_routes = await routing.authorized_model_candidates(
         user_id, provider, model, configured, ordered, per_provider_limit=3,
+        task_hint=models.infer_task_hint(user_message),
     )
     if not candidate_routes:
         raise web.HTTPBadRequest(
