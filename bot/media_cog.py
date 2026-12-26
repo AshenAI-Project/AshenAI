@@ -280,6 +280,15 @@ class MediaCog(commands.Cog):
         if provider not in providers.catalog.IMAGE_PROVIDERS:
             await interaction.followup.send("That image provider is not enabled. Run /setup again.", ephemeral=True)
             return
+        if personal and not providers.catalog.media_provider_available(
+            "image", provider, await ai_policy.get_mode(uid)
+        ):
+            await interaction.followup.send(
+                "This personal image provider may incur charges. Free mode blocks paid or plan-dependent personal media keys. "
+                "Run /aimode paid only if you accept provider charges. Shared operator keys remain available under the shared daily limit.",
+                ephemeral=True,
+            )
+            return
         if provider == "cloudflare" and not personal and not shared:
             if not config.CLOUDFLARE_ACCOUNT_ID or not config.CLOUDFLARE_API_TOKEN:
                 await interaction.followup.send("Connect your own Cloudflare key in /setup → Imagine, or ask the operator to set a shared default.", ephemeral=True)
@@ -347,6 +356,15 @@ class MediaCog(commands.Cog):
         model = await self._selected_model(uid, "voice", provider)
         if provider not in providers.catalog.VOICE_PROVIDERS:
             await interaction.followup.send("That voice provider is not enabled. Run /setup again.", ephemeral=True)
+            return
+        if personal and not providers.catalog.media_provider_available(
+            "voice", provider, await ai_policy.get_mode(uid)
+        ):
+            await interaction.followup.send(
+                "Your personal voice provider key may incur charges. Free mode blocks paid personal media keys. "
+                "Run /aimode paid only if you accept provider charges. Shared Great Sage voice keys remain available under the shared daily limit.",
+                ephemeral=True,
+            )
             return
         environment_key = config.DEEPGRAM_API_KEY if provider == "deepgram" else None
         if not personal and not shared and not environment_key:
