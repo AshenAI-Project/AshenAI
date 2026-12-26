@@ -22,6 +22,12 @@ class UniversalAdapterRegistryTests(unittest.TestCase):
         self.assertEqual(model, "model-x")
         self.assertEqual(headers["Authorization"], "Bearer secret-key")
 
+    def test_zai_uses_current_official_api_domain(self):
+        url, model, headers = build_chat_target("zai", "glm-5.4", "secret-key")
+        self.assertEqual(url, "https://api.z.ai/api/paas/v4/chat/completions")
+        self.assertEqual(model, "glm-5.4")
+        self.assertEqual(headers["Authorization"], "Bearer secret-key")
+
     def test_xai_uses_its_documented_language_model_catalog(self):
         self.assertEqual(get_adapter("xai").model_list_path, "/language-models")
 
