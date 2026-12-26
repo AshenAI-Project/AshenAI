@@ -117,6 +117,7 @@ async def complete_personal(
     system_prompt: str,
     user_message: str,
     billing_mode: str = "free",
+    free_tier_attested: bool = False,
 ) -> tuple[str, dict | None]:
     """Run one Playground/template turn with this user's key and billing mode."""
     if not isinstance(user_message, str) or not user_message.strip() or len(user_message) > 8000:
@@ -134,7 +135,8 @@ async def complete_personal(
     messages.append({"role": "user", "content": user_message})
     try:
         answer, usage = await gateway.complete(
-            session, provider, model, api_key, messages, billing_mode=billing_mode
+            session, provider, model, api_key, messages,
+            billing_mode=billing_mode, free_tier_attested=free_tier_attested,
         )
     except GatewayError as exc:
         raise DashboardProviderError(exc.user_message, status=exc.status, quota=exc.quota) from exc
