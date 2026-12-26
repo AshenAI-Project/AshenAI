@@ -358,7 +358,7 @@ class MediaProviderBillingGateTests(unittest.IsolatedAsyncioTestCase):
             "bot.provider_api._reserve_media_setup_test_slot", new=AsyncMock()
         ), patch("bot.provider_api._run_media_setup_test", new=AsyncMock()) as run_test, patch(
             "bot.provider_api.vault.keyed_fingerprint", return_value="pseudonymous-user-id"
-        ), patch("bot.provider_api._issue_media_test_ticket", new=AsyncMock(return_value=("ticket", int(time.time()) + 180)):
+        ), patch("bot.provider_api._issue_media_test_ticket", new=AsyncMock(return_value=("ticket", int(time.time()) + 180))):
             response = await provider_api.test_media_provider_setup(request)
         self.assertEqual(response.status, 200)
         self.assertEqual(run_test.await_args.kwargs["user_id"], "pseudonymous-user-id")
