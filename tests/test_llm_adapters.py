@@ -26,11 +26,11 @@ class UniversalAdapterRegistryTests(unittest.TestCase):
         self.assertEqual(get_adapter("xai").model_list_path, "/language-models")
 
     def test_documented_openai_compatible_catalog_paths_remain_enabled(self):
-        for provider in ("openai", "groq", "nvidia", "fireworks"):
+        for provider in ("openai", "groq", "nvidia"):
             self.assertEqual(get_adapter(provider).model_list_path, "/models")
 
     def test_unverified_catalogs_are_disabled_instead_of_guessing_models_path(self):
-        for provider in ("openai", "groq", "fireworks", "nvidia", "together", "deepinfra", "zai", "cloudflare"):
+        for provider in ("fireworks", "together", "deepinfra", "zai", "cloudflare"):
             self.assertIsNone(get_adapter(provider).model_list_path)
 
     def test_cohere_chat_and_model_catalog_use_distinct_official_bases(self):
