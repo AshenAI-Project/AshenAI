@@ -322,7 +322,7 @@ class ModelsCommandTests(unittest.TestCase):
                 "bot.commands.db.fetchone",
                 AsyncMock(return_value={"provider": "groq"}),
             ),
-            patch("core.ai_policy.get_mode", AsyncMock(return_value="paid")),
+            patch("core.ai_policy.model_allowed_for_user", new=AsyncMock(return_value=True)),
         ):
             asyncio.run(
                 AshenCog.model_cmd.callback(cog, interaction, "openai/gpt-oss-20b")
@@ -343,12 +343,12 @@ class ModelsCommandTests(unittest.TestCase):
                 "bot.commands.db.fetchone",
                 AsyncMock(return_value={"provider": "openrouter"}),
             ),
-            patch("core.ai_policy.get_mode", AsyncMock(return_value="free")),
+            patch("core.ai_policy.model_allowed_for_user", new=AsyncMock(return_value=False)),
         ):
             asyncio.run(AshenCog.model_cmd.callback(cog, interaction, "openai/gpt-4o"))
 
         message = _response_text(send)
-        self.assertIn("not marked as free", message)
+        self.assertIn("not authorized", message)
         execute.assert_not_awaited()
 
 
