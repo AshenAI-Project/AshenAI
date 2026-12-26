@@ -361,7 +361,7 @@ class MediaProviderBillingGateTests(unittest.IsolatedAsyncioTestCase):
         ), patch("bot.provider_api._issue_media_test_ticket", new=AsyncMock(return_value=("ticket", int(time.time()) + 180))):
             response = await provider_api.test_media_provider_setup(request)
         self.assertEqual(response.status, 200)
-        self.assertEqual(run_test.await_args.kwargs["user_id"], "pseudonymous-user-id")
+        self.assertEqual(run_test.await_args.kwargs["user_id"], 123)
 
     async def test_free_mode_blocks_paid_provider_save_before_ticket_or_generation(self):
         request = SimpleNamespace(
@@ -377,3 +377,20 @@ class MediaProviderBillingGateTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status, 403)
         consume.assert_not_awaited()
         run_test.assert_not_awaited()
+
+
+class MediaSetupPseudonymousIdentityTests(unittest.IsolatedAsyncioTestCase):
+    async def test_zai_setup_test_hashes_discord_user_id_before_provider_call(self):
+        with patch("bot.provider_api.aiohttp.ClientSession") as client_session, patch(
+            "bot.provider_api.vault.keyed_fingerprint", return_value="stable-pseudonymous-id"
+        ) as fingerprint, patch(
+            "bot.provider_api.providers.image.test_connection", new=AsyncMock()
+        ) as test_connection:
+            await provider_api._run_media_setup_test(
+                "image", "zhipu", "glm-image", "secret", user_id=123
+            )
+        fingerprint.assert_called_once_with("123", "zai-image-user-v1")
+        test_connection.assert_awaited_once_with(
+            client_session.return_value.__aenter__.return_value,
+            "zhipu", "glm-image", "secret", user_id="stable-pseudonymous-id"
+        )
