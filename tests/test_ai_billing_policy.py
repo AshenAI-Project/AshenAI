@@ -162,5 +162,24 @@ class SetupModalConsentTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("I AGREE", setup_view.notice)
 
 
+class PaidAutoFailoverPreferenceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_paid_auto_failover_is_off_when_no_preference_exists(self):
+        with patch("core.ai_policy.db.fetchone", new=AsyncMock(return_value=None)):
+            self.assertFalse(await ai_policy.has_paid_auto_failover(42))
+
+    async def test_paid_auto_failover_reads_only_explicit_enabled_marker(self):
+        with patch("core.ai_policy.db.fetchone", new=AsyncMock(return_value={"value": "enabled-v1"})):
+            self.assertTrue(await ai_policy.has_paid_auto_failover(42))
+        with patch("core.ai_policy.db.fetchone", new=AsyncMock(return_value={"value": "disabled"})):
+            self.assertFalse(await ai_policy.has_paid_auto_failover(42))
+
+    async def test_paid_auto_failover_can_be_enabled_and_revoked(self):
+        with patch("core.ai_policy.db.execute", new=AsyncMock()) as execute:
+            await ai_policy.set_paid_auto_failover(42, True)
+            await ai_policy.set_paid_auto_failover(42, False)
+        self.assertIn("enabled-v1", execute.await_args_list[0].args[1])
+        self.assertIn("ai_paid_auto_failover:v1:42", execute.await_args_list[1].args[1])
+
+
 if __name__ == "__main__":
     unittest.main()

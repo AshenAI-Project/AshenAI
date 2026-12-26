@@ -718,7 +718,7 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
     )
     last_error = None
     blocked_providers: set[str] = set()
-    for route in routes:
+    for route_index, route in enumerate(routes):
         provider = str(route.get("provider") or "")
         if provider in blocked_providers:
             continue
@@ -739,6 +739,22 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
             ):
                 log.warning(
                     "blocked unauthorized route user=%s provider=%s model=%s",
+                    int(consent_user_id), provider, model,
+                )
+                continue
+        if consent_user_id is not None and route_index > 0:
+            from . import ai_policy
+            billing_label = models.billing_label(provider, model)
+            requires_paid_opt_in = billing_label in {"PAID", "UNVERIFIED"}
+            if billing_label == "CONDITIONAL FREE":
+                requires_paid_opt_in = not await ai_policy.has_free_tier_attestation(
+                    int(consent_user_id), provider
+                )
+            if requires_paid_opt_in and not await ai_policy.has_paid_auto_failover(
+                int(consent_user_id)
+            ):
+                log.info(
+                    "skipping paid fallback without explicit auto-failover opt-in user=%s provider=%s model=%s",
                     int(consent_user_id), provider, model,
                 )
                 continue
@@ -780,6 +796,9 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
                     reported_usage = None
                     completed = False
                     try:
+                        route_output_cap = route.get("max_tokens")
+                        if isinstance(route_output_cap, int) and route_output_cap > 0:
+                            max_output_tokens = min(max_output_tokens, route_output_cap)
                         async for event in stream_chat(
                             session, provider, model, keys, messages,
                             billing_mode="free", max_tokens=max_output_tokens,
@@ -799,14 +818,18 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
                         except Exception:  # noqa: BLE001 - do not mask the provider result
                             log.exception("failed to settle shared route token reservation")
             else:
+                route_max_tokens = route.get("max_tokens")
+                route_options = {"max_tokens": route_max_tokens} if route_max_tokens else {}
                 if route.get("free_tier_attested"):
                     route_stream = stream_chat(
                         session, provider, model, keys, messages,
                         billing_mode=billing_mode, free_tier_attested=True,
+                        **route_options,
                     )
                 else:
                     route_stream = stream_chat(
-                        session, provider, model, keys, messages, billing_mode=billing_mode,
+                        session, provider, model, keys, messages,
+                        billing_mode=billing_mode, **route_options,
                     )
                 async for event in route_stream:
                     if event[0] == "delta" and event[1]:

@@ -650,6 +650,7 @@ class ReplaceReplyInPlaceFlowTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch("bot.chat.limits.check", new=AsyncMock(return_value=None)),
             patch("bot.chat.limits.warning", new=AsyncMock(return_value=None)),
+            patch("bot.chat.limits.output_token_cap", new=AsyncMock(return_value=2048)),
             patch("bot.chat.load_setup", new=AsyncMock(return_value=setup)),
             patch("bot.chat.check_starter_input"),
             patch("bot.chat.build_system", new=AsyncMock(return_value=("system prompt", False))),
