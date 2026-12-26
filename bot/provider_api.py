@@ -579,6 +579,7 @@ async def _complete_with_personal_keys(
         entries = await credentials.list_keys(user_id, route_provider)
         if not backup_keys_enabled:
             entries = entries[:1]
+        credential_rejections = 0
         for entry in entries:
             started = time.monotonic()
             try:
@@ -620,6 +621,11 @@ async def _complete_with_personal_keys(
                     # provider may still succeed.
                     blocked_providers.add(route_provider)
                     break
+                if status_code == 401:
+                    credential_rejections += 1
+                    if credential_rejections >= len(entries):
+                        blocked_providers.add(route_provider)
+                    continue
                 if status_code == 404 and any(
                     marker in str(exc).lower()
                     for marker in ("model not found", "unknown model", "model_not_found", "does not exist")
