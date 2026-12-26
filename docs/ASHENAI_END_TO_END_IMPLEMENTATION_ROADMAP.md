@@ -32,19 +32,20 @@ The authoritative checklist is [tasks/plan.md](../tasks/plan.md). This roadmap s
 | #161 | Usage Insights distinguishes provider-reported and estimated usage | Merged; tests, Docker and CodeQL passed |
 | #162 | Responsive seven-column Usage Insights table | Merged; tests, Docker and CodeQL passed |
 | #163 | Remove stale Bifrost Docker ignore and test-fixture references | Merged; tests, Docker and CodeQL passed on PR head |
+| #164 | Refresh the current roadmap, historical review labels and Wispbyte recovery guidance | Merged; main tests, Docker and CodeQL passed |
 
-The latest main push for a8784af passed Python/TypeScript tests, Docker image build and CodeQL (CodeQL run 51956030715).
+The latest main push for 149ed07 passed Python/TypeScript tests, Docker image build and CodeQL (CodeQL run 51956789261).
 
 ## Production status
 
-The last confirmed live Wispbyte deployment is commit 07d5f75. Its console confirmed:
+The latest confirmed live Wispbyte deployment is commit 149ed07. Its console confirmed:
 - Single-host website/dashboard API startup.
 - Discord connected as AshenAI#1467.
 - 73 global slash commands synced.
 - 114 application emojis available.
 - Public /healthz and /readyz returned HTTP 200 with bot and gateway ready.
 
-The current main commit a8784af is queued for the next hourly Wispbyte deployment window. After deployment, verify the actual live SHA, startup logs, homepage, dashboard shell, health/readiness endpoints and a real Discord command. Service health is not proof that a provider inference or authenticated OAuth journey has succeeded.
+After deployment 89fd6334, the live SHA is 149ed07. The homepage, dashboard shell, privacy center, Usage Insights, /healthz and /readyz were re-checked successfully. Service health is not proof that a provider inference or authenticated OAuth journey has succeeded.
 
 ## Remaining delivery phases
 
