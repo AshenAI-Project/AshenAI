@@ -804,27 +804,6 @@ async def recommend_provider_fallback(request: web.Request) -> web.Response:
     })
 
 
-async def get_ai_mode(request: web.Request) -> web.Response:
-    session = await current_session(request)
-    if not session:
-        raise web.HTTPUnauthorized(text="Login required.")
-    mode = await ai_policy.get_mode(int(session["discord_user_id"]))
-    return web.json_response({"mode": mode, "description": ai_policy.describe_mode(mode)})
-
-
-async def set_ai_mode(request: web.Request) -> web.Response:
-    session = await _write_session(request)
-    try:
-        payload = await request.json()
-    except (ValueError, web.HTTPException):
-        raise web.HTTPBadRequest(text="A valid JSON request is required.")
-    mode = payload.get("mode") if isinstance(payload, dict) else None
-    if mode not in (ai_policy.FREE, ai_policy.PAID):
-        raise web.HTTPBadRequest(text="Mode must be free or paid.")
-    selected = await ai_policy.set_mode(int(session["discord_user_id"]), mode)
-    return web.json_response({"mode": selected, "description": ai_policy.describe_mode(selected)})
-
-
 async def save_key(request: web.Request) -> web.Response:
     session = await _write_session(request)
     try:
