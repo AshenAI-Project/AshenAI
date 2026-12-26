@@ -16,6 +16,10 @@ class UniversalAdapterRegistryTests(unittest.TestCase):
         self.assertEqual(NATIVE_ADAPTER_IDS, expected)
         self.assertEqual(len(ADAPTERS), 21)
 
+    def test_documented_openai_compatible_catalog_paths_remain_enabled(self):
+        for provider in ("openai", "groq", "nvidia"):
+            self.assertEqual(get_adapter(provider).model_list_path, "/models")
+
     def test_openai_compatible_target(self):
         url, model, headers = build_chat_target("groq", "model-x", "secret-key")
         self.assertEqual(url, "https://api.groq.com/openai/v1/chat/completions")
