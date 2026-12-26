@@ -83,7 +83,10 @@ class PerCredentialHealthTests(unittest.IsolatedAsyncioTestCase):
             "last_status": 429, "last_latency_ms": 180,
             "last_success_at": None,
         }
-        with patch("core.gateway.db.fetchall", new=AsyncMock(return_value=[row])):
+        with (
+            patch("core.gateway.db.fetchall", new=AsyncMock(return_value=[row])),
+            patch("core.gateway.db.execute", new=AsyncMock(return_value=1)),
+        ):
             await gateway.ensure_health_loaded()
         result = gateway.health_for_credentials([
             ("openai", "saved-secret", "saved-credential")
