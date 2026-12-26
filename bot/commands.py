@@ -3430,8 +3430,10 @@ class AshenCog(commands.Cog):
             {"role": "system", "content": a["system"]},
             {"role": "user", "content": question},
         ]
-        compare_output_cap = await limits.output_token_cap(uid, msgs, request_count=2)
-        if compare_output_cap <= 0:
+        compare_output_cap, compare_reservation = await limits.reserve_personal_budget(
+            uid, msgs, request_count=2
+        )
+        if compare_output_cap <= 0 or not compare_reservation:
             await interaction.followup.send(
                 icons.custom("warn", "⚠️")
                 + " Your remaining daily or monthly token budget cannot cover both comparison requests. "
@@ -3463,23 +3465,34 @@ class AshenCog(commands.Cog):
                         self.bot.http_session, route, msgs, route_state
                     )
                 usage = limits.complete_usage(usage, msgs, text)
-                await chat.record_usage(
-                    uid, provider, route_state.get("model", model), usage, "success",
-                    request_source=route_state.get("request_source", request_source),
+                return (
+                    text.strip() or "(empty reply)",
+                    {
+                        "provider": provider,
+                        "model": route_state.get("model", model),
+                        "usage": usage,
+                        "status": "success",
+                        "request_source": route_state.get("request_source", request_source),
+                    },
                 )
-                return text.strip() or "(empty reply)"
             except gateway.GatewayError as e:
-                await chat.record_usage(
-                    uid, provider, route_state.get("model", model), None, "failed",
-                    error_status=e.status,
-                    request_source=route_state.get("request_source", request_source),
+                return (
+                    icons.custom("x_circle", "❌") + f" {e.user_message}",
+                    {
+                        "provider": provider,
+                        "model": route_state.get("model", model),
+                        "usage": None,
+                        "status": "failed",
+                        "error_status": e.status,
+                        "request_source": route_state.get("request_source", request_source),
+                    },
                 )
-                return icons.custom("x_circle", "❌") + f" {e.user_message}"
 
-        ta, tb = await asyncio.gather(
+        (ta, usage_a), (tb, usage_b) = await asyncio.gather(
             run(a["provider"], a["model"], a["key"]),
             run(prov_b, other_model.strip(), key_b),
         )
+        await chat.record_usage_batch(uid, [usage_a, usage_b], compare_reservation)
         embeds = [
             discord.Embed(
                 title=f"{provider_branding.provider_label(a['provider'])} / {a['model']}"[
