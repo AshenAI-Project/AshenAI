@@ -108,7 +108,7 @@ MODELS: dict[str, list[str]] = {
 FREE_TIER_ATTESTATION: dict[str, str] = {
     "groq": (
         "Groq Free tier only. Confirm your Groq console shows the Free plan "
-        "and no payment method is linked; Developer tier is usage-billed."
+        "and Developer tier is not enabled; Developer tier is usage-billed."
     ),
     "sambanova": (
         "SambaNova Free tier only. Confirm no payment method is linked; "
