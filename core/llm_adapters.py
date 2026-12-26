@@ -36,6 +36,7 @@ _MODEL_LIST_PATHS = {
     "nvidia": "/models",
     "huggingface": "/models",
     "chutes": "/models",
+    "siliconflow": "/models",
     "llm7": "/models",
     "anthropic": "/models",
 }
