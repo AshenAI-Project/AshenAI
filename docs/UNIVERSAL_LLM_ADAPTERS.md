@@ -69,3 +69,41 @@ To add a provider:
 
 No user-supplied base URL is accepted. This prevents provider configuration
 from becoming an SSRF primitive or sending credentials to an arbitrary host.
+
+
+## Live model-discovery contract audit — 26 December 2026
+
+Live discovery is enabled only when an official provider reference documents the
+catalog endpoint and required authentication scheme. The registry does not infer
+a model-list route merely because a chat API is OpenAI-compatible.
+
+| Provider | Catalog contract | Status |
+|---|---|---|
+| OpenAI | `GET /v1/models` — https://platform.openai.com/docs/api-reference/models/list | Verified |
+| Groq | `GET /openai/v1/models` — https://console.groq.com/docs/api-reference | Verified |
+| DeepSeek | `GET /models` on documented API base — https://api-docs.deepseek.com/api/list-models/ | Verified |
+| OpenRouter | `GET /api/v1/models` — https://openrouter.ai/docs/api_reference/models | Verified |
+| Mistral | `GET /v1/models` — https://docs.mistral.ai/api/endpoint/models | Verified |
+| Together AI | No official catalog path/auth contract verified in this audit | Curated fallback |
+| Cerebras | `GET /v1/models` — https://inference-docs.cerebras.ai/api-reference/models/list-models | Verified |
+| Google Gemini | Native `GET /v1beta/models`, `x-goog-api-key`; use `baseModelId` — https://ai.google.dev/api/models | Verified |
+| Cohere | `GET /v1/models?endpoint=chat&page_size=1000` — https://docs.cohere.com/reference/list-models | Verified |
+| xAI | `GET /v1/models` — https://api.x.ai/docs/ | Verified |
+| Fireworks AI | Catalog is account-scoped; no safe account-ID source/contract is wired into this adapter | Curated fallback |
+| DeepInfra | No official catalog path/auth contract verified in this audit | Curated fallback |
+| SambaNova | `GET /v1/models` — https://docs-prod.sambanova.ai/docs/api-reference/endpoints/model-list | Verified |
+| NVIDIA NIM | `GET /v1/models` — https://docs.nvidia.com/nim/large-language-models/reference/api-reference | Verified |
+| Hugging Face | `GET /v1/models` — https://huggingface.co/docs/inference-providers/hub-api | Verified |
+| Chutes | `GET /v1/models` — https://chutes.ai/docs/getting-started/first-api-request/ | Verified |
+| SiliconFlow | No official catalog contract verified in this audit | Curated fallback |
+| Z.AI | No official catalog contract verified in this audit | Curated fallback |
+| LLM7 | `GET /v1/models` — https://api.llm7.io/v1/models | Verified |
+| Anthropic | `GET /v1/models` — https://platform.claude.com/docs/en/api/models/list | Verified |
+| Cloudflare Workers AI | Account-scoped catalog route is intentionally not guessed | Curated fallback |
+
+The curated fallback is intentional, not an adapter failure: users can still
+select a curated model ID and test inference. Discovery results do not certify
+availability, free billing, entitlement, or per-model capabilities. Gemini's
+catalog is a separate native endpoint; Cohere's catalog is filtered to chat
+models. Pagination beyond the first requested page is not represented as
+exhaustive unless the provider response confirms it.
