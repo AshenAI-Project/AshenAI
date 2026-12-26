@@ -1,26 +1,24 @@
 # AshenAI end-to-end implementation roadmap
 
-**Updated:** 26 December 2026 — PR #124 merged; post-merge CI pending  
+**Updated:** 26 December 2026 — PR #128 merged; deployment live; post-merge CodeQL pending final confirmation  
 **Repository:** `AshenAI-Project/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main commit:** `15b1c1ecb1b556b97dcd5b962e22ee0492c61d8b`  
-**Live deployed commit:** not independently verified; Wispbyte AI Pass is inactive.
+**Current main commit:** `dc0c705264ee85f1ae4b1570de3384e88ad7818f`  
+**Live deployed commit:** `dc0c705` verified by Wispbyte deployment metadata.
 
 This is the current architecture and delivery roadmap. For the active task list and evidence-backed acceptance gates, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
 ## Verified repository checkpoint — 26 December 2026
 
-- The historical repository URL `resheeruu/AshenAI` resolves to the canonical repository `AshenAI-Project/AshenAI`; default branch is `main`.
-- PR #122 was squash-merged as `7fd666a5b3cf65e18c5db0a305edb8269141d5af` after exact-head Python tests, TypeScript tests, CodeQL and Docker workflow passed.
-- PR #123 was squash-merged as `5bbf1137d79794b499c5f6f66573fac6ad538b46`.
-- PR #124 was squash-merged as `15b1c1ecb1b556b97dcd5b962e22ee0492c61d8b`; GitHub confirms this is the current `main` commit.
-- Post-merge push workflows on `5bbf1137` all completed successfully: Python/TypeScript tests, Docker image build/publish and CodeQL.
-- Post-merge push workflows for PR #124 are pending verification.
-- Repository-scoped open-PR search currently returns zero open PRs.
-- PR #122 added a legal/privacy readiness baseline, conditional Privacy Notice and Terms updates, pseudonymous public maintainer disclosures, Philippines NPC guidance for an individual PIC/PIP as a de facto DPO, mandatory DPS registration assessment for automated decision-making/profiling, the sworn declaration/undertaking path, and regression assertions.
-- PR #122 is documentation readiness only. It is not legal advice, legal certification, a determination that NPC registration is or is not required, or launch/monetization approval. Operator/controller disclosures, verified data flows and subprocessors, retention/deletion, age/cookies, transfers, rights/breach operations, NPC DPO/registration route and qualified counsel remain independent acceptance gates.
-- Wispbyte AI Pass is inactive. Deployment history, deployed SHA and live health cannot currently be independently verified. No manual deploy or restart was performed.
-- No production settings, database, credentials, hosting, or secrets were changed.
+- The canonical repository is `AshenAI-Project/AshenAI`; default branch is `main`.
+- PR #122, #123, #124, #125, #126, #127 and #128 are merged. The latest merge is PR #128, commit `dc0c705264ee85f1ae4b1570de3384e88ad7818f`.
+- PR #127 corrected Cohere's distinct chat and model-catalog base URLs. Its exact-head Tests, Docker and CodeQL checks passed; all three post-merge push workflows passed.
+- PR #128 filters Cohere's catalog to endpoint=chat and requests page_size=1000. Exact-head Python/TypeScript, Docker and CodeQL checks passed. Post-merge Tests and Docker passed; CodeQL was still running at the last check.
+- Wispbyte remains the sole production host. Its automatic deployment of dc0c705 completed successfully, and deployment metadata reports that commit as live.
+- After deployment, the public homepage, /healthz, and /readyz returned HTTP 200. Both health endpoints reported bot_ready=true and gateway_ready=true.
+- No manual deployment/restart, production settings change, database operation or secret change was performed.
+- PR #122 remains a documentation/readiness baseline only, not legal certification or launch approval. The remaining NPC, data-flow, subprocessors, retention, transfer, rights/breach and qualified-counsel gates remain open.
+- The active provider registry contains 21 adapters. The all-provider official API-contract audit remains incomplete; a live model-list path must not be assumed merely because chat is OpenAI-compatible.
 
 ## Product and architecture boundaries
 
