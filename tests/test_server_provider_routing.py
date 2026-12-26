@@ -51,6 +51,7 @@ class ServerProviderRoutingTests(unittest.IsolatedAsyncioTestCase):
 
         with patch.object(chat.db, "fetchone", AsyncMock(side_effect=fetchone)), \
              patch.object(chat.db, "fetchall", AsyncMock(return_value=[])), \
+             patch("core.ai_policy.model_allowed_for_user", new=AsyncMock(return_value=True)), \
              patch.object(chat, "load_key", AsyncMock(side_effect=[chat.UserError("missing"), "member-key"])), \
              patch("core.gateway.resolve_provider", AsyncMock(return_value=("groq", "llama-3.3-70b"))):
             setup = await chat.load_setup(222, 333)
