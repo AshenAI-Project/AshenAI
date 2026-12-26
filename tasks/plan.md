@@ -1,6 +1,9 @@
 # AshenAI — active end-to-end completion checklist
 
-**Verified checkpoint:** 26 December 2026 — PR #156 merged; post-merge Tests, Docker build and CodeQL are queued/running at the latest check.  
+**Current verified checkpoint:** 26 December 2026 — main `69e19caeed6f96399d09cbd30bf3505d95584ee8` is live on Wispbyte; deployment, startup, public homepage/dashboard shell, `/healthz`, `/readyz`, Tests, Docker build and CodeQL are verified. See the latest production checkpoint at the end of this file.
+**Canonical repository:** `AshenAI-Project/AshenAI`  
+**Production host:** Wispbyte only  
+**Current production state:** server running; Discord gateway connected; 73 slash commands synced; 114 application emojis available. Full provider, OAuth, media and owner-controlled Discord acceptance remain open. Do not treat service health as provider inference proof.
 **Canonical repository:** `AshenAI-Project/AshenAI`  
 **Production host:** Wispbyte only  
 **Main:** contains PR #156 and the subsequent release-checkpoint documentation updates. **Live deployed commit:** not verified. Wispbyte AI Pass is expired (0 minutes), so deployment status and health cannot currently be read through the connection.
@@ -250,3 +253,30 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [ ] Explicitly account for non-text inputs (images/audio) where provider usage or pricing metadata supports it; text-only estimates must not be presented as complete multimodal usage.
 - [ ] Verify every native adapter actually forwards and honors output-token caps; where an API ignores the cap, disclose the limitation and enforce an application-side output bound where safe.
 - [ ] Verify main branch protection and required PR/CI checks in GitHub settings; current connector cannot change branch-protection settings.
+
+
+## Current production acceptance — 26 December 2026 (supersedes older pending deployment notes)
+
+- [x] Wispbyte AI Pass renewal restored access to server status and deployment metadata.
+- [x] Wispbyte server `f8cd3bb0` is running on node `FREE-EU-RO-41`; latest confirmed live commit is `69e19ca` (`69e19caeed6f96399d09cbd30bf3505d95584ee8`).
+- [x] Latest deployment `75096774-ae41-4bbe-8cef-88bc817fc067` succeeded: Git pull, `pip install -r requirements.txt`, and restart all completed; Wispbyte reported the server running.
+- [x] Production console confirms website mounted, dashboard/API listening on port 9002, Discord gateway connected, 73 global slash commands synced, and 114 application emojis available.
+- [x] Public homepage and dashboard shell load at `https://ashenai.freesrv.com/` and `https://ashenai.freesrv.com/dashboard/`.
+- [x] Public `/healthz` and `/readyz` both return HTTP 200 with `bot_ready=true` and `gateway_ready=true`.
+- [x] Unauthenticated `/api/v1/me` and `/api/v1/dashboard/overview` requests return HTTP 401, as expected for protected dashboard endpoints.
+- [x] Post-merge GitHub Actions for `69e19ca` all completed successfully: Tests run `51950470900`, Docker build/push run `51950470908`, and CodeQL run `51950470855`.
+- [x] Repository currently has zero open pull requests and zero open issues.
+- [x] Wispbyte resource snapshot after restart: approximately 63 MB of 512 MB RAM and 547 MB of 1 GB disk used; no immediate resource-capacity issue is indicated.
+- [x] The production log confirms single-host mode with the Cloudflare relay disabled. The old Wispbyte `/bifrost` directory is empty; no Bifrost directory exists in the current Git tree. Do not delete unrelated Cloudflare account resources or legacy Worker files without a separate dependency/traffic inventory.
+- [ ] Live provider inference is not yet verified. The public health payload reports `tracked_credentials=0`; this is not evidence that a provider test or successful inference has occurred. Verify an eligible user-controlled key without exposing it.
+- [ ] Complete a real browser-based Discord OAuth login, callback, session revocation and two-account isolation test. The unauthenticated fetch cannot complete this flow; the OAuth route requires a real browser session.
+- [ ] Complete owner-controlled Discord acceptance for all 73 commands and mobile interactions, including in-place Regenerate/Shorter, stop/cleanup behavior, setup key-state indicators and all 78 Ash actions.
+- [ ] Complete live image and Great Sage voice provider acceptance, including quota accounting, output quality, invalid credentials, provider failures and restart persistence.
+- [ ] The public Privacy Notice and Terms explicitly remain preliminary and identify outstanding operator/subprocessor/legal details; the dashboard privacy page is still a placeholder. Qualified Philippines/privacy counsel review and required controller/contact disclosures remain release gates.
+- [ ] Branch protection and required PR checks remain unverified because the connected GitHub permissions do not expose branch protection. Configure PR-only main changes and required Tests, Docker and CodeQL checks in repository settings.
+- [ ] Verify CodeRabbit, SonarQube Cloud, GitGuardian, Snyk, Imgbot and All Contributors operationally for this repository; installation alone is not scan/review evidence.
+- [ ] Per-user daily/monthly token-budget checks in `core/limits.py` are still preflight-based and can race under concurrent personal requests. The separate operator-owned shared Discord free-route uses atomic reservations, but it does not solve personal per-user budget concurrency.
+- [ ] Verify output-token cap forwarding and enforcement across all native adapters; token estimates/caps are not a guaranteed currency-denominated spending ceiling.
+- [ ] Complete a production backup/restore drill on isolated copies and establish encrypted off-host backup retention before enabling production backup automation.
+- [ ] Complete third-party asset/license inventory and legal review before describing the entire bundled distribution or hosted service as legally cleared.
+
