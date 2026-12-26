@@ -504,7 +504,7 @@ async def _complete_with_personal_keys(
 ) -> tuple[str, dict | None, str, str]:
     """Complete with this user's saved keys and record a redacted attempt trail."""
     await _enforce_usage_limits(user_id)
-    from core import routing
+    from core import models, routing
     order_key = f"ai_provider_order:{user_id}"
     order_row = await db.fetchone("SELECT value FROM meta WHERE key=?", (order_key,))
     try:
