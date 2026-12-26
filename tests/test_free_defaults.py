@@ -122,7 +122,7 @@ class ResolveProviderFreeDefaultTests(unittest.TestCase):
 
 
 class GatewayFreeFallbackTests(unittest.TestCase):
-    def test_quota_error_switches_to_next_free_model(self):
+    def test_free_mode_blocks_groq_when_account_tier_is_unverified(self):
         session = FakeSession(
             [
                 FakeResponse(429, body="quota reached"),
@@ -188,7 +188,7 @@ class ProviderAndSetupFreeDefaultTests(unittest.TestCase):
         modal = SetupModal(None, "gemini")
         self.assertEqual(modal.model.value, "")
 
-    def test_provider_command_sets_free_default_for_groq_key(self):
+    def test_provider_command_does_not_mark_groq_as_free(self):
         from bot.commands import AshenCog
 
         interaction, send = self._interaction()
