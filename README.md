@@ -187,7 +187,7 @@ Automated CI runs the Python unit suite and TypeScript checks. A green CI run do
 
 ## Provider guides
 
-AshenAI works with personal provider API keys and a limited operator-managed OpenRouter free-only fallback for eligible Discord requests. The separate shared starter backend is disabled by default and is not currently offered. These selected guides explain how to create a key and connect it with `/setup`. Free mode is the default; Paid mode requires explicit opt-in. Provider free tiers, prices, rate limits and model availability change; verify current terms with each provider.
+AshenAI works with personal provider API keys and a limited operator-managed OpenRouter free-only fallback for eligible Discord requests. The separate shared starter backend is disabled by default and is not currently offered. These selected guides explain how to create a key and connect it with `/setup`. Free mode is the default; Paid mode requires explicit opt-in. Groq, Gemini and SambaNova have account-tier-dependent free plans, so AshenAI keeps them Paid-mode only because it cannot verify the tier from an API key. Personal Free mode uses OpenRouter's explicit `openrouter/free` route and `:free` variants. Provider prices and limits change; verify current terms with each provider.
 
 | Provider                                     | Quick start                               |
 | -------------------------------------------- | ----------------------------------------- |
