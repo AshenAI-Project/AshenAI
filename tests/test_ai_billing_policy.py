@@ -28,6 +28,9 @@ class AIBillingPolicyTests(unittest.TestCase):
         self.assertTrue(ai_policy.model_allowed("paid", "openai", "gpt-4o"))
         self.assertTrue(ai_policy.model_allowed("paid", "anthropic", "claude-sonnet-4-5"))
         self.assertTrue(ai_policy.model_allowed("paid", "cloudflare", "@cf/meta/llama-3.2-1b-instruct"))
+        self.assertTrue(ai_policy.model_allowed("paid", "groq", "openai/gpt-oss-120b"))
+        self.assertTrue(ai_policy.model_allowed("paid", "gemini", "gemini-3.5-flash-lite"))
+        self.assertTrue(ai_policy.model_allowed("paid", "sambanova", "gpt-oss-120b"))
 
     def test_free_fallback_skips_paid_only_provider(self):
         self.assertIsNone(ai_policy.fallback_model("free", "openai"))
