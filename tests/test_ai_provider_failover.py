@@ -8,16 +8,19 @@ from core import gateway, models
 
 
 class ProviderCatalogTests(unittest.TestCase):
-    def test_free_catalog_contains_only_billing_tier_independent_routes(self):
+    def test_conditional_free_catalog_requires_user_attestation(self):
         self.assertTrue(models.free_models("openrouter"))
-        for provider in ("groq", "gemini", "sambanova"):
-            self.assertFalse(models.free_models(provider), provider)
+        self.assertTrue(models.free_models("groq"))
+        self.assertTrue(models.free_models("sambanova"))
+        self.assertTrue(models.free_tier_attestation("groq"))
+        self.assertTrue(models.free_tier_attestation("sambanova"))
+        self.assertFalse(models.free_models("gemini"))
 
     def test_paid_models_are_not_marked_as_free_for_free_tier_providers(self):
         self.assertFalse(models.is_free_model("groq", "llama-3.3-70b-versatile"))
         self.assertTrue(models.is_free_model("groq", "openai/gpt-oss-120b"))
         self.assertFalse(models.is_free_model("gemini", "gemini-3.5-flash-lite"))
-        self.assertFalse(models.is_free_model("sambanova", "gpt-oss-120b"))
+        self.assertTrue(models.is_free_model("sambanova", "gpt-oss-120b"))
         self.assertFalse(models.is_free_model("cloudflare", "@cf/zai-org/glm-4.7-flash"))
         self.assertFalse(models.is_free_model("cloudflare", "@cf/meta/llama-3.2-1b-instruct"))
         self.assertIsNone(models.default_free_model("cloudflare"))
