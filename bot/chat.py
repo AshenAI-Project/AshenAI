@@ -1020,8 +1020,8 @@ async def _answer(
         if replace_mode and edit_mode == "shorter" and user_text:
             msgs.append({"role": "user", "content": user_text})  # transient instruction
 
-    max_output_tokens = await limits.output_token_cap(user_id, msgs)
-    if max_output_tokens <= 0:
+    max_output_tokens, budget_reservation = await limits.reserve_personal_budget(user_id, msgs)
+    if max_output_tokens <= 0 or not budget_reservation:
         if added_user:
             await history.pop_last(user_id, scope, "user")
         await send(
@@ -1032,6 +1032,7 @@ async def _answer(
         )
         return
 
+    attempt_usage = []
     stream_send = send
     answer_messages = []
     if replace_mode:
@@ -1119,22 +1120,29 @@ async def _answer(
                 loading_stop.set()
                 await loading_task
         if replace_mode and stopped:
+            attempt_usage.append({
+                "provider": route_state.get("provider", provider),
+                "model": route_state.get("model", model),
+                "usage": usage,
+                "status": "cancelled",
+                "request_source": route_state.get("request_source", setup.get("request_source", "personal_byok")),
+            })
+            await record_usage_batch(user_id, attempt_usage, budget_reservation)
             await restore_replacement_view()
             return
         provider, model = route_state.get("provider", provider), route_state.get("model", model)
     except gateway.GatewayError as e:
         provider = route_state.get("provider", provider)
         model = route_state.get("model", model)
-        await record_usage(
-            user_id,
-            provider,
-            model,
-            None,
-            "failed",
-            int((time.monotonic() - t0) * 1000),
-            error_status=e.status,
-            request_source=route_state.get("request_source", setup.get("request_source", "personal_byok")),
-        )
+        attempt_usage.append({
+            "provider": provider,
+            "model": model,
+            "usage": None,
+            "status": "failed",
+            "latency_ms": int((time.monotonic() - t0) * 1000),
+            "error_status": e.status,
+            "request_source": route_state.get("request_source", setup.get("request_source", "personal_byok")),
+        })
         # After every explicitly configured provider has failed, Discord may
         # use the operator's separate global OpenRouter free route as the
         # final owner-controlled fallback. Dashboard requests never use it.
@@ -1185,15 +1193,15 @@ async def _answer(
             except gateway.GatewayError as fb_error:
                 if added_user:
                     await history.pop_last(user_id, scope, "user")
-                await record_usage(
-                    user_id,
-                    fb_provider,
-                    fb_model,
-                    None,
-                    "failed",
-                    error_status=fb_error.status,
-                    request_source=fallback.get("request_source", "global_free"),
-                )
+                attempt_usage.append({
+                    "provider": fb_provider,
+                    "model": fb_model,
+                    "usage": None,
+                    "status": "failed",
+                    "error_status": fb_error.status,
+                    "request_source": fallback.get("request_source", "global_free"),
+                })
+                await record_usage_batch(user_id, attempt_usage, budget_reservation)
                 if loading_stop is not None:
                     loading_stop.set()
                     await loading_task
@@ -1217,6 +1225,7 @@ async def _answer(
             except Exception:  # noqa: BLE001 - answer already delivered
                 log.warning("failed to persist provider fallback for user %s", user_id)
         else:
+            await record_usage_batch(user_id, attempt_usage, budget_reservation)
             if added_user:
                 await history.pop_last(user_id, scope, "user")
             if loading_stop is not None:
@@ -1231,6 +1240,14 @@ async def _answer(
             return
 
     if stop.is_set():
+        attempt_usage.append({
+            "provider": provider,
+            "model": model,
+            "usage": usage,
+            "status": "cancelled",
+            "request_source": route_state.get("request_source", setup.get("request_source", "personal_byok")),
+        })
+        await record_usage_batch(user_id, attempt_usage, budget_reservation)
         if loading_stop is not None:
             loading_stop.set()
             await loading_task
@@ -1243,10 +1260,15 @@ async def _answer(
     if not one_shot and not replace_mode:
         assistant_history_id = await history.add(user_id, scope, "assistant", text or "(empty)")
     usage = limits.complete_usage(usage, msgs, text)
-    await record_usage(
-        user_id, provider, model, usage, "success", int((time.monotonic() - t0) * 1000),
-        request_source=route_state.get("request_source", setup.get("request_source", "personal_byok")),
-    )
+    attempt_usage.append({
+        "provider": provider,
+        "model": model,
+        "usage": usage,
+        "status": "success",
+        "latency_ms": int((time.monotonic() - t0) * 1000),
+        "request_source": route_state.get("request_source", setup.get("request_source", "personal_byok")),
+    })
+    await record_usage_batch(user_id, attempt_usage, budget_reservation)
 
     if last is not thinking:
         try:
