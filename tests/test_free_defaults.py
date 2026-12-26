@@ -216,7 +216,7 @@ class ProviderAndSetupFreeDefaultTests(unittest.TestCase):
                 )
             )
         message = send.await_args.args[0]
-        self.assertIn("has not been confirmed", message)
+        self.assertIn("No model is currently authorized", message)
         inserted = execute.await_args.args[1]
         self.assertEqual(inserted[1:3], ("groq", None))
 
