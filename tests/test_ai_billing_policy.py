@@ -17,12 +17,22 @@ class AIBillingPolicyTests(unittest.TestCase):
 
     def test_free_mode_only_allows_catalogued_free_models(self):
         self.assertTrue(ai_policy.model_allowed("free", "openrouter", "openrouter/free"))
-        self.assertFalse(ai_policy.model_allowed("free", "groq", "openai/gpt-oss-120b"))
+        self.assertTrue(ai_policy.model_allowed("free", "groq", "openai/gpt-oss-120b"))
         self.assertFalse(ai_policy.model_allowed("free", "gemini", "gemini-3.5-flash-lite"))
-        self.assertFalse(ai_policy.model_allowed("free", "sambanova", "gpt-oss-120b"))
+        self.assertTrue(ai_policy.model_allowed("free", "sambanova", "gpt-oss-120b"))
         self.assertFalse(ai_policy.model_allowed("free", "openai", "gpt-4o"))
         self.assertFalse(ai_policy.model_allowed("free", "anthropic", "claude-sonnet-4-5"))
         self.assertFalse(ai_policy.model_allowed("free", "cloudflare", "@cf/meta/llama-3.2-1b-instruct"))
+
+    def test_conditional_free_providers_require_explicit_attestation(self):
+        from core import models
+        self.assertIn("Groq Free tier", models.free_tier_attestation("groq"))
+        self.assertIn("no payment method", models.free_tier_attestation("sambanova"))
+        self.assertIsNone(models.free_tier_attestation("openrouter"))
+        self.assertEqual(
+            models.free_models("groq"),
+            ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"],
+        )
 
     def test_paid_mode_allows_paid_models(self):
         self.assertTrue(ai_policy.model_allowed("paid", "openai", "gpt-4o"))
@@ -34,9 +44,9 @@ class AIBillingPolicyTests(unittest.TestCase):
 
     def test_free_fallback_skips_paid_only_provider(self):
         self.assertIsNone(ai_policy.fallback_model("free", "openai"))
-        self.assertIsNone(ai_policy.fallback_model("free", "groq"))
+        self.assertEqual(ai_policy.fallback_model("free", "groq"), "openai/gpt-oss-120b")
         self.assertIsNone(ai_policy.fallback_model("free", "gemini"))
-        self.assertIsNone(ai_policy.fallback_model("free", "sambanova"))
+        self.assertEqual(ai_policy.fallback_model("free", "sambanova"), "gpt-oss-120b")
         self.assertEqual(ai_policy.fallback_model("free", "openrouter"), "openrouter/free")
 
     def test_paid_fallback_uses_provider_catalog(self):
