@@ -706,21 +706,21 @@
  const fallbackButton=document.getElementById("find-provider-alternatives"),fallbackStatus=document.getElementById("provider-fallback-status"),fallbackList=document.getElementById("provider-fallback-list"),failedProviderSelect=document.getElementById("failed-provider");
  async function loadFallbackRecommendations(){
   if(!csrf||!fallbackButton)return;
-  fallbackButton.disabled=true;fallbackStatus.textContent="Checking your saved connections and current billing policy…";fallbackList.replaceChildren();
+  fallbackButton.disabled=true;fallbackStatus.textContent="Checking your saved connections and per-model consent policy…";fallbackList.replaceChildren();
   try{
    const result=await request("/api/v1/dashboard/provider-fallback-recommendations",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({failedProvider:failedProviderSelect.value||null})});
    const items=result.recommendations||[];
-   if(!items.length){fallbackStatus.textContent="No eligible saved alternative was found for "+result.mode+" mode. No provider was changed.";return;}
+   if(!items.length){fallbackStatus.textContent="No eligible saved alternative was found under "+(result.billingPolicy||"per-model consent")+" policy. No provider was changed.";return;}
    for(const item of items){
     const card=document.createElement("div");card.className="provider-fallback-card";
-    const title=document.createElement("strong");title.textContent=item.provider+" · "+item.model;
+    const title=document.createElement("strong");title.textContent=item.provider+" · "+item.model+" · "+(item.billingLabel||"UNVERIFIED");
     const state=document.createElement("span");state.className="provider-health-state";state.textContent=item.observedState.replaceAll("_"," ");
     const reason=document.createElement("p");reason.className="form-hint";reason.textContent=item.reason;
-    const use=document.createElement("button");use.type="button";use.className="btn btn-secondary btn-sm";use.textContent="Review this provider";
+    const use=document.createElement("button");use.type="button";use.className="btn btn-secondary btn-sm";use.textContent="Review this model";
     use.addEventListener("click",()=>{provider.value=item.provider;document.getElementById("model").value=item.model;updateProviderMode();document.getElementById("catalog-selection-status").textContent="Alternative selected for review. Save/test it yourself; no routing or billing settings were changed.";window.scrollTo({top:0,behavior:"smooth"});});
     card.append(title,state,reason,use);fallbackList.append(card);
    }
-   fallbackStatus.textContent="Suggestions use only your saved connections and "+result.mode+" policy. Choose Review to populate the form; nothing is switched automatically.";
+   fallbackStatus.textContent="Suggestions use only your saved connections and models already authorized for your account. Choose Review to populate the form; nothing is switched automatically.";
   }catch(e){fallbackStatus.textContent="Could not generate alternatives: "+e.message;}
   finally{fallbackButton.disabled=false;}
  }
