@@ -100,7 +100,7 @@ class CohereModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(len(session.calls), 1)
         url, kwargs = session.calls[0]
-        self.assertEqual(url, "https://api.cohere.ai/v1/models?page_size=1000")
+        self.assertEqual(url, "https://api.cohere.ai/v1/models?endpoint=chat&page_size=1000")
         self.assertEqual(kwargs["headers"]["Authorization"], "Bearer personal-test-key-123")
         self.assertEqual(result["models"], ["command-a-plus-05-2026"])
         self.assertEqual(result["source"], "live")
