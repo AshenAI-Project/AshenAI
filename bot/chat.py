@@ -355,7 +355,8 @@ async def configured_provider_fallbacks(user_id: int, primary_provider: str, bil
     """Resolve this user's saved providers under their explicit billing mode."""
     from core import ai_policy, models as model_catalog
     from core.gateway import PROVIDERS
-    billing_mode = ai_policy.normalize_mode(billing_mode)
+    # Routing is per-model consent, not a global billing mode. A fallback is
+    # eligible only when this user has explicitly authorized this exact model.
 
     order_key = f"ai_provider_order:{user_id}"
     order_row = await db.fetchone("SELECT value FROM meta WHERE key=?", (order_key,))
@@ -386,13 +387,11 @@ async def configured_provider_fallbacks(user_id: int, primary_provider: str, bil
             or provider in candidates
         ):
             continue
-        if (
-            billing_mode == ai_policy.FREE
-            and model_catalog.free_tier_attestation(provider)
-            and not await ai_policy.has_free_tier_attestation(user_id, provider)
-        ):
-            continue
-        fallback_model = ai_policy.fallback_model(billing_mode, provider)
+        fallback_model = None
+        for candidate_model in model_catalog.catalog(provider):
+            if await ai_policy.model_allowed_for_user(user_id, provider, candidate_model):
+                fallback_model = candidate_model
+                break
         if not fallback_model:
             continue
         candidates.append(provider)
@@ -408,9 +407,12 @@ async def configured_provider_fallbacks(user_id: int, primary_provider: str, bil
             continue
         routes.append({
             "provider": provider,
-            "model": ai_policy.fallback_model(billing_mode, provider),
+            "model": next(
+                model for model in model_catalog.catalog(provider)
+                if await ai_policy.model_allowed_for_user(user_id, provider, model)
+            ),
             "keys": keys,
-            "billing_mode": billing_mode,
+            "billing_mode": "paid",
             "request_source": "personal_openrouter" if provider == "openrouter" else "personal_byok",
             "free_tier_attested": bool(
                 model_catalog.free_tier_attestation(provider)
@@ -479,8 +481,15 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
                 }
 
     from core import ai_policy
-    billing_mode = await ai_policy.get_mode(user_id)
+    # Keep the gateway permissive internally, but gate every selected model
+    # against this user's exact model consent before any provider request.
+    billing_mode = "paid"
     provider, model = await resolve_provider(user_id, billing_mode=billing_mode)
+    if provider and model and not await ai_policy.model_allowed_for_user(user_id, provider, model):
+        raise UserError(
+            f"The selected model {model!r} on {provider} is not authorized for this account. "
+            "Choose a verified Free model or explicitly approve this exact model in /setup."
+        )
 
     if not provider:
         starter_setup = await maybe_starter_setup(user_id)
