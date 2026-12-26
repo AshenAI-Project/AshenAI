@@ -296,7 +296,6 @@ class ModelsCommandTests(unittest.TestCase):
         cog = object.__new__(AshenCog)
         with (
             patch("bot.commands.gateway.resolve_provider", AsyncMock(side_effect=RuntimeError("db busy"))),
-            patch("core.ai_policy.get_mode", AsyncMock(return_value="free")),
         ):
             asyncio.run(AshenCog.model_cmd.callback(cog, interaction, None))
 
