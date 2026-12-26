@@ -69,8 +69,16 @@ def _max_output_tokens_key(user_id: int) -> str:
 
 
 def estimate_text_tokens(value: str) -> int:
-    """Conservative text estimate used only when a provider omits usage metadata."""
-    return max(0, (len(value) + 2) // 3) if isinstance(value, str) else 0
+    """Conservative text estimate used only when a provider omits usage metadata.
+
+    ASCII text is budgeted at roughly one token per three characters; non-ASCII
+    code points are budgeted at two tokens each to avoid undercounting CJK/emoji.
+    """
+    if not isinstance(value, str) or not value:
+        return 0
+    ascii_chars = sum(ord(char) < 128 for char in value)
+    non_ascii_chars = len(value) - ascii_chars
+    return (ascii_chars + 2) // 3 + non_ascii_chars * 2
 
 
 def estimate_message_tokens(messages) -> int:
