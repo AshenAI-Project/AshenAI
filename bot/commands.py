@@ -584,7 +584,7 @@ class SetupModelSelectView(discord.ui.View):
         return [
             discord.SelectOption(
                 label=model[:100], value=model[:100],
-                description=(models.model_description(provider, model) + ("" if models.is_free_model(provider, model) else " · Paid; enable /aimode paid"))[:100],
+                description=(models.model_description(provider, model) + ("" if models.is_free_model(provider, model) else " · Paid / unverified; consent required"))[:100],
                 default=model == default,
             )
             for model in ordered[:25]
@@ -1279,7 +1279,7 @@ class ProviderPicker(discord.ui.View):
         model_names, notice = await _setup_model_names_for_user(interaction.user.id, provider)
         if model_names == []:
             await interaction.response.send_message(
-                "No verified Free models are available for this provider. Use /aimode paid only if you accept possible provider charges, then reopen /setup.",
+                "No verified Free models are available for this provider. Search the catalog and approve any paid or unverified model individually.",
                 ephemeral=True,
             )
             return
@@ -1748,7 +1748,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
         choices = self._model_choices()
         if self.category == "ai" and self.model_names == []:
             children.append(discord.ui.TextDisplay(
-                content="No verified Free models are available for this provider. Use /aimode paid only if you accept possible provider charges, then reopen /setup."
+                content="No verified Free models are available for this provider. Search the catalog and approve any paid or unverified model individually."
             ))
         elif self.category == "ai" or len(choices) > 1:
             default = self.selected_model or (
@@ -2171,7 +2171,7 @@ class OpenRouterPicker(discord.ui.View):
         model_names, notice = await _setup_model_names_for_user(interaction.user.id, "openrouter")
         if model_names == []:
             await interaction.response.send_message(
-                "No verified Free OpenRouter models are available. Use /aimode paid only if you accept possible provider charges, then reopen /setup.",
+                "No verified Free OpenRouter models are available. Search the catalog and approve any paid or unverified model individually.",
                 ephemeral=True,
             )
             return
@@ -3980,7 +3980,7 @@ class AshenCog(commands.Cog):
                 "eligible Discord requests may use the operator-managed OpenRouter free-only fallback "
                 "when available and within its caps. The starter backend is separate and only used "
                 "when enabled and accepted.\n\n"
-                "Use /setup to connect any provider. Use /aimode separately to control Free/Paid model eligibility."
+                "Use /setup to connect providers. Billing labels and consent are handled per model and media provider."
             ),
         )
         await interaction.response.send_message(
@@ -4105,7 +4105,7 @@ class HelpLayoutView(discord.ui.LayoutView):
         "media": ("Media & Creativity", "image", "Image generation, Great Sage voice, and developer tools.",
             "`/imagine` generate an image\n`/speak` Great Sage voice\n`/toolbox` rewrites, explanations, ideas, and more\n`/explain-error`, `/review`, `/regex`, `/sql` developer tools."),
         "settings": ("Settings & Profiles", "gear", "Providers, Free/Paid billing modes, models, personalities, and budgets.",
-            "`/setup` connect a provider and API key  |  `/keys` manage up to five keys per provider\n`/provider` switch provider  |  `/model` choose model\n`/aimode free` or `/aimode paid` control Free/Paid model eligibility\n`/personality`, `/build-personality`, `/list-personalities`\n`/style` reply length  |  `/language` reply language\n`/budget` monthly token budget  |  `/retention` history retention\n`/profile create`, `/profile list`, `/profile use` saved presets\n`/starter` and `/mode` show optional starter availability and setup options."),
+            "`/setup` connect a provider and API key  |  `/keys` manage up to five keys per provider\n`/provider` switch provider  |  `/model` choose model\n`/personality`, `/build-personality`, `/list-personalities`\n`/style` reply length  |  `/language` reply language\n`/budget` monthly token budget  |  `/retention` history retention\n`/profile create`, `/profile list`, `/profile use` saved presets\n`/starter` and `/mode` show optional starter availability and setup options."),
         "games": ("Games & Challenges", "star", "Quizzes, trivia, arena battles, and prefix games.",
             "`/quiz` and `/trivia` timed quizzes\n`/arena` model battle  |  `/leaderboard` server scores\nPrefix games: `ash mine`, `ash battle`, `ash lottery`, `ash hunt`, `ash slots`."),
         "actions": ("Ash Actions", "heart", "78 animated reactions, including hug, dance, and wave.",
