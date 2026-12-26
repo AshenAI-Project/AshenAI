@@ -651,6 +651,14 @@ MEDIA_MODELS = {
 }
 
 
+def _provider_billing_label(provider: str) -> str:
+    """Summarize the provider's catalog billing labels without hiding mixed plans."""
+    labels = {models.billing_label(provider, model) for model in models.catalog(provider)}
+    if not labels:
+        return "UNVERIFIED"
+    return next(iter(labels)) if len(labels) == 1 else "MIXED"
+
+
 async def _setup_model_names_for_user(user_id: int, provider: str):
     """Return catalog model IDs; each is individually gated by billing consent in setup."""
     from core import ai_policy
