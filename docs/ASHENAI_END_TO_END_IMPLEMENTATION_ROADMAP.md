@@ -32,8 +32,9 @@ The authoritative checklist is [tasks/plan.md](../tasks/plan.md). This roadmap s
 | #161 | Usage Insights distinguishes provider-reported and estimated usage | Merged; tests, Docker and CodeQL passed |
 | #162 | Responsive seven-column Usage Insights table | Merged; tests, Docker and CodeQL passed |
 | #163 | Remove stale Bifrost Docker ignore and test-fixture references | Merged; tests, Docker and CodeQL passed on PR head |
+| #164 | Refresh the current roadmap, historical review labels and Wispbyte recovery guidance | Merged; main tests, Docker and CodeQL passed |
 
-The latest main push for a8784af passed Python/TypeScript tests, Docker image build and CodeQL (CodeQL run 51956030715).
+The latest main push for 149ed07 passed Python/TypeScript tests, Docker image build and CodeQL (CodeQL run 51956789261).
 
 ## Production status
 
