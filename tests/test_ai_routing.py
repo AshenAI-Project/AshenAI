@@ -23,10 +23,10 @@ class AuthorizedModelCandidateTests(unittest.IsolatedAsyncioTestCase):
             "anthropic": ["claude-sonnet"],
         }
         with patch(
-            "core.routing.ai_policy.model_allowed_for_user",
+            "core.ai_policy.model_allowed_for_user",
             new=AsyncMock(side_effect=is_allowed),
         ), patch(
-            "core.routing.models.catalog",
+            "core.models.catalog",
             side_effect=lambda provider: catalogs.get(provider, []),
         ):
             result = await routing.authorized_model_candidates(
@@ -45,7 +45,7 @@ class AuthorizedModelCandidateTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_missing_primary_is_rejected(self):
         with patch(
-            "core.routing.ai_policy.model_allowed_for_user",
+            "core.ai_policy.model_allowed_for_user",
             new=AsyncMock(),
         ) as allowed:
             result = await routing.authorized_model_candidates(
@@ -56,7 +56,7 @@ class AuthorizedModelCandidateTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_unconsented_primary_stops_fallback_construction(self):
         with patch(
-            "core.routing.ai_policy.model_allowed_for_user",
+            "core.ai_policy.model_allowed_for_user",
             new=AsyncMock(return_value=False),
         ) as allowed:
             result = await routing.authorized_model_candidates(
