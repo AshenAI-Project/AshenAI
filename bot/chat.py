@@ -388,7 +388,7 @@ async def configured_provider_fallbacks(user_id: int, primary_provider: str, bil
             continue
         if (
             billing_mode == ai_policy.FREE
-            and models.free_tier_attestation(provider)
+            and model_catalog.free_tier_attestation(provider)
             and not await ai_policy.has_free_tier_attestation(user_id, provider)
         ):
             continue
