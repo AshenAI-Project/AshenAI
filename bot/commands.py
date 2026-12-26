@@ -1388,6 +1388,62 @@ class AIProviderPriorityView(discord.ui.View):
         )
 
 
+async def _setup_connection_status(user_id: int) -> dict[str, str]:
+    """Summarize saved setup state without decrypting or exposing credentials.
+
+    This is a presence indicator, not a live health probe. A saved key can
+    later expire or lose quota, so the UI deliberately avoids claiming that
+    every stored connection is currently healthy.
+    """
+    ai_rows = await db.fetchall(
+        "SELECT provider FROM user_keys WHERE user_id=? "
+        "UNION SELECT provider FROM provider_credentials WHERE user_id=? AND enabled=1",
+        (int(user_id), int(user_id)),
+    )
+    ai_providers = {
+        str(row["provider"]) for row in ai_rows
+        if row.get("provider") in gateway.PROVIDERS
+    }
+    if await chat.has_oauth_marker(int(user_id)):
+        ai_providers.add("openrouter")
+
+    result = {
+        "ai": (
+            f"Already set up · {len(ai_providers)} provider(s) connected"
+            if ai_providers else "Not set up · add an AI provider key"
+        )
+    }
+    for service in ("image", "voice"):
+        prefix = f"media_{service}_"
+        rows = await db.fetchall(
+            "SELECT provider FROM user_keys WHERE user_id=? AND provider LIKE ?",
+            (int(user_id), prefix + "%"),
+        )
+        connected = {
+            str(row["provider"])[len(prefix):] for row in rows
+            if str(row.get("provider") or "").startswith(prefix)
+        }
+        selected = await db.fetchone(
+            "SELECT value FROM meta WHERE key=?",
+            (f"media_provider:{service}:{int(user_id)}",),
+        )
+        selected_provider = str(selected["value"]) if selected and selected["value"] else None
+        # AI Horde can be configured for anonymous queue access without a key.
+        if selected_provider == "aihorde" or selected_provider in connected:
+            connected.add(selected_provider)
+        if connected:
+            result[service] = (
+                f"Already set up · {len(connected)} provider(s) configured"
+            )
+        else:
+            result[service] = (
+                "Not set up · choose an image provider"
+                if service == "image"
+                else "Not set up · configure Great Sage Voice"
+            )
+    return result
+
+
 # ---------------- /setup: unified category-driven setup ----------------
 
 
@@ -1418,11 +1474,12 @@ class UnifiedSetupView(discord.ui.LayoutView):
         provider: str | None = None, model_names: list[str] | None = None,
         selected_model: str | None = None, global_default: bool = False,
         notice: str | None = None, credential_saved: bool = True,
-        provider_page: int = 0,
+        provider_page: int = 0, setup_status: dict[str, str] | None = None,
     ):
         super().__init__(timeout=300)
         self.bot, self.owner_id = bot, owner_id
         self.providers_list = providers_list
+        self.setup_status = setup_status or {}
         self.mode, self.category, self.provider = mode, category, provider
         self.model_names, self.selected_model = model_names, selected_model
         self.global_default = bool(
@@ -1588,6 +1645,11 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 f"{icons.custom('image', '')} **Image Generation**, Create images with Cloudflare Workers AI, Zhipu, or AI Horde.\n"
                 f"{icons.custom('spark', '')} **Great Sage Voice**, Set up Deepgram Flux Cliff for /speak.\n"
                 f"{icons.custom('lock', '')} **Encrypted & Private**, Keys are tested before saving and stored encrypted at rest.\n\n"
+                "**Your setup status**\n"
+                f"- **AI Chat:** {self.setup_status.get('ai', 'Checking saved connections…')}\n"
+                f"- **Imagine:** {self.setup_status.get('image', 'Checking saved connections…')}\n"
+                f"- **Great Sage Voice:** {self.setup_status.get('voice', 'Checking saved connections…')}\n"
+                "-# Status checks saved configuration only; use the provider test to confirm live access. API keys are never displayed.\n\n"
                 + discovery_line + "\n\n"
                 "Select a category below to get started."
             )
@@ -1928,8 +1990,9 @@ class UnifiedSetupView(discord.ui.LayoutView):
     async def on_back_overview(self, interaction):
         if not await self._owner(interaction):
             return
+        status = await _setup_connection_status(self.owner_id)
         await interaction.response.edit_message(view=UnifiedSetupView(
-            self.bot, self.owner_id, mode="overview"
+            self.bot, self.owner_id, mode="overview", setup_status=status
         ))
 
     async def on_back_provider(self, interaction):
@@ -2815,8 +2878,15 @@ class AshenCog(commands.Cog):
             await insights.record_event(interaction.user.id, "setup_started")
         except Exception as exc:  # noqa: BLE001 - analytics must not block setup
             log.warning("setup event record failed: %s", type(exc).__name__)
-        view = UnifiedSetupView(self.bot, interaction.user.id, mode="overview")
-        await interaction.response.defer(ephemeral=True)
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            status = await _setup_connection_status(interaction.user.id)
+        except Exception as exc:  # noqa: BLE001 - setup must remain available
+            log.warning("setup status lookup failed: %s", type(exc).__name__)
+            status = {}
+        view = UnifiedSetupView(
+            self.bot, interaction.user.id, mode="overview", setup_status=status
+        )
         await interaction.followup.send(view=view, ephemeral=True)
 
     @app_commands.command(
