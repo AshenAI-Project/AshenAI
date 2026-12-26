@@ -278,7 +278,7 @@ class SetupViewErrorTests(unittest.TestCase):
             response=SimpleNamespace(send_message=send),
         )
         view = StarterView(object())
-        asyncio.run(view.own_key.callback(view, interaction))
+        asyncio.run(view.own_key.callback(interaction))
 
         send.assert_awaited_once()
         kwargs = send.await_args.kwargs
