@@ -190,7 +190,7 @@ class ConfiguredModelFallbackTests(unittest.IsolatedAsyncioTestCase):
             patch("core.models.catalog", return_value=["primary-model", "authorized-alt", "paid-unapproved"]),
             patch("core.models.free_tier_attestation", return_value=None),
             patch("core.ai_policy.model_allowed_for_user", new=AsyncMock(
-                side_effect=lambda user_id, provider, model: model == "authorized-alt"
+                side_effect=lambda user_id, provider, model: model in {"primary-model", "authorized-alt"}
             )),
         ):
             routes = await chat.configured_provider_fallbacks(42, "openai", "primary-model")
