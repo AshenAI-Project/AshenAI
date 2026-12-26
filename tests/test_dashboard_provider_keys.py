@@ -81,6 +81,7 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch("bot.provider_api.ai_policy.model_allowed_for_user", new=AsyncMock(return_value=True)),
+            patch("bot.provider_api.models.catalog", return_value=["gpt-4o-mini"]),
             patch("bot.provider_api.credentials.list_keys", new=AsyncMock(return_value=entries)),
             patch("bot.provider_api.db.fetchall", new=AsyncMock(return_value=[])),
             patch("bot.provider_api.db.fetchone", new=AsyncMock(side_effect=[
