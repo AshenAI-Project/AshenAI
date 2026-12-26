@@ -46,7 +46,7 @@ _OPENAI_BASES = {
     "deepseek": ("DeepSeek", "https://api.deepseek.com/v1"),
     "openrouter": ("OpenRouter", "https://openrouter.ai/api/v1"),
     "mistral": ("Mistral", "https://api.mistral.ai/v1"),
-    "together": ("Together AI", "https://api.together.xyz/v1"),
+    "together": ("Together AI", "https://api.together.ai/v1"),
     "cerebras": ("Cerebras", "https://api.cerebras.ai/v1"),
     "gemini": ("Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai"),
     "cohere": ("Cohere", "https://api.cohere.ai/compatibility/v1"),
