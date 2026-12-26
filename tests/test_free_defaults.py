@@ -71,7 +71,7 @@ class FreeModelCatalogTests(unittest.TestCase):
             ("groq", "openai/gpt-oss-120b"),
             ("sambanova", "gpt-oss-120b"),
         ):
-            self.assertEqual(models.free_candidates(provider, model), [model])
+            self.assertIn(model, models.free_candidates(provider, model))
             self.assertTrue(models.free_tier_attestation(provider))
         self.assertEqual(models.free_candidates("gemini", "gemini-3.5-flash-lite"), [])
         self.assertFalse(models.free_tier_attestation("gemini"))
@@ -111,11 +111,21 @@ class ResolveProviderFreeDefaultTests(unittest.TestCase):
             ("openrouter", "openrouter/free"),
         )
 
-    def test_explicit_model_is_respected(self):
+    def test_unconfirmed_conditional_provider_uses_global_free_route(self):
         self.assertEqual(
-            self._resolve({"provider": "groq", "model": "custom-model"}),
-            ("groq", "custom-model"),
+            self._resolve({"provider": "groq", "model": "openai/gpt-oss-120b"}),
+            ("openrouter", "openrouter/free"),
         )
+
+    def test_confirmed_conditional_provider_keeps_explicit_model(self):
+        with (
+            patch.object(gateway.db, "fetchone", AsyncMock(return_value={"provider": "groq", "model": "openai/gpt-oss-120b"})),
+            patch("core.ai_policy.has_free_tier_attestation", AsyncMock(return_value=True)),
+        ):
+            self.assertEqual(
+                asyncio.run(gateway.resolve_provider(42)),
+                ("groq", "openai/gpt-oss-120b"),
+            )
 
     def test_paid_openrouter_model_is_normalized_to_free(self):
         self.assertEqual(
@@ -368,10 +378,10 @@ class SetupModelListTests(unittest.TestCase):
         with patch("core.ai_policy.get_mode", AsyncMock(return_value="free")):
             asyncio.run(picker.on_select(interaction))
 
-        send_modal.assert_awaited_once()
-        modal = send_modal.await_args.args[0]
-        self.assertEqual(modal.provider, "groq")
-        self.assertEqual(modal.model.value, "openai/gpt-oss-120b")
+        send_modal.assert_not_awaited()
+        self.assertTrue(send_message.await_args.kwargs["ephemeral"])
+        view = send_message.await_args.kwargs["view"]
+        self.assertIn("openai/gpt-oss-120b", [option.value for option in view.select.options])
 
     def test_model_selection_opens_setup_modal_with_chosen_model(self):
         from bot.commands import SetupModelSelectView
