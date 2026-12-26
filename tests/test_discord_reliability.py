@@ -389,7 +389,6 @@ class DiscordStartupTests(unittest.TestCase):
             patch.object(
                 main.status_extras, "random_status_thought", return_value="I'm tired."
             ),
-            patch.object(main, "config", SimpleNamespace(BIFROST_URL="")),
             patch.object(bot, "change_presence", change_presence, create=True),
         ):
             asyncio.run(main.AshenBot.on_ready(bot))
