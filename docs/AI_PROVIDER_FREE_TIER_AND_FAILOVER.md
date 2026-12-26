@@ -22,7 +22,7 @@ These are separate systems and must not be described as one daily starter allowa
 - **Optional starter backend:** a separate OpenAI-compatible backend controlled by `STARTER_ENABLED`, `STARTER_URL`, and `STARTER_KEY`. It is disabled by default and is not currently offered. Do not present it as an available free trial unless the owner explicitly configures it, confirms provider terms, and enables it.
 - **Personal BYOK:** uses the requesting user's own provider credentials. Dashboard inference is personal-key-only.
 
-The `/starter` command reports whether the optional starter backend is available. `/mode` summarizes the chat route and setup choices. Per-model billing labels and consent do not enable the starter backend or alter the operator-global route.
+The `/starter` command reports whether the optional starter backend is available. `/setup` summarizes saved connections and supported integrations. Per-model billing labels and consent do not enable the starter backend or alter the operator-global route.
 
 ## User experience
 
