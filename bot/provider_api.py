@@ -613,6 +613,11 @@ async def _complete_with_personal_keys(
                     # provider may still succeed.
                     blocked_providers.add(route_provider)
                     break
+                if status_code == 404 and any(
+                    marker in str(exc).lower()
+                    for marker in ("model not found", "unknown model", "model_not_found", "does not exist")
+                ):
+                    continue
                 if status_code not in retryable:
                     await persist("failed")
                     raise
