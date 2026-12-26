@@ -1,9 +1,9 @@
 # AshenAI — active end-to-end completion checklist
 
-**Verified checkpoint:** 26 December 2026 — PRs #122–#124 merged; PR #124 post-merge CI pending  
+**Verified checkpoint:** 26 December 2026 — PRs #122–#129 merged; PR #130 model-catalog audit in review  
 **Canonical repository:** `AshenAI-Project/AshenAI`  
 **Production host:** Wispbyte only  
-**Main commit:** `15b1c1ecb1b556b97dcd5b962e22ee0492c61d8b` (PR #124 squash merge). **Live deployed commit:** unverified; Wispbyte AI Pass inactive.
+**Main commit:** `752bc4d7ca252915e1ddab65c874c122c6dacd43` (PR #129 squash merge). **Live deployed commit:** `dc0c705` last confirmed; PR #129 automatic deployment queued.
 
 This file is the authoritative current checklist. Older audit reports and historical roadmap snapshots are not current acceptance evidence.
 
@@ -15,10 +15,11 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [x] PR #122 — legal/privacy readiness baseline merged as documentation-only scope. Added conditional Privacy Notice/Terms, pseudonymous operator disclosures, Philippines NPC individual PIC/PIP de facto DPO guidance, automated decision-making/profiling registration assessment and sworn declaration/undertaking checks, plus regression coverage. Merge is not legal certification, a determination of registration applicability, or launch/monetization approval.
 - [x] Six third-party integrations reported installed by the repository owner: CodeRabbit, SonarQube Cloud, GitGuardian, Snyk, Imgbot and All Contributors. Their active scans/reviews and repository scope still need operational verification.
 - [x] PR #123 post-merge Python/TypeScript tests, CodeQL and Docker image build passed on commit `5bbf1137d79794b499c5f6f66573fac6ad538b46`.
-- [ ] PR #124 post-merge Python/TypeScript tests, CodeQL and Docker image build are running; verify before marking complete.
+- [x] PR #124 post-merge Python/TypeScript tests, CodeQL and Docker image build passed.
 - [x] Wispbyte GitHub deployment is enabled for `AshenAI-Project/AshenAI`, branch `main`, repository root; install step is `pip install -r requirements.txt`.
-- [ ] Current Wispbyte deployment SHA and runtime command/asset counts remain unverified; historical deployment observations are not evidence for current main.
-- [ ] Re-run public homepage/dashboard and authenticated health/readiness acceptance against the current deployment once Wispbyte AI Pass is active; historical HTTP checks do not prove current runtime health.
+- [x] Wispbyte deployment metadata confirms live commit `dc0c705`, matching PR #128 merge commit prefix; automatic deployment completed successfully.
+- [ ] PR #129 deployment of `752bc4d` is queued; verify live SHA and health after the host processes it.
+- [x] After PR #128 deployment, public homepage, `/healthz`, and `/readyz` returned HTTP 200; both health endpoints reported bot and gateway ready. This is service health evidence, not proof of provider/OAuth acceptance.
 - [ ] Complete a real browser-based Discord OAuth sign-in. A remote fetch of `/auth/discord` ended in HTTP 403; confirm the exact redirect URI in the Discord Developer Portal and test the full callback/session flow.
 - [x] Active runtime uses the in-process Python gateway. Bifrost/Render is not required.
 - [x] Video generation remains out of scope. Great Sage remains one fixed masculine Deepgram Flux Cliff voice.
@@ -39,7 +40,7 @@ This file is the authoritative current checklist. Older audit reports and histor
 ## Priority 1 — AI provider and gateway acceptance
 
 - [ ] Audit all 21 registered chat provider adapters against current official API contracts, supported auth, model IDs, streaming and error handling.
-- [x] Add an evidence-backed model-catalog contract matrix for all 21 adapters; enable only documented catalogs, use separate DeepSeek/Cohere/Gemini/Fireworks catalog roots and auth where required, filter Gemini to generation-capable models, and keep unverified providers on curated fallback (PR #130; exact-head CI pending).
+- [x] Add an evidence-backed model-catalog contract matrix for all 21 adapters; enable only documented catalogs, use separate DeepSeek/Cohere/Gemini/Fireworks roots and xAI/Anthropic-specific paths/auth, filter Gemini to generation-capable models, and keep unverified providers on curated fallback (PR #130; exact-head CI pending).
 - [x] Extend discovery refresh to the two `awesome-free-llm-apis` catalogs plus the structured MIT-licensed `freellm-apis` directory; record FreeLLMAPI as a reference-only source because its live catalog is distributed through its own signed-feed product. All imported claims remain unverified and non-routable.
 - [ ] Continue refreshing provider-intelligence metadata against official provider documentation. Discovery must remain informational until an adapter and billing/capability evidence are verified.
 - [ ] Verify the Free/Paid boundary for every route: Free is the default, paid models require explicit opt-in, and exhausted Free routes never silently switch to paid.
@@ -93,7 +94,7 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [ ] Inventory retained legacy Cloudflare Worker, D1/KV resources and callback traffic. Do not delete or migrate them until users, stored credentials and external consumers have a safe migration/revocation path.
 - [ ] Review dependency and container supply-chain findings; pin or constrain critical dependencies and document upgrade policy.
 - [ ] Test Wispbyte restart recovery, persistent SQLite state, disk headroom, health/readiness and rollback procedure.
-- [ ] Confirm Wispbyte AI Pass renewal before the current pass expires.
+- [x] Wispbyte AI Pass renewed and read-only status/deployment verification is available; recheck before expiry.
 
 ## Priority 6 — legal, licensing and public release
 
@@ -134,3 +135,25 @@ This file is the authoritative current checklist. Older audit reports and histor
 - Never rotate `MASTER_KEY`, change the production database path, or run restore operations against production without a separately reviewed recovery plan and explicit approval.
 - Provider discovery does not prove free billing, availability or production readiness.
 - A green CI run or running process does not prove live provider/media/OAuth behavior.
+
+
+## Release checkpoint — PRs #127–#128 (26 December 2026)
+
+- [x] PR #127 merged by squash: Cohere chat remains on the official OpenAI-compatible chat base while model discovery uses Cohere's official /v1/models catalog endpoint; exact-head tests, Docker and CodeQL passed; post-merge Tests, Docker and CodeQL passed.
+- [x] PR #128 merged by squash: Cohere model discovery filters with endpoint=chat and requests the documented maximum page_size=1000; exact-head Python/TypeScript tests, Docker and CodeQL passed.
+- [x] PR #128 merge commit: dc0c705264ee85f1ae4b1570de3384e88ad7818f.
+- [x] PR #128 post-merge Python/TypeScript tests and Docker image build completed successfully.
+- [x] PR #128 post-merge CodeQL completed successfully.
+- [x] PR #129 exact-head and post-merge Python/TypeScript, Docker and CodeQL checks all passed.
+- [x] Wispbyte automatic deployment of dc0c705 completed successfully; live deployment metadata matches the merge commit.
+- [x] Public homepage, /healthz, and /readyz returned HTTP 200 after deployment; bot and gateway readiness were true.
+- [ ] Complete the broader chat, streaming, error, capability and billing contract audit for all 21 provider adapters. PR #130 documents model-catalog endpoints/auth and uses curated fallback where official catalog contracts are not verified.
+- [ ] PR #130 provider model-catalog audit and this documentation checkpoint PR #131 remain open; re-check exact-head CI before merge.
+
+
+## Release checkpoint — PR #129 and PR #130 (26 December 2026)
+
+- [x] PR #129 merged as `752bc4d7ca252915e1ddab65c874c122c6dacd43`; streamed credential failover stops after first emitted delta, with a truthful retry message.
+- [x] PR #129 exact-head and post-merge Python/TypeScript tests, Docker and CodeQL passed.
+- [ ] Wispbyte automatic deployment for PR #129 is queued; last confirmed live commit remains `dc0c705` until metadata and health confirm the new SHA.
+- [ ] PR #130 current head `0163027c1c4c4d950b2b9f43d6e4eea2510adc1a` has exact-head Python/TypeScript and Docker success; CodeQL is running. Revalidate if the branch changes.
