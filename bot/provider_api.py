@@ -1455,7 +1455,7 @@ async def get_media_provider_settings(request: web.Request) -> web.Response:
         "providers": catalog,
         "connections": connections,
         "scope": "signed_in_user_media_setup_shared_with_discord",
-        "billingMode": billing_mode,
+        "billingPolicy": "per_provider_consent_and_account_eligibility",
         "credentialsReturned": False,
     })
 
