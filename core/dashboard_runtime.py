@@ -134,10 +134,15 @@ async def complete_personal(
     messages = ([{"role": "system", "content": system_prompt.strip()}] if system_prompt.strip() else [])
     messages.append({"role": "user", "content": user_message})
     try:
-        answer, usage = await gateway.complete(
-            session, provider, model, api_key, messages,
-            billing_mode=billing_mode, free_tier_attested=free_tier_attested,
-        )
+        if free_tier_attested:
+            answer, usage = await gateway.complete(
+                session, provider, model, api_key, messages,
+                billing_mode=billing_mode, free_tier_attested=True,
+            )
+        else:
+            answer, usage = await gateway.complete(
+                session, provider, model, api_key, messages, billing_mode=billing_mode,
+            )
     except GatewayError as exc:
         raise DashboardProviderError(exc.user_message, status=exc.status, quota=exc.quota) from exc
     if not answer:
