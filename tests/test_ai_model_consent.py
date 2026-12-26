@@ -61,6 +61,20 @@ class PerModelConsentTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(await ai_policy.has_paid_media_consent(42, "image", "replicate"))
             self.assertFalse(await ai_policy.has_paid_media_consent(42, "voice", "replicate"))
 
+    async def test_stale_conditional_free_attestation_can_always_be_revoked(self):
+        with patch("core.ai_policy.models.free_tier_attestation", return_value=False), \
+             patch("core.ai_policy.db.execute", new=AsyncMock()) as execute:
+            await ai_policy.set_free_tier_attestation(42, "retired-provider", False)
+            execute.assert_awaited_once()
+            self.assertIn("DELETE FROM meta", execute.await_args.args[0])
+
+    async def test_unverified_provider_cannot_receive_new_free_attestation(self):
+        with patch("core.ai_policy.models.free_tier_attestation", return_value=False), \
+             patch("core.ai_policy.db.execute", new=AsyncMock()) as execute:
+            with self.assertRaises(ValueError):
+                await ai_policy.set_free_tier_attestation(42, "unverified-provider", True)
+            execute.assert_not_awaited()
+
     async def test_media_consent_rejects_invalid_service(self):
         with self.assertRaises(ValueError):
             await ai_policy.set_paid_media_consent(42, "video", "provider")
