@@ -13,6 +13,7 @@ import ipaddress
 import json
 import logging
 import re
+import secrets
 import socket
 from urllib.parse import quote, urljoin, urlparse
 from typing import Any
@@ -544,7 +545,9 @@ async def synthesize_speech(session, text: str, api_key: str, model: str = "flux
         raise MediaError("Deepgram speech generation is temporarily unavailable. Try again later.") from exc
 
 
-async def generate_zhipu_image(session, prompt: str, api_key: str, model: str = "glm-image") -> bytes:
+async def generate_zhipu_image(
+    session, prompt: str, api_key: str, model: str = "glm-image", user_id: str | None = None,
+) -> bytes:
     """Use Z.AI's current paid GLM-Image API; callers must enforce Paid-mode policy."""
     if not api_key:
         raise MediaError("Z.AI API key is missing.")
@@ -553,12 +556,17 @@ async def generate_zhipu_image(session, prompt: str, api_key: str, model: str = 
         async with session.post(
             url,
             headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-            json={"model": model, "prompt": prompt, "size": "1280x1280"},
+            json={
+                "model": model,
+                "prompt": prompt,
+                "size": "1280x1280",
+                "user_id": user_id or secrets.token_hex(16),
+            },
             timeout=120,
         ) as response:
             body = await _read_bounded(response, 1024 * 1024)
             if response.status >= 400:
-                log.warning("Zhipu image HTTP failure status=%s", response.status)
+                log.warning("Z.AI image HTTP failure status=%s", response.status)
                 raise MediaError(f"Z.AI image generation failed (HTTP {response.status}).")
             try:
                 payload = json.loads(body)
