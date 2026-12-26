@@ -149,7 +149,7 @@ PROVIDER_IMAGE_URLS = {
 }
 
 PROVIDER_DETAILS = {
-    "groq": ("Groq", "Fast inference API for open models"),
+    "groq": ("Groq", "Free plan with capped quotas; Developer tier is usage-billed"),
     "together": ("Together AI", "Hosted open models and inference API"),
     "cerebras": ("Cerebras", "High-speed AI inference platform"),
     "gemini": ("Google Gemini", "Google Gemini models and API"),
@@ -158,7 +158,7 @@ PROVIDER_DETAILS = {
     "xai": ("xAI", "Grok models through xAI's OpenAI-compatible API"),
     "fireworks": ("Fireworks AI", "Hosted open-model inference · paid usage"),
     "deepinfra": ("DeepInfra", "OpenAI-compatible model inference · usage-based billing"),
-    "sambanova": ("SambaNova", "OpenAI-compatible accelerated inference · paid usage"),
+    "sambanova": ("SambaNova", "Free tier with no payment method; Developer tier is usage-billed"),
     "nvidia": ("NVIDIA NIM", "Hosted NVIDIA inference microservices · account billing applies"),
     "huggingface": ("Hugging Face", "Inference Providers router · provider billing applies"),
     "zhipu": ("Z.AI", "GLM-Image paid image generation and GLM text models"),
