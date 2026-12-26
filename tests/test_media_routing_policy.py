@@ -320,3 +320,25 @@ class PersonalMediaBillingGuardTests(unittest.IsolatedAsyncioTestCase):
             await MediaCog.speak_cmd.callback(cog, interaction, "Hello Great Sage")
         run.assert_not_awaited()
         self.assertIn("Free mode", interaction.followup.send.await_args.args[0])
+
+
+class DiscordMediaSetupBillingGuardTests(unittest.IsolatedAsyncioTestCase):
+    async def test_free_mode_blocks_paid_personal_media_setup_before_provider_test(self):
+        from bot.commands import MediaCredentialModal
+        modal = SimpleNamespace(
+            service="image", provider="zhipu", model="glm-image", global_default=False,
+            account_id=None, api_key=SimpleNamespace(value="personal-key"),
+            bot=SimpleNamespace(http_session=object()),
+        )
+        interaction = SimpleNamespace(
+            user=SimpleNamespace(id=42),
+            response=SimpleNamespace(defer=AsyncMock()),
+            followup=SimpleNamespace(send=AsyncMock()),
+        )
+        with patch("bot.commands.ai_policy.get_mode", new=AsyncMock(return_value="free")), patch(
+            "bot.commands.providers.image.test_connection", new=AsyncMock()
+        ) as test_connection, patch("bot.commands.db.execute", new=AsyncMock()) as save:
+            await MediaCredentialModal.on_submit(modal, interaction)
+        test_connection.assert_not_awaited()
+        save.assert_not_awaited()
+        self.assertIn("Free mode", interaction.followup.send.await_args.args[0])
