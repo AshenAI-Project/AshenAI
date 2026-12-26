@@ -1,5 +1,6 @@
 """Dashboard AI must use only the signed-in user's saved provider keys."""
 
+import asyncio
 import json
 import unittest
 from types import SimpleNamespace
@@ -9,6 +10,57 @@ from aiohttp import web
 
 from bot import provider_api
 from core import dashboard_runtime
+
+
+
+class DashboardUsageSerializationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_same_user_dashboard_requests_are_serialized_through_usage_write(self):
+        active = 0
+        peak = 0
+
+        async def fake_complete(*args, **kwargs):
+            nonlocal active, peak
+            active += 1
+            peak = max(peak, active)
+            try:
+                await asyncio.sleep(0.01)
+                return ("answer", {"inputTokens": 1, "outputTokens": 1}, "openai", "model")
+            finally:
+                active -= 1
+
+        with patch.object(provider_api, "_complete_with_personal_keys_locked", new=AsyncMock(side_effect=fake_complete)):
+            results = await asyncio.gather(*(
+                provider_api._complete_with_personal_keys(
+                    object(), 123, "openai", "model", "", "hello", billing_mode="paid"
+                )
+                for _ in range(4)
+            ))
+        self.assertEqual(len(results), 4)
+        self.assertEqual(peak, 1)
+
+    async def test_different_dashboard_users_can_run_concurrently(self):
+        active = 0
+        peak = 0
+
+        async def fake_complete(*args, **kwargs):
+            nonlocal active, peak
+            active += 1
+            peak = max(peak, active)
+            try:
+                await asyncio.sleep(0.01)
+                return ("answer", {"inputTokens": 1, "outputTokens": 1}, "openai", "model")
+            finally:
+                active -= 1
+
+        with patch.object(provider_api, "_complete_with_personal_keys_locked", new=AsyncMock(side_effect=fake_complete)):
+            results = await asyncio.gather(*(
+                provider_api._complete_with_personal_keys(
+                    object(), user_id, "openai", "model", "", "hello", billing_mode="paid"
+                )
+                for user_id in (123, 124)
+            ))
+        self.assertEqual(len(results), 2)
+        self.assertEqual(peak, 2)
 
 
 class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
