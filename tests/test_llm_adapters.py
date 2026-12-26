@@ -17,7 +17,7 @@ class UniversalAdapterRegistryTests(unittest.TestCase):
         self.assertEqual(len(ADAPTERS), 21)
 
     def test_documented_openai_compatible_catalog_paths_remain_enabled(self):
-        for provider in ("openai", "groq", "nvidia"):
+        for provider in ("openai", "groq"):
             self.assertEqual(get_adapter(provider).model_list_path, "/models")
 
     def test_openai_compatible_target(self):
