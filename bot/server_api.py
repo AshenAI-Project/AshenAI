@@ -9,7 +9,7 @@ import discord
 from aiohttp import web
 
 from bot import dashboard_auth
-from core import db, gateway, personalities
+from core import ai_policy, db, gateway, personalities
 from core.templates import TemplateValidationError, encode_template
 
 
@@ -143,14 +143,20 @@ async def update_settings(request: web.Request) -> web.Response:
             if not isinstance(model, str) or not model.strip() or len(model) > 160:
                 raise web.HTTPBadRequest(text="Enter a model ID for the selected server provider.")
             current_provider = await db.fetchone(
-                "SELECT ai_provider, ai_model FROM guild_settings WHERE guild_id=?",
+                "SELECT ai_provider, ai_model, ai_owner_id FROM guild_settings WHERE guild_id=?",
                 (guild.id,),
             )
+            owner_id = int(_session["discord_user_id"])
             unchanged = (
                 current_provider
                 and current_provider["ai_provider"] == provider
                 and current_provider["ai_model"] == model.strip()
+                and int(current_provider["ai_owner_id"] or 0) == owner_id
             )
+            if not await ai_policy.model_allowed_for_user(owner_id, provider, model.strip()):
+                raise web.HTTPForbidden(
+                    text="The key owner has not authorized this exact provider/model. Approve it in /setup or choose a verified Free model."
+                )
             if not unchanged:
                 key_row = await db.fetchone(
                     "SELECT 1 FROM user_keys WHERE user_id=? AND provider=? AND (last_error IS NULL OR last_error='')",
@@ -160,7 +166,7 @@ async def update_settings(request: web.Request) -> web.Response:
                     raise web.HTTPBadRequest(text="Connect and test your own provider key before assigning or changing this server provider.")
                 await db.execute(
                     "UPDATE guild_settings SET ai_provider=?, ai_model=?, ai_owner_id=? WHERE guild_id=?",
-                    (provider, model.strip(), int(_session["discord_user_id"]), guild.id),
+                    (provider, model.strip(), owner_id, guild.id),
                 )
     for field, column in (("allowPersonalFallback", "allow_personal_fallback"), ("allowGlobalFree", "allow_global_free")):
         if field in payload:
