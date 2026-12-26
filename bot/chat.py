@@ -763,6 +763,32 @@ async def stream_to_discord(
     return "".join(full), usage, cur
 
 
+async def stream_to_text(agen, stop: asyncio.Event | None = None):
+    """Collect a replacement reply without creating any staging Discord messages."""
+    parts = []
+    usage = None
+    stopped = False
+    try:
+        async for event in agen:
+            if isinstance(event, ChatStreamEvent):
+                kind = event.kind
+                value = event.text if kind == "delta" else event.usage
+            else:
+                kind, value = event
+            if stop is not None and stop.is_set():
+                stopped = True
+                break
+            if kind == "usage":
+                usage = value
+            elif kind == "delta":
+                parts.append(value)
+    finally:
+        await agen.aclose()
+    if stop is not None and stop.is_set():
+        stopped = True
+    return "".join(parts), usage, stopped
+
+
 # ---------- the main entry point ----------
 
 
@@ -889,16 +915,25 @@ async def _answer(
         if replace_mode and edit_mode == "shorter" and user_text:
             msgs.append({"role": "user", "content": user_text})  # transient instruction
 
-    async def stage_send(content, **kwargs):
-        kwargs["ephemeral"] = True
-        return await send(content, **kwargs)
-
-    stream_send = stage_send if replace_mode else send
+    stream_send = send
     answer_messages = []
-    if thinking is None:
-        thinking = await stage_send("Regenerating your answer…") if replace_mode else await send(
-            icons.custom("ai_dots", "<:ai_dots:1580214565113692170>") + " Thinking"
-        )
+    if replace_mode:
+        # Keep the existing public reply visible while generating. Reuse its
+        # final chunk for the Stop control; do not create a staging message.
+        thinking = clicked_message
+        try:
+            await clicked_message.edit(view=StopView(user_id))
+        except discord.HTTPException:
+            pass
+    else:
+        if thinking is None:
+            thinking = await send(
+                icons.custom("ai_dots", "<:ai_dots:1580214565113692170>") + " Thinking"
+            )
+        try:
+            await thinking.edit(view=StopView(user_id))
+        except discord.HTTPException:
+            pass
 
     async def cleanup_staging(*, keep_placeholder: bool = False):
         pending = answer_messages[1:] if keep_placeholder else answer_messages
@@ -908,6 +943,16 @@ async def _answer(
             except (discord.HTTPException, AttributeError):
                 pass
         answer_messages.clear()
+
+    async def restore_replacement_view():
+        if not replace_mode:
+            return
+        try:
+            await clicked_message.edit(
+                view=ReplyView(bot, user_id, scope, msg_id=clicked_message.id)
+            )
+        except discord.HTTPException:
+            log.warning("Could not restore reply controls after replacement was cancelled")
     footer = f"\n-# {provider_branding.provider_label(provider)} / {model}"
     if has_lore:
         footer += (
@@ -916,10 +961,6 @@ async def _answer(
     warning = await limits.warning(user_id)
     if warning:
         footer += f"\n-# {warning}"
-    try:
-        await thinking.edit(view=StopView(user_id))  # live Stop button while typing
-    except discord.HTTPException:
-        pass
     t0 = time.monotonic()
     try:
         route_state = {"provider": provider, "model": model}
@@ -942,9 +983,16 @@ async def _answer(
             return value
         async with bot.sem:
             stream = stream_chat_chain(bot.http_session, route_list, msgs, route_state)
-            text, usage, last = await stream_to_discord(
-                thinking, stream_send, stream, routed_footer, None, stop, answer_messages
-            )
+            if replace_mode:
+                text, usage, stopped = await stream_to_text(stream, stop)
+                last = replace_message
+            else:
+                text, usage, last = await stream_to_discord(
+                    thinking, stream_send, stream, routed_footer, None, stop, answer_messages
+                )
+        if replace_mode and stopped:
+            await restore_replacement_view()
+            return
         provider, model = route_state.get("provider", provider), route_state.get("model", model)
     except gateway.GatewayError as e:
         provider = route_state.get("provider", provider)
@@ -991,9 +1039,16 @@ async def _answer(
                     fb_stream = stream_chat_chain(
                         bot.http_session, fb_routes, msgs, fb_route_state
                     )
-                    text, usage, last = await stream_to_discord(
-                        thinking, stream_send, fb_stream, fb_footer, None, stop, answer_messages
-                    )
+                    if replace_mode:
+                        text, usage, stopped = await stream_to_text(fb_stream, stop)
+                        last = replace_message
+                    else:
+                        text, usage, last = await stream_to_discord(
+                            thinking, stream_send, fb_stream, fb_footer, None, stop, answer_messages
+                        )
+                if replace_mode and stopped:
+                    await restore_replacement_view()
+                    return
             except gateway.GatewayError as fb_error:
                 if added_user:
                     await history.pop_last(user_id, scope, "user")
@@ -1007,7 +1062,11 @@ async def _answer(
                     request_source=fallback.get("request_source", "global_free"),
                 )
                 await cleanup_staging()
-                await report_gateway_error(send, thinking, fb_error.user_message)
+                if replace_mode:
+                    await restore_replacement_view()
+                await report_gateway_error(
+                    send, None if replace_mode else thinking, fb_error.user_message
+                )
                 return
             provider, model, key = fb_provider, fb_model, fb_key
             route_state = fb_route_state
@@ -1025,11 +1084,17 @@ async def _answer(
             if added_user:
                 await history.pop_last(user_id, scope, "user")
             await cleanup_staging()
-            await report_gateway_error(send, thinking, e.user_message)
+            if replace_mode:
+                await restore_replacement_view()
+            await report_gateway_error(
+                send, None if replace_mode else thinking, e.user_message
+            )
             return
 
     if stop.is_set():
         await cleanup_staging()
+        if replace_mode:
+            await restore_replacement_view()
         return
 
     assistant_history_id = None
@@ -1097,12 +1162,10 @@ async def _answer(
                 except discord.HTTPException:
                     pass
             try:
-                await replace_message.edit(
-                    content=previous_content,
-                    view=ReplyView(bot, user_id, scope, msg_id=replace_message.id),
-                )
+                await replace_message.edit(content=previous_content, view=None)
             except discord.HTTPException:
                 pass
+            await restore_replacement_view()
         await cleanup_staging()
     else:
         if not one_shot:
@@ -1278,7 +1341,11 @@ class ShorterBtn(
             self.owner,
             self.scope,
             followup_sender(interaction),
-            user_text="Please rewrite your previous answer more briefly.",
+            user_text=(
+                "Rewrite the previous answer as a concise replacement. Keep the essential "
+                "information, remove repetition, and keep the entire answer under 1,500 "
+                "characters so it fits in one Discord message. Return only the rewritten answer."
+            ),
             replace_message=interaction.message,
             replace_messages=messages,
             edit_mode="shorter",
@@ -1470,7 +1537,7 @@ class StopBtn(
             icons.custom("stop", "⏹️")
             + " Stopping"
             + icons.custom("dots", "…")
-            + " Removing this in-progress response.",
+            + " Stopping this response.",
             ephemeral=True,
         )
 
