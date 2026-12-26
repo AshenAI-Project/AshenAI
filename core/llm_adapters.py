@@ -17,8 +17,26 @@ class AdapterSpec:
     credential_scheme: str
     transport_features: frozenset[str]
     model_list_base_url: str | None = None
+    model_list_credential_scheme: str | None = None
 
 _TEXT_STREAM = frozenset({"text_chat", "streaming_chat"})
+# Only enable live discovery where the provider documents the catalog endpoint.
+# Missing entries intentionally use curated model IDs instead of guessing /models.
+_MODEL_LIST_PATHS = {
+    "deepseek": "/models",
+    "openrouter": "/models",
+    "mistral": "/models",
+    "cerebras": "/models",
+    "gemini": "/models",
+    "cohere": "/models",
+    "xai": "/language-models",
+    "sambanova": "/models",
+    "huggingface": "/models",
+    "chutes": "/models",
+    "siliconflow": "/models",
+    "llm7": "/models",
+    "anthropic": "/models",
+}
 _OPENAI_BASES = {
     "openai": ("OpenAI", "https://api.openai.com/v1"),
     "groq": ("Groq", "https://api.groq.com/openai/v1"),
@@ -42,9 +60,27 @@ _OPENAI_BASES = {
 }
 _specs = {
     key: AdapterSpec(key, name, "openai_compatible_chat_completions", base,
-                     "/chat/completions", "/models", "bearer", _TEXT_STREAM)
+                     "/chat/completions", _MODEL_LIST_PATHS.get(key), "bearer", _TEXT_STREAM)
     for key, (name, base) in _OPENAI_BASES.items()
 }
+# Gemini chat uses the OpenAI-compatible API, but its documented model catalog
+# is the native Gemini API and requires x-goog-api-key authentication.
+_specs["fireworks"] = AdapterSpec(
+    "fireworks", "Fireworks AI", "openai_compatible_chat_completions",
+    "https://api.fireworks.ai/inference/v1", "/chat/completions", None, "bearer", _TEXT_STREAM,
+)
+_specs["deepseek"] = AdapterSpec(
+    "deepseek", "DeepSeek", "openai_compatible_chat_completions",
+    "https://api.deepseek.com/v1", "/chat/completions", "/models", "bearer", _TEXT_STREAM,
+    model_list_base_url="https://api.deepseek.com",
+)
+_specs["gemini"] = AdapterSpec(
+    "gemini", "Google Gemini", "openai_compatible_chat_completions",
+    "https://generativelanguage.googleapis.com/v1beta/openai", "/chat/completions",
+    "/models", "bearer", _TEXT_STREAM,
+    model_list_base_url="https://generativelanguage.googleapis.com/v1beta",
+    model_list_credential_scheme="x_goog_api_key",
+)
 _specs["cohere"] = AdapterSpec(
     "cohere", "Cohere", "openai_compatible_chat_completions",
     "https://api.cohere.ai/compatibility/v1", "/chat/completions", "/models",
@@ -52,7 +88,8 @@ _specs["cohere"] = AdapterSpec(
 )
 _specs["anthropic"] = AdapterSpec(
     "anthropic", "Anthropic", "anthropic_messages",
-    "https://api.anthropic.com/v1", "/messages", "/models", "x_api_key", _TEXT_STREAM
+    "https://api.anthropic.com/v1", "/messages", "/models", "x_api_key", _TEXT_STREAM,
+    model_list_credential_scheme="anthropic_bearer",
 )
 _specs["cloudflare"] = AdapterSpec(
     "cloudflare", "Cloudflare Workers AI", "cloudflare_openai_compatible_chat",
