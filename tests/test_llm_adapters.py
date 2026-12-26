@@ -32,7 +32,7 @@ class UniversalAdapterRegistryTests(unittest.TestCase):
         self.assertEqual(get_adapter("xai").model_list_path, "/language-models")
 
     def test_catalogs_without_chat_only_filter_use_curated_fallback(self):
-        for provider in ("openai", "groq", "nvidia", "fireworks"):
+        for provider in ("openai", "groq", "nvidia", "fireworks", "sambanova", "chutes"):
             self.assertIsNone(get_adapter(provider).model_list_path)
 
     def test_unverified_catalogs_are_disabled_instead_of_guessing_models_path(self):
