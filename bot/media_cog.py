@@ -313,7 +313,10 @@ class MediaCog(commands.Cog):
         async def generate(credential):
             result = await invoke_image(
                 self.bot.http_session, provider,
-                ImageRequest(model=model, credential=credential, prompt=prompt.strip()),
+                ImageRequest(
+                    model=model, credential=credential, prompt=prompt.strip(),
+                    user_id=vault.keyed_fingerprint(str(uid), "zai-image-user-v1"),
+                ),
             )
             return result
         try:
