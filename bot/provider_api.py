@@ -8,6 +8,7 @@ import re
 import logging
 import secrets
 import time
+import weakref
 
 import aiohttp
 from aiohttp import web
@@ -21,7 +22,16 @@ log = logging.getLogger("ashen.provider_api")
 # complete-and-persist cycle so concurrent Playground/template requests cannot
 # all pass the same custom usage-limit snapshot before any one records usage.
 # A fixed striped pool bounds memory while keeping unrelated users concurrent.
-_DASHBOARD_USAGE_LOCKS = tuple(asyncio.Lock() for _ in range(64))
+_DASHBOARD_USAGE_LOCKS: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+
+
+def _dashboard_usage_lock(user_id: int) -> asyncio.Lock:
+    loop = asyncio.get_running_loop()
+    locks = _DASHBOARD_USAGE_LOCKS.get(loop)
+    if locks is None:
+        locks = tuple(asyncio.Lock() for _ in range(64))
+        _DASHBOARD_USAGE_LOCKS[loop] = locks
+    return locks[int(user_id) % len(locks)
 
 
 async def _write_session(request):
@@ -509,7 +519,7 @@ async def _complete_with_personal_keys(
     billing_mode: str = "free",
 ) -> tuple[str, dict | None, str, str]:
     """Serialize one user's dashboard usage check, inference and usage write."""
-    lock = _DASHBOARD_USAGE_LOCKS[int(user_id) % len(_DASHBOARD_USAGE_LOCKS)]
+    lock = _dashboard_usage_lock(user_id)
     async with lock:
         return await _complete_with_personal_keys_locked(
             client, user_id, provider, model, system_prompt, user_message,
