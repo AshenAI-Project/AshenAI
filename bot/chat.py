@@ -753,11 +753,11 @@ async def stream_to_discord(
                     # Whitespace-heavy edge case the splitter cannot cut safely:
                     # fall back to a plain cut so the loop still makes progress.
                     head, buf = buf[:LIMIT], buf[LIMIT:]
-                    await cur.edit(content=head)
+                    await cur.edit(content=head, embed=None)
                 else:
                     # Emit every complete piece, keep the last (possibly reopened
                     # code fence) as the buffer for the next split.
-                    await cur.edit(content=parts[0])
+                    await cur.edit(content=parts[0], embed=None)
                     for mid in parts[1:-1]:
                         sent_messages.append(await send(mid))
                     buf = parts[-1]
