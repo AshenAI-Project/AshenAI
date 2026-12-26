@@ -252,7 +252,8 @@ class SetupModalBillingGuardTests(unittest.IsolatedAsyncioTestCase):
         test_connection.assert_not_awaited()
         add_key.assert_not_awaited()
         setup_view = interaction.followup.send.await_args.kwargs["view"]
-        self.assertIn("Free plan", setup_view.notice)
+        self.assertIn("CONDITIONAL FREE", setup_view.notice)
+        self.assertIn("I AGREE", setup_view.notice)
 
     async def test_conditional_free_model_can_be_authorized_as_paid(self):
         from types import SimpleNamespace
