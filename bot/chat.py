@@ -1113,7 +1113,7 @@ async def _answer(
         except discord.HTTPException:
             pass
     if replace_mode:
-        # Stage privately, then replace the original public response only after success.
+        # Replace the existing public response after the new text is ready.
         footer_text = routed_footer()
         chunks = splitter.split_message(text or "(empty)", max(100, LIMIT - len(footer_text)))
         published = []
@@ -1534,10 +1534,7 @@ class StopBtn(
             return
         ev.set()
         await interaction.response.send_message(
-            icons.custom("stop", "⏹️")
-            + " Stopping"
-            + icons.custom("dots", "…")
-            + " Stopping this response.",
+            icons.custom("stop", "⏹️") + " Stopping this response…",
             ephemeral=True,
         )
 
