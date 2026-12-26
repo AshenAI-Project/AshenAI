@@ -1,5 +1,8 @@
 # AshenAI end-to-end product and release review
 
+> **Historical snapshot — 18 December 2026.** This review predates the native in-process gateway and Wispbyte-only consolidation. Bifrost is no longer an active runtime dependency; the old Bifrost-specific findings below are archived context, not current work. See [the current completion checklist](../tasks/plan.md) for verified status and remaining gates.
+
+
 **Review date:** 18 December 2026  
 **Repository:** `resheeruu/AshenAI`  
 **Reviewed base:** `main` at `a88698ad17f37b7684b914573dce32aaed6972d3`  

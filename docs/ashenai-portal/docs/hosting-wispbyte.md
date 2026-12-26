@@ -79,3 +79,17 @@ A website-source change is not necessarily visible until the Wispbyte app starts
 ## 7. Host boundaries
 
 Do not use Wispbyte console commands/output for routine checks. Prefer status, deploy history, environment names (never values), file metadata, public HTTP health checks and redacted application logs. Do not expose internal IPs, allocated port numbers, server IDs or private account identifiers in public documentation.
+
+
+## Wispbyte snapshots and recovery limits
+
+Wispbyte's Free-plan help currently describes off-node snapshots every 14 days and retention of only the latest snapshot. Treat this as a provider-level recovery convenience, not a complete backup strategy:
+
+- Download the current snapshot from the Wispbyte panel before a major release or destructive operation.
+- A snapshot restore replaces the server's files. Never restore over production without an isolated recovery rehearsal and explicit owner approval.
+- Keep a separate encrypted backup of the SQLite database and the exact existing MASTER_KEY. The database backup helper uses SQLite's online backup API; do not copy a live database file directly while WAL writes are active.
+- Verify the actual production DB path and persistent mount before enabling any backup automation. The documented path is /data/ashen.db; do not change it as part of routine deployment.
+- A restore must include the matching MASTER_KEY. A different key makes previously encrypted provider credentials unreadable.
+- The project does not currently have a verified automated off-host backup destination or a completed restore drill.
+
+Wispbyte deployment is push-triggered and may be held by its hourly deployment limit. A queued deployment is not a successful deployment; confirm the live commit and health endpoints after the queue completes.
