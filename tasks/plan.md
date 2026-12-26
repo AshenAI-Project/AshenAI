@@ -4,7 +4,7 @@
 **Canonical repository:** AshenAI-Project/AshenAI  
 **Production host:** Wispbyte only  
 **Main application release checkpoint:** 314205185e544479bd02364a976a74cb6e967f0a  
-**Latest successful Wispbyte deployment record:** commit 3142051; install and restart succeeded and the new process came online. The last independent public HTTP health/readiness smoke test was performed after 149ed07, before this documentation-only release.
+**Latest successful Wispbyte application deployment:** commit 3142051; install and restart succeeded, the bot came online, and the post-deploy public smoke test passed.
 
 This is the current source of truth. Dated audit reports and old roadmap snapshots are historical, not current acceptance evidence.
 
@@ -53,8 +53,9 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 - [x] Wispbyte GitHub deployment follows AshenAI-Project/AshenAI, branch main, repository root, with pip install -r requirements.txt and restart.
 - [x] Wispbyte AI Pass renewal restored read-only server and deployment access.
 - [x] Wispbyte deployment record for commit 3142051 reports success; console confirms the website/dashboard API started, Discord connected as AshenAI#1467, 73 slash commands synced and 114 application emojis available.
-- [x] After deployment 89fd6334 (149ed07), /healthz and /readyz both returned HTTP 200 with bot and gateway ready; the public homepage, dashboard shell, privacy center and Usage Insights page all loaded.
-- [ ] Re-run public HTTP health/readiness and page smoke tests after the 3142051 restart; provider inference and authenticated OAuth are still separate acceptance gates.
+- [x] After deployment a60b05dc (3142051), the homepage rendered, /healthz returned status=ok, /readyz returned status=ready, and both reported bot_ready=true and gateway_ready=true.
+- [x] Post-deploy public smoke test confirmed the Gemini guide no longer contains /aimode and explains exact provider/model billing labels and per-model consent.
+- [ ] Provider inference, authenticated OAuth, and owner-controlled Discord journeys remain separate acceptance gates.
 - [ ] Verify restart persistence for SQLite, provider credentials, emoji map, provider intelligence and dashboard sessions.
 - [ ] Complete a live Discord command and authenticated dashboard smoke test after the latest deployment.
 
