@@ -775,7 +775,6 @@ async def recommend_provider_fallback(request: web.Request) -> web.Response:
     ):
         raise web.HTTPBadRequest(text="Unsupported failed provider.")
     user_id = int(session["discord_user_id"])
-    mode = "per_model_consent"
     rows = await db.fetchall(
         "SELECT provider FROM user_keys WHERE user_id=? UNION SELECT provider FROM provider_credentials WHERE user_id=? AND enabled=1",
         (user_id, user_id),
@@ -795,9 +794,9 @@ async def recommend_provider_fallback(request: web.Request) -> web.Response:
             )
     health = gateway.health_for_credentials(observed_credentials)
     from core.provider_recommendations import recommend_alternatives
-    recommendations = recommend_alternatives(mode, failed, configured, health)
+    recommendations = await recommend_alternatives("per_model_consent", failed, configured, health, user_id=user_id)
     return web.json_response({
-        "mode": mode,
+        "billingPolicy": "per_model_consent_and_account_attestation",
         "failedProvider": failed,
         "recommendations": recommendations,
         "approvalRequired": True,
