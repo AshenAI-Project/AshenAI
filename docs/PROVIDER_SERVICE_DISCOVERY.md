@@ -44,7 +44,7 @@ AshenAI exposes three separate provider catalogs through the public
 
 - fal.ai FLUX.1 Schnell (`fal-ai/flux/schnell`)
 - Cloudflare Workers AI
-- Z.AI (current GLM-Image model is paid; personal keys require Paid mode)
+- Z.AI (current GLM-Image model is paid; personal keys require exact provider consent)
 - AI Horde
 
 ### Great Sage voice
@@ -69,8 +69,7 @@ Image and voice candidate research is currently curated in
 `core/providers/intelligence.py`; each candidate needs a reviewed adapter
 and tests before it can be added to the connectable registry.
 
-The Discord `/setup` discovery view and dashboard service discovery panel
-consume the same service catalog. Dashboard media setup tests share the
+The provider-intelligence workflow refreshes the chat snapshot automatically. Discord `/setup` consumes the connectable/native integration registry and shows saved-connection indicators; it does not expose a manual provider search or a discovered-provider list. The Dashboard service discovery panel consumes the full service catalog for browsing and research. Dashboard media setup tests share the
 per-user daily media allowance, enforce a short cooldown, and issue a
 short-lived one-use ticket so a successful test can be reused when saving the
 exact same provider, model and credential. User credentials remain in the

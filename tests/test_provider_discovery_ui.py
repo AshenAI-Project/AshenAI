@@ -1,129 +1,96 @@
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from bot.commands import MediaProviderSearchModal, ProviderSearchModal, UnifiedSetupView
+from bot.commands import UnifiedSetupView, _setup_connected_providers
 
 
-class ProviderDiscoveryUiTests(unittest.IsolatedAsyncioTestCase):
+class ProviderSetupUiTests(unittest.IsolatedAsyncioTestCase):
 
-    async def test_provider_search_finds_discovered_model_on_native_adapter(self):
-        modal = ProviderSearchModal(SimpleNamespace(), owner_id=424242)
-        modal.query = SimpleNamespace(value="groq-discovered-model")
-        interaction = SimpleNamespace(
-            response=SimpleNamespace(send_message=AsyncMock()),
-        )
-        snapshot = {
-            "providers": {
-                "groq": {
-                    "name": "Groq",
-                    "adapter_id": "groq",
-                    "adapter_status": "native",
-                    "models": [{"id": "groq-discovered-model"}],
-                    "model_count": 1,
-                }
-            }
-        }
-        with patch("bot.commands.provider_intelligence.snapshot", return_value=snapshot):
-            await modal.on_submit(interaction)
-
-        interaction.response.send_message.assert_awaited_once()
-        view = interaction.response.send_message.await_args.kwargs["view"]
-        self.assertEqual(view.providers_list, ["groq"])
-        self.assertEqual(view.category, "ai")
-
-    async def test_provider_search_shows_unintegrated_discovery_without_connecting(self):
-        modal = ProviderSearchModal(SimpleNamespace(), owner_id=424242)
-        modal.query = SimpleNamespace(value="aion-labs/new-model")
-        interaction = SimpleNamespace(
-            response=SimpleNamespace(send_message=AsyncMock()),
-        )
-        snapshot = {
-            "providers": {
-                "aion-labs": {
-                    "name": "@everyone Aion Labs",
-                    "adapter_id": None,
-                    "adapter_status": "not_implemented",
-                    "models": [{"id": "aion-labs/new-model"}],
-                    "model_count": 1,
-                    "billing_classification": "@here unverified",
-                }
-            }
-        }
-        with patch("bot.commands.provider_intelligence.snapshot", return_value=snapshot):
-            await modal.on_submit(interaction)
-
-        interaction.response.send_message.assert_awaited_once()
-        kwargs = interaction.response.send_message.await_args.kwargs
-        self.assertNotIn("view", kwargs)
-        self.assertTrue(kwargs["ephemeral"])
-        rendered = kwargs["embed"].description
-        self.assertIn("Aion Labs", rendered)
-        self.assertIn("adapter not integrated", rendered)
-        self.assertNotIn("@everyone", rendered)
-        self.assertNotIn("@here", rendered)
-        self.assertIn("Discovery does not add an adapter", rendered)
-
-
-    async def test_media_provider_search_shows_candidates_without_connecting(self):
-        modal = MediaProviderSearchModal("image", owner_id=424242, bot=SimpleNamespace())
-        modal.query = SimpleNamespace(value="runware")
-        interaction = SimpleNamespace(
-            response=SimpleNamespace(send_message=AsyncMock()),
-        )
-        await modal.on_submit(interaction)
-        interaction.response.send_message.assert_awaited_once()
-        kwargs = interaction.response.send_message.await_args.kwargs
-        self.assertTrue(kwargs["ephemeral"])
-        self.assertNotIn("view", kwargs)
-        self.assertIn("Runware", kwargs["embed"].description)
-        self.assertIn("research candidate", kwargs["embed"].description)
-        self.assertIn("adapter", kwargs["embed"].description)
-
-    async def test_provider_select_paginates_beyond_discord_limit(self):
-        keys = [f"provider-{index}" for index in range(31)]
+    async def test_connected_provider_is_marked_in_provider_selector(self):
         view = UnifiedSetupView(
-            SimpleNamespace(), owner_id=424242, providers_list=keys,
+            SimpleNamespace(), owner_id=424242,
             mode="provider", category="ai",
+            connected_providers={"openai"},
         )
-        self.assertEqual(view._provider_page_count(), 2)
-        self.assertEqual(len(view._provider_options()), 25)
-        view.provider_page = 1
-        self.assertEqual(len(view._provider_options()), 6)
+        options = {option.value: option for option in view._provider_options()}
+        self.assertIn("openai", options)
+        self.assertIn("Already set up", options["openai"].description)
+        self.assertIn("Not set up", options["groq"].description)
 
-    async def test_malformed_snapshot_entries_and_untrusted_labels_do_not_crash_or_ping(self):
-        view = UnifiedSetupView(SimpleNamespace(), owner_id=424242)
-        interaction = SimpleNamespace(
-            user=SimpleNamespace(id=424242),
-            response=SimpleNamespace(send_message=AsyncMock()),
+    async def test_image_and_voice_provider_selectors_show_both_connection_states(self):
+        image_view = UnifiedSetupView(
+            SimpleNamespace(), owner_id=424242,
+            mode="provider", category="image",
+            connected_providers={"cloudflare"},
         )
-        snapshot = {
-            "providers": {
-                "broken-record": "not-an-object",
-                "safe-provider": {
-                    "name": "@everyone **Provider**",
-                    "model_count": "not-a-number",
-                    "billing_classification": "@here unknown",
-                    "adapter_id": None,
-                    "adapter_status": "pending",
-                },
-            },
-            "summary": {"provider_count": "invalid", "model_count": -5},
-            "generated_at": "@everyone",
-        }
-        with patch.object(view, "_owner", new=AsyncMock(return_value=True)), patch(
-            "bot.commands.provider_intelligence.snapshot", return_value=snapshot
+        image_options = {option.value: option for option in image_view._provider_options()}
+        self.assertIn("cloudflare", image_options)
+        self.assertIn("Already set up", image_options["cloudflare"].description)
+        image_unconfigured = next(
+            option for key, option in image_options.items() if key != "cloudflare"
+        )
+        self.assertIn("Not set up", image_unconfigured.description)
+
+        voice_view = UnifiedSetupView(
+            SimpleNamespace(), owner_id=424242,
+            mode="provider", category="voice",
+            connected_providers={"deepgram"},
+        )
+        voice_options = {option.value: option for option in voice_view._provider_options()}
+        self.assertIn("deepgram", voice_options)
+        self.assertIn("Already set up", voice_options["deepgram"].description)
+        # Great Sage intentionally exposes one fixed voice provider only.
+        self.assertEqual(set(voice_options), {"deepgram"})
+
+    async def test_media_provider_connection_is_marked_from_saved_configuration(self):
+        with (
+            patch("bot.commands.db.fetchall", new=AsyncMock(return_value=[
+                {"provider": "media_image_cloudflare"},
+            ])),
+            patch("bot.commands.db.fetchone", new=AsyncMock(return_value={
+                "value": "cloudflare",
+            })),
         ):
-            await view.on_discover_providers(interaction)
+            connected = await _setup_connected_providers(424242, "image")
+        self.assertEqual(connected, {"cloudflare"})
 
-        interaction.response.send_message.assert_awaited_once()
-        embed = interaction.response.send_message.await_args.kwargs["embed"]
-        rendered = embed.description + " " + " ".join(field.value for field in embed.fields)
-        self.assertIn("Provider", rendered)
-        self.assertNotIn("@everyone", rendered)
-        self.assertNotIn("@here", rendered)
-        self.assertIn("1 discovered providers", rendered)
-        self.assertIn("0 models", rendered)
+    async def test_stale_media_selection_without_credential_is_not_marked_connected(self):
+        with (
+            patch("bot.commands.db.fetchall", new=AsyncMock(return_value=[])),
+            patch("bot.commands.db.fetchone", new=AsyncMock(return_value={
+                "value": "cloudflare",
+            })),
+        ):
+            connected = await _setup_connected_providers(424242, "image")
+        self.assertEqual(connected, set())
+
+    async def test_ai_provider_connections_include_managed_keys_and_oauth(self):
+        with (
+            patch("bot.commands.db.fetchall", new=AsyncMock(return_value=[
+                {"provider": "openai"},
+                {"provider": "groq"},
+                {"provider": "not-a-supported-provider"},
+            ])),
+            patch("bot.commands.chat.has_oauth_marker", new=AsyncMock(return_value=True)),
+        ):
+            connected = await _setup_connected_providers(424242, "ai")
+        self.assertEqual(connected, {"openai", "groq", "openrouter"})
+
+    async def test_setup_no_longer_offers_manual_provider_search_or_discovery(self):
+        source = (Path(__file__).resolve().parents[1] / "bot" / "commands.py").read_text(
+            encoding="utf-8"
+        )
+        setup_source = source.split("class UnifiedSetupView", 1)[1].split(
+            "class SharedMediaRevokeConfirmView", 1
+        )[0]
+        self.assertNotIn("Search providers", setup_source)
+        self.assertNotIn("View discovered providers", setup_source)
+        self.assertNotIn("on_discover_providers", setup_source)
+        self.assertIn("updated automatically in the background", setup_source.lower())
+        self.assertNotIn("class ProviderSearchModal", source)
+        self.assertNotIn("class MediaProviderSearchModal", source)
 
 
 if __name__ == "__main__":

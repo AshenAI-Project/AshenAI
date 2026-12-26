@@ -5,14 +5,13 @@ from core import ai_policy
 
 
 async def recommend_alternatives(
-    mode: str,
     failed_provider: str | None,
     configured_providers: list[str],
     health: dict,
-    user_id: int | None = None,
+    *,
+    user_id: int,
 ) -> list[dict]:
-    """Suggest only configured, user-authorized alternatives; never execute a route."""
-    normalized = ai_policy.normalize_mode(mode)
+    """Suggest configured, exact-consent-authorized alternatives; never execute a route."""
     observations = health.get("providers", {}) if isinstance(health, dict) else {}
     candidates = []
     seen = set()
@@ -22,19 +21,12 @@ async def recommend_alternatives(
         seen.add(provider)
         from core import models
         model = None
-        if user_id is not None:
-            for candidate_model in models.catalog(provider):
-                if await ai_policy.model_allowed_for_user(user_id, provider, candidate_model):
-                    model = candidate_model
-                    break
-        else:
-            # Compatibility for callers without an authenticated user: remain
-            # conservative and recommend only unconditional Free routes.
-            if normalized == ai_policy.FREE and models.free_tier_attestation(provider):
-                continue
-            model = ai_policy.fallback_model(normalized, provider)
-            if not model or not ai_policy.model_allowed(normalized, provider, model):
-                continue
+        for candidate_model in models.rank_models_for_task(
+            provider, models.catalog(provider), "general"
+        ):
+            if await ai_policy.model_allowed_for_user(user_id, provider, candidate_model):
+                model = candidate_model
+                break
         if not model:
             continue
         observed = observations.get(provider, {})

@@ -181,10 +181,10 @@ class SetupComponentsV2Tests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(select.placeholder, "Choose a setup category...")
         self.assertEqual([o.value for o in select.options], ["ai", "image", "voice"])
         self.assertEqual([o.label for o in select.options], ["AI Chat Providers", "Image Generation", "Great Sage Voice"])
-        self.assertEqual([button.label for button in actions.children], ["Search providers", "View discovered providers", "Open dashboard setup"])
+        self.assertEqual([button.label for button in actions.children], ["Open dashboard setup"])
         self.assertIn("Encrypted & Private", container.children[0].content)
         self.assertTrue(select.custom_id)
-        self.assertTrue(actions.children[0].custom_id)
+        self.assertTrue(actions.children[0].url)
 
     def test_category_pages_use_compact_controls_and_one_fixed_voice(self):
         import discord
@@ -201,7 +201,7 @@ class SetupComponentsV2Tests(unittest.IsolatedAsyncioTestCase):
             select = container.children[1].children[0]
             expected = gateway.PROVIDERS if category == "ai" else list(providers.catalog.IMAGE_PROVIDERS)
             self.assertEqual([o.value for o in select.options], list(expected))
-            expected_controls = ["← Back", "Search providers"] + (["Fallback order"] if category == "ai" else []) + ["View discovery"]
+            expected_controls = ["← Back"] + (["Fallback order"] if category == "ai" else [])
             self.assertEqual([b.label for b in controls.children], expected_controls)
             self.assertTrue(select.custom_id)
             self.assertTrue(all(b.custom_id for b in controls.children))
@@ -216,7 +216,7 @@ class SetupComponentsV2Tests(unittest.IsolatedAsyncioTestCase):
         connect = connect_row.children[0]
         self.assertIsInstance(connect, discord.ui.Button)
         self.assertEqual(connect.label, "Connect Great Sage Voice API")
-        self.assertEqual([b.label for b in back_row.children], ["View discovery", "← Back"])
+        self.assertEqual([b.label for b in back_row.children], ["← Back"])
         self.assertIn("Deepgram Flux Cliff", voice_section.children[0].content)
         self.assertIn("there is no voice picker", voice_section.children[0].content)
 
@@ -342,7 +342,7 @@ class SingleCardSetupRegressionTests(unittest.TestCase):
         self.assertIsInstance(provider.children[0], discord.ui.Container)
         self.assertEqual(
             [button.label for button in provider.children[1].children],
-            ["← Back", "Search providers", "View discovery"],
+            ["← Back"],
         )
         self.assertEqual(
             provider.children[0].children[1].children[0].placeholder,

@@ -281,7 +281,6 @@ class ModelsCommandTests(unittest.TestCase):
         cog = object.__new__(AshenCog)
         with (
             patch("bot.commands.gateway.resolve_provider", AsyncMock(return_value=("openrouter", "openrouter/free"))),
-            patch("core.ai_policy.get_mode", AsyncMock(return_value="free")),
         ):
             asyncio.run(AshenCog.model_cmd.callback(cog, interaction, None))
 
@@ -297,7 +296,6 @@ class ModelsCommandTests(unittest.TestCase):
         cog = object.__new__(AshenCog)
         with (
             patch("bot.commands.gateway.resolve_provider", AsyncMock(side_effect=RuntimeError("db busy"))),
-            patch("core.ai_policy.get_mode", AsyncMock(return_value="free")),
         ):
             asyncio.run(AshenCog.model_cmd.callback(cog, interaction, None))
 
@@ -375,8 +373,7 @@ class SetupModelListTests(unittest.TestCase):
         picker = ProviderPicker(None)
         picker.select._values = ["groq"]
 
-        with patch("core.ai_policy.get_mode", AsyncMock(return_value="free")):
-            asyncio.run(picker.on_select(interaction))
+        asyncio.run(picker.on_select(interaction))
 
         send_modal.assert_not_awaited()
         self.assertTrue(send_message.await_args.kwargs["ephemeral"])

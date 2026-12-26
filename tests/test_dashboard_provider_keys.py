@@ -490,7 +490,6 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch.object(provider_api, "_write_session", new=AsyncMock(return_value={"discord_user_id": "123"})),
-            patch.object(provider_api.ai_policy, "get_mode", new=AsyncMock(return_value="free")),
             patch.object(provider_api.ai_policy, "model_allowed_for_user", new=AsyncMock(return_value=True)),
             patch.object(provider_api, "_complete_with_personal_keys", new=AsyncMock(return_value=(
                 json.dumps(suggestion), {"inputTokens": 3, "outputTokens": 4}, "openai", "gpt-4o-mini"
@@ -518,7 +517,6 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
         }))
         with (
             patch.object(provider_api, "_write_session", new=AsyncMock(return_value={"discord_user_id": "123"})),
-            patch.object(provider_api.ai_policy, "get_mode", new=AsyncMock(return_value="free")),
             patch.object(provider_api.ai_policy, "model_allowed_for_user", new=AsyncMock(return_value=False)),
             patch.object(provider_api, "_complete_with_personal_keys", new=AsyncMock()) as complete,
         ):
