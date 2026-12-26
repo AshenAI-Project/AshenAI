@@ -1364,6 +1364,13 @@ async def simple_reply(bot, user_id, scope, user_text, system) -> str:
     msgs = [{"role": "system", "content": system}] + await history.recent(
         user_id, scope, config.HISTORY_LIMIT
     )
+    max_output_tokens, budget_reservation = await limits.reserve_personal_budget(user_id, msgs)
+    if max_output_tokens <= 0 or not budget_reservation:
+        await history.pop_last(user_id, scope, "user")
+        raise UserError(
+            "Your remaining daily or monthly token budget cannot cover this prompt. "
+            "Use /budget to review your limit or try again after it resets."
+        )
     route_state = {"provider": setup["provider"], "model": setup["model"]}
     try:
         routes = [{
@@ -1373,7 +1380,10 @@ async def simple_reply(bot, user_id, scope, user_text, system) -> str:
             "billing_mode": setup.get("billing_mode", "free"),
             "request_source": setup.get("request_source", "personal_byok"),
             "user_id": user_id,
+            "max_tokens": max_output_tokens,
         }] + setup.get("fallbacks", [])
+        for route in routes:
+            route["max_tokens"] = max_output_tokens
         parts, usage = [], None
         async with bot.sem:
             async for event in stream_chat_chain(
@@ -1394,13 +1404,16 @@ async def simple_reply(bot, user_id, scope, user_text, system) -> str:
             "failed",
             error_status=e.status,
             request_source=route_state.get("request_source", setup.get("request_source", "personal_byok")),
+            reservation_id=budget_reservation,
         )
         raise
     text = text.strip() or icons.custom("dots", "…")
     await history.add(user_id, scope, "assistant", text)
+    usage = limits.complete_usage(usage, msgs, text)
     await record_usage(
         user_id, route_state["provider"], route_state["model"], usage, "success",
         request_source=route_state.get("request_source", setup.get("request_source", "personal_byok")),
+        reservation_id=budget_reservation,
     )
     return text
 
