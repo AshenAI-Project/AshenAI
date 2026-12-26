@@ -153,7 +153,12 @@ _MODEL_DISCOVERY_MAX_ENTRIES = 128
 _MODEL_DISCOVERY_LIMIT = 2000
 
 
-def _model_ids_from_payload(payload: object, required_method: str | None = None) -> list[str]:
+def _model_ids_from_payload(
+    payload: object,
+    required_method: str | None = None,
+    required_capability: str | None = None,
+    required_output_modality: str | None = None,
+) -> list[str]:
     """Extract conservative model identifiers from common provider list envelopes."""
     if not isinstance(payload, dict):
         return []
@@ -170,6 +175,15 @@ def _model_ids_from_payload(payload: object, required_method: str | None = None)
         if required_method:
             methods = item.get("supportedGenerationMethods")
             if not isinstance(methods, list) or required_method not in methods:
+                continue
+        if required_capability:
+            capabilities = item.get("capabilities")
+            if not isinstance(capabilities, dict) or capabilities.get(required_capability) is not True:
+                continue
+        if required_output_modality:
+            modalities = item.get("modalities")
+            outputs = modalities.get("output") if isinstance(modalities, dict) else None
+            if not isinstance(outputs, list) or required_output_modality not in outputs:
                 continue
         model_id = item.get("baseModelId") or item.get("id") or item.get("name")
         if not isinstance(model_id, str):
@@ -236,9 +250,12 @@ async def discover_personal_models(
         # Cohere's catalog spans multiple task types; expose chat models only.
         # page_size=1000 is the documented maximum page size.
         url += "?endpoint=chat&page_size=1000"
-    elif provider == "fireworks":
-        # Fireworks documents a 200-model maximum page size for List Models.
-        url += "?pageSize=200"
+    elif provider == "openrouter":
+        # Limit the general text catalog to models serving the chat-completions route.
+        url += "?endpoints=%2Fapi%2Fv1%2Fchat%2Fcompletions"
+    elif provider == "siliconflow":
+        # SiliconFlow's catalog is multi-modal; select text chat models only.
+        url += "?type=text&sub_type=chat"
 
     try:
         request_kwargs = {"headers": headers, "timeout": timeout}
@@ -263,7 +280,10 @@ async def discover_personal_models(
                 "message": "The provider could not be reached for live discovery. Use the curated catalog."}
 
     model_ids = _model_ids_from_payload(
-        payload, required_method="generateContent" if provider == "gemini" else None
+        payload,
+        required_method="generateContent" if provider == "gemini" else None,
+        required_capability="completion_chat" if provider == "mistral" else None,
+        required_output_modality="text" if provider == "llm7" else None,
     )
     if not model_ids:
         return {"supported": False, "source": "curated", "models": [],
