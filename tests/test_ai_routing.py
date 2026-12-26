@@ -83,7 +83,7 @@ class AuthorizedModelCandidateTests(unittest.IsolatedAsyncioTestCase):
     def test_task_hint_detection_and_stable_model_ranking(self):
         self.assertEqual(models.infer_task_hint("Please debug this Python function"), "coding")
         self.assertEqual(models.infer_task_hint("Prove the claim and reason step by step"), "reasoning")
-        self.assertEqual(models.infer_task_hint("x" * 3500), "long_context")
+        self.assertEqual(models.infer_task_hint("x" * 20000), "long_context")
         self.assertEqual(
             models.rank_models_for_task(
                 "mistral",
@@ -108,6 +108,31 @@ class AuthorizedModelCandidateTests(unittest.IsolatedAsyncioTestCase):
             ("mistral", "mistral-large-latest"),
             ("mistral", "codestral-latest"),
             ("mistral", "mistral-small-latest"),
+        ])
+
+    async def test_long_context_fallbacks_require_documented_context_window(self):
+        sizes = {
+            "primary-model": None,
+            "long-model": 64 * 1024,
+            "short-model": 16 * 1024,
+            "unknown-model": None,
+        }
+        with patch(
+            "core.ai_policy.model_allowed_for_user", new=AsyncMock(return_value=True)
+        ), patch(
+            "core.models.catalog",
+            return_value=["primary-model", "long-model", "short-model", "unknown-model"],
+        ), patch(
+            "core.models.model_capabilities",
+            side_effect=lambda provider, model: {"context_window_tokens": sizes[model]},
+        ):
+            result = await routing.authorized_model_candidates(
+                42, "openai", "primary-model", {"openai"},
+                task_hint="long_context",
+            )
+        self.assertEqual(result, [
+            ("openai", "primary-model"),
+            ("openai", "long-model"),
         ])
 
     async def test_required_capability_filters_only_known_compatible_fallbacks(self):
