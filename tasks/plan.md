@@ -3,8 +3,8 @@
 **Updated:** 26 December 2026  
 **Canonical repository:** AshenAI-Project/AshenAI  
 **Production host:** Wispbyte only  
-**Main application release checkpoint:** 314205185e544479bd02364a976a74cb6e967f0a  
-**Latest successful Wispbyte application deployment:** commit 3142051; install and restart succeeded, the bot came online, and the post-deploy public smoke test passed.
+**Latest `main` commit:** `e584e5548817323dc4914c06273294a2ed2a6d7c` (26 December 2026). Its Python/TypeScript tests, Docker build and CodeQL checks passed.  
+**Latest confirmed Wispbyte deployment:** commit `3142051`; this is the last deployment independently confirmed successful. `main` has advanced beyond it, and the current Wispbyte connector reports that the AI Pass is inactive, so the live deployed commit cannot presently be rechecked.
 
 This is the current source of truth. Dated audit reports and old roadmap snapshots are historical, not current acceptance evidence.
 
@@ -42,8 +42,8 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 
 - [x] PRs #156 through #166 were merged; main application release 3142051 passed Python/TypeScript tests, Docker image build and CodeQL.
 - [x] Exact-head Python/TypeScript tests, Docker image build and CodeQL passed for PRs #157–#163 and #166.
-- [x] Main push CodeQL run for commit 3142051 passed (run 51957250865).
-- [x] PRs #156–#166 are merged; PR #168 is the active documentation follow-up. No open issues were returned.
+- [x] Latest `main` commit `e584e554` passed `unit-tests`, `typescript-tests`, `build-and-push` and CodeQL (run numbers 2579, 2495 and 914 respectively).
+- [x] GitHub inspection on 26 December 2026 returned zero open pull requests and zero open issues; the prior statement that PR #168 was active was stale and has been removed.
 - [ ] Configure an ACTIVE branch ruleset for main: PR required, strict required checks (unit-tests, typescript-tests, build-and-push, Analyze Python and TypeScript), block force-pushes and deletion, and no required approval count (individual maintainer). GitHub's rulesets API currently returns an empty list. The browser attempt stopped at GitHub's sudo/Confirm access verification; no rule was saved.
 - [ ] Verify CodeRabbit, SonarQube Cloud, GitGuardian, Snyk, Imgbot and All Contributors are enabled for this repository and actively running. Config files alone are not evidence of active scans.
 - [ ] CodeRabbit automatic review is disabled for this repository because it has fewer than 10 stars. Manual review is possible but currently rate-limited; CodeRabbit Verify also reports that a billing admin must review Agent access. Do not claim automatic review is operational.
@@ -51,8 +51,10 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 ## Production deployment and runtime
 
 - [x] Wispbyte GitHub deployment follows AshenAI-Project/AshenAI, branch main, repository root, with pip install -r requirements.txt and restart.
-- [x] Wispbyte AI Pass renewal restored read-only server and deployment access.
-- [x] Wispbyte deployment record for commit 3142051 reports success; console confirms the website/dashboard API started, Discord connected as AshenAI#1467, 73 slash commands synced and 114 application emojis available.
+- [x] Wispbyte AI Pass previously restored read-only server and deployment access for the 3142051 verification.  
+- [ ] Renew the Wispbyte AI Pass: the current connector reports it inactive and blocks current server/deployment inspection. Do not claim the latest `main` commit is live until the deployed SHA is checked.
+- [x] Last confirmed Wispbyte deployment record for commit 3142051 reports success; its console confirmed the website/dashboard API started, Discord connected as AshenAI#1467, 73 slash commands synced and 114 application emojis available.  
+- [ ] Verify the deployed SHA after the newer `main` commit `e584e554`; this is blocked until Wispbyte access is restored.
 - [x] After deployment a60b05dc (3142051), the homepage rendered, /healthz returned status=ok, /readyz returned status=ready, and both reported bot_ready=true and gateway_ready=true.
 - [x] Post-deploy public smoke test confirmed the Gemini guide no longer contains /aimode and explains exact provider/model billing labels and per-model consent.
 - [ ] Provider inference, authenticated OAuth, and owner-controlled Discord journeys remain separate acceptance gates.
