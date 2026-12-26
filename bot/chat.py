@@ -920,7 +920,7 @@ async def _answer(
         if replace_mode and edit_mode == "shorter" and user_text:
             msgs.append({"role": "user", "content": user_text})  # transient instruction
 
-    async def stage_send(content, **kwargs):
+    async def stage_send(content=None, **kwargs):
         kwargs["ephemeral"] = True
         return await send(content, **kwargs)
 
