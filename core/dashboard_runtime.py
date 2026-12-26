@@ -167,6 +167,10 @@ def _model_ids_from_payload(payload: object, required_method: str | None = None)
     for item in entries:
         if not isinstance(item, dict):
             continue
+        if required_method:
+            methods = item.get("supportedGenerationMethods")
+            if not isinstance(methods, list) or required_method not in methods:
+                continue
         model_id = item.get("baseModelId") or item.get("id") or item.get("name")
         if not isinstance(model_id, str):
             continue
