@@ -38,6 +38,9 @@ class UniversalAdapterRegistryTests(unittest.TestCase):
         self.assertEqual(model, "command-a-plus-05-2026")
         self.assertEqual(headers["Authorization"], "Bearer secret-key")
 
+    def test_xai_uses_its_documented_language_model_catalog(self):
+        self.assertEqual(get_adapter("xai").model_list_path, "/language-models")
+
     def test_anthropic_native_protocol(self):
         url, model, headers = build_chat_target("anthropic", "claude-model", "secret-key")
         self.assertEqual(url, "https://api.anthropic.com/v1/messages")
@@ -160,6 +163,21 @@ class DeepSeekModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(result["billingVerified"])
 
 
+class AnthropicModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_model_discovery_uses_documented_bearer_auth_and_version(self):
+        clear_model_discovery_cache()
+        session = _FakeModelListSession()
+        result = await discover_personal_models(session, "anthropic", "personal-anthropic-key")
+
+        self.assertEqual(len(session.calls), 1)
+        url, kwargs = session.calls[0]
+        self.assertEqual(url, "https://api.anthropic.com/v1/models?limit=100")
+        self.assertEqual(kwargs["headers"]["Authorization"], "Bearer personal-anthropic-key")
+        self.assertEqual(kwargs["headers"]["anthropic-version"], "2023-06-01")
+        self.assertNotIn("x-api-key", kwargs["headers"])
+        self.assertEqual(result["source"], "live")
+
+
 class GeminiModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
     async def test_model_discovery_uses_native_catalog_and_api_key_header(self):
         clear_model_discovery_cache()
@@ -174,6 +192,17 @@ class GeminiModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["models"], ["gemini-3.8-flash"])
         self.assertEqual(result["source"], "live")
         self.assertFalse(result["billingVerified"])
+
+    async def test_xai_uses_chat_and_image_understanding_catalog(self):
+        clear_model_discovery_cache()
+        session = _FakeModelListSession()
+        result = await discover_personal_models(session, "xai", "personal-xai-key")
+
+        self.assertEqual(len(session.calls), 1)
+        url, kwargs = session.calls[0]
+        self.assertEqual(url, "https://api.x.ai/v1/language-models")
+        self.assertEqual(kwargs["headers"]["Authorization"], "Bearer personal-xai-key")
+        self.assertEqual(result["source"], "live")
 
     async def test_unverified_provider_uses_curated_fallback_without_network(self):
         clear_model_discovery_cache()
