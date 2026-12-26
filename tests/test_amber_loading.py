@@ -1,4 +1,6 @@
+"""Regression tests for AshenAI's amber loading treatment."""
 
+import unittest
 
 
 class AmberLoadingIndicatorTests(unittest.TestCase):
@@ -13,4 +15,3 @@ class AmberLoadingIndicatorTests(unittest.TestCase):
             self.assertIn("AshenAI is thinking", embed.title)
             self.assertEqual(embed.description, "Regenerating your answer")
             self.assertEqual(embed.footer.text, "AshenAI • live generation")
-
