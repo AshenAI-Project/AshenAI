@@ -47,7 +47,7 @@ def describe_mode(mode: str) -> str:
     return (
         "Free mode: only explicitly catalogued free routes/models and free media providers are allowed. "
         "Personal keys for paid-only providers are blocked. Groq and SambaNova are available only "
-        "when the user confirms the provider's no-payment-method Free tier during setup. Shared operator "
+        "when the user confirms the provider's Free plan during setup. Shared operator "
         "media keys remain available only within the shared daily quota. When free capacity is exhausted, "
         "AshenAI stops instead of choosing a paid model. AshenAI cannot inspect provider billing plans."
         if normalize_mode(mode) == FREE else
