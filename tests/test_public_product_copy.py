@@ -26,6 +26,11 @@ class PublicProductCopyTests(unittest.TestCase):
         self.assertIn("exact model", home)
         self.assertNotIn("/aimode", home)
         self.assertIn("starter backend is currently disabled", home)
+        self.assertIn("provider-reported and estimated token totals", home)
+        self.assertNotIn("tokens your provider reports", home)
+        self.assertIn("remove your local ashenai data", home)
+        self.assertNotIn("delete everything with one command", home)
+        self.assertIn("these are not billing records", home)
 
     def test_privacy_and_terms_distinguish_global_fallback_from_starter(self):
         privacy = (ROOT / "website/privacy.html").read_text(encoding="utf-8").lower()
