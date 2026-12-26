@@ -610,23 +610,16 @@ class SetupModelSearchModal(discord.ui.Modal):
         # Search must honor the user's selected billing mode. Previously any
         # provider with at least one free model silently hid paid matches.
         from core import ai_policy
-        billing_mode = await ai_policy.get_mode(self.owner_id)
-        if billing_mode == "free":
-            matches = [
-                name for name in matches
-                if ai_policy.model_allowed(billing_mode, self.provider, name)
-            ]
         if not matches:
-            message = (
-                "No matching verified Free models are available. Use /aimode paid only if you accept possible provider charges."
-                if billing_mode == ai_policy.FREE else
-                "No matching models in the catalogue. You can still enter a custom model name in the private credential form."
+            await interaction.response.send_message(
+                "No matching models in the catalogue. You can still enter a custom model name in the private credential form.",
+                ephemeral=True,
             )
-            await interaction.response.send_message(message, ephemeral=True)
             return
         result_embeds = []
         for model in matches[:10]:
-            embed = _brand_embed(model, models.model_description(self.provider, model))
+            label = models.billing_label(self.provider, model)
+            embed = _brand_embed(model, f"[{label}] {models.model_description(self.provider, model)}")
             embed.set_thumbnail(url=provider_branding.model_logo_url(model, self.provider) or BRAND_ICON_URL)
             result_embeds.append(embed)
         await interaction.response.send_message(
@@ -654,22 +647,13 @@ async def _setup_model_names_for_user(user_id: int, provider: str):
     """Return the model IDs visible in /setup for this user's billing mode."""
     from core import ai_policy
 
-    mode = await ai_policy.get_mode(user_id)
-    if mode != ai_policy.FREE:
-        return None, None
-    candidates = list(dict.fromkeys(
-        models.free_models(provider) + models.catalog(provider)
-    ))
-    allowed = [
-        name for name in candidates
-        if ai_policy.model_allowed(mode, provider, name)
-    ]
+    candidates = list(dict.fromkeys(models.catalog(provider)))
     notice = (
-        "Free mode is active. Only explicit Free routes are shown. Groq and SambaNova require "
-        "a confirmation that your provider account is still on its Free tier during setup. "
-        "Paid models remain blocked; use /aimode paid only if you accept provider charges."
+        "Models are labelled individually: FREE, CONDITIONAL FREE, PAID, or UNVERIFIED. "
+        "Conditional Free routes require account-tier confirmation; paid or unverified models "
+        "require explicit consent for that exact model before the key is tested or saved."
     )
-    return allowed, notice
+    return candidates, notice
 
 
 def _media_provider_gallery(service: str) -> list[discord.Embed]:
@@ -2848,16 +2832,11 @@ class AshenCog(commands.Cog):
         uid = interaction.user.id
         chosen = name.value
         from core import ai_policy
-        billing_mode = await ai_policy.get_mode(uid)
-        free_default = models.default_free_model(chosen)
-        if (
-            billing_mode == ai_policy.FREE
-            and models.free_tier_attestation(chosen)
-            and not await ai_policy.has_free_tier_attestation(uid, chosen)
-        ):
-            free_default = None
-        paid_default = models.catalog(chosen)[0] if models.catalog(chosen) else None
-        selected_default = free_default if billing_mode == "free" else (paid_default or free_default)
+        selected_default = None
+        for candidate_model in models.catalog(chosen):
+            if await ai_policy.model_allowed_for_user(uid, chosen, candidate_model):
+                selected_default = candidate_model
+                break
         has_key = await db.fetchone(
             "SELECT 1 FROM user_keys WHERE user_id=? AND provider=? UNION ALL SELECT 1 FROM provider_credentials WHERE user_id=? AND provider=? AND enabled=1 LIMIT 1",
             (uid, chosen, uid, chosen),
@@ -2957,9 +2936,14 @@ class AshenCog(commands.Cog):
         await interaction.response.defer(ephemeral=True)
         try:
             from core import ai_policy
-            billing_mode = await ai_policy.get_mode(interaction.user.id)
             if name is None:
-                provider, model = await gateway.resolve_provider(interaction.user.id, billing_mode=billing_mode)
+                provider, model = await gateway.resolve_provider(interaction.user.id, billing_mode="paid")
+                if provider and model and not await ai_policy.model_allowed_for_user(interaction.user.id, provider, model):
+                    await interaction.followup.send(
+                        f"Your saved model {provider}/{model} needs explicit consent. Use /setup to approve it or select a verified Free model.",
+                        ephemeral=True,
+                    )
+                    return
                 if provider != "openrouter":
                     oauth_key = await chat.maybe_migrate_existing_oauth(
                         interaction.user.id
@@ -2992,12 +2976,12 @@ class AshenCog(commands.Cog):
             )
             provider = row["provider"] if row and row["provider"] else None
             note = ""
-            if provider and not await ai_policy.provider_allowed(
-                interaction.user.id, billing_mode, provider, clean
+            if provider and not await ai_policy.model_allowed_for_user(
+                interaction.user.id, provider, clean
             ):
                 await interaction.followup.send(
-                    "That model is not marked as free. Your account is in Free mode, "
-                    "so it cannot be selected. Run /aimode paid to explicitly allow paid models.",
+                    f"{provider}/{clean} is labelled {models.billing_label(provider, clean)} and is not authorized. "
+                    "Use /setup to provide explicit consent for this exact model, or choose a verified Free model.",
                     ephemeral=True,
                 )
                 return
