@@ -290,7 +290,7 @@ def infer_task_hint(prompt: str | None) -> str:
     """Classify a prompt for fallback ranking; this never changes billing eligibility."""
     value = str(prompt or "")
     lowered = value.lower()
-    if len(value) >= 3500:
+    if len(value) >= 20000:
         return "long_context"
     if "```" in value or any(
         token in lowered for token in (
@@ -337,7 +337,7 @@ def task_affinity(provider: str, model: str, task_hint: str) -> int:
             return 1
     elif task_hint == "long_context":
         context = model_capabilities(provider, model).get("context_window_tokens")
-        return 2 if isinstance(context, int) and context >= 128 * 1024 else 0
+        return 2 if isinstance(context, int) and context >= 32 * 1024 else 0
     return 0
 
 
