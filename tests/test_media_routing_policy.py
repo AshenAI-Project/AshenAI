@@ -320,7 +320,7 @@ class PersonalMediaBillingGuardTests(unittest.IsolatedAsyncioTestCase):
         ):
             await MediaCog.speak_cmd.callback(cog, interaction, "Hello Great Sage")
         run.assert_not_awaited()
-        self.assertIn("consent", interaction.followup.send.await_args.args[0].lower())
+        self.assertIn("I AGREE", interaction.followup.send.await_args.args[0])
 
 
 class DiscordMediaSetupBillingGuardTests(unittest.IsolatedAsyncioTestCase):
