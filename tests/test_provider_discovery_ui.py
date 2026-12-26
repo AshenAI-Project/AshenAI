@@ -31,6 +31,16 @@ class ProviderSetupUiTests(unittest.IsolatedAsyncioTestCase):
             connected = await _setup_connected_providers(424242, "image")
         self.assertEqual(connected, {"cloudflare"})
 
+    async def test_stale_media_selection_without_credential_is_not_marked_connected(self):
+        with (
+            patch("bot.commands.db.fetchall", new=AsyncMock(return_value=[])),
+            patch("bot.commands.db.fetchone", new=AsyncMock(return_value={
+                "value": "cloudflare",
+            })),
+        ):
+            connected = await _setup_connected_providers(424242, "image")
+        self.assertEqual(connected, set())
+
     async def test_ai_provider_connections_include_managed_keys_and_oauth(self):
         with (
             patch("bot.commands.db.fetchall", new=AsyncMock(return_value=[
