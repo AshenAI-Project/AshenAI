@@ -114,14 +114,9 @@ FREE_MODELS: dict[str, list[str]] = {
         "gemini-3.5-flash-lite",
         "gemini-3.8-flash",
     ],
-    # Cloudflare Workers AI has a 10,000-Neuron daily no-charge allocation.
-    # On Workers Free, usage beyond this allocation fails; on Workers Paid,
-    # excess usage is billed. The user must choose a billing-safe Cloudflare plan.
-    "cloudflare": [
-        "@cf/meta/llama-3.2-1b-instruct",
-        "@cf/meta/llama-3.2-3b-instruct",
-        "@cf/meta/llama-3.1-8b-instruct-fp8-fast",
-    ],
+    # Cloudflare Workers AI has a daily free allocation, but Workers Paid
+    # accounts incur overage charges and the API key does not reveal the plan.
+    # Keep Cloudflare chat Paid-mode only so Free mode cannot risk overage spend.
     # SambaNova Free Tier is no-card/no-payment-method, with strict daily request caps.
     "sambanova": ["gpt-oss-120b", "gemma-4-31B-it"],
 }

@@ -59,13 +59,12 @@ class FreeModelCatalogTests(unittest.TestCase):
         self.assertEqual(models.default_free_model("openrouter"), "openrouter/free")
         self.assertEqual(models.default_free_model("gemini"), "gemini-3.5-flash-lite")
         self.assertEqual(models.default_free_model("groq"), "openai/gpt-oss-120b")
-        self.assertEqual(models.default_free_model("cloudflare"), "@cf/meta/llama-3.2-1b-instruct")
         self.assertEqual(models.default_free_model("sambanova"), "gpt-oss-120b")
         self.assertIsNone(models.default_free_model("cerebras"))
         self.assertIsNone(models.default_free_model("mistral"))
 
     def test_paid_only_providers_have_no_free_default(self):
-        for provider in ("openai", "anthropic", "deepseek", "together", "cerebras", "mistral", "xai", "fireworks", "deepinfra", "nvidia", "huggingface"):
+        for provider in ("openai", "anthropic", "deepseek", "together", "cerebras", "mistral", "xai", "fireworks", "deepinfra", "nvidia", "huggingface", "cloudflare"):
             self.assertIsNone(models.default_free_model(provider), provider)
 
     def test_candidates_keep_current_first_then_free_models(self):
@@ -80,8 +79,9 @@ class FreeModelCatalogTests(unittest.TestCase):
         self.assertIn("nvidia/nemotron-3.5-lightning:free", models.catalog("openrouter"))
         self.assertTrue(models.is_free_model("openrouter", "nvidia/nemotron-3-ultra-550b-a55b:free"))
         self.assertTrue(models.is_free_model("gemini", "gemini-3.5-flash-lite"))
-        self.assertTrue(models.is_free_model("cloudflare", "@cf/meta/llama-3.2-1b-instruct"))
-        self.assertTrue(models.is_free_model("cloudflare", "@cf/meta/llama-3.2-3b-instruct"))
+        self.assertFalse(models.is_free_model("cloudflare", "@cf/meta/llama-3.2-1b-instruct"))
+        self.assertFalse(models.is_free_model("cloudflare", "@cf/meta/llama-3.2-3b-instruct"))
+        self.assertFalse(models.is_free_model("cloudflare", "@cf/meta/llama-3.1-8b-instruct-fp8-fast"))
         self.assertTrue(models.is_free_model("sambanova", "gpt-oss-120b"))
         self.assertTrue(models.is_free_model("sambanova", "gemma-4-31B-it"))
         self.assertFalse(models.is_free_model("sambanova", "DeepSeek-R1"))

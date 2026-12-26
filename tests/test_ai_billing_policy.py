@@ -20,10 +20,12 @@ class AIBillingPolicyTests(unittest.TestCase):
         self.assertTrue(ai_policy.model_allowed("free", "openrouter", "openrouter/free"))
         self.assertFalse(ai_policy.model_allowed("free", "openai", "gpt-4o"))
         self.assertFalse(ai_policy.model_allowed("free", "anthropic", "claude-sonnet-4-5"))
+        self.assertFalse(ai_policy.model_allowed("free", "cloudflare", "@cf/meta/llama-3.2-1b-instruct"))
 
     def test_paid_mode_allows_paid_models(self):
         self.assertTrue(ai_policy.model_allowed("paid", "openai", "gpt-4o"))
         self.assertTrue(ai_policy.model_allowed("paid", "anthropic", "claude-sonnet-4-5"))
+        self.assertTrue(ai_policy.model_allowed("paid", "cloudflare", "@cf/meta/llama-3.2-1b-instruct"))
 
     def test_free_fallback_skips_paid_only_provider(self):
         self.assertIsNone(ai_policy.fallback_model("free", "openai"))
