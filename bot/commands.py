@@ -1252,7 +1252,7 @@ async def _setup_connected_providers(user_id: int, category: str) -> set[str]:
         )
         connected = {
             str(row["provider"]) for row in rows
-            if row.get("provider") in gateway.PROVIDERS
+            if row["provider"] in gateway.PROVIDERS
         }
         if await chat.has_oauth_marker(uid):
             connected.add("openrouter")
@@ -1267,13 +1267,13 @@ async def _setup_connected_providers(user_id: int, category: str) -> set[str]:
     )
     connected = {
         str(row["provider"])[len(prefix):] for row in rows
-        if str(row.get("provider") or "").startswith(prefix)
+        if str(row["provider"] or "").startswith(prefix)
     }
     selected = await db.fetchone(
         "SELECT value FROM meta WHERE key=?",
         (f"media_provider:{category}:{uid}",),
     )
-    selected_provider = str(selected["value"]) if selected and selected.get("value") else None
+    selected_provider = str(selected["value"]) if selected and selected["value"] else None
     if selected_provider and selected_provider in (
         providers.catalog.IMAGE_PROVIDERS if category == "image"
         else providers.catalog.VOICE_PROVIDERS
