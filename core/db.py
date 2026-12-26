@@ -54,6 +54,22 @@ CREATE TABLE IF NOT EXISTS user_keys(
   created_at INTEGER NOT NULL,
   PRIMARY KEY(user_id, provider)
 );
+CREATE TABLE IF NOT EXISTS provider_key_health(
+  provider TEXT NOT NULL,
+  key_fingerprint TEXT NOT NULL,
+  requests INTEGER NOT NULL DEFAULT 0,
+  successes INTEGER NOT NULL DEFAULT 0,
+  failures INTEGER NOT NULL DEFAULT 0,
+  consecutive_failures INTEGER NOT NULL DEFAULT 0,
+  cooldown_until REAL NOT NULL DEFAULT 0,
+  last_status INTEGER,
+  last_latency_ms INTEGER,
+  last_success_at INTEGER,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY(provider, key_fingerprint)
+);
+CREATE INDEX IF NOT EXISTS idx_provider_key_health_updated
+  ON provider_key_health(updated_at);
 CREATE TABLE IF NOT EXISTS provider_credentials(
   credential_id TEXT PRIMARY KEY,
   user_id INTEGER NOT NULL,
