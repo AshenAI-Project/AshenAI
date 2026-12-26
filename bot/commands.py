@@ -3204,13 +3204,15 @@ class AshenCog(commands.Cog):
     )
     @app_commands.describe(
         tokens="Tokens per month, e.g. 500000. Leave empty to only show status.",
-        clear="Remove your budget",
+        clear="Remove your monthly token budget",
+        paid_auto_failover="Allow automatic fallback to paid/unknown models you already approved",
     )
     async def budget_cmd(
         self,
         interaction: discord.Interaction,
         tokens: Optional[app_commands.Range[int, 1, 1_000_000_000]] = None,
         clear: Optional[bool] = None,
+        paid_auto_failover: Optional[bool] = None,
     ):
         uid = interaction.user.id
         if clear:
@@ -3240,11 +3242,19 @@ class AshenCog(commands.Cog):
                 if budget else
                 "No monthly budget is set. Daily caps still apply."
             )
+        from core import ai_policy
+        if paid_auto_failover is not None:
+            await ai_policy.set_paid_auto_failover(uid, bool(paid_auto_failover))
+        auto_failover_enabled = await ai_policy.has_paid_auto_failover(uid)
         content = (
             "### 💰 Monthly Token Budget\n"
             f"{budget_status_line}\n"
-            f"**This month so far:** `{used_tokens:,}` estimated tokens\n\n"
-            "*Use `/budget tokens=500000` to set or update your monthly limit.*"
+            f"**This month so far:** `{used_tokens:,}` estimated tokens\n"
+            f"**Paid auto-failover:** {'Enabled' if auto_failover_enabled else 'Off (default)'}\n\n"
+            "*Use `/budget tokens=500000` to set or update your monthly token limit. "
+            "Use `/budget paid_auto_failover:true` only if you want automatic fallback "
+            "to paid or unverified models that you have separately approved.*\n"
+            "*Token totals depend on provider-reported usage; this is not a currency-denominated bill cap.*"
         )
         view = discord.ui.LayoutView(timeout=300)
         view.add_item(discord.ui.Container(discord.ui.TextDisplay(content=content)))

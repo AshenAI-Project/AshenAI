@@ -91,6 +91,34 @@ async def model_allowed_for_user(user_id: int, provider: str, model: str) -> boo
     return await has_paid_model_consent(user_id, provider, model)
 
 
+def _paid_auto_failover_key(user_id: int) -> str:
+    return f"ai_paid_auto_failover:v1:{int(user_id)}"
+
+
+async def has_paid_auto_failover(user_id: int) -> bool:
+    """Return whether this user explicitly enabled paid automatic failover."""
+    row = await db.fetchone(
+        "SELECT value FROM meta WHERE key=?", (_paid_auto_failover_key(user_id),)
+    )
+    try:
+        return bool(row and row["value"] == "enabled-v1")
+    except (KeyError, TypeError, IndexError):
+        return False
+
+
+async def set_paid_auto_failover(user_id: int, enabled: bool) -> None:
+    """Enable or revoke paid fallback; disabled by default and per Discord user."""
+    key = _paid_auto_failover_key(user_id)
+    if enabled:
+        await db.execute(
+            "INSERT INTO meta(key,value) VALUES(?,?) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (key, "enabled-v1"),
+        )
+    else:
+        await db.execute("DELETE FROM meta WHERE key=?", (key,))
+
+
 def _paid_media_consent_key(user_id: int, service: str, provider: str) -> str:
     service_id = str(service or "").strip().lower()
     provider_id = str(provider or "").strip().lower()

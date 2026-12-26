@@ -718,7 +718,7 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
     )
     last_error = None
     blocked_providers: set[str] = set()
-    for route in routes:
+    for route_index, route in enumerate(routes):
         provider = str(route.get("provider") or "")
         if provider in blocked_providers:
             continue
@@ -739,6 +739,22 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
             ):
                 log.warning(
                     "blocked unauthorized route user=%s provider=%s model=%s",
+                    int(consent_user_id), provider, model,
+                )
+                continue
+        if consent_user_id is not None and route_index > 0:
+            from . import ai_policy
+            billing_label = models.billing_label(provider, model)
+            requires_paid_opt_in = billing_label in {"PAID", "UNVERIFIED"}
+            if billing_label == "CONDITIONAL FREE":
+                requires_paid_opt_in = not await ai_policy.has_free_tier_attestation(
+                    int(consent_user_id), provider
+                )
+            if requires_paid_opt_in and not await ai_policy.has_paid_auto_failover(
+                int(consent_user_id)
+            ):
+                log.info(
+                    "skipping paid fallback without explicit auto-failover opt-in user=%s provider=%s model=%s",
                     int(consent_user_id), provider, model,
                 )
                 continue
