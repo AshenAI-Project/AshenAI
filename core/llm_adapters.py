@@ -23,6 +23,9 @@ _TEXT_STREAM = frozenset({"text_chat", "streaming_chat"})
 # Only enable live discovery where the provider documents the catalog endpoint.
 # Missing entries intentionally use curated model IDs instead of guessing /models.
 _MODEL_LIST_PATHS = {
+    "openai": "/models",
+    "groq": "/models",
+    "nvidia": "/models",
     "deepseek": "/models",
     "openrouter": "/models",
     "mistral": "/models",
@@ -67,7 +70,8 @@ _specs = {
 # is the native Gemini API and requires x-goog-api-key authentication.
 _specs["fireworks"] = AdapterSpec(
     "fireworks", "Fireworks AI", "openai_compatible_chat_completions",
-    "https://api.fireworks.ai/inference/v1", "/chat/completions", None, "bearer", _TEXT_STREAM,
+    "https://api.fireworks.ai/inference/v1", "/chat/completions", "/models", "bearer", _TEXT_STREAM,
+    model_list_base_url="https://api.fireworks.ai/v1/accounts/fireworks",
 )
 _specs["deepseek"] = AdapterSpec(
     "deepseek", "DeepSeek", "openai_compatible_chat_completions",
