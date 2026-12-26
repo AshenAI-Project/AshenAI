@@ -51,6 +51,83 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(run.await_args.args[1], ["personal-key"])
         interaction.followup.send.assert_awaited_once()
 
+    async def test_personal_image_fails_over_to_another_authorized_personal_provider(self):
+        cog = self.make_cog()
+        interaction = self.make_interaction()
+        png = b"\\x89PNG\\r\\n\\x1a\\n" + b"fallback-image"
+        run = AsyncMock(side_effect=[
+            MediaError("Provider quota exhausted (HTTP 429).", 429),
+            MediaResult(content=png, content_type="image/png"),
+        ])
+        with (
+            patch.object(cog, "_selected_provider", new=AsyncMock(return_value="fal")),
+            patch.object(cog, "_selected_model", new=AsyncMock(side_effect=[
+                "fal-ai/flux/schnell", "@cf/black-forest-labs/flux-1-schnell",
+            ])),
+            patch.object(cog, "_personal_secret", new=AsyncMock(side_effect=[
+                ["fal-personal-key"], ["cloudflare-personal-key"],
+            ])),
+            patch.object(cog, "_global_secret", new=AsyncMock()) as shared,
+            patch.object(cog, "_reserve_global_use", new=AsyncMock()) as reserve,
+            patch.object(cog, "_run_with_credentials", new=run),
+            patch("bot.media_cog.providers.catalog.IMAGE_PROVIDERS", {
+                "fal": object(), "cloudflare": object(),
+            }),
+        ):
+            await MediaCog.imagine_cmd.callback(cog, interaction, "a dragon")
+
+        self.assertEqual(run.await_count, 2)
+        self.assertEqual(run.await_args_list[0].args[:2], ("fal", ["fal-personal-key"]))
+        self.assertEqual(run.await_args_list[1].args[:2], ("cloudflare", ["cloudflare-personal-key"]))
+        shared.assert_not_awaited()
+        reserve.assert_not_awaited()
+        self.assertIn("Cloudflare", interaction.followup.send.await_args.kwargs["content"])
+
+    async def test_personal_image_does_not_fail_over_to_unapproved_paid_provider(self):
+        cog = self.make_cog()
+        interaction = self.make_interaction()
+        run = AsyncMock(side_effect=MediaError("Provider quota exhausted (HTTP 429).", 429))
+        with (
+            patch.object(cog, "_selected_provider", new=AsyncMock(return_value="fal")),
+            patch.object(cog, "_selected_model", new=AsyncMock(return_value="fal-ai/flux/schnell")),
+            patch.object(cog, "_personal_secret", new=AsyncMock(side_effect=[
+                ["fal-personal-key"], ["zhipu-personal-key"],
+            ])),
+            patch.object(cog, "_run_with_credentials", new=run),
+            patch("bot.media_cog.providers.catalog.IMAGE_PROVIDERS", {
+                "fal": object(), "zhipu": object(),
+            }),
+            patch(
+                "bot.media_cog.ai_policy.media_provider_allowed_for_user",
+                new=AsyncMock(side_effect=[True, False]),
+            ),
+        ):
+            await MediaCog.imagine_cmd.callback(cog, interaction, "a dragon")
+
+        self.assertEqual(run.await_count, 1)
+        self.assertEqual(run.await_args.args[:2], ("fal", ["fal-personal-key"]))
+        self.assertTrue(interaction.followup.send.await_args.kwargs["ephemeral"])
+
+    async def test_personal_image_timeout_does_not_start_a_second_provider_job(self):
+        cog = self.make_cog()
+        interaction = self.make_interaction()
+        run = AsyncMock(side_effect=MediaError("Provider timed out after accepting the request.", 503))
+        with (
+            patch.object(cog, "_selected_provider", new=AsyncMock(return_value="fal")),
+            patch.object(cog, "_selected_model", new=AsyncMock(return_value="fal-ai/flux/schnell")),
+            patch.object(cog, "_personal_secret", new=AsyncMock(side_effect=[
+                ["fal-personal-key"], ["cloudflare-personal-key"],
+            ])),
+            patch.object(cog, "_run_with_credentials", new=run),
+            patch("bot.media_cog.providers.catalog.IMAGE_PROVIDERS", {
+                "fal": object(), "cloudflare": object(),
+            }),
+        ):
+            await MediaCog.imagine_cmd.callback(cog, interaction, "a dragon")
+
+        self.assertEqual(run.await_count, 1)
+        self.assertEqual(run.await_args.args[:2], ("fal", ["fal-personal-key"]))
+
     async def test_image_prompt_echo_disables_all_discord_mentions(self):
         cog = self.make_cog()
         interaction = self.make_interaction()
