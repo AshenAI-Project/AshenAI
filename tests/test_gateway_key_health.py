@@ -1,5 +1,7 @@
 """Per-credential gateway health must stay isolated and secret-free."""
 import unittest
+from unittest.mock import AsyncMock, patch
+
 from core import gateway
 
 
