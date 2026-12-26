@@ -584,7 +584,7 @@ class SetupModelSelectView(discord.ui.View):
         return [
             discord.SelectOption(
                 label=model[:100], value=model[:100],
-                description=(models.model_description(provider, model) + ("" if models.is_free_model(provider, model) else " · Paid / unverified; consent required"))[:100],
+                description=(f"[{models.billing_label(provider, model)}] " + models.model_description(provider, model))[:100],
                 default=model == default,
             )
             for model in ordered[:25]
