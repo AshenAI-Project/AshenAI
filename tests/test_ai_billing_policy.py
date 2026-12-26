@@ -192,6 +192,7 @@ class SetupModalBillingGuardTests(unittest.IsolatedAsyncioTestCase):
             provider="openai",
             api_key=SimpleNamespace(value="new-secret-key"),
             model=SimpleNamespace(value="gpt-4o-mini"),
+            paid_consent=SimpleNamespace(value="I AGREE"),
         )
         interaction = SimpleNamespace(
             user=SimpleNamespace(id=42),
