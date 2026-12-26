@@ -520,8 +520,16 @@ async def stream_chat(session, provider: str, model: str, api_key: str | list[st
             log.warning("provider=%s credential attempt failed status=%s; trying next eligible key", provider, exc.status)
         except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
             _record_health(provider, key, False, 503, int((time.monotonic() - started) * 1000))
-            last_error = GatewayError("The provider connection failed. AshenAI will try another saved key.", 503)
-            if index == len(keys) - 1:
+            message = (
+                "The provider connection failed after part of the answer was sent. "
+                "Please retry the request; AshenAI did not switch credentials."
+                if emitted
+                else "The provider connection failed. AshenAI will try another saved key."
+            )
+            last_error = GatewayError(message, 503)
+            # Never start a second response after any output was already sent.
+            # This applies to socket/timeouts as well as provider HTTP errors.
+            if emitted or index == len(keys) - 1:
                 raise last_error from exc
             log.warning("provider=%s credential attempt had a network failure; trying next eligible key", provider)
     if last_error:
