@@ -607,8 +607,7 @@ class SetupModelSearchModal(discord.ui.Modal):
 
     async def on_submit(self, interaction: discord.Interaction):
         matches = models.search(self.provider, self.query.value.strip(), limit=25)
-        # Search must honor the user's selected billing mode. Previously any
-        # provider with at least one free model silently hid paid matches.
+        # Show all catalog matches and label each model with its own billing status.
         from core import ai_policy
         if not matches:
             await interaction.response.send_message(
@@ -644,7 +643,7 @@ MEDIA_MODELS = {
 
 
 async def _setup_model_names_for_user(user_id: int, provider: str):
-    """Return the model IDs visible in /setup for this user's billing mode."""
+    """Return catalog model IDs; each is individually gated by billing consent in setup."""
     from core import ai_policy
 
     candidates = list(dict.fromkeys(models.catalog(provider)))
@@ -1280,7 +1279,7 @@ class ProviderPicker(discord.ui.View):
         model_names, notice = await _setup_model_names_for_user(interaction.user.id, provider)
         if model_names == []:
             await interaction.response.send_message(
-                "No verified Free models are available for this provider. Search the catalog and approve any paid or unverified model individually.",
+                "No models are currently listed for this provider. Search the catalog or enter a custom model ID."
                 ephemeral=True,
             )
             return
@@ -1739,9 +1738,9 @@ class UnifiedSetupView(discord.ui.LayoutView):
         )
         if self.category == "ai":
             body += (
-                "\n\n**Billing mode:** Free — paid models are blocked."
-                if self.model_names is not None else
-                "\n\n**Billing mode:** Paid — provider charges may apply."
+                "\n\nModels are labelled FREE, CONDITIONAL FREE, PAID, or UNVERIFIED. "
+                "Conditional Free requires account-tier confirmation; paid and unverified "
+                "models require consent for this exact provider/model."
             )
         children = [discord.ui.TextDisplay(content=body)]
         if notice:
@@ -1749,7 +1748,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
         choices = self._model_choices()
         if self.category == "ai" and self.model_names == []:
             children.append(discord.ui.TextDisplay(
-                content="No verified Free models are available for this provider. Search the catalog and approve any paid or unverified model individually."
+                content="No models are currently listed for this provider. Search the catalog or enter a custom model ID."
             ))
         elif self.category == "ai" or len(choices) > 1:
             default = self.selected_model or (
@@ -1832,7 +1831,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
             )
             return
         await interaction.response.send_message(
-            "Choose your primary provider. AshenAI will try its free models first, then use the other connected providers in the order shown by your setup history.",
+            "Choose your primary provider. AshenAI automatically tries other connected providers only when their selected models are already eligible and authorized for your account.",
             view=AIProviderPriorityView(self.owner_id, available),
             ephemeral=True,
         )
@@ -3788,7 +3787,7 @@ class AshenCog(commands.Cog):
         await interaction.response.send_message(
             "The operator-owned Discord route is permanently **free-only**. "
             "This setting cannot be disabled, and the requested change was not applied. "
-            "Users who want paid models must explicitly enable Paid mode and use their own provider key.",
+            "Users who want paid models must explicitly consent to each model and use their own provider key.",
             ephemeral=True,
         )
 
