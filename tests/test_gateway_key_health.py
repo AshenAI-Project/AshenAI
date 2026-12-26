@@ -72,6 +72,38 @@ class PerCredentialHealthTests(unittest.TestCase):
         self.assertGreaterEqual(metadata["retryAfterSeconds"], 89)
         self.assertLessEqual(metadata["retryAfterSeconds"], 90)
 
+    async def test_persisted_health_is_restored_for_matching_one_way_fingerprint(self):
+        fingerprint = gateway._key_fingerprint("openai", "saved-secret")[1]
+        row = {
+            "provider": "openai", "key_fingerprint": fingerprint,
+            "requests": 4, "successes": 2, "failures": 2,
+            "consecutive_failures": 2, "cooldown_until": 0,
+            "last_status": 429, "last_latency_ms": 180,
+            "last_success_at": None,
+        }
+        with patch("core.gateway.db.fetchall", new=AsyncMock(return_value=[row])):
+            await gateway.ensure_health_loaded()
+        result = gateway.health_for_credentials([
+            ("openai", "saved-secret", "saved-credential")
+        ])
+        entry = result["credentials"][0]
+        self.assertEqual(entry["requests"], 4)
+        self.assertEqual(entry["lastStatus"], 429)
+        self.assertEqual(entry["lastLatencyMs"], 180)
+
+    async def test_health_persistence_stores_only_fingerprint_not_secret(self):
+        gateway._record_health("openai", "never-store-this-secret", False, 429, 20)
+        with patch("core.gateway.db.execute", new=AsyncMock()) as execute:
+            await gateway.persist_health("openai", "never-store-this-secret")
+        execute.assert_awaited_once()
+        params = execute.await_args.args[1]
+        self.assertEqual(params[0], "openai")
+        self.assertEqual(params[1], gateway._key_fingerprint(
+            "openai", "never-store-this-secret"
+        )[1])
+        self.assertNotIn("never-store-this-secret", str(params))
+        self.assertEqual(len(params[1]), 20)
+
     def test_legacy_two_field_input_remains_supported(self):
         gateway._record_health("anthropic", "legacy-secret", True, None, 12)
         result = gateway.health_for_credentials([("anthropic", "legacy-secret")])
