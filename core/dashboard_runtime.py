@@ -227,11 +227,11 @@ async def discover_personal_models(
     elif model_auth == "x_api_key":
         headers = {"x-api-key": api_key, "anthropic-version": "2023-06-01"}
     elif model_auth == "anthropic_bearer":
-        headers = {"Authorization": f"Bearer {api_key}", "anthropic-version": "2023-06-01"}
+        headers = {"Authorization": f"Bearer {api_key}", "anthropic-version": "2026-10-21"}
     else:
         headers = {"Authorization": f"Bearer {api_key}"}
     if provider == "anthropic":
-        url += "?limit=100"
+        url += "?limit=1000"
     elif provider == "cohere":
         # Cohere's catalog spans multiple task types; expose chat models only.
         # page_size=1000 is the documented maximum page size.
