@@ -8,6 +8,11 @@ from core import gateway
 
 class BuiltInGatewayHealthTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
+        self.master_key_patch = patch(
+            "core.vault.config.master_key", return_value=b"gateway-health-test-master-key-32"
+        )
+        self.master_key_patch.start()
+        self.addCleanup(self.master_key_patch.stop)
         gateway.reset_health()
 
     def tearDown(self):
