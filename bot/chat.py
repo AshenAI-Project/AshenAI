@@ -366,7 +366,7 @@ async def configured_provider_fallbacks(user_id: int, primary_provider: str, pri
         try:
             primary_keys = await load_keys(user_id, primary_provider, primary_key)
         except UserError:
-            primary_keys = []
+            primary_keys = [primary_key] if primary_key else []
         added = 0
         for candidate_model in model_catalog.catalog(primary_provider):
             if candidate_model == primary_model:
