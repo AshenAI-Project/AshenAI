@@ -23,7 +23,7 @@ class UniversalAdapterRegistryTests(unittest.TestCase):
         self.assertEqual(headers["Authorization"], "Bearer secret-key")
 
     def test_unverified_catalogs_are_disabled_instead_of_guessing_models_path(self):
-        for provider in ("together", "fireworks", "deepinfra", "zai", "cloudflare"):
+        for provider in ("together", "deepinfra", "zai", "cloudflare"):
             self.assertIsNone(get_adapter(provider).model_list_path)
 
     def test_cohere_chat_and_model_catalog_use_distinct_official_bases(self):
@@ -125,6 +125,21 @@ class CohereModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(result["billingVerified"])
 
 
+
+
+class FireworksModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_model_discovery_uses_public_account_catalog_and_bearer_key(self):
+        clear_model_discovery_cache()
+        session = _FakeModelListSession()
+        result = await discover_personal_models(session, "fireworks", "personal-fireworks-key")
+
+        self.assertEqual(len(session.calls), 1)
+        url, kwargs = session.calls[0]
+        self.assertEqual(url, "https://api.fireworks.ai/v1/accounts/fireworks/models?pageSize=200")
+        self.assertEqual(kwargs["headers"]["Authorization"], "Bearer personal-fireworks-key")
+        self.assertEqual(result["models"], ["command-a-plus-05-2026"])
+        self.assertEqual(result["source"], "live")
+        self.assertFalse(result["billingVerified"])
 
 
 class DeepSeekModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
