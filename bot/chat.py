@@ -368,6 +368,7 @@ async def configured_provider_fallbacks(user_id: int, primary_provider: str, pri
             primary_keys = await load_keys(user_id, primary_provider, oauth_key)
         except UserError:
             primary_keys = []
+        added = 0
         for candidate_model in model_catalog.catalog(primary_provider):
             if candidate_model == primary_model:
                 continue
@@ -386,6 +387,9 @@ async def configured_provider_fallbacks(user_id: int, primary_provider: str, pri
                     and await ai_policy.has_free_tier_attestation(user_id, primary_provider)
                 ),
             })
+            added += 1
+            if added >= 3:
+                break
 
     order_key = f"ai_provider_order:{user_id}"
     order_row = await db.fetchone("SELECT value FROM meta WHERE key=?", (order_key,))
@@ -433,24 +437,24 @@ async def configured_provider_fallbacks(user_id: int, primary_provider: str, pri
             keys = await load_keys(user_id, provider, key)
         except UserError:
             continue
-        route_model = None
-        for candidate_model in model_catalog.catalog(provider):
-            if await ai_policy.model_allowed_for_user(user_id, provider, candidate_model):
-                route_model = candidate_model
+        added = 0
+        for route_model in model_catalog.catalog(provider):
+            if not await ai_policy.model_allowed_for_user(user_id, provider, route_model):
+                continue
+            routes.append({
+                "provider": provider,
+                "model": route_model,
+                "keys": keys,
+                "billing_mode": "paid",
+                "request_source": "personal_openrouter" if provider == "openrouter" else "personal_byok",
+                "free_tier_attested": bool(
+                    model_catalog.free_tier_attestation(provider)
+                    and await ai_policy.has_free_tier_attestation(user_id, provider)
+                ),
+            })
+            added += 1
+            if added >= 3:
                 break
-        if not route_model:
-            continue
-        routes.append({
-            "provider": provider,
-            "model": route_model,
-            "keys": keys,
-            "billing_mode": "paid",
-            "request_source": "personal_openrouter" if provider == "openrouter" else "personal_byok",
-            "free_tier_attested": bool(
-                model_catalog.free_tier_attestation(provider)
-                and await ai_policy.has_free_tier_attestation(user_id, provider)
-            ),
-        })
     return routes
 
 
