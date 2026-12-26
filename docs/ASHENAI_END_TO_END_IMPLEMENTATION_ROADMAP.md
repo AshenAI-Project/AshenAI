@@ -33,7 +33,7 @@ The authoritative checklist is [tasks/plan.md](../tasks/plan.md). This roadmap s
 | #162 | Responsive seven-column Usage Insights table | Merged; tests, Docker and CodeQL passed |
 | #163 | Remove stale Bifrost Docker ignore and test-fixture references | Merged; tests, Docker and CodeQL passed on PR head |
 
-The latest main push has successful Python/TypeScript tests and Docker image build. PR #163's exact-head CodeQL passed; its post-merge CodeQL run was cancelled, so a successful push CodeQL run on final main should be confirmed.
+The latest main push for a8784af passed Python/TypeScript tests, Docker image build and CodeQL (CodeQL run 51956030715).
 
 ## Production status
 
