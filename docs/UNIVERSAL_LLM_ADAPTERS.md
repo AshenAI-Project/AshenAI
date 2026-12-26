@@ -35,7 +35,7 @@ not proof that every model supports every feature.
 Model listing is attempted only for registered adapters with a known model
 list path. A provider may use a different base URL for its catalog than for
 chat: Cohere chat uses its OpenAI-compatible `/compatibility/v1` base, while
-its official model catalog uses `/v1/models`. Unsupported endpoints fall back
+its official model catalog uses `/v1/models`; dashboard discovery filters this catalog with `endpoint=chat` so embedding and transcription models do not appear in the chat selector. Unsupported endpoints fall back
 to curated metadata. Cloudflare's account-scoped model-list endpoint is
 intentionally not guessed.
 
