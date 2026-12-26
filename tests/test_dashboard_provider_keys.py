@@ -270,6 +270,35 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(day["credentials"]["gemini|backup"]["successes"], 1)
         self.assertEqual(day["credentials"]["gemini|backup"]["inputTokens"], 12)
 
+
+    async def test_estimated_dashboard_usage_counts_toward_limits_without_claiming_provider_report(self):
+        stored = {"value": "{}"}
+
+        async def fetchone(_query, args):
+            return stored if args[0] == "dashboard_ai_usage_analytics:655" else None
+
+        async def execute(_query, args):
+            stored["value"] = args[1]
+            return 1
+
+        with (
+            patch("bot.provider_api.db.fetchone", new=AsyncMock(side_effect=fetchone)),
+            patch("bot.provider_api.db.execute", new=AsyncMock(side_effect=execute)),
+        ):
+            await provider_api._record_provider_usage(
+                655, "openai", "model", "openai", "model",
+                [{"provider": "openai", "credentialId": "key-1", "outcome": "success"}],
+                {"inputTokens": 12, "outputTokens": 8, "estimated": True},
+                "success",
+            )
+
+        day = next(iter(__import__("json").loads(stored["value"])["days"].values()))
+        self.assertEqual(day["inputTokens"], 12)
+        self.assertEqual(day["outputTokens"], 8)
+        self.assertEqual(day["reportedUsageRequests"], 0)
+        self.assertEqual(day["estimatedUsageRequests"], 1)
+
+
     async def test_provider_usage_does_not_invent_missing_or_invalid_tokens(self):
         stored = {"value": "{}"}
         async def fetchone(_query, _args):
