@@ -35,7 +35,7 @@ class ModelCatalogAdapterTests(unittest.IsolatedAsyncioTestCase):
         expected = {
             "chutes": "https://llm.chutes.ai/v1",
             "siliconflow": "https://api.siliconflow.com/v1",
-            "zai": "https://open.bigmodel.cn/api/paas/v4",
+            "zai": "https://api.z.ai/api/paas/v4",
             "llm7": "https://api.llm7.io/v1",
         }
         for provider, base_url in expected.items():
