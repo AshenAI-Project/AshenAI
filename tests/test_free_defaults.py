@@ -566,6 +566,8 @@ class CrossProviderFallbackTests(unittest.TestCase):
         async def fake_stream(session, provider, model, keys, messages, billing_mode="free"):
             calls.append((provider, model, billing_mode))
             raise gateway.GatewayError("quota exhausted", 429)
+            if False:
+                yield ("delta", "unreachable")
 
         routes = [
             {
