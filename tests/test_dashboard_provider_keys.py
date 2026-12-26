@@ -87,7 +87,7 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
                 object(), 123, "openai", "primary-model", "", "hello", billing_mode="paid"
             )
         self.assertEqual(answer, "answer from alternate model")
-        self.assertEqual(usage, {"inputTokens": 4, "outputTokens": 2})
+        self.assertEqual(usage, {"inputTokens": 4, "outputTokens": 2, "estimated": False})
         self.assertEqual((used_provider, used_model), ("openai", "alternate-model"))
 
     async def test_playground_completion_rotates_to_backup_personal_key(self):
@@ -117,7 +117,7 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(attempts, ["personal-key-1", "personal-key-2"])
         self.assertEqual(answer, "answer from backup")
-        self.assertEqual(usage, {"inputTokens": 2, "outputTokens": 3})
+        self.assertEqual(usage, {"inputTokens": 2, "outputTokens": 3, "estimated": False})
         self.assertEqual((used_provider, used_model), ("openai", "gpt-4o-mini"))
 
     async def test_disabling_backup_keys_stops_after_primary_credential(self):
