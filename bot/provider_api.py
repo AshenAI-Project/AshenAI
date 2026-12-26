@@ -625,7 +625,7 @@ async def _complete_with_personal_keys(
     await persist("failed")
     if last_error:
         raise last_error
-    raise web.HTTPBadRequest(text="No configured personal provider has an eligible model and usable key for your current billing mode.")
+    raise web.HTTPBadRequest(text="No configured personal provider has an eligible model and usable key for this account's per-model consent policy.")
 
 
 async def get_model_catalog(request: web.Request) -> web.Response:
