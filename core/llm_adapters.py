@@ -30,24 +30,23 @@ _MODEL_LIST_PATHS = {
     "gemini": "/models",
     "cohere": "/models",
     "xai": "/language-models",
-    "sambanova": "/models",
+    "sambanova": "/api/v1/models",
     "huggingface": "/models",
     "chutes": "/models",
-    "siliconflow": "/models",
     "llm7": "/models",
     "anthropic": "/models",
 }
 _OPENAI_BASES = {
     "openai": ("OpenAI", "https://api.openai.com/v1"),
     "groq": ("Groq", "https://api.groq.com/openai/v1"),
-    "deepseek": ("DeepSeek", "https://api.deepseek.com/v1"),
+    "deepseek": ("DeepSeek", "https://api.deepseek.com"),
     "openrouter": ("OpenRouter", "https://openrouter.ai/api/v1"),
     "mistral": ("Mistral", "https://api.mistral.ai/v1"),
     "together": ("Together AI", "https://api.together.xyz/v1"),
     "cerebras": ("Cerebras", "https://api.cerebras.ai/v1"),
     "gemini": ("Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai"),
     "cohere": ("Cohere", "https://api.cohere.ai/compatibility/v1"),
-    "xai": ("xAI", "https://api.x.ai/v1"),
+    "xai": ("xAI", "https://api.grok.com/v1"),
     "fireworks": ("Fireworks AI", "https://api.fireworks.ai/inference/v1"),
     "deepinfra": ("DeepInfra", "https://api.deepinfra.com/v1/openai"),
     "sambanova": ("SambaNova", "https://api.sambanova.ai/v1"),
@@ -55,7 +54,7 @@ _OPENAI_BASES = {
     "huggingface": ("Hugging Face", "https://router.huggingface.co/v1"),
     "chutes": ("Chutes", "https://llm.chutes.ai/v1"),
     "siliconflow": ("SiliconFlow", "https://api.siliconflow.com/v1"),
-    "zai": ("Z AI", "https://open.bigmodel.cn/api/paas/v4"),
+    "zai": ("Z AI", "https://api.z.ai/api/paas/v4"),
     "llm7": ("LLM7", "https://api.llm7.io/v1"),
 }
 _specs = {
@@ -71,8 +70,13 @@ _specs["fireworks"] = AdapterSpec(
 )
 _specs["deepseek"] = AdapterSpec(
     "deepseek", "DeepSeek", "openai_compatible_chat_completions",
-    "https://api.deepseek.com/v1", "/chat/completions", "/models", "bearer", _TEXT_STREAM,
+    "https://api.deepseek.com", "/chat/completions", "/models", "bearer", _TEXT_STREAM,
     model_list_base_url="https://api.deepseek.com",
+)
+_specs["sambanova"] = AdapterSpec(
+    "sambanova", "SambaNova", "openai_compatible_chat_completions",
+    "https://api.sambanova.ai/v1", "/chat/completions", "/api/v1/models", "bearer", _TEXT_STREAM,
+    model_list_base_url="https://api.sambanovacloud.com",
 )
 _specs["gemini"] = AdapterSpec(
     "gemini", "Google Gemini", "openai_compatible_chat_completions",
