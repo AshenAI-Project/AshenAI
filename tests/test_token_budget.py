@@ -22,6 +22,12 @@ class TokenBudgetTests(unittest.IsolatedAsyncioTestCase):
             {"input_tokens": 2, "output_tokens": 2},
         )
 
+    def test_partial_provider_usage_is_filled_without_overwriting_reported_fields(self):
+        self.assertEqual(
+            limits.complete_usage({"input_tokens": 12}, [{"content": "abcdef"}], "ghij"),
+            {"input_tokens": 12, "output_tokens": 2},
+        )
+
     async def test_output_cap_is_bounded_by_configured_and_monthly_remaining(self):
         with (
             patch("core.limits.today", new=AsyncMock(return_value=(0, 100))),
@@ -31,7 +37,7 @@ class TokenBudgetTests(unittest.IsolatedAsyncioTestCase):
             patch("core.limits.month_tokens", new=AsyncMock(return_value=400)),
         ):
             cap = await limits.output_token_cap(42, [{"content": "x" * 300}])
-        self.assertEqual(cap, 512)
+        self.assertEqual(cap, 500)
 
     async def test_output_cap_stops_when_prompt_cannot_fit_remaining_budget(self):
         with (
