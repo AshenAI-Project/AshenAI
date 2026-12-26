@@ -1,6 +1,14 @@
 # AshenAI website and dashboard release checklist
 
-Last reviewed: 18 December 2026.
+Last reviewed: 26 December 2026 (deployment checkpoint; authenticated acceptance still pending).
+
+## Latest production checkpoint — 26 December 2026
+
+- Wispbyte deployment metadata confirms main commit `2382639` deployed successfully; server status was running at 14:17 PHT.
+- Homepage and dashboard shell were previously observed to load, but this does not establish authenticated OAuth or provider CRUD acceptance.
+- Runtime console exposed a Components V2 error in the Starter BYOK action and a deleted ephemeral-card recovery error. PR #144 contains the proposed fix and regression tests.
+- A provider test request returned insufficient OpenAI credits. Use a valid provider account for successful inference acceptance.
+- Keep all authenticated account, provider, and media tests owner-controlled.
 
 ## Production topology
 - [ ] Production remains on one Wispbyte host.
