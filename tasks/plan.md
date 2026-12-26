@@ -106,11 +106,11 @@ This file is the authoritative current checklist. Older audit reports and histor
 
 - [x] PR #122 merged by squash: [merge commit `7fd666a5b3cf65e18c5db0a305edb8269141d5af`](https://github.com/AshenAI-Project/AshenAI/commit/7fd666a5b3cf65e18c5db0a305edb8269141d5af).
 - [x] Exact PR head `577b5f67cd2a24e70c6b15c5ac763bb06f68d0fa` passed Python tests, TypeScript tests, CodeQL and Docker workflow before merge.
-- [x] GitHub open-PR search after merge returned zero open PRs.
+- [x] GitHub open-PR search immediately after #122 merged returned zero open PRs; PR #123 was subsequently opened for this checkpoint correction.
 - [x] Post-merge `push` workflows on merge commit `7fd666a5` completed successfully: Python/TypeScript tests, Docker image build/publish and CodeQL.
 - [ ] Confirm the live Wispbyte deployment SHA and health. Wispbyte AI Pass remains inactive, so deployment history/status cannot yet be independently checked.
 
-No currently open pull requests were returned by the repository-scoped GitHub search. This is a point-in-time result; recheck before each engineering pass.
+PR #123 is the current open documentation-only checkpoint PR. Recheck repository-scoped open PRs before each engineering pass.
 
 ## Release gate
 
