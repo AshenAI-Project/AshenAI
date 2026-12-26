@@ -355,6 +355,59 @@ class WebsiteSeoContractsTests(unittest.TestCase):
         readme = (root / "README.md").read_text(encoding="utf-8")
         self.assertIn("[Apache License, Version 2.0](LICENSE)", readme)
 
+    def test_privacy_notice_discloses_rights_transfers_retention_and_operator_gap(self):
+        html = (ROOT / "website" / "privacy.html").read_text(encoding="utf-8")
+        for heading in (
+            "Who is responsible for your information",
+            "How and why information is used",
+            "Who receives information",
+            "International processing",
+            "Retention",
+            "Your privacy rights",
+            "Cookies and similar technologies",
+            "Children and age limits",
+            "Security and incidents",
+        ):
+            with self.subTest(heading=heading):
+                self.assertIn(heading, html)
+        self.assertIn("verified legal name", html)
+        self.assertIn("complete verified subprocessor register", html)
+        self.assertIn("not legal advice", html)
+        self.assertIn("dedicated privacy contact", html)
+        self.assertIn("Do not post a privacy request", html)
+        self.assertIn("public GitHub issue", html)
+
+    def test_terms_preserve_mandatory_consumer_rights_and_avoid_fake_governing_law(self):
+        html = (ROOT / "website" / "terms.html").read_text(encoding="utf-8")
+        self.assertIn("User content and AI output", html)
+        self.assertIn("Nothing in these terms excludes or limits", html)
+        self.assertIn("mandatory consumer rights", html)
+        self.assertIn("Governing law and disputes", html)
+        self.assertIn("must be completed after the operator's location", html)
+        self.assertIn("not legal advice", html)
+
+    def test_public_legal_pages_support_pseudonymous_identity_without_claiming_legal_anonymity(self):
+        privacy = (ROOT / "website" / "privacy.html").read_text(encoding="utf-8")
+        terms = (ROOT / "website" / "terms.html").read_text(encoding="utf-8")
+        readiness = (ROOT / "docs" / "LEGAL_COMPLIANCE_READINESS.md").read_text(encoding="utf-8")
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        for content in (privacy, terms, readiness, readme):
+            with self.subTest(content=content[:80]):
+                self.assertIn("xykel", content)
+                self.assertIn("pseudonym", content.lower())
+        self.assertIn("not a registered legal entity", privacy)
+        self.assertIn("not legal anonymity", readiness)
+        self.assertIn("private privacy-request channel", readiness)
+        self.assertIn("must be established before this notice is final", privacy)
+        self.assertNotIn("privacy@ashenai.example", privacy + terms + readme)
+
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_legal_readiness_documents_individual_dpo_and_npc_registration_gates(self):
+        readiness = (ROOT / "docs" / "LEGAL_COMPLIANCE_READINESS.md").read_text(encoding="utf-8")
+        self.assertIn("An individual PIC or PIP is a de facto Data Protection Officer (DPO)", readiness)
+        self.assertIn("automated decision-making or profiling", readiness)
+        self.assertIn("sworn declaration and undertaking", readiness)
+        self.assertIn("not legal certification or launch approval", readiness)

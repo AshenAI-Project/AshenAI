@@ -2,6 +2,15 @@
 
 A free Discord AI bot with personal BYOK and an optional capped global OpenRouter free route. One bot, many providers (OpenAI, Anthropic, Google, Groq, DeepSeek, Mistral and more). Personal provider requests use the requesting user's own API key; the optional global free route uses the operator's OpenRouter key and shared limits.
 
+**Public project identity:** AshenAI is maintained by **xykel**, a public maintainer alias. The alias is a pseudonym, not a registered company or legal entity. Personal home-address and private contact details are intentionally not published in this repository. Any identity or contact disclosure required by applicable law will be handled through the appropriate private/legal channel; see the [Privacy Notice](website/privacy.html) and [legal readiness checklist](docs/LEGAL_COMPLIANCE_READINESS.md).
+
+## Contributors
+
+Thanks to everyone who contributes to AshenAI.
+
+<!-- ALL-CONTRIBUTORS-LIST:START -->
+<!-- ALL-CONTRIBUTORS-LIST:END -->
+
 **Stack:** Python (discord.py) + SQLite + AshenAI · Runs on Termux, Docker or any VPS.
 
 ## What it does
@@ -211,11 +220,3 @@ AshenAI uses the official ember logo from `website/brand/` (mirrored to `assets/
 ## License
 
 AshenAI is licensed under the [Apache License, Version 2.0](LICENSE). See the license text for permissions, conditions, patent terms and limitations. Third-party dependencies, provider services and bundled assets may be subject to separate terms; see their respective notices and licenses.
-
-
-## Contributors
-
-Thanks to everyone who contributes to AshenAI.
-
-<!-- ALL-CONTRIBUTORS-LIST:START -->
-<!-- ALL-CONTRIBUTORS-LIST:END -->

@@ -1,9 +1,9 @@
 # AshenAI — active end-to-end completion checklist
 
-**Verified checkpoint:** 25 December 2026  
+**Verified checkpoint:** 26 December 2026  
 **Canonical repository:** `AshenAI-Project/AshenAI`  
 **Production host:** Wispbyte only  
-**Main / deployed commit:** `b722015d6dd32366c8563d43d0e24b299270a3b0`
+**Main / deployed commit:** `a6ee20b9a05bfafc338e0b867bf9a94a7d8c96d2`
 
 This file is the authoritative current checklist. Older audit reports and historical roadmap snapshots are not current acceptance evidence.
 
@@ -11,18 +11,23 @@ This file is the authoritative current checklist. Older audit reports and histor
 
 - [x] PR #114 — AshenAI developer plugin and Codex/ChatGPT workflow integration merged.
 - [x] PR #116 — GitHub automation and security integration configuration merged.
+- [x] PR #121 — validated Dependabot and GitHub Actions dependency refresh merged; stale action v11 and upload-artifact v7.0.2 are pinned to reviewed immutable SHAs.
 - [x] Six third-party integrations reported installed by the repository owner: CodeRabbit, SonarQube Cloud, GitGuardian, Snyk, Imgbot and All Contributors. Their active scans/reviews and repository scope still need operational verification.
-- [x] GitHub main-branch Python tests, TypeScript tests, CodeQL and Docker image build passed on `b722015`.
+- [x] GitHub main-branch Python tests, TypeScript tests, CodeQL and Docker image build passed on `a6ee20b`.
 - [x] Wispbyte GitHub deployment is enabled for `AshenAI-Project/AshenAI`, branch `main`, repository root; install step is `pip install -r requirements.txt`.
-- [x] Wispbyte deployment of `b722015` completed successfully. Runtime startup logs confirmed the website/API started, Discord gateway connected, 73 slash commands synced, and 114 application emojis available.
+- [x] Wispbyte deployment of `a6ee20b` completed successfully. Runtime startup logs confirmed the website/API started, Discord gateway connected, 73 slash commands synced, and 114 application emojis available.
+- [x] Live public homepage and dashboard routes load; `/healthz` returns `ok` and `/readyz` returns `ready` with bot and gateway ready.
+- [ ] Complete a real browser-based Discord OAuth sign-in. A remote fetch of `/auth/discord` ended in HTTP 403; confirm the exact redirect URI in the Discord Developer Portal and test the full callback/session flow.
 - [x] Active runtime uses the in-process Python gateway. Bifrost/Render is not required.
 - [x] Video generation remains out of scope. Great Sage remains one fixed masculine Deepgram Flux Cliff voice.
+- [x] AI/TTS architecture remains hosted-provider/API-only; no local model runtime or model files are installed or planned.
 
 ## Priority 0 — verify third-party integrations
 
 - [ ] Confirm each of the six installed apps is enabled for the AshenAI repository, not merely installed on the organization.
+- [ ] Confirm `main` is protected by a branch rule requiring pull requests and passing checks. The repository rulesets API currently returns an empty list; branch-protection details could not be read with the connected GitHub permissions, so do not assume direct pushes are blocked.
 - [ ] Complete any required service-side onboarding, organization binding, project creation, and repository import.
-- [ ] Verify CodeRabbit review runs on a test PR; current PR comments show automatic review skipped (repository star threshold / bot seat), so no completed CodeRabbit review is claimed. Confirm its review policy does not auto-merge.
+- [ ] Verify CodeRabbit review runs on a test PR. The bot reports automatic reviews are unavailable for this repository because it has fewer than 10 stars; a manual `@coderabbitai review` request did not produce a review. CodeRabbit Verify also reports that a billing admin must review Agent access. Keep the repo's existing `drafts: false` policy; do not claim a completed review until a review result is visible. Confirm its review policy does not auto-merge.
 - [ ] Verify SonarQube Cloud project binding and first analysis; resolve quality-gate failures.
 - [ ] Verify GitGuardian repository/history scan and secret-alert routing.
 - [ ] Verify Snyk repository import, dependency scan and actionable alert routing.
@@ -89,7 +94,7 @@ This file is the authoritative current checklist. Older audit reports and histor
 
 ## Priority 6 — legal, licensing and public release
 
-- [ ] Keep PR #112 as a draft until the operator supplies a privacy contact, jurisdiction, data-location details, provider/subprocessor inventory, retention schedule and deletion process.
+- [ ] Complete legal launch gates separately from the documentation baseline: verify controller disclosures, provider/subprocessor and data-location inventory, retention/deletion schedule, age/cookie policy, transfer safeguards, request/breach operations, NPC DPO/registration route and qualified legal review. Merging the readiness checklist is not legal certification or launch approval.
 - [ ] Review third-party image, font, icon, emoji, GIF and source-code licenses; preserve attribution and required notices.
 - [ ] Obtain jurisdiction-appropriate legal review of Privacy Notice, Terms, cookies/analytics and age policy.
 - [ ] Preserve the public maintainer alias `xykel`; do not publish private identity or personal contact details.
@@ -100,19 +105,17 @@ This file is the authoritative current checklist. Older audit reports and histor
 
 | PR | State | Required action |
 |---|---|---|
-| #112 — legal/privacy readiness baseline | Open, draft | Latest head `5407876`: Python (882), TypeScript, Docker and CodeQL all passed. Intentionally blocked on verified operator/jurisdiction/contact/subprocessor facts and qualified legal review. |
-| #113 — worker-runtime dependency update | Open | Two dev-only updates (`@cloudflare/workers-types`, TypeScript); exact-head tests, Docker and CodeQL passed. |
-| #117 — stale action v11 update | Open | Upgraded to v11.0.0 and pinned to verified full SHA `4391f3d`; exact-head Python, TypeScript, Docker and CodeQL passed. |
-| #118 — upload-artifact v7.0.2 update | Open | Pinned SHA matches the official v7.0.2 tag; exact-head validate-and-package, tests, Docker and CodeQL passed. |
-| #119 — transactional media quotas and provider discovery | Open | Latest head `baf5e4f`: Python (890), TypeScript, Docker and CodeQL all passed. CodeRabbit review skipped; no independent review is recorded. |
+| #122 — legal/privacy readiness baseline | Open, draft | Updated individual PIC/PIP de facto DPO guidance and explicit NPC automated decision-making/profiling registration plus sworn-declaration checks; added regression coverage. Latest code head before roadmap reconciliation: `b5ab1939d906db41a7f18592b57a7d0e19db4ea9`. Initial exact-head run `8facad52` passed Python, TypeScript, CodeQL and Docker workflow; rerun all required checks after final documentation updates. Merge of this documentation baseline does not equal legal sign-off or launch approval; operator identity, live data-flow/subprocessor inventory, actual registration route, retention, age/cookie, transfer, breach/rights operations and qualified counsel remain separate gates. |
+
+PR #120 is closed as superseded by #122. PRs #113, #117 and #118 were superseded by the validated dependency refresh in merged PR #121. PR #119 is already merged.
 
 ## Release gate
 
-- [ ] All code changes are on reviewed PR branches; never push directly to `main`.
-- [x] Python (890), TypeScript, Docker and CodeQL all pass on PR #119 exact head `baf5e4f`. Rerun after any subsequent code change.
+- [x] Changes for this legal baseline are isolated on PR #122; no direct push to `main` was made.
+- [x] Main commit `a6ee20b` passed Python, TypeScript, Docker and CodeQL. PR #122 head `8facad52` passed Python, TypeScript, CodeQL and Docker workflow; all checks must be rerun against the final updated PR head before merge.
 - [ ] Dependency/security integration scans (SonarQube, GitGuardian, Snyk and CodeRabbit review) are operational and clean.
 - [ ] Owner-controlled Discord, OAuth, provider, media, quota, dashboard and recovery acceptance passes.
-- [ ] Production-impacting merge/restart is explicitly approved; Wispbyte auto-deploy is understood.
+- [x] Wispbyte auto-deploy is configured for every push to `main`; the live deployment of `a6ee20b` completed successfully. Production-impacting merges still require release review.
 - [ ] After release, verify deployed SHA and health using deployment metadata and safe health endpoints.
 - [ ] Publish release notes and update this checklist with evidence, not assumptions.
 
