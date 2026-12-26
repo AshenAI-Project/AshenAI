@@ -116,6 +116,7 @@ async def _record_provider_attempt_history(user_id: int, event: dict) -> None:
         "usage": {
             "inputTokens": _safe_token_count((event.get("usage") or {}).get("inputTokens")),
             "outputTokens": _safe_token_count((event.get("usage") or {}).get("outputTokens")),
+            "estimated": event["usage"].get("estimated") is True,
         } if isinstance(event.get("usage"), dict)
           and _safe_token_count(event["usage"].get("inputTokens")) is not None
           and _safe_token_count(event["usage"].get("outputTokens")) is not None else None,
