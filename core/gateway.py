@@ -441,13 +441,21 @@ async def ensure_health_loaded() -> None:
         if _HEALTH_DB_LOADED:
             return
         try:
+            cutoff = int(time.time()) - 30 * 86400
             rows = await db.fetchall(
                 """SELECT provider,key_fingerprint,requests,successes,failures,
                           consecutive_failures,cooldown_until,last_status,
                           last_latency_ms,last_success_at
                    FROM provider_key_health WHERE updated_at >= ?""",
-                (int(time.time()) - 30 * 86400,),
+                (cutoff,),
             )
+            try:
+                await db.execute(
+                    "DELETE FROM provider_key_health WHERE updated_at < ?",
+                    (cutoff,),
+                )
+            except Exception as exc:  # noqa: BLE001 - cleanup is best-effort
+                log.debug("provider health retention cleanup skipped error_type=%s", type(exc).__name__)
             for row in rows:
                 provider = str(row["provider"] or "")
                 fingerprint = str(row["key_fingerprint"] or "")
