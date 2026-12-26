@@ -1,9 +1,9 @@
 # AshenAI — active end-to-end completion checklist
 
-**Verified checkpoint:** 26 December 2026 — PRs #122–#124 merged; PR #124 post-merge CI pending  
+**Verified checkpoint:** 26 December 2026 — PRs #122–#128 merged; main `dc0c705`; Wispbyte live SHA verified  
 **Canonical repository:** `AshenAI-Project/AshenAI`  
 **Production host:** Wispbyte only  
-**Main commit:** `15b1c1ecb1b556b97dcd5b962e22ee0492c61d8b` (PR #124 squash merge). **Live deployed commit:** unverified; Wispbyte AI Pass inactive.
+**Main commit:** `dc0c705264ee85f1ae4b1570de3384e88ad7818f` (PR #128 merge). **Live deployed commit:** `dc0c705`; Wispbyte deployment succeeded and public health/readiness are ready.
 
 This file is the authoritative current checklist. Older audit reports and historical roadmap snapshots are not current acceptance evidence.
 
@@ -17,8 +17,8 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [x] PR #123 post-merge Python/TypeScript tests, CodeQL and Docker image build passed on commit `5bbf1137d79794b499c5f6f66573fac6ad538b46`.
 - [ ] PR #124 post-merge Python/TypeScript tests, CodeQL and Docker image build are running; verify before marking complete.
 - [x] Wispbyte GitHub deployment is enabled for `AshenAI-Project/AshenAI`, branch `main`, repository root; install step is `pip install -r requirements.txt`.
-- [ ] Current Wispbyte deployment SHA and runtime command/asset counts remain unverified; historical deployment observations are not evidence for current main.
-- [ ] Re-run public homepage/dashboard and authenticated health/readiness acceptance against the current deployment once Wispbyte AI Pass is active; historical HTTP checks do not prove current runtime health.
+- [x] Wispbyte live commit `dc0c705` matches current main after PR #128 automatic deployment; runtime command/asset counts remain unverified.
+- [x] Public homepage, `/healthz` and `/readyz` verified after PR #128 deployment; readiness reports `bot_ready=true` and `gateway_ready=true`. Dashboard and authenticated OAuth acceptance remain open.
 - [ ] Complete a real browser-based Discord OAuth sign-in. A remote fetch of `/auth/discord` ended in HTTP 403; confirm the exact redirect URI in the Discord Developer Portal and test the full callback/session flow.
 - [x] Active runtime uses the in-process Python gateway. Bifrost/Render is not required.
 - [x] Video generation remains out of scope. Great Sage remains one fixed masculine Deepgram Flux Cliff voice.
@@ -27,7 +27,7 @@ This file is the authoritative current checklist. Older audit reports and histor
 ## Priority 0 — verify third-party integrations
 
 - [ ] Confirm each of the six installed apps is enabled for the AshenAI repository, not merely installed on the organization.
-- [ ] Confirm `main` is protected by a branch rule requiring pull requests and passing checks. The repository rulesets API currently returns an empty list; branch-protection details could not be read with the connected GitHub permissions, so do not assume direct pushes are blocked.
+- [ ] Protect `main` with a branch rule requiring pull requests and passing checks. GitHub currently reports `protected=false` and branch protection disabled; direct pushes are not blocked. Configure this in repository settings before treating PR-only delivery as enforced.
 - [ ] Complete any required service-side onboarding, organization binding, project creation, and repository import.
 - [ ] Verify CodeRabbit review runs on a test PR. The bot reports automatic reviews are unavailable for this repository because it has fewer than 10 stars; a manual `@coderabbitai review` request did not produce a review. CodeRabbit Verify also reports that a billing admin must review Agent access. Keep the repo's existing `drafts: false` policy; do not claim a completed review until a review result is visible. Confirm its review policy does not auto-merge.
 - [ ] Verify SonarQube Cloud project binding and first analysis; resolve quality-gate failures.
@@ -38,7 +38,7 @@ This file is the authoritative current checklist. Older audit reports and histor
 
 ## Priority 1 — AI provider and gateway acceptance
 
-- [ ] Audit all 21 registered chat provider adapters against current official API contracts, supported auth, model IDs, streaming and error handling.
+- [ ] Audit all 21 registered chat provider adapters against current official API contracts, supported auth, model IDs, streaming and error handling. PR #129 narrows live model discovery to documented provider catalogs; chat transport contracts and live provider acceptance remain open.
 - [x] Extend discovery refresh to the two `awesome-free-llm-apis` catalogs plus the structured MIT-licensed `freellm-apis` directory; record FreeLLMAPI as a reference-only source because its live catalog is distributed through its own signed-feed product. All imported claims remain unverified and non-routable.
 - [ ] Continue refreshing provider-intelligence metadata against official provider documentation. Discovery must remain informational until an adapter and billing/capability evidence are verified.
 - [ ] Verify the Free/Paid boundary for every route: Free is the default, paid models require explicit opt-in, and exhausted Free routes never silently switch to paid.
@@ -92,7 +92,7 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [ ] Inventory retained legacy Cloudflare Worker, D1/KV resources and callback traffic. Do not delete or migrate them until users, stored credentials and external consumers have a safe migration/revocation path.
 - [ ] Review dependency and container supply-chain findings; pin or constrain critical dependencies and document upgrade policy.
 - [ ] Test Wispbyte restart recovery, persistent SQLite state, disk headroom, health/readiness and rollback procedure.
-- [ ] Confirm Wispbyte AI Pass renewal before the current pass expires.
+- [x] Wispbyte AI Pass renewal is recognized; verify expiry again before the next release window.
 
 ## Priority 6 — legal, licensing and public release
 
@@ -104,6 +104,11 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [ ] Review third-party asset/dependency licensing and confirm ownership/compatibility before treating the entire bundled distribution as cleared.
 
 ## Pull-request checkpoint — 26 December 2026
+
+- [x] PR #127 — Cohere model catalog uses its documented `/v1/models` base, separate from the OpenAI-compatible chat base; exact-head tests, Docker and CodeQL passed. Squash merge `178e35b5089c332815f13031ae802bf35ae5c7e5`; post-merge tests, Docker and CodeQL passed.
+- [x] PR #128 — Cohere catalog filters to `endpoint=chat&page_size=1000`; exact-head tests, Docker and CodeQL passed. Merge `dc0c705264ee85f1ae4b1570de3384e88ad7818f`; post-merge tests and Docker passed, CodeQL finalization was still running at this checkpoint.
+- [x] Wispbyte automatic deployment for `dc0c705` succeeded; live SHA matches main. Public homepage, `/healthz` and `/readyz` are responding, with bot and gateway ready.
+- [ ] PR #129 — allow-list official model catalogs and correct DeepSeek model-list base URL; exact-head CI pending.
 
 - [x] PR #124 merged by squash: [merge commit `15b1c1ecb1b556b97dcd5b962e22ee0492c61d8b`](https://github.com/AshenAI-Project/AshenAI/commit/15b1c1ecb1b556b97dcd5b962e22ee0492c61d8b).
 - [ ] Verify PR #124 post-merge push workflows (Tests, Docker image build/publish, CodeQL).
