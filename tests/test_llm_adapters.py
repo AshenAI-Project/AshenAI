@@ -26,7 +26,7 @@ class UniversalAdapterRegistryTests(unittest.TestCase):
         self.assertEqual(get_adapter("xai").model_list_path, "/language-models")
 
     def test_unverified_catalogs_are_disabled_instead_of_guessing_models_path(self):
-        for provider in ("together", "deepinfra", "zai", "cloudflare"):
+        for provider in ("openai", "groq", "fireworks", "nvidia", "together", "deepinfra", "zai", "cloudflare"):
             self.assertIsNone(get_adapter(provider).model_list_path)
 
     def test_cohere_chat_and_model_catalog_use_distinct_official_bases(self):
@@ -134,18 +134,68 @@ class CohereModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
 
 
 class FireworksModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
-    async def test_model_discovery_uses_public_account_catalog_and_bearer_key(self):
+    async def test_unfiltered_account_catalog_uses_curated_fallback(self):
         clear_model_discovery_cache()
         session = _FakeModelListSession()
         result = await discover_personal_models(session, "fireworks", "personal-fireworks-key")
+        self.assertFalse(result["supported"])
+        self.assertEqual(result["source"], "curated")
+        self.assertEqual(session.calls, [])
 
-        self.assertEqual(len(session.calls), 1)
-        url, kwargs = session.calls[0]
-        self.assertEqual(url, "https://api.fireworks.ai/v1/accounts/fireworks/models?pageSize=200")
-        self.assertEqual(kwargs["headers"]["Authorization"], "Bearer personal-fireworks-key")
-        self.assertEqual(result["models"], ["command-a-plus-05-2026"])
+
+
+class _FakeMistralModelListResponse(_FakeModelListResponse):
+    async def json(self, content_type=None):
+        return {"data": [
+            {"id": "mistral-chat", "capabilities": {"completion_chat": True}},
+            {"id": "mistral-embed", "capabilities": {"completion_chat": False, "embedding": True}},
+        ]}
+
+
+class _FakeSiliconFlowModelListResponse(_FakeModelListResponse):
+    async def json(self, content_type=None):
+        return {"data": [{"id": "Qwen/Qwen3.5-32B"}]}
+
+
+class _FakeLLM7ModelListResponse(_FakeModelListResponse):
+    async def json(self, content_type=None):
+        return {"data": [
+            {"id": "llm7-chat", "modalities": {"output": ["text"]}},
+            {"id": "llm7-video", "model_type": "video", "modalities": {"output": ["video"]}},
+        ]}
+
+
+class ProviderChatCatalogFilteringTests(unittest.IsolatedAsyncioTestCase):
+    async def test_mistral_catalog_keeps_only_models_with_chat_capability(self):
+        clear_model_discovery_cache()
+        session = _FakeModelListSession(_FakeMistralModelListResponse())
+        result = await discover_personal_models(session, "mistral", "personal-mistral-key")
+        self.assertEqual(session.calls[0][0], "https://api.mistral.ai/v1/models")
+        self.assertEqual(result["models"], ["mistral-chat"])
+
+    async def test_siliconflow_catalog_requests_text_chat_models(self):
+        clear_model_discovery_cache()
+        session = _FakeModelListSession(_FakeSiliconFlowModelListResponse())
+        result = await discover_personal_models(session, "siliconflow", "personal-siliconflow-key")
+        self.assertEqual(session.calls[0][0], "https://api.siliconflow.com/v1/models?type=text&sub_type=chat")
+        self.assertEqual(result["models"], ["Qwen/Qwen3.5-32B"])
+
+    async def test_llm7_catalog_keeps_only_text_output_models(self):
+        clear_model_discovery_cache()
+        session = _FakeModelListSession(_FakeLLM7ModelListResponse())
+        result = await discover_personal_models(session, "llm7", "personal-llm7-key")
+        self.assertEqual(session.calls[0][0], "https://api.llm7.io/v1/models")
+        self.assertEqual(result["models"], ["llm7-chat"])
+
+    async def test_openrouter_catalog_requests_chat_completions_endpoint(self):
+        clear_model_discovery_cache()
+        session = _FakeModelListSession()
+        result = await discover_personal_models(session, "openrouter", "personal-openrouter-key")
+        self.assertEqual(
+            session.calls[0][0],
+            "https://openrouter.ai/api/v1/models?endpoints=%2Fapi%2Fv1%2Fchat%2Fcompletions",
+        )
         self.assertEqual(result["source"], "live")
-        self.assertFalse(result["billingVerified"])
 
 
 class DeepSeekModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
