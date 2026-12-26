@@ -650,7 +650,7 @@ class ReplaceReplyInPlaceFlowTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch("bot.chat.limits.check", new=AsyncMock(return_value=None)),
             patch("bot.chat.limits.warning", new=AsyncMock(return_value=None)),
-            patch("bot.chat.limits.output_token_cap", new=AsyncMock(return_value=2048)),
+            patch("bot.chat.limits.reserve_personal_budget", new=AsyncMock(return_value=(2048, "reservation-test"))),
             patch("bot.chat.load_setup", new=AsyncMock(return_value=setup)),
             patch("bot.chat.check_starter_input"),
             patch("bot.chat.build_system", new=AsyncMock(return_value=("system prompt", False))),
@@ -659,7 +659,7 @@ class ReplaceReplyInPlaceFlowTests(unittest.IsolatedAsyncioTestCase):
             patch("bot.chat.history.replace_assistant", new=AsyncMock(return_value=True)) as replace_history,
             patch("bot.chat.load_keys", new=AsyncMock(return_value=["personal-key"])),
             patch("bot.chat.stream_chat_chain", side_effect=fake_stream),
-            patch("bot.chat.record_usage", new=AsyncMock()),
+            patch("bot.chat.record_usage_batch", new=AsyncMock()),
             patch("bot.chat.record_answer_meta", new=AsyncMock()) as record_meta,
             patch("bot.chat.StopView", return_value=object()),
             patch("bot.chat.ReplyView", return_value=object()),
