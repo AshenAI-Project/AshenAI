@@ -305,7 +305,7 @@ class PersonalMediaBillingGuardTests(unittest.IsolatedAsyncioTestCase):
         ):
             await MediaCog.imagine_cmd.callback(cog, interaction, "a dragon")
         run.assert_not_awaited()
-        self.assertIn("Paid mode", interaction.followup.send.await_args.args[0])
+        self.assertIn("Free mode", interaction.followup.send.await_args.args[0])
 
     async def test_free_mode_rejects_paid_personal_voice_key_before_synthesis(self):
         cog = self.make_cog()
@@ -319,4 +319,4 @@ class PersonalMediaBillingGuardTests(unittest.IsolatedAsyncioTestCase):
         ):
             await MediaCog.speak_cmd.callback(cog, interaction, "Hello Great Sage")
         run.assert_not_awaited()
-        self.assertIn("Paid mode", interaction.followup.send.await_args.args[0])
+        self.assertIn("Free mode", interaction.followup.send.await_args.args[0])
