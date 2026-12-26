@@ -574,7 +574,7 @@ class ReplaceReplyInPlaceFlowTests(unittest.IsolatedAsyncioTestCase):
         async def delete(self):
             self.deleted = True
 
-    async def _run(self, edit_mode):
+    async def _run(self, edit_mode, stop_during_stream=False):
         from bot import chat
 
         root = self.Message(123, "Original answer that must be replaced.")
@@ -586,6 +586,8 @@ class ReplaceReplyInPlaceFlowTests(unittest.IsolatedAsyncioTestCase):
             return message
 
         async def fake_stream(*args, **kwargs):
+            if stop_during_stream:
+                bot.stops[42].set()
             yield ("delta", "Updated answer in place.")
             yield ("usage", {"inputTokens": 3, "outputTokens": 4})
 
@@ -640,26 +642,35 @@ class ReplaceReplyInPlaceFlowTests(unittest.IsolatedAsyncioTestCase):
                 edit_mode=edit_mode,
             )
 
-        self.assertIn("Updated answer in place.", root.content)
         self.assertEqual(sent, [], "replacement must not create any staging or public messages")
-        replace_history.assert_awaited_once_with(
-            42, "dm:42", 77, "Updated answer in place."
-        )
-        self.assertEqual(record_meta.await_args.args[0], 123)
-        self.assertEqual(record_meta.await_args.args[4], 77)
-        self.assertEqual(record_meta.await_args.args[5], [123])
         context.assert_awaited_once()
         self.assertEqual(
             context.await_args.kwargs["include_assistant"],
             edit_mode == "shorter",
         )
-        self.assertEqual(len(root.edits), 3)  # Stop control, replacement content, reply controls
+        if stop_during_stream:
+            self.assertEqual(root.content, "Original answer that must be replaced.")
+            replace_history.assert_not_awaited()
+            record_meta.assert_not_awaited()
+            self.assertEqual(len(root.edits), 2)  # Stop control, restored reply controls
+        else:
+            self.assertIn("Updated answer in place.", root.content)
+            replace_history.assert_awaited_once_with(
+                42, "dm:42", 77, "Updated answer in place."
+            )
+            self.assertEqual(record_meta.await_args.args[0], 123)
+            self.assertEqual(record_meta.await_args.args[4], 77)
+            self.assertEqual(record_meta.await_args.args[5], [123])
+            self.assertEqual(len(root.edits), 3)  # Stop control, replacement content, reply controls
 
     async def test_regenerate_edits_the_existing_public_message(self):
         await self._run("regenerate")
 
     async def test_shorter_edits_the_existing_public_message(self):
         await self._run("shorter")
+
+    async def test_stop_preserves_existing_answer_and_restores_controls(self):
+        await self._run("shorter", stop_during_stream=True)
 
 
 if __name__ == "__main__":
