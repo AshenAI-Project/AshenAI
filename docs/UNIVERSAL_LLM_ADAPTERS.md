@@ -91,7 +91,7 @@ a model-list route merely because a chat API is OpenAI-compatible.
 | xAI | `GET /v1/language-models` lists chat and image-understanding models for the authenticated key; generic `/v1/models` is broader — https://api.x.ai/docs/ | Verified |
 | Fireworks AI | `GET /v1/accounts/fireworks/models`, Bearer auth, `pageSize` max 200 — https://docs.fireworks.ai/api-reference/list-models | Catalog documented; chat-only filter not verified, so curated fallback |
 | DeepInfra | No official catalog path/auth contract verified in this audit | Curated fallback |
-| SambaNova | `GET /v1/models` — https://docs-prod.sambanova.ai/docs/api-reference/endpoints/model-list (includes embedding models) | Catalog documented; no verified chat-only filter, so curated fallback |
+| SambaNova | `GET /v1/models` — https://docs-prod.sambanova.ai/docs/api-reference/endpoints/model-list (includes embedding models) | Curated fallback |
 | NVIDIA NIM | Model catalog is documented, but the chat-only list/auth contract is not verified here — https://docs.api.nvidia.com/nim/reference/llm-apis | Curated fallback |
 | Hugging Face | `GET /v1/models` — https://huggingface.co/docs/inference-providers/hub-api | Verified |
 | Chutes | `GET /v1/models` — https://chutes.ai/docs/getting-started/first-api-request/ | Verified |
