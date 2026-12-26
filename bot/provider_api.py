@@ -186,7 +186,7 @@ async def _record_provider_usage(
     if not isinstance(day, dict):
         day = {
             "requests": 0, "successes": 0, "failures": 0,
-            "reportedUsageRequests": 0, "inputTokens": 0, "outputTokens": 0,
+            "reportedUsageRequests": 0, "estimatedUsageRequests": 0, "inputTokens": 0, "outputTokens": 0,
             "providers": {}, "models": {}, "credentials": {},
         }
     success = outcome == "success"
@@ -210,7 +210,8 @@ async def _record_provider_usage(
         output_tokens = _safe_token_count(usage.get("outputTokens"))
         if input_tokens is not None and output_tokens is not None:
             valid_usage = {"inputTokens": input_tokens, "outputTokens": output_tokens}
-            day["reportedUsageRequests"] = int(day.get("reportedUsageRequests", 0)) + 1
+            usage_field = "estimatedUsageRequests" if usage.get("estimated") is True else "reportedUsageRequests"
+            day[usage_field] = int(day.get(usage_field, 0)) + 1
             day["inputTokens"] = int(day.get("inputTokens", 0)) + input_tokens
             day["outputTokens"] = int(day.get("outputTokens", 0)) + output_tokens
             for bucket in (provider_bucket, model_bucket):
@@ -242,13 +243,13 @@ async def _record_provider_usage(
 def _sum_usage_days(days: dict, start_date: str) -> dict:
     result = {
         "requests": 0, "successes": 0, "failures": 0,
-        "reportedUsageRequests": 0, "inputTokens": 0, "outputTokens": 0,
+        "reportedUsageRequests": 0, "estimatedUsageRequests": 0, "inputTokens": 0, "outputTokens": 0,
         "providers": {}, "models": {}, "credentials": {},
     }
     for date, day in days.items():
         if not isinstance(date, str) or date < start_date or not isinstance(day, dict):
             continue
-        for field in ("requests", "successes", "failures", "reportedUsageRequests", "inputTokens", "outputTokens"):
+        for field in ("requests", "successes", "failures", "reportedUsageRequests", "estimatedUsageRequests", "inputTokens", "outputTokens"):
             result[field] += int(day.get(field, 0) or 0)
         for field in ("providers", "models", "credentials"):
             values = day.get(field, {})
