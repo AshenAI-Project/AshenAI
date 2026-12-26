@@ -44,7 +44,7 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 - [x] Exact-head Python/TypeScript tests, Docker image build and CodeQL passed for PRs #157, #158, #159, #160, #161, #162 and #163.
 - [x] Latest main post-merge Python/TypeScript tests and Docker image build passed.
 - [x] Main push CodeQL run for main commit 149ed07 passed (run 51956789261); PR #163 exact-head CodeQL also passed.
-- [x] PRs #156–#164 are merged. The current roadmap update is the final documentation follow-up; no open issues were returned.
+- [x] PRs #156–#164 are merged; PR #169 is the final documentation checkpoint. No open issues were returned.
 - [ ] Configure an ACTIVE branch ruleset for main: PR required, strict required checks (unit-tests, typescript-tests, build-and-push, Analyze Python and TypeScript), block force-pushes and deletion, and no required approval count (individual maintainer). GitHub's rulesets API currently returns an empty list. The browser attempt stopped at GitHub's sudo/Confirm access verification; no rule was saved.
 - [ ] Verify CodeRabbit, SonarQube Cloud, GitGuardian, Snyk, Imgbot and All Contributors are enabled for this repository and actively running. Config files alone are not evidence of active scans.
 - [ ] CodeRabbit automatic review is disabled for this repository because it has fewer than 10 stars. Manual review is possible but currently rate-limited; CodeRabbit Verify also reports that a billing admin must review Agent access. Do not claim automatic review is operational.
