@@ -1,8 +1,33 @@
-"""Shared consent-aware model candidate selection for Discord and Dashboard."""
-from __future__ import annotations
+"""Pure helpers that decide which direct provider endpoint handles a request."""
 
-from core import ai_policy, models
+import re
+from urllib.parse import unquote
 
+
+class RouteError(Exception):
+    """The message is safe to show to users."""
+
+
+def target(provider, model, api_key, *, compat, starter_url):
+    """Resolve a provider URL without relying on an external gateway."""
+    headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+    if provider == "starter":
+        if not starter_url:
+            raise RouteError("The starter service is not set up. Add your own key with /setup.")
+        return f"{starter_url}/v1/chat/completions", model, headers
+    base = compat.get(provider)
+    if not base:
+        raise RouteError("This provider does not have a supported direct API adapter.")
+    return f"{base}/chat/completions", model, headers
+
+
+_SAFE = re.compile(r"[^A-Za-z0-9._:/\- ]")
+
+
+def clean_via(value, limit=60):
+    """Make the 'served by' header safe to show: decode, strip odd characters, shorten."""
+    text = _SAFE.sub("", unquote(str(value or ""))).strip()
+    return text[:limit]
 
 async def authorized_model_candidates(
     user_id: int,
@@ -15,11 +40,12 @@ async def authorized_model_candidates(
 ) -> list[tuple[str, str]]:
     """Return ordered exact models this user is authorized to run.
 
-    Ordering is deterministic: selected model first, then alternatives for the
-    selected provider, followed by configured providers in saved priority
-    order and alphabetical order for any remaining providers. Billing consent
-    is checked for every candidate; a saved key alone never grants consent.
+    The selected model is first, followed by up to the requested number of
+    alternatives for its provider, then configured providers in saved
+    priority order. Billing consent is checked for every candidate.
     """
+    from core import ai_policy, models
+
     uid = int(user_id)
     limit = max(1, min(int(per_provider_limit), 10))
     configured = {
@@ -29,7 +55,7 @@ async def authorized_model_candidates(
     }
     primary = str(primary_provider or "").strip().lower()
     selected_model = str(primary_model or "").strip()
-    if not primary or not selected_model or primary not in configured:
+    if not primary or not selected_model:
         return []
     if not await ai_policy.model_allowed_for_user(uid, primary, selected_model):
         return []
