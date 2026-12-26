@@ -341,7 +341,6 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch.object(cog, "_selected_provider", new=AsyncMock(return_value="deepgram")),
             patch.object(cog, "_selected_model", new=AsyncMock(return_value="flux-cliff-en")),
-            patch("bot.media_cog.ai_policy.get_mode", new=AsyncMock(return_value="paid")),
             patch.object(cog, "_personal_secret", new=AsyncMock(return_value=["personal-voice-key"])),
             patch.object(cog, "_global_secret", new=AsyncMock()) as shared,
             patch.object(cog, "_reserve_global_use", new=AsyncMock()) as reserve,
