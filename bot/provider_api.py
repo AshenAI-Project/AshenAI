@@ -644,11 +644,12 @@ async def get_model_catalog(request: web.Request) -> web.Response:
         )
         entries = []
         for model_id in model_catalog.catalog(provider):
+            billing_label = model_catalog.billing_label(provider, model_id)
             allowed = await ai_policy.model_allowed_for_user(user_id, provider, model_id)
             entries.append({
                 "id": model_id,
-                "billingLabel": model_catalog.billing_label(provider, model_id),
-                "freeEligible": model_catalog.is_free_model(provider, model_id) and attested,
+                "billingLabel": billing_label,
+                "freeEligible": billing_label == "FREE" or (billing_label == "CONDITIONAL FREE" and attested),
                 "allowed": allowed,
                 "consentRequired": not allowed,
                 "freeTierConfirmationRequired": requires_confirmation,
