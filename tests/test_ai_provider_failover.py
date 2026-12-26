@@ -47,7 +47,7 @@ class ProviderCatalogTests(unittest.TestCase):
 
 
 class ProviderChainTests(unittest.IsolatedAsyncioTestCase):
-    async def test_quota_failure_switches_to_next_configured_provider(self):
+    async def test_paid_mode_quota_failure_switches_to_next_configured_provider(self):
         async def fake_stream(session, provider, model, keys, messages, billing_mode="free"):
             if provider == "groq":
                 raise gateway.GatewayError("quota exhausted", 429)
@@ -71,6 +71,28 @@ class ProviderChainTests(unittest.IsolatedAsyncioTestCase):
             "model": "gemini-3.5-flash-lite",
             "request_source": "personal_byok",
         })
+
+    async def test_free_chain_skips_account_tier_dependent_providers(self):
+        calls = []
+
+        async def fake_stream(session, provider, model, keys, messages, billing_mode="free"):
+            calls.append((provider, model, billing_mode))
+            yield ("delta", "safe OpenRouter free response")
+
+        routes = [
+            {"provider": "groq", "model": "openai/gpt-oss-120b", "keys": ["groq-key"]},
+            {"provider": "gemini", "model": "gemini-3.5-flash-lite", "keys": ["gemini-key"]},
+            {"provider": "sambanova", "model": "gpt-oss-120b", "keys": ["sambanova-key"]},
+            {"provider": "openrouter", "model": "openrouter/free", "keys": ["openrouter-key"]},
+        ]
+        with patch("core.gateway.stream_chat", side_effect=fake_stream):
+            events = [
+                event async for event in gateway.stream_chat_chain(
+                    None, routes, [{"role": "user", "content": "hi"}], {}
+                )
+            ]
+        self.assertEqual(calls, [("openrouter", "openrouter/free", "free")])
+        self.assertEqual(events[0], ("delta", "safe OpenRouter free response"))
 
     async def test_does_not_switch_after_output_has_started(self):
         async def fake_stream(session, provider, model, keys, messages, billing_mode="free"):
