@@ -1,6 +1,6 @@
 # AshenAI — active end-to-end completion checklist
 
-**Current verified checkpoint:** 26 December 2026 — main `69e19caeed6f96399d09cbd30bf3505d95584ee8` is live on Wispbyte; deployment, startup, public homepage/dashboard shell, `/healthz`, `/readyz`, Tests, Docker build and CodeQL are verified. See the latest production checkpoint at the end of this file.
+**Current verified checkpoint:** 26 December 2026 — latest deployed commit `71b36f67928d7f43701543749a1f04dfebab13d2` is live on Wispbyte; deployment, startup, public homepage/dashboard shell, `/healthz`, `/readyz`, Tests, Docker build and CodeQL are verified. See the latest production checkpoint at the end of this file.
 **Canonical repository:** `AshenAI-Project/AshenAI`  
 **Production host:** Wispbyte only  
 **Current production state:** server running; Discord gateway connected; 73 slash commands synced; 114 application emojis available. Full provider, OAuth, media and owner-controlled Discord acceptance remain open. Do not treat service health as provider inference proof.
@@ -258,13 +258,13 @@ This file is the authoritative current checklist. Older audit reports and histor
 ## Current production acceptance — 26 December 2026 (supersedes older pending deployment notes)
 
 - [x] Wispbyte AI Pass renewal restored access to server status and deployment metadata.
-- [x] Wispbyte server `f8cd3bb0` is running on node `FREE-EU-RO-41`; latest confirmed live commit is `69e19ca` (`69e19caeed6f96399d09cbd30bf3505d95584ee8`).
-- [x] Latest deployment `75096774-ae41-4bbe-8cef-88bc817fc067` succeeded: Git pull, `pip install -r requirements.txt`, and restart all completed; Wispbyte reported the server running.
+- [x] Wispbyte server `f8cd3bb0` is running on node `FREE-EU-RO-41`; latest confirmed live commit is `71b36f6` (`71b36f67928d7f43701543749a1f04dfebab13d2`).
+- [x] Latest deployment `367be5e4-09d9-4458-a64b-df155a6c51d3` succeeded: Git pull, `pip install -r requirements.txt`, and restart all completed; Wispbyte reported the server running. The brief subdomain-offline window during restart recovered after the bot/API startup completed.
 - [x] Production console confirms website mounted, dashboard/API listening on port 9002, Discord gateway connected, 73 global slash commands synced, and 114 application emojis available.
 - [x] Public homepage and dashboard shell load at `https://ashenai.freesrv.com/` and `https://ashenai.freesrv.com/dashboard/`.
 - [x] Public `/healthz` and `/readyz` both return HTTP 200 with `bot_ready=true` and `gateway_ready=true`.
 - [x] Unauthenticated `/api/v1/me` and `/api/v1/dashboard/overview` requests return HTTP 401, as expected for protected dashboard endpoints.
-- [x] Post-merge GitHub Actions for `69e19ca` all completed successfully: Tests run `51950470900`, Docker build/push run `51950470908`, and CodeQL run `51950470855`.
+- [x] GitHub Actions for deployed commit `71b36f6` all completed successfully: Tests run `51951186833`, Docker build/push run `51951186847`, and CodeQL run `51951186869` (analysis job passed).
 - [x] Repository currently has zero open pull requests and zero open issues.
 - [x] Wispbyte resource snapshot after restart: approximately 63 MB of 512 MB RAM and 547 MB of 1 GB disk used; no immediate resource-capacity issue is indicated.
 - [x] The production log confirms single-host mode with the Cloudflare relay disabled. The old Wispbyte `/bifrost` directory is empty; no Bifrost directory exists in the current Git tree. Do not delete unrelated Cloudflare account resources or legacy Worker files without a separate dependency/traffic inventory.
