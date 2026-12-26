@@ -28,7 +28,7 @@ The `/starter` command reports whether the optional starter backend is available
 
 ### Discord
 
-- `/setup` opens a private setup-status hub for AI Chat, Imagine and Great Sage Voice. Each category shows **Already set up** with the number of saved providers, or **Not set up** when no connection is saved. Provider choices are marked **Already set up** when a saved connection exists. This is a saved-configuration indicator, not a live provider health check; use the provider test to confirm current access. It never displays API keys.
+- `/setup` opens a private setup-status hub for AI Chat, Imagine and Great Sage Voice. Each category shows **Already set up** with the number of saved providers, or **Not set up** when no connection is saved. Every provider choice is marked **Already set up** when a saved connection exists or **Not set up** when it does not. This is a saved-configuration indicator, not a live provider health check; use the provider test to confirm current access. It never displays API keys.
 - Provider/model discovery is automatic and does not require a Search providers or View discovered providers action in Discord setup. `/setup` lists only integrations AshenAI can currently connect to; the Dashboard remains the place to browse the full discovery catalog and model metadata.
 - `/setup` → AI Chat Providers: connect a provider and choose a model. Every model option displays its billing label.
 - FREE models are eligible under their reviewed conditions. CONDITIONAL FREE requires typing `FREE` only when the provider dashboard confirms the eligible tier.
@@ -106,7 +106,7 @@ SambaNova uses the existing direct OpenAI-compatible adapter at `https://api.sam
 - 404 / 400 model errors: retry another already-authorized model only when the response explicitly identifies a missing/unavailable model; otherwise report a model/setup issue.
 - 408 / 429 / 5xx: retry the next eligible key/model/provider before output begins; honor numeric or HTTP-date Retry-After headers (bounded to 24 hours) when supplied, otherwise use provider-specific cooldowns. Same-provider alternate models are capped to a small shortlist and are checked against exact consent.
 - After the first streamed delta, do not switch provider/model. Return an interruption error rather than combining answers.
-- Logs must redact API keys and Cloudflare account/token components. Health telemetry stores only one-way hashed credential identifiers, counts, status, cooldown, and latency; records are retained for at most 30 days and never contain raw API keys.
+- Logs must redact API keys and Cloudflare account/token components. Health telemetry stores only purpose-separated HMAC fingerprints derived from MASTER_KEY, counts, status, cooldown, and latency; records are retained for at most 30 days and never contain raw API keys. Rotating MASTER_KEY intentionally makes older fingerprints stop matching; stale rows age out through the retention cleanup.
 
 ## Current code paths
 
