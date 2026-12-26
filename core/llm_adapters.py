@@ -33,7 +33,6 @@ _MODEL_LIST_PATHS = {
     "cohere": "/models",
     "xai": "/language-models",
     "sambanova": "/models",
-    "nvidia": "/models",
     "huggingface": "/models",
     "chutes": "/models",
     "siliconflow": "/models",
