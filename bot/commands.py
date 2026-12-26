@@ -1402,7 +1402,7 @@ async def _setup_connection_status(user_id: int) -> dict[str, str]:
     )
     ai_providers = {
         str(row["provider"]) for row in ai_rows
-        if row.get("provider") in gateway.PROVIDERS
+        if row["provider"] in gateway.PROVIDERS
     }
     if await chat.has_oauth_marker(int(user_id)):
         ai_providers.add("openrouter")
@@ -1421,7 +1421,7 @@ async def _setup_connection_status(user_id: int) -> dict[str, str]:
         )
         connected = {
             str(row["provider"])[len(prefix):] for row in rows
-            if str(row.get("provider") or "").startswith(prefix)
+            if str(row["provider"] or "").startswith(prefix)
         }
         selected = await db.fetchone(
             "SELECT value FROM meta WHERE key=?",
