@@ -632,22 +632,30 @@ async def get_model_catalog(request: web.Request) -> web.Response:
     if not session:
         raise web.HTTPUnauthorized(text="Login required.")
     from core import models as model_catalog
+    user_id = int(session["discord_user_id"])
+    billing_mode = await ai_policy.get_mode(user_id)
     providers = {}
     for provider in (*gateway.OPENAI_COMPAT.keys(), "anthropic", "cloudflare"):
+        requires_confirmation = bool(model_catalog.free_tier_attestation(provider))
+        attested = (
+            await ai_policy.has_free_tier_attestation(user_id, provider)
+            if requires_confirmation else True
+        )
         entries = []
         for model_id in model_catalog.catalog(provider):
             entries.append({
                 "id": model_id,
-                "freeEligible": await ai_policy.provider_allowed(
-                    int(session["discord_user_id"]), await ai_policy.get_mode(int(session["discord_user_id"])),
-                    provider, model_id,
+                "freeEligible": (
+                    billing_mode == ai_policy.FREE
+                    and model_catalog.is_free_model(provider, model_id)
+                    and attested
                 ),
-                "freeTierConfirmationRequired": bool(model_catalog.free_tier_attestation(provider)),
+                "freeTierConfirmationRequired": requires_confirmation,
             })
         providers[provider] = entries
     return web.json_response({
         "providers": providers,
-        "billingMode": await ai_policy.get_mode(int(session["discord_user_id"])),
+        "billingMode": billing_mode,
         "freePolicy": "explicit_allowlist_and_account_attestation",
     })
 
