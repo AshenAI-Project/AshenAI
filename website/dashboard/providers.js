@@ -249,13 +249,17 @@
    for(const entry of (pickerCatalog[providerId]||[])){if(!models.some(model=>model.id===entry.id))models.push({id:entry.id,billing_classification:"unverified",routable:true});}
    const visibleModels=models.filter(model=>{
     const id=String(model.id||"");
-    const free=!!pickerCatalog[providerId]?.find(entry=>entry.id===id)?.freeEligible;
-    const searchText=[item.name,item.description,id,model.context,model.max_output,model.modality,model.rate_limit,model.billing_classification].join(" ").toLowerCase();
+    const modelEligibility=pickerCatalog[providerId]?.find(entry=>entry.id===id);
+    const billingLabel=modelEligibility?.billingLabel||"UNVERIFIED";
+    const free=billingLabel==="FREE";
+    const searchText=[item.name,item.description,id,model.context,model.max_output,model.modality,model.rate_limit,model.billing_classification,billingLabel].join(" ").toLowerCase();
     if(q&&!searchText.includes(q))return false;
     if(scope==="favorites"&&!hasPreference("favorites",providerId,id))return false;
     if(scope==="recent"&&!hasPreference("recent",providerId,id))return false;
-    if(billing==="free"&&!free)return false;
-    if(billing==="not-free"&&free)return false;
+    if(billing==="free"&&billingLabel!=="FREE")return false;
+    if(billing==="conditional-free"&&billingLabel!=="CONDITIONAL FREE")return false;
+    if(billing==="paid"&&billingLabel!=="PAID")return false;
+    if(billing==="unverified"&&billingLabel!=="UNVERIFIED")return false;
     const modalityText=String(model.modality||"").toLowerCase();
     if(modality==="text"&&!modalityText.includes("text"))return false;
     if(modality==="multimodal"&&!/(vision|image|audio|video|multimodal)/.test(modalityText))return false;
