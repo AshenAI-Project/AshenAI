@@ -496,12 +496,13 @@ class ReplaceReplyActionTests(unittest.IsolatedAsyncioTestCase):
         from bot import chat
         await self._run(
             chat.ShorterBtn, "shorter",
-            {"user_text": "Please rewrite your previous answer more briefly."},
+            {"user_text": (
+                "Rewrite the previous answer as a concise replacement. Keep the essential "
+                "information, remove repetition, and keep the entire answer under 1,500 "
+                "characters so it fits in one Discord message. Return only the rewritten answer."
+            )},
         )
 
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class ReplacementMessageGroupTests(unittest.IsolatedAsyncioTestCase):
@@ -629,7 +630,9 @@ class ReplaceReplyInPlaceFlowTests(unittest.IsolatedAsyncioTestCase):
                 "dm:42",
                 send,
                 user_text=(
-                    "Please rewrite your previous answer more briefly."
+                    "Rewrite the previous answer as a concise replacement. Keep the essential "
+                    "information, remove repetition, and keep the entire answer under 1,500 "
+                    "characters so it fits in one Discord message. Return only the rewritten answer."
                     if edit_mode == "shorter" else None
                 ),
                 replace_message=root,
@@ -638,13 +641,7 @@ class ReplaceReplyInPlaceFlowTests(unittest.IsolatedAsyncioTestCase):
             )
 
         self.assertIn("Updated answer in place.", root.content)
-        self.assertEqual(len(sent), 1)
-        self.assertTrue(sent[0][1], "the only staging message must be ephemeral")
-        self.assertTrue(sent[0][0].deleted, "temporary staging message must be removed")
-        self.assertTrue(
-            all(ephemeral for _message, ephemeral, _kwargs in sent),
-            "replacement must not send a new public response",
-        )
+        self.assertEqual(sent, [], "replacement must not create any staging or public messages")
         replace_history.assert_awaited_once_with(
             42, "dm:42", 77, "Updated answer in place."
         )
@@ -656,10 +653,14 @@ class ReplaceReplyInPlaceFlowTests(unittest.IsolatedAsyncioTestCase):
             context.await_args.kwargs["include_assistant"],
             edit_mode == "shorter",
         )
-        self.assertEqual(len(root.edits), 2)
+        self.assertEqual(len(root.edits), 3)  # Stop control, replacement content, reply controls
 
     async def test_regenerate_edits_the_existing_public_message(self):
         await self._run("regenerate")
 
     async def test_shorter_edits_the_existing_public_message(self):
         await self._run("shorter")
+
+
+if __name__ == "__main__":
+    unittest.main()
