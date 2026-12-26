@@ -234,6 +234,9 @@ async def discover_personal_models(
         # Cohere's catalog spans multiple task types; expose chat models only.
         # page_size=1000 is the documented maximum page size.
         url += "?endpoint=chat&page_size=1000"
+    elif provider == "fireworks":
+        # Fireworks documents a 200-model maximum page size for List Models.
+        url += "?pageSize=200"
 
     try:
         request_kwargs = {"headers": headers, "timeout": timeout}
