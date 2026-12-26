@@ -46,8 +46,10 @@
       summary.replaceChildren(
         metric("Requests", requests, "Current calendar month, UTC"),
         metric("Success rate", rate, number(successes) + " succeeded · " + number(failures) + " failed", false),
-        metric("Input tokens", month.inputTokens, "Provider-reported only"),
-        metric("Output tokens", month.outputTokens, "Provider-reported only")
+        metric("Provider-reported usage", month.reportedUsageRequests, "Provider returned input and output token counts"),
+        metric("Estimated usage", month.estimatedUsageRequests, "Text-based estimate where provider usage was missing"),
+        metric("Input tokens", month.inputTokens, "Provider-reported + estimated text usage"),
+        metric("Output tokens", month.outputTokens, "Provider-reported + estimated text usage")
       );
       const days = Array.isArray(payload.daily) ? payload.daily : [];
       const normalizedDays = days.map(day => ({
@@ -55,6 +57,8 @@
         requests: count(day.requests),
         successes: count(day.successes),
         failures: count(day.failures),
+        reportedUsageRequests: count(day.reportedUsageRequests),
+        estimatedUsageRequests: count(day.estimatedUsageRequests),
         tokens: count(day.inputTokens) + count(day.outputTokens)
       }));
       const totalRequests = normalizedDays.reduce((total, day) => total + day.requests, 0);
@@ -64,7 +68,10 @@
       if (totalRequests > 0) {
         dailySummary.textContent = number(totalRequests) + " requests across " + number(days.length) +
           " available days · " + number(totalSuccesses) + " succeeded · " + number(totalFailures) +
-          " failed · busiest day: " + peakDay.date + " (" + number(peakDay.requests) + ").";
+          " failed · " + number(normalizedDays.reduce((total, day) => total + day.reportedUsageRequests, 0)) +
+          " provider-reported usage requests · " +
+          number(normalizedDays.reduce((total, day) => total + day.estimatedUsageRequests, 0)) +
+          " estimated usage requests · busiest day: " + peakDay.date + " (" + number(peakDay.requests) + ").";
       } else if (days.length) {
         dailySummary.textContent = "No dashboard AI requests were recorded across " + number(days.length) + " available days.";
       } else {
@@ -96,13 +103,15 @@
         cell(tr, number(day.requests));
         cell(tr, number(day.successes));
         cell(tr, number(day.failures));
+        cell(tr, number(day.reportedUsageRequests));
+        cell(tr, number(day.estimatedUsageRequests));
         cell(tr, number(day.tokens));
         rows.append(tr);
       }
       if (!days.length) {
         const tr = document.createElement("tr");
         const td = document.createElement("td");
-        td.colSpan = 5;
+        td.colSpan = 7;
         td.textContent = "No daily usage records yet.";
         tr.append(td);
         rows.append(tr);
