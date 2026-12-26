@@ -289,13 +289,15 @@ class SetupModal(discord.ui.Modal):
             ))
             return
         try:
-            usage = await providers.chat.test_connection(
-                self.bot.http_session, provider, model, key,
-                billing_mode=billing_mode,
-                free_tier_attested=bool(
-                    billing_mode == ai_policy.FREE and models.free_tier_attestation(provider)
-                ),
-            )
+            if billing_mode == ai_policy.FREE and models.free_tier_attestation(provider):
+                usage = await providers.chat.test_connection(
+                    self.bot.http_session, provider, model, key,
+                    billing_mode=billing_mode, free_tier_attested=True,
+                )
+            else:
+                usage = await providers.chat.test_connection(
+                    self.bot.http_session, provider, model, key, billing_mode=billing_mode,
+                )
         except gateway.GatewayError as exc:
             await _replace_setup_card(interaction, UnifiedSetupView(
                 self.bot, uid, mode="model", category="ai", provider=provider,
