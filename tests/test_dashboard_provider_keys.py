@@ -12,6 +12,32 @@ from core import dashboard_runtime
 
 
 class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
+    async def test_quota_failure_tries_another_consented_model_on_same_provider(self):
+        async def complete(_client, _provider, model, _key, _system, _message, billing_mode="free", **kwargs):
+            if model == "primary-model":
+                raise dashboard_runtime.DashboardProviderError("Quota exhausted.", status=402)
+            return "answer from alternate model", {"inputTokens": 4, "outputTokens": 2}
+
+        with (
+            patch("bot.provider_api.ai_policy.model_allowed_for_user", new=AsyncMock(return_value=True)),
+            patch("bot.provider_api.models.catalog", return_value=["primary-model", "alternate-model"]),
+            patch("bot.provider_api.credentials.list_keys", new=AsyncMock(return_value=[{"id": "primary", "key": "personal-key"}])),
+            patch("bot.provider_api.db.fetchall", new=AsyncMock(return_value=[{"provider": "openai"}])),
+            patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value=None)),
+            patch("bot.provider_api.db.execute", new=AsyncMock()),
+            patch("bot.provider_api.get_backup_keys_enabled", new=AsyncMock(return_value=True)),
+            patch("bot.provider_api._enforce_usage_limits", new=AsyncMock()),
+            patch("bot.provider_api._record_provider_attempt_history", new=AsyncMock()),
+            patch("bot.provider_api._record_provider_usage", new=AsyncMock()),
+            patch("bot.provider_api.dashboard_runtime.complete_personal", new=AsyncMock(side_effect=complete)),
+        ):
+            answer, usage, used_provider, used_model = await provider_api._complete_with_personal_keys(
+                object(), 123, "openai", "primary-model", "", "hello", billing_mode="paid"
+            )
+        self.assertEqual(answer, "answer from alternate model")
+        self.assertEqual(usage, {"inputTokens": 4, "outputTokens": 2})
+        self.assertEqual((used_provider, used_model), ("openai", "alternate-model"))
+
     async def test_playground_completion_rotates_to_backup_personal_key(self):
         entries = [
             {"id": "first", "key": "personal-key-1"},
