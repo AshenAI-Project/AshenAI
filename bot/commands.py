@@ -256,11 +256,13 @@ class SetupModal(discord.ui.Modal):
         billing_label = models.billing_label(provider, model)
         is_conditional_free = billing_label == "CONDITIONAL FREE" and bool(models.free_tier_attestation(provider))
         is_verified_free = billing_label == "FREE"
+        conditional_free_attested = False
         if is_conditional_free:
             confirmation = getattr(self, "free_tier_confirmation", None)
             paid_consent = getattr(self, "paid_consent", None)
             if confirmation is not None and confirmation.value.strip().upper() == "FREE":
                 await ai_policy.set_free_tier_attestation(uid, provider, True)
+                conditional_free_attested = True
             elif paid_consent is not None and paid_consent.value.strip().upper() == "I AGREE":
                 await ai_policy.set_paid_model_consent(uid, provider, model, True)
             else:
@@ -295,7 +297,7 @@ class SetupModal(discord.ui.Modal):
                 notice="This exact provider/model is not authorized. Choose a verified Free model or provide explicit consent."
             ))
             return
-        billing_mode = "free" if is_verified_free or is_conditional_free else "paid"
+        billing_mode = "free" if is_verified_free or conditional_free_attested else "paid"
         try:
             existing_keys = await credentials.list_keys(uid, provider)
         except credentials.CredentialDecryptionError as exc:
@@ -322,7 +324,7 @@ class SetupModal(discord.ui.Modal):
             usage = await providers.chat.test_connection(
                 self.bot.http_session, provider, model, key,
                 billing_mode=billing_mode,
-                free_tier_attested=is_conditional_free,
+                free_tier_attested=conditional_free_attested,
             )
         except gateway.GatewayError as exc:
             await _replace_setup_card(interaction, UnifiedSetupView(
