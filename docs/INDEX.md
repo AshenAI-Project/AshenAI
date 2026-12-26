@@ -20,7 +20,7 @@
 - Architecture and delivery roadmap: [\`ASHENAI_END_TO_END_IMPLEMENTATION_ROADMAP.md\`](ASHENAI_END_TO_END_IMPLEMENTATION_ROADMAP.md)
 - Repository cleanup audit: [\`REPOSITORY_CLEANUP_AUDIT_2026-12-19.md\`](REPOSITORY_CLEANUP_AUDIT_2026-12-19.md)
 
-- [Free-tier provider and failover policy](AI_PROVIDER_FREE_TIER_AND_FAILOVER.md) — free eligibility, paid-mode boundary and routing constraints.
+- [Per-model billing, consent and failover policy](AI_PROVIDER_FREE_TIER_AND_FAILOVER.md) — billing labels, exact-model authorization and routing constraints.
 - [Dashboard Usage Insights](DASHBOARD_USAGE_INSIGHTS.md) — analytics data scope, retention, privacy and UI behavior.
 - [Provider model/logo asset notes](provider-model-logo-assets.md) — source and usage notes for provider marks.
 
