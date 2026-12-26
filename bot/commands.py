@@ -254,7 +254,7 @@ class SetupModal(discord.ui.Modal):
         key, model = self.api_key.value.strip(), self.model.value.strip()
         from core import ai_policy
         billing_label = models.billing_label(provider, model)
-        is_conditional_free = billing_label == "CONDITIONAL FREE"
+        is_conditional_free = billing_label == "CONDITIONAL FREE" and bool(models.free_tier_attestation(provider))
         is_verified_free = billing_label == "FREE"
         if is_conditional_free:
             confirmation = getattr(self, "free_tier_confirmation", None)
