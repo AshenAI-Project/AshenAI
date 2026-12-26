@@ -1,17 +1,17 @@
 # AshenAI end-to-end implementation roadmap
 
-**Updated:** 26 December 2026 — PR #136 merged; all post-merge CI passed; current Wispbyte deployment SHA unverified  
+**Updated:** 26 December 2026 — PR #137 merged; PR #138 account-tier Free-mode safety in review; current Wispbyte deployment SHA unverified  
 **Repository:** `AshenAI-Project/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main commit:** `e5a9fde2ccd61dccb7bd66a7c244ef3b2fbc83cf`  
-**Live deployed commit:** `6b3be48` (last confirmed live); deployment of current main `e5a9fde` is not yet independently verified because the Wispbyte AI Pass has expired again.
+**Current main commit:** `3c3f093734ec4c422077ac8c2dfe5ca867b08bec`  
+**Live deployed commit:** `6b3be48` (last confirmed live); deployment of current main `3c3f093` is not yet independently verified because the Wispbyte AI Pass has expired again.
 
 This is the current architecture and delivery roadmap. For the active task list and evidence-backed acceptance gates, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
 ## Verified repository checkpoint — 26 December 2026
 
 - The canonical repository is `AshenAI-Project/AshenAI`; default branch is `main`.
-- PR #122, #123, #124, #125, #126, #127 and #128 are merged. The latest merge is PR #136, commit `e5a9fde2ccd61dccb7bd66a7c244ef3b2fbc83cf`.
+- PR #122, #123, #124, #125, #126, #127 and #128 are merged. The latest merge is PR #137, commit `3c3f093734ec4c422077ac8c2dfe5ca867b08bec`.
 - PR #127 corrected Cohere's distinct chat and model-catalog base URLs. Its exact-head Tests, Docker and CodeQL checks passed; all three post-merge push workflows passed.
 - PR #128 filters Cohere's catalog to endpoint=chat and requests page_size=1000. Exact-head and all post-merge Tests, Docker and CodeQL checks passed.
 - PR #129 prevents provider-key failover after streamed output begins and returns a truthful retry message. Exact-head Python/TypeScript, Docker and CodeQL passed; post-merge Tests, Docker and CodeQL also passed.
@@ -20,6 +20,8 @@ This is the current architecture and delivery roadmap. For the active task list 
 - No manual deployment/restart, production settings change, database operation or secret change was performed.
 - PR #133 merged the provider model-catalog contract audit. Its 21-provider matrix distinguishes verified catalog endpoints from curated fallbacks; exact-head and post-merge Python/TypeScript, Docker and CodeQL passed.
 - PR #136 merged as `e5a9fde2`; exact-head and post-merge Python/TypeScript, Docker and CodeQL checks all passed. It adds Free/Paid enforcement for personal media across Discord/dashboard, updates Z.AI to paid GLM-Image and supplies the required pseudonymous end-user ID.
+- PR #137 merged as `3c3f0937`; exact-head and post-merge Tests, Docker and CodeQL passed. It refreshes the active roadmap and records Wispbyte's expired AI Pass blocker.
+- PR #138 is open: account-tier-dependent Groq, Gemini and SambaNova free plans are removed from the personal Free allow-list until billing tier can be verified. Only OpenRouter's explicit free routes remain in personal Free mode.
 - PR #122 remains a documentation/readiness baseline only, not legal certification or launch approval. The remaining NPC, data-flow, subprocessors, retention, transfer, rights/breach and qualified-counsel gates remain open.
 - The active provider registry contains 21 adapters. PR #130 covers model-catalog URL/auth contracts; the broader chat, streaming, error, capability and billing audit remains incomplete.
 
@@ -273,3 +275,11 @@ PR: https://github.com/resheeruu/AshenAI/pull/110
 - Z.AI image generation now uses the official GLM-Image endpoint/model and a stable HMAC-derived pseudonymous end-user ID. Old CogView model selections fall back to the current catalog.
 - Open PR search returned zero immediately after merge.
 - Wispbyte remains the sole production host, but its AI Pass has expired again. The last confirmed live SHA remains `6b3be48`; current main deployment SHA/health are not verified. No manual restart or deployment was performed.
+
+
+## Account-tier Free-mode safety — PR #138 (26 December 2026)
+
+- AshenAI cannot infer a provider billing tier from an API key. Groq Developer tier requires a payment method and bills token usage; Gemini API keys inherit project billing status; SambaNova Developer tier applies when a payment method is linked.
+- PR #138 keeps Groq, Gemini and SambaNova available in Paid mode only, and restricts personal Free BYOK to OpenRouter's explicit `openrouter/free` and `:free` model routes.
+- PR #138 also hardens the free fallback candidate list and adds tests to prove Free-mode chains skip tier-dependent providers rather than silently making paid requests.
+- Current main at branch point is `3c3f093734ec4c422077ac8c2dfe5ca867b08bec`; Wispbyte AI Pass is expired and live deployment SHA is unverified.
