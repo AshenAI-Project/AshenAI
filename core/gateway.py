@@ -392,6 +392,8 @@ async def _stream_anthropic(session, model, api_key, messages, timeout):
 
 # Per-credential circuit state. Only one-way fingerprints are retained.
 _KEY_HEALTH: dict[tuple[str, str], dict] = {}
+_HEALTH_DB_LOADED = False
+_HEALTH_DB_LOCK = asyncio.Lock()
 _CIRCUIT_THRESHOLD = 3
 _CIRCUIT_COOLDOWN = 45
 _STATUS_COOLDOWNS = {401: 300, 403: 300, 402: 900, 429: 30, 502: 20, 503: 30, 504: 20}
@@ -426,6 +428,79 @@ def _record_health(
     if entry["consecutive_failures"] >= _CIRCUIT_THRESHOLD:
         cooldown = max(cooldown, _CIRCUIT_COOLDOWN)
     entry["cooldown_until"] = max(entry["cooldown_until"], time.time() + cooldown)
+
+async def ensure_health_loaded() -> None:
+    """Restore recent per-key health and cooldowns without loading credential material."""
+    global _HEALTH_DB_LOADED
+    if _HEALTH_DB_LOADED:
+        return
+    async with _HEALTH_DB_LOCK:
+        if _HEALTH_DB_LOADED:
+            return
+        try:
+            rows = await db.fetchall(
+                """SELECT provider,key_fingerprint,requests,successes,failures,
+                          consecutive_failures,cooldown_until,last_status,
+                          last_latency_ms,last_success_at
+                   FROM provider_key_health WHERE updated_at >= ?""",
+                (int(time.time()) - 30 * 86400,),
+            )
+            for row in rows:
+                provider = str(row["provider"] or "")
+                fingerprint = str(row["key_fingerprint"] or "")
+                if not provider or len(fingerprint) != 20 or any(
+                    char not in "0123456789abcdef" for char in fingerprint.lower()
+                ):
+                    continue
+                _KEY_HEALTH[(provider, fingerprint)] = {
+                    "provider": provider,
+                    "requests": max(0, int(row["requests"] or 0)),
+                    "successes": max(0, int(row["successes"] or 0)),
+                    "failures": max(0, int(row["failures"] or 0)),
+                    "consecutive_failures": max(0, int(row["consecutive_failures"] or 0)),
+                    "cooldown_until": max(0.0, float(row["cooldown_until"] or 0)),
+                    "last_status": row["last_status"],
+                    "last_latency_ms": row["last_latency_ms"],
+                    "last_success_at": row["last_success_at"],
+                }
+            _HEALTH_DB_LOADED = True
+        except Exception as exc:  # noqa: BLE001 - health persistence must never block inference
+            log.warning("provider health restore unavailable error_type=%s", type(exc).__name__)
+
+
+async def persist_health(provider: str, api_key: str) -> None:
+    """Persist aggregate observations keyed only by a one-way credential fingerprint."""
+    fingerprint = _key_fingerprint(provider, api_key)[1]
+    entry = _KEY_HEALTH.get((provider, fingerprint))
+    if not entry:
+        return
+    try:
+        await db.execute(
+            """INSERT INTO provider_key_health(
+                   provider,key_fingerprint,requests,successes,failures,
+                   consecutive_failures,cooldown_until,last_status,
+                   last_latency_ms,last_success_at,updated_at
+               ) VALUES(?,?,?,?,?,?,?,?,?,?,?)
+               ON CONFLICT(provider,key_fingerprint) DO UPDATE SET
+                   requests=excluded.requests,successes=excluded.successes,
+                   failures=excluded.failures,
+                   consecutive_failures=excluded.consecutive_failures,
+                   cooldown_until=excluded.cooldown_until,
+                   last_status=excluded.last_status,
+                   last_latency_ms=excluded.last_latency_ms,
+                   last_success_at=excluded.last_success_at,
+                   updated_at=excluded.updated_at""",
+            (
+                provider, fingerprint, int(entry["requests"]),
+                int(entry["successes"]), int(entry["failures"]),
+                int(entry["consecutive_failures"]), float(entry["cooldown_until"]),
+                entry["last_status"], entry["last_latency_ms"],
+                entry["last_success_at"], int(time.time()),
+            ),
+        )
+    except Exception as exc:  # noqa: BLE001 - a telemetry write must not fail an AI request
+        log.warning("provider health persistence failed error_type=%s", type(exc).__name__)
+
 
 def _check_circuit(provider: str, api_key: str) -> None:
     entry = _health_entry(provider, api_key)
@@ -531,7 +606,9 @@ def health_for_credentials(credentials: list[tuple]) -> dict:
 
 def reset_health() -> None:
     """Clear in-memory health state for deterministic tests."""
+    global _HEALTH_DB_LOADED
     _KEY_HEALTH.clear()
+    _HEALTH_DB_LOADED = False
 
 async def stream_chat(session, provider: str, model: str, api_key: str | list[str], messages: list, billing_mode: str = "free", max_tokens: int | None = None, free_tier_attested: bool = False):
     """Try this user's eligible credentials in priority order.
@@ -539,6 +616,7 @@ async def stream_chat(session, provider: str, model: str, api_key: str | list[st
     A different key is attempted only before the first output token is yielded;
     this prevents duplicated or mixed answers when a stream fails mid-response.
     """
+    await ensure_health_loaded()
     if billing_mode != "paid" and models.free_tier_attestation(provider) and not free_tier_attested:
         raise GatewayError(
             "This provider's Free plan has not been confirmed for this account. Reopen /setup and confirm its Free tier.",
@@ -583,15 +661,18 @@ async def stream_chat(session, provider: str, model: str, api_key: str | list[st
                     emitted = True
                 yield event
             _record_health(provider, key, True, None, int((time.monotonic() - started) * 1000))
+            await persist_health(provider, key)
             return
         except GatewayError as exc:
             _record_health(provider, key, False, exc.status, int((time.monotonic() - started) * 1000), exc.quota)
+            await persist_health(provider, key)
             last_error = exc
             if not _retry_failure(exc.status, scope="credential", emitted=emitted) or index == len(keys) - 1:
                 raise
             log.warning("provider=%s credential attempt failed status=%s; trying next eligible key", provider, exc.status)
         except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
             _record_health(provider, key, False, 503, int((time.monotonic() - started) * 1000))
+            await persist_health(provider, key)
             message = (
                 "The provider connection failed after part of the answer was sent. "
                 "Please retry the request; AshenAI did not switch credentials."
