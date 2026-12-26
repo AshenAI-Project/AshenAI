@@ -813,7 +813,7 @@ async def recommend_provider_fallback(request: web.Request) -> web.Response:
             )
     health = gateway.health_for_credentials(observed_credentials)
     from core.provider_recommendations import recommend_alternatives
-    recommendations = await recommend_alternatives("per_model_consent", failed, configured, health, user_id=user_id)
+    recommendations = await recommend_alternatives(failed, configured, health, user_id=user_id)
     return web.json_response({
         "billingPolicy": "per_model_consent_and_account_attestation",
         "failedProvider": failed,
