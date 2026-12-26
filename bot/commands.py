@@ -1273,9 +1273,12 @@ async def _setup_connected_providers(user_id: int, category: str) -> set[str]:
         (f"media_provider:{category}:{uid}",),
     )
     selected_provider = str(selected["value"]) if selected and selected["value"] else None
-    if selected_provider and selected_provider in (
+    registry = (
         providers.catalog.IMAGE_PROVIDERS if category == "image"
         else providers.catalog.VOICE_PROVIDERS
+    )
+    if selected_provider == "aihorde" or (
+        selected_provider in connected and selected_provider in registry
     ):
         connected.add(selected_provider)
     return connected
