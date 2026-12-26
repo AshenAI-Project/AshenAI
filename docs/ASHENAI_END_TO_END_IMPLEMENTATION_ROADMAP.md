@@ -3,9 +3,8 @@
 **Updated:** 26 December 2026  
 **Canonical repository:** AshenAI-Project/AshenAI  
 **Production host:** Wispbyte single-host deployment only  
-**Current main:** a8784afa74efe4e281ebad7691cd44d7d3307a2f  
-**Latest confirmed live commit:** 07d5f75  
-**Latest deployment:** a8784af is queued for the next Wispbyte hourly deployment window.
+**Main application release checkpoint:** 314205185e544479bd02364a976a74cb6e967f0a  
+**Latest successful Wispbyte application deployment:** commit 3142051; install and restart succeeded, the bot came online, and the post-deploy public smoke test passed.
 
 The authoritative checklist is [tasks/plan.md](../tasks/plan.md). This roadmap summarizes the current architecture, verified releases and the remaining release gates. Older dated audits are historical snapshots and must not be treated as current status.
 
@@ -32,19 +31,20 @@ The authoritative checklist is [tasks/plan.md](../tasks/plan.md). This roadmap s
 | #161 | Usage Insights distinguishes provider-reported and estimated usage | Merged; tests, Docker and CodeQL passed |
 | #162 | Responsive seven-column Usage Insights table | Merged; tests, Docker and CodeQL passed |
 | #163 | Remove stale Bifrost Docker ignore and test-fixture references | Merged; tests, Docker and CodeQL passed on PR head |
+| #164 | Refresh the current roadmap, historical review labels and Wispbyte recovery guidance | Merged; main tests, Docker and CodeQL passed |
+| #166 | Remove retired global `/aimode` instructions from the Gemini guide and align consent copy/tests | Merged; exact-head tests, Docker and CodeQL passed |
 
-The latest main push for a8784af passed Python/TypeScript tests, Docker image build and CodeQL (CodeQL run 51956030715).
+The latest main push for 3142051 passed Python/TypeScript tests, Docker image build and CodeQL (run 51957250865). PR #166's exact-head tests, Docker and CodeQL all passed.
 
 ## Production status
 
-The last confirmed live Wispbyte deployment is commit 07d5f75. Its console confirmed:
+The latest successful Wispbyte deployment record is commit 3142051. Its console confirmed:
 - Single-host website/dashboard API startup.
 - Discord connected as AshenAI#1467.
 - 73 global slash commands synced.
 - 114 application emojis available.
-- Public /healthz and /readyz returned HTTP 200 with bot and gateway ready.
 
-The current main commit a8784af is queued for the next hourly Wispbyte deployment window. After deployment, verify the actual live SHA, startup logs, homepage, dashboard shell, health/readiness endpoints and a real Discord command. Service health is not proof that a provider inference or authenticated OAuth journey has succeeded.
+After deployment a60b05dc (3142051), the homepage rendered, /healthz returned status=ok, /readyz returned status=ready, and both reported bot_ready=true and gateway_ready=true. The Gemini guide also passed a live public check: no /aimode command remains and the per-model billing-consent instructions are present. Service health is not proof that a provider inference or authenticated OAuth journey has succeeded.
 
 ## Remaining delivery phases
 
