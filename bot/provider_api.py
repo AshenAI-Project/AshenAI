@@ -516,14 +516,26 @@ async def _complete_with_personal_keys(
         (user_id, user_id),
     )
     configured = {str(row["provider"]) for row in configured_rows if row["provider"]}
-    candidates = [provider]
+    candidate_routes = [(provider, model)]
+    # Same-provider model failover is allowed only for another exact model
+    # already eligible or consented for this user.
+    for candidate_model in models.catalog(provider):
+        if candidate_model != model and await ai_policy.model_allowed_for_user(user_id, provider, candidate_model):
+            candidate_routes.append((provider, candidate_model))
+    seen_providers = {provider}
     for item in list(ordered) + sorted(configured):
-        if isinstance(item, str) and item in configured and item not in candidates:
-            candidates.append(item)
-    retryable = {401, 402, 403, 408, 429, 500, 502, 503, 504}
+        if not isinstance(item, str) or item not in configured or item in seen_providers:
+            continue
+        seen_providers.add(item)
+        for candidate_model in models.catalog(item):
+            if await ai_policy.model_allowed_for_user(user_id, item, candidate_model):
+                candidate_routes.append((item, candidate_model))
+                break
+    retryable = {401, 402, 408, 429, 500, 502, 503, 504}
     backup_keys_enabled = await get_backup_keys_enabled(user_id)
     attempts: list[dict] = []
     last_error = None
+    blocked_providers: set[str] = set()
 
     async def persist(
         outcome: str, used_provider: str | None = None,
@@ -552,14 +564,10 @@ async def _complete_with_personal_keys(
             # Analytics must never turn a valid inference into a failed response.
             log.exception("could not persist dashboard provider usage user_id=%s", user_id)
 
-    for route_provider in candidates:
-        route_model = model if route_provider == provider else None
-        if route_model is None:
-            for candidate_model in models.catalog(route_provider):
-                if await ai_policy.model_allowed_for_user(user_id, route_provider, candidate_model):
-                    route_model = candidate_model
-                    break
-        if not route_model or not await ai_policy.model_allowed_for_user(user_id, route_provider, route_model):
+    for route_provider, route_model in candidate_routes:
+        if route_provider in blocked_providers:
+            continue
+        if not await ai_policy.model_allowed_for_user(user_id, route_provider, route_model):
             continue
         entries = await credentials.list_keys(user_id, route_provider)
         if not backup_keys_enabled:
@@ -599,6 +607,12 @@ async def _complete_with_personal_keys(
                         "UPDATE provider_credentials SET last_error=? WHERE user_id=? AND provider=? AND credential_id=?",
                         (str(exc)[:240], user_id, route_provider, entry["id"]),
                     )
+                if status_code == 403:
+                    # Permission failures must not be retried with another key
+                    # or model at the same provider; a different authorized
+                    # provider may still succeed.
+                    blocked_providers.add(route_provider)
+                    break
                 if status_code not in retryable:
                     await persist("failed")
                     raise
