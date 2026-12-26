@@ -158,6 +158,7 @@ def _model_ids_from_payload(
     required_method: str | None = None,
     required_capability: str | None = None,
     required_output_modality: str | None = None,
+    provider: str | None = None,
 ) -> list[str]:
     """Extract conservative model identifiers from common provider list envelopes."""
     if not isinstance(payload, dict):
@@ -185,7 +186,16 @@ def _model_ids_from_payload(
             outputs = modalities.get("output") if isinstance(modalities, dict) else None
             if not isinstance(outputs, list) or required_output_modality not in outputs:
                 continue
-        model_id = item.get("baseModelId") or item.get("id") or item.get("name")
+        if provider == "sambanova":
+            spec = item.get("spec")
+            metadata = item.get("metadata")
+            model_id = (
+                spec.get("name") if isinstance(spec, dict) else None
+            ) or (
+                metadata.get("name") if isinstance(metadata, dict) else None
+            )
+        else:
+            model_id = item.get("baseModelId") or item.get("id") or item.get("name")
         if not isinstance(model_id, str):
             continue
         model_id = model_id.strip()
@@ -250,12 +260,15 @@ async def discover_personal_models(
         # Cohere's catalog spans multiple task types; expose chat models only.
         # page_size=1000 is the documented maximum page size.
         url += "?endpoint=chat&page_size=1000"
+    elif provider == "gemini":
+        # Gemini returns 50 models by default; 1000 is the documented page maximum.
+        url += "?pageSize=1000"
+    elif provider == "sambanova":
+        # SambaNova's cloud catalog documents pageSize=50.
+        url += "?pageSize=50"
     elif provider == "openrouter":
         # Limit the general text catalog to models serving the chat-completions route.
         url += "?endpoints=%2Fapi%2Fv1%2Fchat%2Fcompletions"
-    elif provider == "siliconflow":
-        # SiliconFlow's catalog is multi-modal; select text chat models only.
-        url += "?type=text&sub_type=chat"
 
     try:
         request_kwargs = {"headers": headers, "timeout": timeout}
@@ -284,6 +297,7 @@ async def discover_personal_models(
         required_method="generateContent" if provider == "gemini" else None,
         required_capability="completion_chat" if provider == "mistral" else None,
         required_output_modality="text" if provider == "llm7" else None,
+        provider=provider,
     )
     if not model_ids:
         return {"supported": False, "source": "curated", "models": [],
