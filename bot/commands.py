@@ -257,14 +257,16 @@ class SetupModal(discord.ui.Modal):
         is_conditional_free = billing_label == "CONDITIONAL FREE" and bool(models.free_tier_attestation(provider))
         is_verified_free = billing_label == "FREE"
         conditional_free_attested = False
+        grant_conditional_free_attestation = False
+        grant_paid_model_consent = False
         if is_conditional_free:
             confirmation = getattr(self, "free_tier_confirmation", None)
             paid_consent = getattr(self, "paid_consent", None)
             if confirmation is not None and confirmation.value.strip().upper() == "FREE":
-                await ai_policy.set_free_tier_attestation(uid, provider, True)
+                grant_conditional_free_attestation = True
                 conditional_free_attested = True
             elif paid_consent is not None and paid_consent.value.strip().upper() == "I AGREE":
-                await ai_policy.set_paid_model_consent(uid, provider, model, True)
+                grant_paid_model_consent = True
             else:
                 await _replace_setup_card(interaction, UnifiedSetupView(
                     self.bot, uid, mode="model", category="ai", provider=provider,
@@ -289,8 +291,11 @@ class SetupModal(discord.ui.Modal):
                     ),
                 ))
                 return
-            await ai_policy.set_paid_model_consent(uid, provider, model, True)
-        if not await ai_policy.model_allowed_for_user(uid, provider, model):
+            grant_paid_model_consent = True
+        already_authorized = await ai_policy.model_allowed_for_user(uid, provider, model)
+        if not already_authorized and not (
+            grant_conditional_free_attestation or grant_paid_model_consent
+        ):
             await _replace_setup_card(interaction, UnifiedSetupView(
                 self.bot, uid, mode="model", category="ai", provider=provider,
                 selected_model=model,
@@ -342,6 +347,12 @@ class SetupModal(discord.ui.Modal):
                 notice=f"Key not saved. Your existing credentials were left unchanged. {exc}",
             ))
             return
+        # Persist new authorization only after the real provider test and
+        # encrypted key save succeed. Failed setup must not leave a consent grant.
+        if grant_conditional_free_attestation:
+            await ai_policy.set_free_tier_attestation(uid, provider, True)
+        if grant_paid_model_consent:
+            await ai_policy.set_paid_model_consent(uid, provider, model, True)
         now = int(time.time())
         await db.execute(
             "INSERT INTO users(user_id, provider, model, created_at) VALUES(?,?,?,?) "
@@ -760,6 +771,7 @@ class MediaCredentialModal(discord.ui.Modal):
         if self.global_default and (not config.OWNER_ID or uid != int(config.OWNER_ID)):
             await interaction.followup.send("Only the configured AshenAI owner can change shared media defaults.", ephemeral=True)
             return
+        grant_media_consent = False
         if not self.global_default and not await ai_policy.media_provider_allowed_for_user(uid, self.service, self.provider):
             consent = getattr(self, "paid_consent", None)
             if consent is None or consent.value.strip().upper() != "I AGREE":
@@ -769,7 +781,7 @@ class MediaCredentialModal(discord.ui.Modal):
                     ephemeral=True,
                 )
                 return
-            await ai_policy.set_paid_media_consent(uid, self.service, self.provider, True)
+            grant_media_consent = True
         storage_user_id = int(config.OWNER_ID) if self.global_default else uid
         storage_provider = (
             f"global_media_{self.service}_{self.provider}"
@@ -837,6 +849,10 @@ class MediaCredentialModal(discord.ui.Modal):
                     "INSERT INTO meta(key, value) VALUES(?, ?) "
                     "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                     (f"media_model:{self.service}:{uid}", self.model),
+                )
+            if grant_media_consent:
+                await ai_policy.set_paid_media_consent(
+                    uid, self.service, self.provider, True
                 )
         except Exception as exc:
             log.exception("media credential save failed user=%s type=%s", uid, type(exc).__name__)
