@@ -34,6 +34,21 @@ class AIBillingPolicyTests(unittest.TestCase):
             ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"],
         )
 
+    async def test_conditional_free_provider_requires_stored_user_attestation(self):
+        with patch("core.ai_policy.db.fetchone", new=AsyncMock(return_value=None)):
+            self.assertFalse(await ai_policy.provider_allowed(
+                42, "free", "groq", "openai/gpt-oss-120b"
+            ))
+        with patch("core.ai_policy.db.fetchone", new=AsyncMock(return_value={"value": "confirmed-v1"})):
+            self.assertTrue(await ai_policy.provider_allowed(
+                42, "free", "groq", "openai/gpt-oss-120b"
+            ))
+        with patch("core.ai_policy.db.fetchone", new=AsyncMock()) as fetch:
+            self.assertTrue(await ai_policy.provider_allowed(
+                42, "free", "openrouter", "openrouter/free"
+            ))
+            fetch.assert_not_awaited()
+
     def test_paid_mode_allows_paid_models(self):
         self.assertTrue(ai_policy.model_allowed("paid", "openai", "gpt-4o"))
         self.assertTrue(ai_policy.model_allowed("paid", "anthropic", "claude-sonnet-4-5"))
