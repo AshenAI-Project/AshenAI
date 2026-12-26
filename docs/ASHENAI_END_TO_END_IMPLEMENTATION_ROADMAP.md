@@ -1,23 +1,23 @@
 # AshenAI end-to-end implementation roadmap
 
-**Updated:** 25 December 2026 — five-open-PR checkpoint  
+**Updated:** 26 December 2026 — current-main legal-readiness PR checkpoint  
 **Repository:** `AshenAI-Project/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main / deployed commit:** `b722015d6dd32366c8563d43d0e24b299270a3b0`
+**Current main / deployed commit:** `a6ee20b9a05bfafc338e0b867bf9a94a7d8c96d2`
 
 This is the current architecture and delivery roadmap. For the only active task list, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
-## Verified production checkpoint — 25 December 2026
+## Verified repository checkpoint — 26 December 2026
 
-The authoritative task-by-task status is maintained in [`tasks/plan.md`](../tasks/plan.md). Since older sections in this roadmap preserve earlier delivery snapshots, use this checkpoint when they conflict.
+The authoritative task-by-task status is maintained in [`tasks/plan.md`](../tasks/plan.md).
 
-- PR #114 (developer plugin) and PR #116 (GitHub automation/security configuration) are merged.
-- Main commit `b722015d6dd32366c8563d43d0e24b299270a3b0` passed the Python tests, TypeScript tests, CodeQL analysis and Docker image build.
-- Wispbyte successfully deployed that same main commit with the Python requirements install step. Startup logs confirmed the same-host website/API, Discord gateway connection, 73 synced slash commands and 114 application emojis.
-- The six third-party GitHub integrations have been reported installed by the repository owner; repository scope, service onboarding and successful scans/reviews remain to be verified.
-- Five open PRs at this checkpoint: #112 legal/privacy readiness (draft), #113 worker-runtime dependency updates, #117 stale action v11 update, #118 upload-artifact v7.0.2 update, and #119 transactional media quotas/provider discovery. PR #115 is closed as superseded by PR #119. Exact-head Python, TypeScript, Docker and CodeQL checks all pass on #112, #113, #117, #118 and #119. PR #119 head is `baf5e4f4` with 890 passing Python tests. No submitted PR reviews are recorded; CodeRabbit was skipped on the relevant checks. #112 remains a draft because jurisdiction, privacy-contact, processor/data-location, retention and qualified legal-review facts are still missing. See `tasks/plan.md` for the detailed release and legal gates.
-- Live provider/media behavior, OAuth journeys, cross-account isolation, quota concurrency, test-guild Template Studio rollback, backup/restore and legal signoff remain acceptance gates. A successful deployment does not prove these user journeys.
-
+- The historical repository URL `resheeruu/AshenAI` resolves to the canonical repository `AshenAI-Project/AshenAI`; default branch is `main`.
+- Main remains at `a6ee20b9a05bfafc338e0b867bf9a94a7d8c96d2` at the start of this pass. No direct main push or production change was made.
+- PRs #114, #116 and #121 are merged. Current search finds one open PR: #122, legal/privacy readiness baseline.
+- PR #122 is being updated on its isolated branch with clearer Philippines NPC guidance: an individual PIC/PIP is a de facto DPO; assess mandatory DPS registration for automated decision-making/profiling; document the prescribed sworn declaration route where mandatory registration does not apply and voluntary registration is not chosen.
+- Initial PR head `8facad52e364a226799079818abc9b6fc22fe713` passed the Python test job, TypeScript test job, CodeQL and Docker workflow. Those results do not validate later commits; all required checks must pass again on the final PR head.
+- The PR is a documentation/readiness baseline only. Merging it must not be represented as legal certification, a determination that registration is or is not required, or permission to launch/monetize. Operator identity/disclosure, verified data-flow and subprocessor inventory, retention/deletion, age/cookies, transfers, breach/rights operations and qualified counsel remain independent acceptance gates.
+- Production remains Wispbyte-only. No deployment, restart, credential, database or hosting change is authorized by this engineering pass.
 
 ## Product and architecture boundaries
 
