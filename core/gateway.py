@@ -515,11 +515,18 @@ async def stream_chat(session, provider: str, model: str, api_key: str | list[st
         started = time.monotonic()
         emitted = False
         try:
-            stream = (
-                _stream_chat_impl(session, provider, model, key, messages, billing_mode, None, free_tier_attested)
-                if max_tokens is None
-                else _stream_chat_impl(session, provider, model, key, messages, billing_mode, max_tokens, free_tier_attested)
-            )
+            if free_tier_attested:
+                stream = (
+                    _stream_chat_impl(session, provider, model, key, messages, billing_mode, None, True)
+                    if max_tokens is None
+                    else _stream_chat_impl(session, provider, model, key, messages, billing_mode, max_tokens, True)
+                )
+            else:
+                stream = (
+                    _stream_chat_impl(session, provider, model, key, messages, billing_mode)
+                    if max_tokens is None
+                    else _stream_chat_impl(session, provider, model, key, messages, billing_mode, max_tokens)
+                )
             async for event in stream:
                 if event[0] == "delta" and event[1]:
                     emitted = True
@@ -633,11 +640,16 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
                         except Exception:  # noqa: BLE001 - do not mask the provider result
                             log.exception("failed to settle shared route token reservation")
             else:
-                async for event in stream_chat(
-                    session, provider, model, keys, messages,
-                    billing_mode=billing_mode,
-                    free_tier_attested=bool(route.get("free_tier_attested")),
-                ):
+                if route.get("free_tier_attested"):
+                    route_stream = stream_chat(
+                        session, provider, model, keys, messages,
+                        billing_mode=billing_mode, free_tier_attested=True,
+                    )
+                else:
+                    route_stream = stream_chat(
+                        session, provider, model, keys, messages, billing_mode=billing_mode,
+                    )
+                async for event in route_stream:
                     if event[0] == "delta" and event[1]:
                         emitted = True
                     yield event
@@ -658,10 +670,16 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
 async def complete(session, provider: str, model: str, api_key: str, messages: list, billing_mode: str = "free", free_tier_attested: bool = False):
     """Non-streaming convenience: returns (full_text, usage_or_None)."""
     parts, usage = [], None
-    async for kind, val in stream_chat(
-        session, provider, model, api_key, messages,
-        billing_mode=billing_mode, free_tier_attested=free_tier_attested,
-    ):
+    if free_tier_attested:
+        stream = stream_chat(
+            session, provider, model, api_key, messages,
+            billing_mode=billing_mode, free_tier_attested=True,
+        )
+    else:
+        stream = stream_chat(
+            session, provider, model, api_key, messages, billing_mode=billing_mode,
+        )
+    async for kind, val in stream:
         if kind == "delta":
             parts.append(val)
         else:
