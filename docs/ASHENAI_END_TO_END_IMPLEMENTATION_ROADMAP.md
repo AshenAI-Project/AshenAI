@@ -3,7 +3,7 @@
 **Updated:** 26 December 2026 — PR #156 merged; post-merge Tests, Docker build and CodeQL are queued/running at the latest check.  
 **Repository:** `AshenAI-Project/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main commit:** `1aea4cb983e4e6db20fe6b5a4163198ea5e92c8c`  
+**Current main:** contains PR #156 and subsequent release-checkpoint documentation updates  
 **Live deployed commit:** not verified. Wispbyte AI Pass is expired (0 minutes), so live deployment metadata and health cannot currently be read.
 
 This is the current architecture and delivery roadmap. For the active task list and evidence-backed acceptance gates, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
