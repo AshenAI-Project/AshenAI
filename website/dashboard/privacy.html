@@ -35,15 +35,15 @@
         </section>
 
         <section class="card">
-          <h2 class="card-title">Available account controls</h2>
+          <h2 class="card-title">Available Discord privacy controls</h2>
           <ul>
-            <li><strong><code>/export</code></strong> — request an export of the locally stored information associated with your Discord account.</li>
+            <li><strong><code>/export</code></strong> — export the conversation history for the current Discord channel only. It is not a full account-data export.</li>
             <li><strong><code>/deletedata</code></strong> — request deletion of locally stored user-owned records, credentials and dashboard sessions. The bot asks for confirmation before deletion.</li>
-            <li><strong><code>/retention</code></strong> — review or change automatic chat-history retention.</li>
+            <li><strong><code>/retention</code></strong> — change automatic chat-history retention. Choosing a shorter retention period immediately deletes older messages beyond that period; review the choice before confirming.</li>
             <li><strong><code>/revoke</code></strong> — remove a saved AI provider key.</li>
             <li><strong><code>/mediareset</code></strong> — remove your personal image or Great Sage voice credential and selection.</li>
           </ul>
-          <p class="form-hint">Run these commands in Discord while signed in to the same Discord account. Deleting data from AshenAI does not delete copies held by Discord or an AI provider, and it does not revoke a provider-side key or account.</p>
+          <p class="form-hint">Run these commands in Discord while signed in to the same Discord account. The current <code>/export</code> command exports only the current channel's conversation, not every record stored for your account. Deleting data from AshenAI does not delete copies held by Discord or an AI provider, and it does not revoke a provider-side key or account.</p>
           <a class="btn" href="https://discord.com/channels/@me" target="_blank" rel="noopener noreferrer">Open Discord</a>
         </section>
 
