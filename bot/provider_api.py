@@ -1203,12 +1203,13 @@ def _validate_media_setup(service: str, payload: dict) -> tuple[str, str, str]:
     return provider, model, secret
 
 
-async def _run_media_setup_test(service: str, provider: str, model: str, secret: str) -> None:
+async def _run_media_setup_test(service: str, provider: str, model: str, secret: str, user_id: int | None = None) -> None:
     """Make a real, bounded generation request; success verifies this exact model only."""
     timeout = aiohttp.ClientTimeout(total=150 if service == "image" and provider == "fal" else 65 if service == "image" else 35)
     async with aiohttp.ClientSession(timeout=timeout) as client:
         if service == "image":
-            await providers.image.test_connection(client, provider, model, secret)
+            pseudonymous_user_id = vault.keyed_fingerprint(str(user_id), "zai-image-user-v1") if user_id is not None else None
+            await providers.image.test_connection(client, provider, model, secret, user_id=pseudonymous_user_id)
         else:
             await providers.voice.test_connection(client, provider, model, secret)
 
@@ -1429,7 +1430,7 @@ async def test_media_provider_setup(request: web.Request) -> web.Response:
         }, status=403)
     await _reserve_media_setup_test_slot(user_id, service)
     try:
-        await _run_media_setup_test(service, provider, model, secret)
+        await _run_media_setup_test(service, provider, model, secret, user_id=user_id)
     except Exception as exc:
         log.warning("dashboard media test failed error_type=%s", type(exc).__name__)
         message = _safe_media_setup_failure(exc)
