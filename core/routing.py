@@ -37,6 +37,8 @@ async def authorized_model_candidates(
     provider_order: list[str] | None = None,
     *,
     per_provider_limit: int = 3,
+    task_hint: str = "general",
+    required_capabilities: set[str] | list[str] | tuple[str, ...] | None = None,
 ) -> list[tuple[str, str]]:
     """Return ordered exact models this user is authorized to run.
 
@@ -65,10 +67,17 @@ async def authorized_model_candidates(
 
     async def add_provider_models(provider: str, maximum: int) -> None:
         added = 0
-        for model in models.catalog(provider):
+        ranked_models = models.rank_models_for_task(
+            provider, models.catalog(provider), task_hint
+        )
+        for model in ranked_models:
             model_id = str(model or "").strip()
             pair = (provider, model_id)
             if not model_id or pair in seen:
+                continue
+            if required_capabilities and not models.model_supports_capabilities(
+                provider, model_id, required_capabilities
+            ):
                 continue
             if not await ai_policy.model_allowed_for_user(uid, provider, model_id):
                 continue
