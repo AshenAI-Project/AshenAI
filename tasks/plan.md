@@ -246,4 +246,7 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [ ] Renew Wispbyte AI Pass and verify automatic deployment, live SHA, server status, bot health and website/dashboard health. No deployment/restart is claimed yet.
 - [ ] Run live provider acceptance with user-owned credentials, including exhausted-key failover, paid-consent denial, Conditional-Free attestation, and usage-report gaps.
 - [ ] Add/verify a currency-denominated spend limit only where reliable provider price/charge data is available; do not represent token budgets as a guaranteed bill ceiling.
+- [ ] Replace token-budget preflight-only checks with atomic per-user reservations so concurrent chat/compare requests cannot each pass against the same remaining balance; reconcile reservations on success, failure, cancellation and timeout.
+- [ ] Explicitly account for non-text inputs (images/audio) where provider usage or pricing metadata supports it; text-only estimates must not be presented as complete multimodal usage.
+- [ ] Verify every native adapter actually forwards and honors output-token caps; where an API ignores the cap, disclose the limitation and enforce an application-side output bound where safe.
 - [ ] Verify main branch protection and required PR/CI checks in GitHub settings; current connector cannot change branch-protection settings.
