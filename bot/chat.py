@@ -358,7 +358,7 @@ async def configured_provider_fallbacks(
     primary_key: str | None = None,
 ) -> list[dict]:
     """Build Discord fallback routes using the shared consent-aware selector."""
-    from core import ai_policy, routing
+    from core import ai_policy, models as model_catalog, routing
     from core.gateway import PROVIDERS
 
     if primary_provider not in PROVIDERS or not primary_model:
@@ -412,7 +412,7 @@ async def configured_provider_fallbacks(
             "request_source": "personal_openrouter" if provider == "openrouter" else "personal_byok",
             "consent_user_id": int(user_id),
             "free_tier_attested": bool(
-                models.free_tier_attestation(provider)
+                model_catalog.free_tier_attestation(provider)
                 and await ai_policy.has_free_tier_attestation(user_id, provider)
             ),
         })
