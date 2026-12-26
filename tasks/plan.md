@@ -3,9 +3,9 @@
 **Updated:** 26 December 2026  
 **Canonical repository:** AshenAI-Project/AshenAI  
 **Production host:** Wispbyte only  
-**Current main:** a8784afa74efe4e281ebad7691cd44d7d3307a2f  
-**Latest confirmed live commit:** 07d5f75  
-**Latest Wispbyte deployment:** commit a8784af is queued for the next hourly deployment window. Do not call it live until Wispbyte reports success and health checks pass.
+**Current main:** 314205185e544479bd02364a976a74cb6e967f0a  
+**Latest confirmed live commit:** 149ed075d384b31b86cd362c91a102957055efc8  
+**Latest Wispbyte deployment:** commit 3142051 is in progress; keep 149ed07 as the last confirmed live SHA until Wispbyte reports success and post-deploy checks pass.
 
 This is the current source of truth. Dated audit reports and old roadmap snapshots are historical, not current acceptance evidence.
 
@@ -30,6 +30,7 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 - [x] PR #162 — make the seven-column Usage Insights table readable on small screens and correct the loading-row colspan. Merge: 349f10d.
 - [x] PR #163 — remove obsolete Bifrost Docker ignore entries and the stale BIFROST_URL test fixture. Merge: a8784af.
 - [x] PR #164 — refresh the current completion plan, implementation roadmap, historical review labeling and Wispbyte snapshot/recovery guidance. Merge: 149ed07.
+- [x] PR #166 — remove retired `/aimode` global Free/Paid instructions from the Gemini guide and align regression tests with per-model consent. Merge: 3142051.
 - [x] Apache-2.0 license file and package metadata exist for repository code.
 - [x] Provider-intelligence refresh includes awesome-free-llm-apis and the structured MIT-licensed freellm-apis directory. FreeLLMAPI remains reference-only because its live catalog is a signed-feed product; imported claims remain unverified and non-routable.
 - [x] The active provider registry contains 21 adapters with a model-catalog contract matrix and curated fallbacks where live catalogs are not verified.
@@ -40,11 +41,10 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 
 ## CI and repository state
 
-- [x] PRs #156 through #164 were merged; main commit 149ed07 passed Python/TypeScript tests, Docker image build and CodeQL.
-- [x] Exact-head Python/TypeScript tests, Docker image build and CodeQL passed for PRs #157, #158, #159, #160, #161, #162 and #163.
-- [x] Latest main post-merge Python/TypeScript tests and Docker image build passed.
-- [x] Main push CodeQL run for main commit 149ed07 passed (run 51956789261); PR #163 exact-head CodeQL also passed.
-- [x] PRs #156–#164 are merged; PR #167 is the active documentation follow-up. No open issues were returned.
+- [x] PRs #156 through #166 were merged; main commit 3142051 passed Python/TypeScript tests and Docker image build.
+- [x] Exact-head Python/TypeScript tests, Docker image build and CodeQL passed for PRs #157–#163 and #166.
+- [x] Main push CodeQL run for commit 3142051 is still running (run 51957250865); do not mark it passed until completed.
+- [x] PRs #156–#166 are merged; PR #168 is the active documentation follow-up. No open issues were returned.
 - [ ] Configure an ACTIVE branch ruleset for main: PR required, strict required checks (unit-tests, typescript-tests, build-and-push, Analyze Python and TypeScript), block force-pushes and deletion, and no required approval count (individual maintainer). GitHub's rulesets API currently returns an empty list. The browser attempt stopped at GitHub's sudo/Confirm access verification; no rule was saved.
 - [ ] Verify CodeRabbit, SonarQube Cloud, GitGuardian, Snyk, Imgbot and All Contributors are enabled for this repository and actively running. Config files alone are not evidence of active scans.
 - [ ] CodeRabbit automatic review is disabled for this repository because it has fewer than 10 stars. Manual review is possible but currently rate-limited; CodeRabbit Verify also reports that a billing admin must review Agent access. Do not claim automatic review is operational.
@@ -53,9 +53,9 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 
 - [x] Wispbyte GitHub deployment follows AshenAI-Project/AshenAI, branch main, repository root, with pip install -r requirements.txt and restart.
 - [x] Wispbyte AI Pass renewal restored read-only server and deployment access.
-- [x] Wispbyte server is running on live commit 149ed07; the deployment started the website/dashboard API, connected Discord as AshenAI#1467, synced 73 slash commands and confirmed 114 application emojis.
+- [x] Wispbyte server is running on confirmed live commit 149ed07; the deployment started the website/dashboard API, connected Discord as AshenAI#1467, synced 73 slash commands and confirmed 114 application emojis.
 - [x] After deployment 89fd6334, /healthz and /readyz both returned HTTP 200 with bot and gateway ready; the public homepage, dashboard shell, privacy center and Usage Insights page all loaded.
-- [x] Confirm deployment of latest main 149ed07 succeeds; server status, console startup, homepage, dashboard, /healthz and /readyz were re-checked.
+- [ ] Confirm the current main commit 3142051 deployment succeeds; its Wispbyte deployment is still in progress. Re-check server status, console startup, homepage, dashboard, /healthz and /readyz.
 - [ ] Verify restart persistence for SQLite, provider credentials, emoji map, provider intelligence and dashboard sessions.
 - [ ] Complete a live Discord command and authenticated dashboard smoke test after the latest deployment.
 
