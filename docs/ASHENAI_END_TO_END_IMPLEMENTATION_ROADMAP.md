@@ -1,24 +1,26 @@
 # AshenAI end-to-end implementation roadmap
 
-**Updated:** 26 December 2026 — PR #128 merged; deployment live; post-merge CodeQL pending final confirmation  
+**Updated:** 26 December 2026 — PR #129 merged; PR #130 provider audit in review; Wispbyte #129 deployment queued  
 **Repository:** `AshenAI-Project/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main commit:** `dc0c705264ee85f1ae4b1570de3384e88ad7818f`  
-**Live deployed commit:** `dc0c705` verified by Wispbyte deployment metadata.
+**Current main commit:** `752bc4d7ca252915e1ddab65c874c122c6dacd43`  
+**Live deployed commit:** `dc0c705` (last confirmed live); Wispbyte's automatic deployment of PR #129 commit `752bc4d` is queued, not yet live.
 
 This is the current architecture and delivery roadmap. For the active task list and evidence-backed acceptance gates, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
 ## Verified repository checkpoint — 26 December 2026
 
 - The canonical repository is `AshenAI-Project/AshenAI`; default branch is `main`.
-- PR #122, #123, #124, #125, #126, #127 and #128 are merged. The latest merge is PR #128, commit `dc0c705264ee85f1ae4b1570de3384e88ad7818f`.
+- PR #122, #123, #124, #125, #126, #127 and #128 are merged. The latest merge is PR #129, commit `752bc4d7ca252915e1ddab65c874c122c6dacd43`.
 - PR #127 corrected Cohere's distinct chat and model-catalog base URLs. Its exact-head Tests, Docker and CodeQL checks passed; all three post-merge push workflows passed.
-- PR #128 filters Cohere's catalog to endpoint=chat and requests page_size=1000. Exact-head Python/TypeScript, Docker and CodeQL checks passed. Post-merge Tests and Docker passed; CodeQL was still running at the last check.
-- Wispbyte remains the sole production host. Its automatic deployment of dc0c705 completed successfully, and deployment metadata reports that commit as live.
+- PR #128 filters Cohere's catalog to endpoint=chat and requests page_size=1000. Exact-head and all post-merge Tests, Docker and CodeQL checks passed.
+- PR #129 prevents provider-key failover after streamed output begins and returns a truthful retry message. Exact-head Python/TypeScript, Docker and CodeQL passed; post-merge Tests, Docker and CodeQL also passed.
+- Wispbyte remains the sole production host. Its deployment of PR #128 commit `dc0c705` completed successfully and remains the last confirmed live SHA. The PR #129 deployment is queued; do not claim it is live until metadata and health checks confirm it.
 - After deployment, the public homepage, /healthz, and /readyz returned HTTP 200. Both health endpoints reported bot_ready=true and gateway_ready=true.
 - No manual deployment/restart, production settings change, database operation or secret change was performed.
+- PR #130 is open for the provider model-catalog contract audit; its current head has passing Python/TypeScript and Docker checks while CodeQL runs. Its 21-provider matrix distinguishes verified catalog endpoints from curated fallbacks.
 - PR #122 remains a documentation/readiness baseline only, not legal certification or launch approval. The remaining NPC, data-flow, subprocessors, retention, transfer, rights/breach and qualified-counsel gates remain open.
-- The active provider registry contains 21 adapters. The all-provider official API-contract audit remains incomplete; a live model-list path must not be assumed merely because chat is OpenAI-compatible.
+- The active provider registry contains 21 adapters. PR #130 covers model-catalog URL/auth contracts; the broader chat, streaming, error, capability and billing audit remains incomplete.
 
 ## Product and architecture boundaries
 
