@@ -254,6 +254,38 @@ class SetupModalBillingGuardTests(unittest.IsolatedAsyncioTestCase):
         setup_view = interaction.followup.send.await_args.kwargs["view"]
         self.assertIn("Free plan", setup_view.notice)
 
+    async def test_conditional_free_model_can_be_authorized_as_paid(self):
+        from types import SimpleNamespace
+        from bot.commands import SetupModal
+
+        modal = SimpleNamespace(
+            bot=SimpleNamespace(http_session=object()),
+            provider="groq",
+            api_key=SimpleNamespace(value="groq-key"),
+            model=SimpleNamespace(value="openai/gpt-oss-120b"),
+            free_tier_confirmation=SimpleNamespace(value=""),
+            paid_consent=SimpleNamespace(value="I AGREE"),
+        )
+        interaction = SimpleNamespace(
+            user=SimpleNamespace(id=42),
+            response=SimpleNamespace(defer=AsyncMock()),
+            followup=SimpleNamespace(send=AsyncMock()),
+        )
+        with (
+            patch("core.ai_policy.set_paid_model_consent", new=AsyncMock()) as grant,
+            patch("core.ai_policy.model_allowed_for_user", new=AsyncMock(return_value=True)),
+            patch("bot.commands.providers.chat.test_connection", new=AsyncMock(return_value=(1, 2))) as test_connection,
+            patch("bot.commands.credentials.add_key", new=AsyncMock(return_value="credential-id")),
+            patch("bot.commands.credentials.list_keys", new=AsyncMock(return_value=[])),
+            patch("bot.commands.db.execute", new=AsyncMock(return_value=1)),
+            patch("bot.commands.db.fetchone", new=AsyncMock(return_value=None)),
+            patch("bot.commands.chat.record_usage", new=AsyncMock()),
+            patch("bot.commands.insights.record_event", new=AsyncMock()),
+        ):
+            await SetupModal.on_submit(modal, interaction)
+        grant.assert_awaited_once_with(42, "groq", "openai/gpt-oss-120b", True)
+        test_connection.assert_awaited_once()
+
     async def test_free_mode_rejects_paid_model_before_testing_or_saving(self):
         from types import SimpleNamespace
         from bot.commands import SetupModal
