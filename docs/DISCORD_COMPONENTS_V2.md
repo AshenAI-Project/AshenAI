@@ -59,18 +59,29 @@ Relevant coverage includes tests/test_free_defaults.py, tests/test_status_extras
 
 /status may show a user's own provider and general gateway health. Details about the operator's global Discord free route, including its configured provider/model and shared caps, are owner-only. Dashboard inference remains BYOK and must never be described as using the operator's global Discord key.
 
-## Single-card /setup flow — PR #43 review notes
+## Current single-card /setup flow
 
-PR #43 proposes an owner-scoped ephemeral Components V2 `LayoutView` with overview, category, provider, model/key and completion states.
+The current /setup flow is an owner-scoped ephemeral Components V2 LayoutView.
+It shows AI Chat, Image Generation and Great Sage Voice status, then offers only
+integrations that AshenAI can currently connect to. A provider with a saved
+credential is marked **Already set up** in the provider selector. The overview
+does not expose manual provider search or a separate discovered-provider list:
+the provider-intelligence workflow refreshes the catalog in the background,
+while the Dashboard provides the full catalog and research view.
 
-The branch preserves the Free/Paid safety boundary: `SetupModal.on_submit` reads the user's billing mode and calls `ai_policy.model_allowed` before testing or saving a chat provider key. A paid model is rejected in Free mode before any connection test or credential save. Keep this guard and its regression test.
+The overview status is a saved-configuration indicator, not a live health check.
+Credentials are tested before saving and encrypted at rest. Never display key
+material in setup cards. Paid and unverified chat models require exact
+provider/model consent; conditional-Free models require account-tier
+attestation or exact paid consent. /consent is the user-facing review and
+revocation workflow. Image and Great Sage Voice approvals remain scoped
+separately; Great Sage stays pinned to Deepgram Flux Cliff.
 
-The branch also wires OpenRouter OAuth connect/disconnect controls into the single-card AI model step, and owner-only shared-default toggles into the image and Great Sage Voice categories. Media credentials are tested with a real image/audio payload before encryption and persistence. The shared-default path is restricted to the configured bot owner and stores image/voice credentials in distinct owner-scoped credential namespaces.
-
-**Discord modal limitation:** a modal is not attached to a message; submitting it creates a new interaction. Do not assume the modal-submit interaction always contains the ephemeral setup card's message. The current helper edits a message only when Discord supplies one; otherwise it sends a separate ephemeral result card. This is an intentional safe fallback, not proof that the original setup card was replaced. Keep this behavior explicit in UX copy and tests. See [Discord's Components & Modals guide](https://docs.discord.com/developers/platform/components) and [interaction response documentation](https://docs.discord.com/developers/interactions/receiving-and-responding).
-
-Before merge, verify owner-only shared image and voice defaults, user isolation, OpenRouter OAuth lifecycle, modal success/failure/duplicate-key paths, timeout behavior, and the full CI suite on the final PR head.
-
+OpenRouter OAuth connect/disconnect controls remain owner-scoped to the
+invoking user's own setup flow. Shared media defaults remain restricted to
+the configured bot owner. Modal submissions may not include the source
+message; edit the source only when Discord supplies it, otherwise send a
+separate ephemeral result card. Keep this safe fallback explicit in tests.
 
 ## Reply-rating interaction acknowledgement
 
