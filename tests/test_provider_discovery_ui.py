@@ -41,10 +41,8 @@ class ProviderSetupUiTests(unittest.IsolatedAsyncioTestCase):
         voice_options = {option.value: option for option in voice_view._provider_options()}
         self.assertIn("deepgram", voice_options)
         self.assertIn("Already set up", voice_options["deepgram"].description)
-        voice_unconfigured = next(
-            option for key, option in voice_options.items() if key != "deepgram"
-        )
-        self.assertIn("Not set up", voice_unconfigured.description)
+        # Great Sage intentionally exposes one fixed voice provider only.
+        self.assertEqual(set(voice_options), {"deepgram"})
 
     async def test_media_provider_connection_is_marked_from_saved_configuration(self):
         with (
