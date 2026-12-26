@@ -46,11 +46,11 @@ Free-mode eligibility remains controlled by the explicit `FREE_MODELS` allow-lis
 
 The current AshenAI API key flow cannot inspect the user's provider billing tier. Therefore, the following remain Paid-mode only even though those providers offer a no-charge tier to some accounts:
 
-- **Groq:** its Free tier has capped limits, but upgrading to Developer tier requires a payment method and changes the service to pay-as-you-go token billing. An AshenAI API key does not prove the account is still on Free tier. See [Groq Billing FAQs](https://console.groq.com/docs/billing-faqs).
+- **Groq:** its Free tier has capped limits; upgrading to Developer tier requires a valid payment method and changes the service to pay-as-you-go token billing. AshenAI offers its reviewed conditional-Free models only after per-user confirmation during `/setup`; unconfirmed routes are blocked in primary, fallback and Dashboard inference. See [Groq Billing FAQs](https://console.groq.com/docs/billing-faqs) and [rate limits](https://console.groq.com/docs/rate-limits).
 - **Gemini:** free-tier eligibility is evaluated per account/project; paid-tier use requires Cloud Billing and is billed. Google support confirms some projects are not eligible for Free tier and must upgrade to paid access. AshenAI cannot inspect this project-level state. See [Gemini API billing](https://ai.google.dev/gemini-api/docs/billing) and [Google's free-tier eligibility response](https://discuss.ai.google.dev/t/ai-studio-shows-free-tier-but-gemini-api-generation-returns-http-403/211152).
-- **SambaNova:** its Free tier applies only when no payment method is linked; linking a payment method selects Developer tier. AshenAI cannot inspect that account state. See [SambaNova rate-limit tiers](https://docs.sambanova.ai/docs/en/models/rate-limits).
+- **SambaNova:** its Free tier applies only when no payment method is linked; linking a payment method selects Developer tier. AshenAI offers its reviewed conditional-Free models only after per-user confirmation during `/setup`; unconfirmed routes are blocked in primary, fallback and Dashboard inference. See [SambaNova rate-limit tiers](https://docs.sambanova.ai/docs/en/models/rate-limits).
 
-Only explicit provider/model routes whose no-charge behavior is independent of the user's hidden account tier remain in `FREE_MODELS` (currently OpenRouter's `openrouter/free` and explicit `:free` variants). Users can still connect Groq, Gemini and SambaNova keys in Paid mode.
+OpenRouter's `openrouter/free` and explicit `:free` variants are account-independent free routes. Groq and SambaNova are conditional-Free routes: their models are explicitly allow-listed, but every user must first confirm the provider's Free account state in Discord setup. That confirmation is stored per user and checked on primary requests, fallback routes and Dashboard inference. Gemini remains excluded until project-level eligibility can be verified.
 
 ## Local validation
 
