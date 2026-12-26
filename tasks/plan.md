@@ -17,7 +17,7 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [x] PR #123 post-merge Python/TypeScript tests, CodeQL and Docker image build passed on commit `5bbf1137d79794b499c5f6f66573fac6ad538b46`.
 - [x] PR #124 post-merge Python/TypeScript tests, CodeQL and Docker image build passed.
 - [x] Wispbyte GitHub deployment is enabled for `AshenAI-Project/AshenAI`, branch `main`, repository root; install step is `pip install -r requirements.txt`.
-- [x] Wispbyte deployment metadata confirms live commit `dc0c705`, matching PR #128 merge commit prefix; automatic deployment completed successfully.
+- [x] Historical Wispbyte deployment metadata confirmed PR #128 commit `dc0c705` at that checkpoint; this is not evidence that current main `d067487` is live.
 - [ ] Verify Wispbyte live SHA and health for current main `d067487`; the last confirmed live commit is `6b3be48` and the current main deployment is not yet verified.
 - [x] After PR #128 deployment, public homepage, `/healthz`, and `/readyz` returned HTTP 200; both health endpoints reported bot and gateway ready. This is service health evidence, not proof of provider/OAuth acceptance.
 - [ ] Complete a real browser-based Discord OAuth sign-in. A remote fetch of `/auth/discord` ended in HTTP 403; confirm the exact redirect URI in the Discord Developer Portal and test the full callback/session flow.
@@ -115,17 +115,17 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [x] PR #123 merged by squash: [merge commit `5bbf1137d79794b499c5f6f66573fac6ad538b46`](https://github.com/AshenAI-Project/AshenAI/commit/5bbf1137d79794b499c5f6f66573fac6ad538b46).
 - [x] PR #123 post-merge `push` workflows all completed successfully: Python/TypeScript tests, Docker image build/publish and CodeQL.
 - [x] Repository-scoped open-PR search currently returns zero open PRs.
-- [ ] Confirm the live Wispbyte deployment SHA and health. Wispbyte AI Pass remains inactive, so deployment history/status cannot yet be independently checked.
+- [ ] Confirm the live Wispbyte deployment SHA and health. AI Pass has been renewed; current deployment metadata checks are temporarily rate-limited, so the live SHA for `d067487` remains unverified.
 
 ## Release gate
 
 - [x] Legal baseline was delivered on isolated PR #122 and merged after exact-head checks passed; no direct push to `main` was made.
 - [x] PR #122 exact head `577b5f67` passed Python, TypeScript, CodeQL and Docker workflow before merge.
 - [x] Post-merge push checks on `5bbf1137` passed: Tests, Docker image build/publish and CodeQL.
-- [ ] Wispbyte live deployment SHA and health confirmation remain blocked by inactive AI Pass.
+- [ ] Wispbyte live deployment SHA and health confirmation remain pending because current status/deployment metadata checks are rate-limited, not because AI Pass is inactive.
 - [ ] Dependency/security integration scans (SonarQube, GitGuardian, Snyk and CodeRabbit review) are operational and clean.
 - [ ] Owner-controlled Discord, OAuth, provider, media, quota, dashboard and recovery acceptance passes.
-- [ ] Confirm that the configured Wispbyte auto-deploy completed for current main; live deployment evidence is unavailable while AI Pass is inactive.
+- [ ] Confirm that configured Wispbyte auto-deploy completed for current main; current deployment evidence is pending until the status rate limit resets.
 - [ ] After release, verify deployed SHA and health using deployment metadata and safe health endpoints.
 - [ ] Publish release notes and update this checklist with evidence, not assumptions.
 
@@ -148,7 +148,7 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [x] PR #129 exact-head and post-merge Python/TypeScript, Docker and CodeQL checks all passed.
 - [x] Wispbyte automatic deployment of dc0c705 completed successfully; live deployment metadata matches the merge commit.
 - [x] Public homepage, /healthz, and /readyz returned HTTP 200 after deployment; bot and gateway readiness were true.
-- [ ] Complete the broader chat, streaming, error, capability and billing contract audit for all 21 provider adapters. PR #133 documents model-catalog endpoints/auth and uses curated fallback where official catalog contracts are not verified.
+- [ ] Complete the broader chat, streaming, error, capability and billing contract audit for all 21 provider adapters. PR #133 documents model-catalog endpoints/auth and uses curated fallback where official catalog contracts are not verified; this does not complete the broader adapter audit.
 - [x] PR #133 provider model-catalog audit merged as `d0674871b7f67c690b5f7ea8cac36e6dae9d9a9b`; exact-head and post-merge Tests, Docker and CodeQL passed.
 
 
@@ -156,8 +156,8 @@ This file is the authoritative current checklist. Older audit reports and histor
 
 - [x] PR #129 merged as `752bc4d7ca252915e1ddab65c874c122c6dacd43`; streamed credential failover stops after first emitted delta, with a truthful retry message.
 - [x] PR #129 exact-head and post-merge Python/TypeScript tests, Docker and CodeQL passed.
-- [ ] Wispbyte automatic deployment for PR #129 is queued; last confirmed live commit remains `dc0c705` until metadata and health confirm the new SHA.
-- [ ] PR #133 current head `0163027c1c4c4d950b2b9f43d6e4eea2510adc1a` has exact-head Python/TypeScript and Docker success; CodeQL is running. Revalidate if the branch changes.
+- [ ] Current Wispbyte live SHA is not verified for main `d067487`; retain the latest confirmed live commit evidence separately until status checks are available.
+- [x] PR #133 merged after exact-head and post-merge Python/TypeScript, Docker and CodeQL success.
 
 
 ## Release checkpoint — PR #133 and PR #136 (26 December 2026)
