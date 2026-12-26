@@ -572,12 +572,13 @@ async def _complete_with_personal_keys(
                     result = await dashboard_runtime.complete_personal(
                         client, route_provider, route_model, entry["key"],
                         system_prompt, user_message, billing_mode="paid",
-                        free_tier_attested=True,
+                        free_tier_attested=True, consent_user_id=user_id,
                     )
                 else:
                     result = await dashboard_runtime.complete_personal(
                         client, route_provider, route_model, entry["key"],
                         system_prompt, user_message, billing_mode="paid",
+                        consent_user_id=user_id,
                     )
             except dashboard_runtime.DashboardProviderError as exc:
                 status_code = getattr(exc, "status", None)
