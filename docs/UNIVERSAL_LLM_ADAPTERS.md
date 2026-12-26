@@ -81,21 +81,21 @@ a model-list route merely because a chat API is OpenAI-compatible.
 |---|---|---|
 | OpenAI | `GET /v1/models` — https://developers.openai.com/api/reference/resources/models/methods/list | Catalog documented; no chat-only filter, so curated fallback |
 | Groq | `GET /openai/v1/models` — https://console.groq.com/docs/api-reference (catalog includes Whisper transcription models) | Catalog documented; no chat-only filter, so curated fallback |
-| DeepSeek | `GET https://api.deepseek.com/models` (catalog base differs from chat base) — https://api-docs.deepseek.com/api/list-models/ | Verified |
+| DeepSeek | Chat and catalog share `https://api.deepseek.com`; `GET /models` — https://api-docs.deepseek.com/api/list-models/ and https://api-docs.deepseek.com/ | Verified |
 | OpenRouter | `GET /api/v1/models?endpoints=/api/v1/chat/completions` — https://openrouter.ai/docs/api_reference/models | Verified; chat endpoint filter |
 | Mistral | `GET /v1/models` — https://docs.mistral.ai/api/endpoint/models | Verified; retain only `capabilities.completion_chat=true` |
 | Together AI | No official catalog path/auth contract verified in this audit | Curated fallback |
 | Cerebras | `GET /v1/models` — https://inference-docs.cerebras.ai/api-reference/models/list-models | Verified |
 | Google Gemini | Native `GET /v1beta/models`, `x-goog-api-key`; use `baseModelId` — https://ai.google.dev/api/models | Verified |
 | Cohere | `GET /v1/models?endpoint=chat&page_size=1000` — https://docs.cohere.com/reference/list-models | Verified |
-| xAI | `GET /v1/language-models` lists chat and image-understanding models for the authenticated key; generic `/v1/models` is broader — https://api.x.ai/docs/ | Verified |
+| xAI | Chat base `https://api.grok.com/v1`; `GET /language-models` lists chat and image-understanding models — https://docs.grok.com/developers/rest-api-reference/inference/models and https://docs.grok.com/developers/model-capabilities/legacy/chat-completions | Verified; Chat Completions is now a legacy/deprecated endpoint; assess Responses API migration separately |
 | Fireworks AI | `GET /v1/accounts/fireworks/models`, Bearer auth, `pageSize` max 200 — https://docs.fireworks.ai/api-reference/list-models | Catalog documented; chat-only filter not verified, so curated fallback |
 | DeepInfra | No official catalog path/auth contract verified in this audit | Curated fallback |
-| SambaNova | `GET /v1/models` — https://docs-prod.sambanova.ai/docs/api-reference/endpoints/model-list | Verified |
-| NVIDIA NIM | Model catalog is documented, but the chat-only list/auth contract is not verified here — https://docs.api.nvidia.com/nim/reference/llm-apis | Curated fallback |
+| SambaNova | `GET https://api.sambanovacloud.com/api/v1/models?pageSize=50`, Bearer auth; extract `models[].spec.name` — https://docs.sambanova.ai/docs/api-reference/list-models | Verified; only the first page is currently consumed |
+| NVIDIA NIM | The documented `GET /v1/models` belongs to self-hosted NIM containers, not hosted `integrate.api.nvidia.com`; no hosted catalog contract verified — https://docs.nvidia.com/nim/large-language-models/reference/api-reference | Curated fallback |
 | Hugging Face | `GET /v1/models` — https://huggingface.co/docs/inference-providers/hub-api | Verified |
 | Chutes | `GET /v1/models` — https://chutes.ai/docs/getting-started/first-api-request/ | Verified |
-| SiliconFlow | `GET /v1/models?type=text&sub_type=chat` — https://siliconflow.readme.io/reference/retrieve-a-list-of-models | Verified; server-side text/chat filters |
+| SiliconFlow | Official `GET /v1/models` catalog exists, but a documented chat-only filter was not verified — https://siliconflow.readme.io/reference/retrieve-a-list-of-models | Curated fallback until a safe chat-only filter is verified |
 | Z.AI | No official catalog contract verified in this audit | Curated fallback |
 | LLM7 | `GET /v1/models` — https://docs.llm7.io/api-reference/endpoint/models-list | Verified; retain only records whose `modalities.output` includes `text` |
 | Anthropic | `GET /v1/models?limit=1000`, Bearer auth plus `anthropic-version: 2026-10-21` — https://platform.claude.com/docs/en/api/models/list | Verified |
@@ -105,8 +105,11 @@ The curated fallback is intentional, not an adapter failure: users can still
 select a curated model ID and test inference. Discovery results do not certify
 availability, free billing, entitlement, or per-model capabilities. Gemini's
 catalog is a separate native endpoint; Cohere's catalog is filtered to chat
-models. Mistral, OpenRouter, SiliconFlow and LLM7 also apply provider-specific
-chat/output filters. OpenAI, Groq, Fireworks and NVIDIA remain on curated
+models. Mistral, OpenRouter and LLM7 also apply provider-specific
+chat/output filters. SiliconFlow stays on curated metadata because its
+catalog's chat-only filtering contract is not verified. xAI's current docs
+mark Chat Completions as legacy/deprecated; a Responses API migration is a
+separate protocol task and is not silently substituted here. OpenAI, Groq, Fireworks and NVIDIA remain on curated
 metadata because their catalog response does not currently provide a
 verified chat-only filter in this adapter. Pagination beyond the first
 requested page is not represented as exhaustive unless the provider response
