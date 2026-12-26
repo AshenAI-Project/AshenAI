@@ -693,7 +693,10 @@ async def stream_chat_chain(session, routes: list[dict], messages: list, route_s
                     "status": exc.status,
                     "kind": _failure_kind(exc.status),
                 }
-            if not _retry_failure(exc.status, scope="provider_chain", emitted=emitted):
+            retryable = _retry_failure(exc.status, scope="provider_chain", emitted=emitted)
+            if exc.status in {400, 404} and _model_not_found_response(str(exc)):
+                retryable = not emitted
+            if not retryable:
                 raise
             log.warning(
                 "provider chain exhausted provider=%s model=%s status=%s; trying next configured provider",
