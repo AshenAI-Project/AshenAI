@@ -97,8 +97,8 @@ SambaNova uses the existing direct OpenAI-compatible adapter at `https://api.sam
 - 401: credential rejected; try another eligible saved credential for the same provider, then another authorized provider where safe.
 - 402: account billing/credit exhausted; skip that credential and try another route only if that exact model is eligible or consented. Never upgrade an unapproved Free route to paid.
 - 403: permission denied; do not retry another key for the same provider, but a separately authorized provider may be tried.
-- 404 / 400 model errors: do not blindly retry a different billing tier; report a model/setup issue unless the response explicitly identifies a missing model.
-- 408 / 429 / 5xx: retry the next eligible model/key/provider before output begins; honor provider cooldown state where available.
+- 404 / 400 model errors: retry another already-authorized model only when the response explicitly identifies a missing/unavailable model; otherwise report a model/setup issue.
+- 408 / 429 / 5xx: retry the next eligible key/model/provider before output begins; honor provider cooldown state where available. Same-provider alternate models are capped to a small shortlist and are checked against exact consent.
 - After the first streamed delta, do not switch provider/model. Return an interruption error rather than combining answers.
 - Logs must redact API keys and Cloudflare account/token components. Health telemetry stores only one-way key fingerprints, counts, status, cooldown, and latency.
 
