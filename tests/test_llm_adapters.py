@@ -22,6 +22,9 @@ class UniversalAdapterRegistryTests(unittest.TestCase):
         self.assertEqual(model, "model-x")
         self.assertEqual(headers["Authorization"], "Bearer secret-key")
 
+    def test_xai_uses_its_documented_language_model_catalog(self):
+        self.assertEqual(get_adapter("xai").model_list_path, "/language-models")
+
     def test_unverified_catalogs_are_disabled_instead_of_guessing_models_path(self):
         for provider in ("together", "deepinfra", "zai", "cloudflare"):
             self.assertIsNone(get_adapter(provider).model_list_path)
