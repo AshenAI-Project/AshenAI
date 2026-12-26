@@ -458,7 +458,7 @@
   catch(e){mediaStatus.textContent="Media provider settings unavailable: "+e.message;}
  }
  function selectedMediaModel(){return mediaModel.value;}
- function mediaPayload(){return {provider:mediaProvider.value,model:selectedMediaModel(),apiKey:mediaKey.value,accountId:mediaAccount.value};}
+ function mediaPayload(){return {provider:mediaProvider.value,model:selectedMediaModel(),apiKey:mediaKey.value,accountId:mediaAccount.value,paidConsent:mediaConsentApproved};}
  async function testMediaProvider(){
   if(!mediaProvider.value||!selectedMediaModel()){mediaStatus.textContent="Choose a provider and enter its model first.";return;}
   mediaTest.disabled=true;mediaStatus.textContent="Sending one real test generation request. This may consume quota…";
