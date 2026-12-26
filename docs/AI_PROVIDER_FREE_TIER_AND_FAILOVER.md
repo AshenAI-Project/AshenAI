@@ -35,7 +35,8 @@ The `/starter` command reports whether the optional starter backend is available
 - `/consent` privately lists paid-model, paid-media and conditional-Free authorizations. Users can revoke an individual record; revocation affects future AshenAI requests and does not reverse charges already incurred with the provider.
 - A CONDITIONAL FREE model can be used as paid when the user types `I AGREE` instead of attesting to the Free tier.
 - `/model` can select only a model already eligible or explicitly authorized. To grant consent for another model, use `/setup`.
-- Provider-priority selection and automatic failover include only providers with at least one model already authorized for the user.
+- Provider-priority selection and automatic failover include only providers with at least one model already authorized for the user. Within each provider, fallback models are ranked for coding, reasoning or long-context prompts without changing billing eligibility.
+- Model capability metadata is read conservatively from the discovery snapshot. Vision/audio/video/context support is used only when explicitly described for that exact model; tool-calling and structured-output support remain unknown unless a source supplies those fields. A requested capability that is unknown is not considered supported for automatic fallback.
 - The global `/aimode` command has been removed.
 
 ### Website Dashboard
