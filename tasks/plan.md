@@ -1,6 +1,6 @@
 # AshenAI — active end-to-end completion checklist
 
-**Verified checkpoint:** 25 December 2026  
+**Verified checkpoint:** 26 December 2026  
 **Canonical repository:** `AshenAI-Project/AshenAI`  
 **Production host:** Wispbyte only  
 **Main / deployed commit:** `a6ee20b9a05bfafc338e0b867bf9a94a7d8c96d2`
@@ -94,7 +94,7 @@ This file is the authoritative current checklist. Older audit reports and histor
 
 ## Priority 6 — legal, licensing and public release
 
-- [ ] Keep PR #122 as a draft until the operator verifies required controller disclosures, provider/subprocessor and data-location inventory, retention/deletion schedule, age/cookie policy, transfer safeguards, request/breach operations and qualified legal review.
+- [ ] Complete legal launch gates separately from the documentation baseline: verify controller disclosures, provider/subprocessor and data-location inventory, retention/deletion schedule, age/cookie policy, transfer safeguards, request/breach operations, NPC DPO/registration route and qualified legal review. Merging the readiness checklist is not legal certification or launch approval.
 - [ ] Review third-party image, font, icon, emoji, GIF and source-code licenses; preserve attribution and required notices.
 - [ ] Obtain jurisdiction-appropriate legal review of Privacy Notice, Terms, cookies/analytics and age policy.
 - [ ] Preserve the public maintainer alias `xykel`; do not publish private identity or personal contact details.
@@ -105,14 +105,14 @@ This file is the authoritative current checklist. Older audit reports and histor
 
 | PR | State | Required action |
 |---|---|---|
-| #122 — legal/privacy readiness baseline | Open, draft | Current-main branch; Python and TypeScript tests and Docker build passed on initial head `4950686`; CodeQL was still running at last check. Keep draft until legal facts and qualified review are complete. |
+| #122 — legal/privacy readiness baseline | Open, draft | Updated individual PIC/PIP de facto DPO guidance and explicit NPC automated decision-making/profiling registration plus sworn-declaration checks; added regression coverage. Latest code head before roadmap reconciliation: `b5ab1939d906db41a7f18592b57a7d0e19db4ea9`. Initial exact-head run `8facad52` passed Python, TypeScript, CodeQL and Docker workflow; rerun all required checks after final documentation updates. Merge of this documentation baseline does not equal legal sign-off or launch approval; operator identity, live data-flow/subprocessor inventory, actual registration route, retention, age/cookie, transfer, breach/rights operations and qualified counsel remain separate gates. |
 
 PR #120 is closed as superseded by #122. PRs #113, #117 and #118 were superseded by the validated dependency refresh in merged PR #121. PR #119 is already merged.
 
 ## Release gate
 
 - [x] Changes for this legal baseline are isolated on PR #122; no direct push to `main` was made.
-- [x] Main commit `a6ee20b` passed Python, TypeScript, Docker and CodeQL. PR #122 initial head passed Python, TypeScript and Docker; rerun after subsequent changes and wait for CodeQL.
+- [x] Main commit `a6ee20b` passed Python, TypeScript, Docker and CodeQL. PR #122 head `8facad52` passed Python, TypeScript, CodeQL and Docker workflow; all checks must be rerun against the final updated PR head before merge.
 - [ ] Dependency/security integration scans (SonarQube, GitGuardian, Snyk and CodeRabbit review) are operational and clean.
 - [ ] Owner-controlled Discord, OAuth, provider, media, quota, dashboard and recovery acceptance passes.
 - [x] Wispbyte auto-deploy is configured for every push to `main`; the live deployment of `a6ee20b` completed successfully. Production-impacting merges still require release review.
