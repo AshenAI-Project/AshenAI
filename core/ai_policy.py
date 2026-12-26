@@ -138,4 +138,4 @@ def media_billing_label(service: str, provider: str) -> str:
     """Conservative billing label for a personal media provider."""
     from core import providers
     media_catalog = providers.catalog
-    return "FREE" if media_catalog.media_provider_available(service, provider, FREE) else "PAID / PLAN-DEPENDENT"
+    return "FREE" if media_catalog.media_provider_available(service, provider, "free") else "PAID / PLAN-DEPENDENT"
