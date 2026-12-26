@@ -226,8 +226,19 @@ class SetupModal(discord.ui.Modal):
             min_length=1,
             max_length=100,
         )
+        self.free_tier_confirmation = None
+        if models.free_tier_attestation(provider):
+            self.free_tier_confirmation = discord.ui.TextInput(
+                label="Confirm your provider Free tier",
+                placeholder="Type FREE only if no payment method is linked",
+                min_length=4,
+                max_length=4,
+                required=True,
+            )
         self.add_item(self.api_key)
         self.add_item(self.model)
+        if self.free_tier_confirmation is not None:
+            self.add_item(self.free_tier_confirmation)
 
     async def on_submit(self, interaction: discord.Interaction):
         await interaction.response.defer()
@@ -235,6 +246,19 @@ class SetupModal(discord.ui.Modal):
         key, model = self.api_key.value.strip(), self.model.value.strip()
         from core import ai_policy
         billing_mode = await ai_policy.get_mode(uid)
+        if billing_mode == ai_policy.FREE and models.free_tier_attestation(provider):
+            confirmation = getattr(self, "free_tier_confirmation", None)
+            if confirmation is None or confirmation.value.strip().upper() != "FREE":
+                await _replace_setup_card(interaction, UnifiedSetupView(
+                    self.bot, uid, mode="model", category="ai", provider=provider,
+                    selected_model=model,
+                    notice=(
+                        "Free-tier setup was not confirmed. Only continue if your provider "
+                        "dashboard explicitly shows its Free plan and no payment method is linked. "
+                        "Type FREE in the confirmation field to proceed."
+                    ),
+                ))
+                return
         if not ai_policy.model_allowed(billing_mode, provider, model):
             await _replace_setup_card(interaction, UnifiedSetupView(
                 self.bot, uid, mode="model", category="ai", provider=provider,
@@ -1697,6 +1721,12 @@ class UnifiedSetupView(discord.ui.LayoutView):
             f"### {emoji_text}{provider_name} Setup\n"
             "Choose a model below or search for a custom model ID, then enter your API key."
         )
+        if self.category == "ai":
+            body += (
+                "\\n\\n**Billing mode:** Free — paid models are blocked."
+                if self.model_names is not None else
+                "\\n\\n**Billing mode:** Paid — provider charges may apply."
+            )
         children = [discord.ui.TextDisplay(content=body)]
         if notice:
             children.append(notice)
