@@ -184,6 +184,42 @@ MODEL_DESCRIPTIONS = {
     },
 }
 
+def billing_label(provider: str, model: str) -> str:
+    """Return a conservative user-facing billing label for one provider/model.
+
+    A model is labelled FREE only when it is in the runtime free allow-list and
+    its provider does not require account-tier attestation. Conditional provider
+    tiers remain CONDITIONAL FREE. Discovery data may add a reviewed classification,
+    but unknown or merely discovered models are never guessed to be Paid or Free.
+    """
+    provider_id = str(provider or "").strip().lower()
+    model_id = str(model or "").strip()
+    if not provider_id or not model_id:
+        return "UNVERIFIED"
+    if is_free_model(provider_id, model_id):
+        return "CONDITIONAL FREE" if free_tier_attestation(provider_id) else "FREE"
+    try:
+        from . import provider_intelligence
+        providers = provider_intelligence.snapshot().get("providers", {})
+        for item in providers.values():
+            if item.get("adapter_id") != provider_id:
+                continue
+            for discovered in item.get("models", []):
+                if not isinstance(discovered, dict) or discovered.get("id") != model_id:
+                    continue
+                classification = str(discovered.get("billing_classification") or "").lower()
+                return {
+                    "conditional_free": "CONDITIONAL FREE",
+                    "permanent_free": "FREE",
+                    "paid": "PAID",
+                    "trial": "TRIAL / CREDITS",
+                    "renewable_credits": "TRIAL / CREDITS",
+                }.get(classification, "UNVERIFIED")
+    except (ImportError, AttributeError, TypeError):
+        pass
+    return "UNVERIFIED"
+
+
 def model_description(provider: str, model: str) -> str:
     """Short catalogue hint, without claiming live availability or pricing."""
     description = MODEL_DESCRIPTIONS.get(provider, {}).get(model, "Provider-listed model")
