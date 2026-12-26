@@ -31,7 +31,7 @@ _MODEL_LIST_PATHS = {
     "cerebras": "/models",
     "gemini": "/models",
     "cohere": "/models",
-    "xai": "/models",
+    "xai": "/language-models",
     "sambanova": "/models",
     "nvidia": "/models",
     "huggingface": "/models",
