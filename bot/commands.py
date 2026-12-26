@@ -258,14 +258,22 @@ class SetupModal(discord.ui.Modal):
         is_verified_free = billing_label == "FREE"
         if is_conditional_free:
             confirmation = getattr(self, "free_tier_confirmation", None)
-            if confirmation is None or confirmation.value.strip().upper() != "FREE":
+            paid_consent = getattr(self, "paid_consent", None)
+            if confirmation is not None and confirmation.value.strip().upper() == "FREE":
+                await ai_policy.set_free_tier_attestation(uid, provider, True)
+            elif paid_consent is not None and paid_consent.value.strip().upper() == "I AGREE":
+                await ai_policy.set_paid_model_consent(uid, provider, model, True)
+            else:
                 await _replace_setup_card(interaction, UnifiedSetupView(
                     self.bot, uid, mode="model", category="ai", provider=provider,
                     selected_model=model,
-                    notice="This provider's Free tier depends on your account plan. Confirm its Free plan in the provider dashboard and type FREE."
+                    notice=(
+                        f"{provider} / {model} is CONDITIONAL FREE. Type FREE only if your provider dashboard "
+                        "confirms an eligible Free account, or type I AGREE if your account may be billed "
+                        "and you authorize charges for this exact model."
+                    )
                 ))
                 return
-            await ai_policy.set_free_tier_attestation(uid, provider, True)
         elif not is_verified_free:
             consent = getattr(self, "paid_consent", None)
             if consent is None or consent.value.strip().upper() != "I AGREE":
