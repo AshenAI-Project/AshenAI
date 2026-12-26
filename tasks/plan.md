@@ -1,9 +1,9 @@
 # AshenAI — active end-to-end completion checklist
 
-**Verified checkpoint:** 26 December 2026 — PRs #122–#128 merged; PR #128 post-merge CI pending final CodeQL confirmation  
+**Verified checkpoint:** 26 December 2026 — PRs #122–#129 merged; PR #130 model-catalog audit in review  
 **Canonical repository:** `AshenAI-Project/AshenAI`  
 **Production host:** Wispbyte only  
-**Main commit:** `dc0c705264ee85f1ae4b1570de3384e88ad7818f` (PR #128 squash merge). **Live deployed commit:** `dc0c705` verified by Wispbyte deployment metadata.
+**Main commit:** `752bc4d7ca252915e1ddab65c874c122c6dacd43` (PR #129 squash merge). **Live deployed commit:** `dc0c705` last confirmed; PR #129 automatic deployment queued.
 
 This file is the authoritative current checklist. Older audit reports and historical roadmap snapshots are not current acceptance evidence.
 
@@ -15,9 +15,10 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [x] PR #122 — legal/privacy readiness baseline merged as documentation-only scope. Added conditional Privacy Notice/Terms, pseudonymous operator disclosures, Philippines NPC individual PIC/PIP de facto DPO guidance, automated decision-making/profiling registration assessment and sworn declaration/undertaking checks, plus regression coverage. Merge is not legal certification, a determination of registration applicability, or launch/monetization approval.
 - [x] Six third-party integrations reported installed by the repository owner: CodeRabbit, SonarQube Cloud, GitGuardian, Snyk, Imgbot and All Contributors. Their active scans/reviews and repository scope still need operational verification.
 - [x] PR #123 post-merge Python/TypeScript tests, CodeQL and Docker image build passed on commit `5bbf1137d79794b499c5f6f66573fac6ad538b46`.
-- [ ] PR #124 post-merge Python/TypeScript tests, CodeQL and Docker image build are running; verify before marking complete.
+- [x] PR #124 post-merge Python/TypeScript tests, CodeQL and Docker image build passed.
 - [x] Wispbyte GitHub deployment is enabled for `AshenAI-Project/AshenAI`, branch `main`, repository root; install step is `pip install -r requirements.txt`.
-- [x] Current Wispbyte deployment metadata confirms live commit `dc0c705`, matching PR #128 merge commit prefix; automatic deployment completed successfully.
+- [x] Wispbyte deployment metadata confirms live commit `dc0c705`, matching PR #128 merge commit prefix; automatic deployment completed successfully.
+- [ ] PR #129 deployment of `752bc4d` is queued; verify live SHA and health after the host processes it.
 - [x] After PR #128 deployment, public homepage, `/healthz`, and `/readyz` returned HTTP 200; both health endpoints reported bot and gateway ready. This is service health evidence, not proof of provider/OAuth acceptance.
 - [ ] Complete a real browser-based Discord OAuth sign-in. A remote fetch of `/auth/discord` ended in HTTP 403; confirm the exact redirect URI in the Discord Developer Portal and test the full callback/session flow.
 - [x] Active runtime uses the in-process Python gateway. Bifrost/Render is not required.
@@ -141,8 +142,17 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [x] PR #128 merged by squash: Cohere model discovery filters with endpoint=chat and requests the documented maximum page_size=1000; exact-head Python/TypeScript tests, Docker and CodeQL passed.
 - [x] PR #128 merge commit: dc0c705264ee85f1ae4b1570de3384e88ad7818f.
 - [x] PR #128 post-merge Python/TypeScript tests and Docker image build completed successfully.
-- [ ] PR #128 post-merge CodeQL was still running at the last check; verify before marking complete.
+- [x] PR #128 post-merge CodeQL completed successfully.
+- [x] PR #129 exact-head and post-merge Python/TypeScript, Docker and CodeQL checks all passed.
 - [x] Wispbyte automatic deployment of dc0c705 completed successfully; live deployment metadata matches the merge commit.
 - [x] Public homepage, /healthz, and /readyz returned HTTP 200 after deployment; bot and gateway readiness were true.
-- [ ] Complete the evidence-backed API contract audit for all 21 provider adapters. Do not equate OpenAI-compatible chat support with an officially documented model-list endpoint or chat-only model catalog.
-- [ ] Current open PR search after #128 merge returned zero at the time of the checkpoint; continue checking before new work.
+- [ ] Complete the broader chat, streaming, error, capability and billing contract audit for all 21 provider adapters. PR #130 documents model-catalog endpoints/auth and uses curated fallback where official catalog contracts are not verified.
+- [ ] PR #130 provider model-catalog audit and this documentation checkpoint PR #131 remain open; re-check exact-head CI before merge.
+
+
+## Release checkpoint — PR #129 and PR #130 (26 December 2026)
+
+- [x] PR #129 merged as `752bc4d7ca252915e1ddab65c874c122c6dacd43`; streamed credential failover stops after first emitted delta, with a truthful retry message.
+- [x] PR #129 exact-head and post-merge Python/TypeScript tests, Docker and CodeQL passed.
+- [ ] Wispbyte automatic deployment for PR #129 is queued; last confirmed live commit remains `dc0c705` until metadata and health confirm the new SHA.
+- [ ] PR #130 current head `0163027c1c4c4d950b2b9f43d6e4eea2510adc1a` has exact-head Python/TypeScript and Docker success; CodeQL is running. Revalidate if the branch changes.
