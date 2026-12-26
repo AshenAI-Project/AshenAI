@@ -1,6 +1,6 @@
 # AshenAI — active end-to-end completion checklist
 
-**Verified checkpoint:** 26 December 2026 — PR #122 merged; post-merge CI pending  
+**Verified checkpoint:** 26 December 2026 — PR #122 merged; PR #123 checkpoint refresh; exact-head and post-merge CI passed  
 **Canonical repository:** `AshenAI-Project/AshenAI`  
 **Production host:** Wispbyte only  
 **Main commit:** `7fd666a5b3cf65e18c5db0a305edb8269141d5af` (PR #122 squash merge). **Live deployed commit:** unverified; Wispbyte AI Pass inactive.
@@ -107,8 +107,8 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [x] PR #122 merged by squash: [merge commit `7fd666a5b3cf65e18c5db0a305edb8269141d5af`](https://github.com/AshenAI-Project/AshenAI/commit/7fd666a5b3cf65e18c5db0a305edb8269141d5af).
 - [x] Exact PR head `577b5f67cd2a24e70c6b15c5ac763bb06f68d0fa` passed Python tests, TypeScript tests, CodeQL and Docker workflow before merge.
 - [x] GitHub open-PR search after merge returned zero open PRs.
-- [ ] Post-merge `push` workflows on merge commit `7fd666a5` must finish successfully; Python/TypeScript tests passed at last check, Docker image build/publish and CodeQL were still running.
-- [ ] Confirm the resulting live Wispbyte deployment SHA and health after the CI workflows and auto-deploy complete. Wispbyte AI Pass is currently inactive, so deployment history/status cannot yet be independently checked.
+- [x] Post-merge `push` workflows on merge commit `7fd666a5` completed successfully: Python/TypeScript tests, Docker image build/publish and CodeQL.
+- [ ] Confirm the live Wispbyte deployment SHA and health. Wispbyte AI Pass remains inactive, so deployment history/status cannot yet be independently checked.
 
 No currently open pull requests were returned by the repository-scoped GitHub search. This is a point-in-time result; recheck before each engineering pass.
 
@@ -116,7 +116,8 @@ No currently open pull requests were returned by the repository-scoped GitHub se
 
 - [x] Legal baseline was delivered on isolated PR #122 and merged after exact-head checks passed; no direct push to `main` was made.
 - [x] PR #122 exact head `577b5f67` passed Python, TypeScript, CodeQL and Docker workflow before merge.
-- [ ] Post-merge push checks on `7fd666a5` and Wispbyte deployment confirmation remain pending.
+- [x] Post-merge push checks on `7fd666a5` passed: Tests, Docker image build/publish and CodeQL.
+- [ ] Wispbyte live deployment SHA and health confirmation remain blocked by inactive AI Pass.
 - [ ] Dependency/security integration scans (SonarQube, GitGuardian, Snyk and CodeRabbit review) are operational and clean.
 - [ ] Owner-controlled Discord, OAuth, provider, media, quota, dashboard and recovery acceptance passes.
 - [x] Wispbyte auto-deploy is configured for every push to `main`; the live deployment of `a6ee20b` completed successfully. Production-impacting merges still require release review.
