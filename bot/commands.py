@@ -1944,8 +1944,9 @@ class UnifiedSetupView(discord.ui.LayoutView):
     async def on_back(self, interaction):
         if not await self._owner(interaction):
             return
+        status = await _setup_connection_status(self.owner_id)
         await interaction.response.edit_message(view=UnifiedSetupView(
-            self.bot, self.owner_id, mode="overview"
+            self.bot, self.owner_id, mode="overview", setup_status=status
         ))
 
     async def on_toggle_default(self, interaction):
