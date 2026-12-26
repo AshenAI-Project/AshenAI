@@ -107,7 +107,7 @@ The CI workflow also validates bundled Discord assets and runs the static websit
 
 - [Provider intelligence, credential health, quota signals and usage limits](PROVIDER_INTELLIGENCE.md)
 - [Dashboard Usage Insights scope and UI](DASHBOARD_USAGE_INSIGHTS.md)
-- [Free-tier provider and failover policy](AI_PROVIDER_FREE_TIER_AND_FAILOVER.md)
+- [Per-model billing, consent and failover policy](AI_PROVIDER_FREE_TIER_AND_FAILOVER.md)
 - [Single-host deployment guide](../SINGLE_HOST_DEPLOYMENT.md)
 - [Deployment instructions](../DEPLOYMENT_INSTRUCTIONS.md)
 - [Discord and operational portal](ashenai-portal/README.md)
