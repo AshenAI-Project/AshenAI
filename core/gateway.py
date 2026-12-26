@@ -884,6 +884,7 @@ async def complete_route(session, route: dict, messages: list, route_state: dict
 
 async def run_media(provider: str, api_key: str, operation):
     """Run image or speech work through the same per-credential gateway health layer."""
+    await ensure_health_loaded()
     _check_circuit(provider, api_key)
     started = time.monotonic()
     try:
@@ -891,8 +892,10 @@ async def run_media(provider: str, api_key: str, operation):
     except Exception as exc:
         status = getattr(exc, "status", None)
         _record_health(provider, api_key, False, status if isinstance(status, int) else 502, int((time.monotonic() - started) * 1000))
+        await persist_health(provider, api_key)
         raise
     _record_health(provider, api_key, True, None, int((time.monotonic() - started) * 1000))
+    await persist_health(provider, api_key)
     return result
 
 
