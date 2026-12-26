@@ -1,9 +1,9 @@
 # AshenAI — active end-to-end completion checklist
 
-**Verified checkpoint:** 26 December 2026 — PRs #122–#143 merged; PR #144 setup reliability fix merged and deployed  
+**Verified checkpoint:** 26 December 2026 — PR #156 merged; post-merge Tests, Docker build and CodeQL are queued/running at the latest check.  
 **Canonical repository:** `AshenAI-Project/AshenAI`  
 **Production host:** Wispbyte only  
-**Main commit:** `23826390cd773df93dfeb113828120f27ed9f622` (PR #143 and PR #144 merged). **Live deployed commit:** `d7a2f26` confirmed by Wispbyte deployment metadata. AI Pass was active during deployment verification on 26 December 2026.
+**Main commit:** `1aea4cb983e4e6db20fe6b5a4163198ea5e92c8c` (PR #156 squash merge). **Live deployed commit:** not verified. Wispbyte AI Pass is expired (0 minutes), so deployment status and health cannot currently be read through the connection.
 
 This file is the authoritative current checklist. Older audit reports and historical roadmap snapshots are not current acceptance evidence.
 
@@ -18,7 +18,7 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [x] PR #124 post-merge Python/TypeScript tests, CodeQL and Docker image build passed.
 - [x] Wispbyte GitHub deployment is enabled for `AshenAI-Project/AshenAI`, branch `main`, repository root; install step is `pip install -r requirements.txt`.
 - [x] Historical Wispbyte deployment metadata confirmed PR #128 commit `dc0c705` at that checkpoint; this is not evidence that current main `d067487` is live.
-- [ ] Verify Wispbyte live SHA and health for current main `498a9c96`; the last confirmed live commit is `6b3be48` and the current main deployment is not yet verified. The AI Pass must be renewed before read-only deployment checks can run.
+- [ ] Verify Wispbyte live SHA and health for current main `1aea4cb`; the last confirmed live commit in historical evidence is `d7a2f26`. The AI Pass must be renewed before read-only deployment checks can run.
 - [x] After PR #128 deployment, public homepage, `/healthz`, and `/readyz` returned HTTP 200; both health endpoints reported bot and gateway ready. This is service health evidence, not proof of provider/OAuth acceptance.
 - [ ] Complete a real browser-based Discord OAuth sign-in. A remote fetch of `/auth/discord` ended in HTTP 403; confirm the exact redirect URI in the Discord Developer Portal and test the full callback/session flow.
 - [x] Active runtime uses the in-process Python gateway. Bifrost/Render is not required.
@@ -231,3 +231,19 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [ ] Discord OAuth requires a logged-in user session; authenticated sign-in, callback, session revocation and two-account isolation remain unverified.
 - [ ] Main branch protection is still disabled/absent per the last verified repository metadata. Configure PR-only changes and required Tests, Docker and CodeQL checks in GitHub settings.
 - [ ] CodeRabbit's check on PR #144 was explicitly skipped because manual review is required for this OSS repository; do not count it as a completed review.
+
+
+## Release checkpoint — PR #156 merged (26 December 2026)
+
+- [x] PR #156 merged by squash as `1aea4cb983e4e6db20fe6b5a4163198ea5e92c8c`; main contains the paid automatic failover and token-budget safeguards.
+- [x] Paid/Unverified automatic fallback is disabled by default and requires both exact provider/model consent and a separate user opt-in. Conditional-Free fallback requires explicit attestation or the separate paid-auto-failover opt-in.
+- [x] Added a configurable per-request output-token cap (default 2,048; allowed range 128–8,192) and budget-aware preflight checks for chat and both comparison requests.
+- [x] Missing or partial provider usage fields are completed with conservative text-based estimates; Unicode/CJK receives a higher estimate. This remains an approximation, not a currency-denominated bill cap.
+- [x] Exact-head Python/TypeScript tests, Docker image build and CodeQL all passed on head `0ce9b0e6cf326d5de6d00846207541fd65765b51`.
+- [x] A final shared-free fallback path was updated to preserve the output-token cap; final PR head was `0ce9b0e6cf326d5de6d00846207541fd65765b51`? The merge API confirmed squash commit `1aea4cb`; use the PR merge metadata as the source of truth for the final head.
+- [x] Post-merge PR search returned zero open PRs and zero open issues.
+- [ ] Confirm post-merge push workflows for commit `1aea4cb` finish successfully.
+- [ ] Renew Wispbyte AI Pass and verify automatic deployment, live SHA, server status, bot health and website/dashboard health. No deployment/restart is claimed yet.
+- [ ] Run live provider acceptance with user-owned credentials, including exhausted-key failover, paid-consent denial, Conditional-Free attestation, and usage-report gaps.
+- [ ] Add/verify a currency-denominated spend limit only where reliable provider price/charge data is available; do not represent token budgets as a guaranteed bill ceiling.
+- [ ] Verify main branch protection and required PR/CI checks in GitHub settings; current connector cannot change branch-protection settings.
