@@ -1,6 +1,7 @@
 """Authenticated personal provider credential management for the dashboard."""
 from __future__ import annotations
 
+import asyncio
 import datetime
 import json
 import re
@@ -16,6 +17,11 @@ from core import ai_policy, credentials, dashboard_runtime, db, gateway, models,
 from core.templates import TemplateValidationError, encode_template
 
 log = logging.getLogger("ashen.provider_api")
+# The dashboard is hosted in one Wispbyte process. Serialize each user's
+# complete-and-persist cycle so concurrent Playground/template requests cannot
+# all pass the same custom usage-limit snapshot before any one records usage.
+# A fixed striped pool bounds memory while keeping unrelated users concurrent.
+_DASHBOARD_USAGE_LOCKS = tuple(asyncio.Lock() for _ in range(64))
 
 
 async def _write_session(request):
@@ -456,7 +462,7 @@ async def _usage_limit_snapshot(user_id: int) -> dict:
         "limits": limits, "usage": usage, "progress": progress,
         "reached": reached, "warningPercent": warning,
         "timezone": "UTC", "scope": "signed_in_user_dashboard_ai_only",
-        "enforcement": "pre_request_best_effort",
+        "enforcement": "serialized_per_user_single_process",
     }
 
 
@@ -494,6 +500,24 @@ async def _enforce_usage_limits(user_id: int) -> None:
 
 
 async def _complete_with_personal_keys(
+    client: aiohttp.ClientSession,
+    user_id: int,
+    provider: str,
+    model: str,
+    system_prompt: str,
+    user_message: str,
+    billing_mode: str = "free",
+) -> tuple[str, dict | None, str, str]:
+    """Serialize one user's dashboard usage check, inference and usage write."""
+    lock = _DASHBOARD_USAGE_LOCKS[int(user_id) % len(_DASHBOARD_USAGE_LOCKS)]
+    async with lock:
+        return await _complete_with_personal_keys_locked(
+            client, user_id, provider, model, system_prompt, user_message,
+            billing_mode=billing_mode,
+        )
+
+
+async def _complete_with_personal_keys_locked(
     client: aiohttp.ClientSession,
     user_id: int,
     provider: str,
