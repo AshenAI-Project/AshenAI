@@ -114,7 +114,7 @@ class ProviderModelRoutingTests(unittest.TestCase):
         from core.provider_branding import model_logo_url
         self.assertIn("/flux.png", model_logo_url("@cf/black-forest-labs/flux-1-schnell", "cloudflare"))
         self.assertIn("/stability-color.png", model_logo_url("stable-diffusion", "aihorde"))
-        self.assertIn("/cogview-color.png", model_logo_url("cogview-3-flash", "zhipu"))
+        self.assertIn("/zai.png", model_logo_url("glm-image", "zhipu"))
         self.assertIn("deepgram", model_logo_url("flux-cliff-en", "deepgram"))
 
 
@@ -204,10 +204,10 @@ class GreatSageIdentityTests(unittest.IsolatedAsyncioTestCase):
 
         cog = MediaCog(object())
         with patch("bot.media_cog.db.fetchone", new=AsyncMock(side_effect=[
-            None, {"value": "zhipu"}, {"value": "cogview-3-flash"},
+            None, {"value": "zhipu"}, {"value": "cogview-3-flash"}, None,
         ])):
             model = await cog._selected_model(123, "image", "zhipu")
-        self.assertEqual(model, "cogview-3-flash")
+        self.assertEqual(model, "glm-image")
 
 
 class MediaPayloadTests(unittest.TestCase):
