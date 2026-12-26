@@ -342,4 +342,4 @@ class DiscordMediaSetupBillingGuardTests(unittest.IsolatedAsyncioTestCase):
             await MediaCredentialModal.on_submit(modal, interaction)
         test_connection.assert_not_awaited()
         save.assert_not_awaited()
-        self.assertIn("consent", interaction.followup.send.await_args.args[0].lower())
+        self.assertIn("I AGREE", interaction.followup.send.await_args.args[0])
