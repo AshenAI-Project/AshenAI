@@ -140,10 +140,11 @@ async def model_allowed_for_user(user_id: int, provider: str, model: str) -> boo
     Conditional-Free providers additionally require their existing per-user tier
     attestation. Unknown models are never auto-enrolled.
     """
-    if models.is_free_model(provider, model):
-        if models.free_tier_attestation(provider):
-            return await has_free_tier_attestation(user_id, provider)
+    label = models.billing_label(provider, model)
+    if label == "FREE":
         return True
+    if label == "CONDITIONAL FREE":
+        return await has_free_tier_attestation(user_id, provider)
     return await has_paid_model_consent(user_id, provider, model)
 
 
