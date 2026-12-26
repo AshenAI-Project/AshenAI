@@ -40,7 +40,7 @@ This file is the authoritative current checklist. Older audit reports and histor
 ## Priority 1 — AI provider and gateway acceptance
 
 - [ ] Audit all 21 registered chat provider adapters against current official API contracts, supported auth, model IDs, streaming and error handling.
-- [x] Add an evidence-backed model-catalog contract matrix for all 21 adapters; enable only documented catalogs, use separate DeepSeek/Cohere/Gemini/Fireworks roots and xAI/Anthropic-specific paths/auth, filter Gemini to generation-capable models, and keep unverified providers on curated fallback (PR #133; merge gated on exact-head Tests, Docker and CodeQL).
+- [x] Add an evidence-backed model-catalog contract matrix for all 21 adapters; enable only documented catalogs, use separate DeepSeek/Cohere/Gemini roots, xAI/Anthropic-specific paths/auth, and Fireworks curated fallback, filter Gemini to generation-capable models, and keep unverified providers on curated fallback (PR #133; merge gated on exact-head Tests, Docker and CodeQL).
 - [x] Extend discovery refresh to the two `awesome-free-llm-apis` catalogs plus the structured MIT-licensed `freellm-apis` directory; record FreeLLMAPI as a reference-only source because its live catalog is distributed through its own signed-feed product. All imported claims remain unverified and non-routable.
 - [ ] Continue refreshing provider-intelligence metadata against official provider documentation. Discovery must remain informational until an adapter and billing/capability evidence are verified.
 - [ ] Verify the Free/Paid boundary for every route: Free is the default, paid models require explicit opt-in, and exhausted Free routes never silently switch to paid.
