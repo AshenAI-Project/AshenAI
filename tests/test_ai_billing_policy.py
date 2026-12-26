@@ -286,6 +286,8 @@ class SetupModalBillingGuardTests(unittest.IsolatedAsyncioTestCase):
             await SetupModal.on_submit(modal, interaction)
         grant.assert_awaited_once_with(42, "groq", "openai/gpt-oss-120b", True)
         test_connection.assert_awaited_once()
+        self.assertEqual(test_connection.await_args.kwargs["billing_mode"], "paid")
+        self.assertFalse(test_connection.await_args.kwargs["free_tier_attested"])
 
     async def test_free_mode_rejects_paid_model_before_testing_or_saving(self):
         from types import SimpleNamespace
