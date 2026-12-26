@@ -4,9 +4,9 @@ Last reviewed: 26 December 2026 (deployment checkpoint; authenticated acceptance
 
 ## Latest production checkpoint — 26 December 2026
 
-- Wispbyte deployment metadata confirms main commit `2382639` deployed successfully; server status was running at 14:17 PHT.
+- Wispbyte deployment metadata confirms main commit `d7a2f26` deployed successfully; public `/healthz` and `/readyz` subsequently reported bot and gateway ready.
 - Homepage and dashboard shell were previously observed to load, but this does not establish authenticated OAuth or provider CRUD acceptance.
-- Runtime console exposed a Components V2 error in the Starter BYOK action and a deleted ephemeral-card recovery error. PR #144 contains the proposed fix and regression tests.
+- Runtime console exposed a Components V2 error in the Starter BYOK action and a deleted ephemeral-card recovery error. PR #144 merged as `d7a2f26` and was deployed successfully; owner-controlled Discord interaction acceptance remains pending.
 - A provider test request returned insufficient OpenAI credits. Use a valid provider account for successful inference acceptance.
 - Keep all authenticated account, provider, and media tests owner-controlled.
 
@@ -62,3 +62,13 @@ Last reviewed: 26 December 2026 (deployment checkpoint; authenticated acceptance
 7. Perform authenticated tests only with explicit owner-controlled access and safe data.
 
 Never expose secrets, restart the server without approval, or modify the persistent database during a website release.
+
+
+## PR #144 post-deploy verification
+
+- [x] Fix merged and deployed to Wispbyte.
+- [x] Homepage and dashboard shell render.
+- [x] Public health and readiness endpoints report bot/gateway ready after startup.
+- [ ] Complete actual Discord Starter BYOK button interaction, including a deliberately invalid/test-safe credential and fallback behavior.
+- [ ] Complete authenticated Discord OAuth, logout, session expiry and account-isolation tests with the operator's own Discord account.
+- [ ] Successful chat, image and Great Sage voice provider calls remain unverified; no test should use a key with unknown billing status.

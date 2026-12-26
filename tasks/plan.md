@@ -1,9 +1,9 @@
 # AshenAI — active end-to-end completion checklist
 
-**Verified checkpoint:** 26 December 2026 — PRs #122–#143 merged; PR #144 (setup reliability) in progress  
+**Verified checkpoint:** 26 December 2026 — PRs #122–#143 merged; PR #144 setup reliability fix merged and deployed  
 **Canonical repository:** `AshenAI-Project/AshenAI`  
 **Production host:** Wispbyte only  
-**Main commit:** `23826390cd773df93dfeb113828120f27ed9f622` (PR #143 merged). **Live deployed commit:** `2382639` confirmed by Wispbyte deployment metadata. AI Pass was active at 14:17 PHT on 26 December 2026.
+**Main commit:** `23826390cd773df93dfeb113828120f27ed9f622` (PR #143 and PR #144 merged). **Live deployed commit:** `d7a2f26` confirmed by Wispbyte deployment metadata. AI Pass was active during deployment verification on 26 December 2026.
 
 This file is the authoritative current checklist. Older audit reports and historical roadmap snapshots are not current acceptance evidence.
 
@@ -217,3 +217,17 @@ This file is the authoritative current checklist. Older audit reports and histor
 - [ ] Production console showed a deleted/unknown ephemeral source message while restoring the setup card after a failed connection test. PR #144 adds a follow-up fallback when the source message no longer exists.
 - [ ] Live provider-backed chat/image/voice, OAuth, and authenticated dashboard acceptance remain owner-controlled release gates. Do not mark these complete based on service health or CI.
 - [ ] Main branch is still unprotected according to the last verified GitHub branch metadata; no branch-protection write action is available through the connected GitHub integration. Configure required PR/CI rules in GitHub repository settings.
+
+
+## Release checkpoint — PR #144 merged and deployed (26 December 2026)
+
+- [x] PR #144 merged by squash as `d7a2f2631464519396a8f65f23867e019f65f492`.
+- [x] Exact-head Python/TypeScript tests passed; Docker build passed. CodeQL was still running at the latest check and must be confirmed separately.
+- [x] Wispbyte auto-deploy of `d7a2f26` completed successfully; pull, dependency install and restart reported done.
+- [x] Post-deploy public homepage and dashboard shell loaded; `/healthz` and `/readyz` subsequently returned `bot_ready=true` and `gateway_ready=true`.
+- [x] PR #144 fixes the Starter BYOK Components V2 invalid-content response and setup-card NotFound recovery, with regression tests.
+- [ ] Owner-controlled Discord test of the Starter BYOK flow and failed-key setup fallback remains required; production console cannot be used as a substitute for an interaction test.
+- [ ] The current public health snapshot reported `tracked_credentials=0`; no successful live provider inference has been verified after redeploy. Use an eligible, user-controlled provider key and verify a successful response without exposing the secret.
+- [ ] Discord OAuth requires a logged-in user session; authenticated sign-in, callback, session revocation and two-account isolation remain unverified.
+- [ ] Main branch protection is still disabled/absent per the last verified repository metadata. Configure PR-only changes and required Tests, Docker and CodeQL checks in GitHub settings.
+- [ ] CodeRabbit's check on PR #144 was explicitly skipped because manual review is required for this OSS repository; do not count it as a completed review.

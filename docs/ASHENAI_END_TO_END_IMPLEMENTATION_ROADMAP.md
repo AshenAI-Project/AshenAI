@@ -1,10 +1,10 @@
 # AshenAI end-to-end implementation roadmap
 
-**Updated:** 26 December 2026 — PR #143 merged and deployed; PR #144 setup reliability fix in progress  
+**Updated:** 26 December 2026 — PR #144 merged and deployed; authenticated acceptance and CodeQL completion remain  
 **Repository:** `AshenAI-Project/AshenAI`  
 **Production:** Wispbyte single-host deployment only  
-**Current main commit:** `23826390cd773df93dfeb113828120f27ed9f622`  
-**Live deployed commit:** `2382639` confirmed by Wispbyte deployment metadata; AI Pass active at 14:17 PHT on 26 December 2026.
+**Current main commit:** `d7a2f2631464519396a8f65f23867e019f65f492`  
+**Live deployed commit:** `d7a2f26` confirmed by Wispbyte deployment metadata on 26 December 2026.
 
 This is the current architecture and delivery roadmap. For the active task list and evidence-backed acceptance gates, see [`tasks/plan.md`](../tasks/plan.md). Dated audit reports and engineering changelogs preserve historical snapshots; older test counts and status statements in those reports must not be treated as current.
 
@@ -305,3 +305,15 @@ PR: https://github.com/resheeruu/AshenAI/pull/110
 - OpenAI test request returned insufficient_quota/credit_balance_exhausted. Do not classify provider inference as accepted until tested with an eligible credential/account and a successful response.
 - Branch protection remains a required repository-administration action; the available GitHub connector exposes GET-only ruleset/branch-protection reads and no write operation.
 - Provider-backed chat/media, complete OAuth and authenticated dashboard, Discord mobile, backup restore, and legal signoff remain explicit release gates.
+
+
+## Live release checkpoint — PR #144 (26 December 2026)
+
+- PR #144 merged as `d7a2f2631464519396a8f65f23867e019f65f492`.
+- Exact-head Python/TypeScript tests and Docker build passed. CodeQL was still running at the last status read; confirm its final result.
+- Wispbyte auto-deploy succeeded for `d7a2f26`; pull, dependency installation and restart steps completed.
+- Public homepage and dashboard shell loaded after startup. Both `/healthz` and `/readyz` reported bot and gateway ready after the transient restart window.
+- The health snapshot showed `tracked_credentials=0`; provider-backed inference is not verified. The earlier OpenAI 429 was an exhausted-credit response and not a successful route.
+- Discord OAuth entry is protected behind sign-in; this inspection did not complete a user-authenticated OAuth callback or session test.
+- The CodeRabbit check on PR #144 was skipped because the OSS repository requires manual review. Installed security integrations still need operational validation.
+- The main branch remains without an enforced protection rule/ruleset per the latest verified metadata. This connector has no branch-protection write action.
