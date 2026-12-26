@@ -19,6 +19,33 @@ class ProviderSetupUiTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Already set up", options["openai"].description)
         self.assertIn("Not set up", options["groq"].description)
 
+    async def test_image_and_voice_provider_selectors_show_both_connection_states(self):
+        image_view = UnifiedSetupView(
+            SimpleNamespace(), owner_id=424242,
+            mode="provider", category="image",
+            connected_providers={"cloudflare"},
+        )
+        image_options = {option.value: option for option in image_view._provider_options()}
+        self.assertIn("cloudflare", image_options)
+        self.assertIn("Already set up", image_options["cloudflare"].description)
+        image_unconfigured = next(
+            option for key, option in image_options.items() if key != "cloudflare"
+        )
+        self.assertIn("Not set up", image_unconfigured.description)
+
+        voice_view = UnifiedSetupView(
+            SimpleNamespace(), owner_id=424242,
+            mode="provider", category="voice",
+            connected_providers={"deepgram"},
+        )
+        voice_options = {option.value: option for option in voice_view._provider_options()}
+        self.assertIn("deepgram", voice_options)
+        self.assertIn("Already set up", voice_options["deepgram"].description)
+        voice_unconfigured = next(
+            option for key, option in voice_options.items() if key != "deepgram"
+        )
+        self.assertIn("Not set up", voice_unconfigured.description)
+
     async def test_media_provider_connection_is_marked_from_saved_configuration(self):
         with (
             patch("bot.commands.db.fetchall", new=AsyncMock(return_value=[
