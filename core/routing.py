@@ -79,6 +79,12 @@ async def authorized_model_candidates(
                 provider, model_id, required_capabilities
             ):
                 continue
+            if task_hint == "long_context":
+                context_size = models.model_capabilities(
+                    provider, model_id
+                ).get("context_window_tokens")
+                if not isinstance(context_size, int) or context_size < 32 * 1024:
+                    continue
             if not await ai_policy.model_allowed_for_user(uid, provider, model_id):
                 continue
             candidates.append(pair)
