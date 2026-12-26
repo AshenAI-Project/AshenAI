@@ -70,8 +70,7 @@ _specs = {
 # is the native Gemini API and requires x-goog-api-key authentication.
 _specs["fireworks"] = AdapterSpec(
     "fireworks", "Fireworks AI", "openai_compatible_chat_completions",
-    "https://api.fireworks.ai/inference/v1", "/chat/completions", "/models", "bearer", _TEXT_STREAM,
-    model_list_base_url="https://api.fireworks.ai/v1/accounts/fireworks",
+    "https://api.fireworks.ai/inference/v1", "/chat/completions", None, "bearer", _TEXT_STREAM,
 )
 _specs["deepseek"] = AdapterSpec(
     "deepseek", "DeepSeek", "openai_compatible_chat_completions",
