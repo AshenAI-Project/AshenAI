@@ -142,13 +142,14 @@ class CohereModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
 
 
 class FireworksModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
-    async def test_unfiltered_account_catalog_uses_curated_fallback(self):
-        clear_model_discovery_cache()
-        session = _FakeModelListSession()
-        result = await discover_personal_models(session, "fireworks", "personal-fireworks-key")
-        self.assertFalse(result["supported"])
-        self.assertEqual(result["source"], "curated")
-        self.assertEqual(session.calls, [])
+    async def test_unfiltered_catalogs_use_curated_fallback_without_network(self):
+        for provider in ("fireworks", "sambanova", "chutes"):
+            clear_model_discovery_cache()
+            session = _FakeModelListSession()
+            result = await discover_personal_models(session, provider, "personal-test-key")
+            self.assertFalse(result["supported"], provider)
+            self.assertEqual(result["source"], "curated", provider)
+            self.assertEqual(session.calls, [], provider)
 
 
 
