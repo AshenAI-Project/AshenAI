@@ -952,13 +952,6 @@ async def _answer(
         await thinking.edit(view=StopView(user_id))  # live Stop button while typing
     except discord.HTTPException:
         pass
-    loading_stop = asyncio.Event()
-    loading_task = asyncio.create_task(
-        animate_loading(
-            thinking, stop, loading_stop,
-            "Regenerating your answer" if replace_mode else "Generating your answer",
-        )
-    )
     t0 = time.monotonic()
     try:
         route_state = {"provider": provider, "model": model}
@@ -970,6 +963,13 @@ async def _answer(
             "request_source": setup.get("request_source", "personal_byok"),
             "user_id": user_id,
         }] + setup.get("fallbacks", [])
+        loading_stop = asyncio.Event()
+        loading_task = asyncio.create_task(
+            animate_loading(
+                thinking, stop, loading_stop,
+                "Regenerating your answer" if replace_mode else "Generating your answer",
+            )
+        )
         def routed_footer():
             current_provider = route_state.get("provider", provider)
             current_model = route_state.get("model", model)
