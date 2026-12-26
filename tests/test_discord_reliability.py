@@ -554,3 +554,112 @@ class ReplacementMessageGroupTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(chat.db, "fetchone", AsyncMock(return_value={"message_ids": "[100, 102]"})):
             result = await chat.resolve_replacement_messages(interaction)
         self.assertEqual(result, [])
+
+
+class ReplaceReplyInPlaceFlowTests(unittest.IsolatedAsyncioTestCase):
+    class Message:
+        def __init__(self, message_id, content):
+            self.id = message_id
+            self.content = content
+            self.edits = []
+            self.deleted = False
+
+        async def edit(self, **kwargs):
+            self.edits.append(kwargs)
+            if "content" in kwargs:
+                self.content = kwargs["content"]
+            return self
+
+        async def delete(self):
+            self.deleted = True
+
+    async def _run(self, edit_mode):
+        from bot import chat
+
+        root = self.Message(123, "Original answer that must be replaced.")
+        sent = []
+
+        async def send(content, ephemeral=False, **kwargs):
+            message = self.Message(900 + len(sent), content)
+            sent.append((message, ephemeral, kwargs))
+            return message
+
+        async def fake_stream(*args, **kwargs):
+            yield ("delta", "Updated answer in place.")
+            yield ("usage", {"inputTokens": 3, "outputTokens": 4})
+
+        bot = SimpleNamespace(
+            busy=set(),
+            stops={},
+            sem=asyncio.Semaphore(1),
+            http_session=object(),
+            get_channel=lambda _channel_id: None,
+        )
+        setup = {
+            "system": "system prompt",
+            "provider": "openrouter",
+            "model": "openrouter/free",
+            "key": "personal-key",
+            "billing_mode": "free",
+            "fallbacks": [],
+        }
+        past = [
+            {"role": "user", "content": "Original question"},
+            {"role": "assistant", "content": "Original answer that must be replaced."},
+        ]
+        with (
+            patch("bot.chat.limits.check", new=AsyncMock(return_value=None)),
+            patch("bot.chat.limits.warning", new=AsyncMock(return_value=None)),
+            patch("bot.chat.load_setup", new=AsyncMock(return_value=setup)),
+            patch("bot.chat.check_starter_input"),
+            patch("bot.chat.build_system", new=AsyncMock(return_value=("system prompt", False))),
+            patch("bot.chat.db.fetchone", new=AsyncMock(return_value={"history_id": 77})),
+            patch("bot.chat.history.context_for_assistant", new=AsyncMock(return_value=past)) as context,
+            patch("bot.chat.history.replace_assistant", new=AsyncMock(return_value=True)) as replace_history,
+            patch("bot.chat.load_keys", new=AsyncMock(return_value=["personal-key"])),
+            patch("bot.chat.stream_chat_chain", side_effect=fake_stream),
+            patch("bot.chat.record_usage", new=AsyncMock()),
+            patch("bot.chat.record_answer_meta", new=AsyncMock()) as record_meta,
+            patch("bot.chat.StopView", return_value=object()),
+            patch("bot.chat.ReplyView", return_value=object()),
+        ):
+            await chat.answer(
+                bot,
+                42,
+                "dm:42",
+                send,
+                user_text=(
+                    "Please rewrite your previous answer more briefly."
+                    if edit_mode == "shorter" else None
+                ),
+                replace_message=root,
+                replace_messages=[root],
+                edit_mode=edit_mode,
+            )
+
+        self.assertIn("Updated answer in place.", root.content)
+        self.assertEqual(len(sent), 1)
+        self.assertTrue(sent[0][1], "the only staging message must be ephemeral")
+        self.assertTrue(sent[0][0].deleted, "temporary staging message must be removed")
+        self.assertTrue(
+            all(ephemeral for _message, ephemeral, _kwargs in sent),
+            "replacement must not send a new public response",
+        )
+        replace_history.assert_awaited_once_with(
+            42, "dm:42", 77, "Updated answer in place."
+        )
+        self.assertEqual(record_meta.await_args.args[0], 123)
+        self.assertEqual(record_meta.await_args.args[4], 77)
+        self.assertEqual(record_meta.await_args.args[5], [123])
+        context.assert_awaited_once()
+        self.assertEqual(
+            context.await_args.kwargs["include_assistant"],
+            edit_mode == "shorter",
+        )
+        self.assertEqual(len(root.edits), 2)
+
+    async def test_regenerate_edits_the_existing_public_message(self):
+        await self._run("regenerate")
+
+    async def test_shorter_edits_the_existing_public_message(self):
+        await self._run("shorter")
