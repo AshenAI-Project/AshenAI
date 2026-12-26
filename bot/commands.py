@@ -608,7 +608,6 @@ class SetupModelSearchModal(discord.ui.Modal):
     async def on_submit(self, interaction: discord.Interaction):
         matches = models.search(self.provider, self.query.value.strip(), limit=25)
         # Show all catalog matches and label each model with its own billing status.
-        from core import ai_policy
         if not matches:
             await interaction.response.send_message(
                 "No matching models in the catalogue. You can still enter a custom model name in the private credential form.",
@@ -1491,7 +1490,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
             ordered = list(dict.fromkeys(source))
             if self.model_names is not None:
                 ordered = [name for name in ordered if name in self.model_names]
-            return [(name, models.model_description(self.provider, name)) for name in ordered[:25]]
+            return [(name, f"[{models.billing_label(self.provider, name)}] {models.model_description(self.provider, name)}") for name in ordered[:25]]
         choices = MEDIA_MODELS.get(self.category, {}).get(self.provider, [])
         if self.model_names is not None:
             choices = [item for item in choices if item[0] in self.model_names]
