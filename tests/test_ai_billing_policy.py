@@ -206,6 +206,35 @@ class SetupModalBillingGuardTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(setup_view.selected_model, "gpt-4o-mini")
         self.assertTrue(setup_view.credential_saved)
 
+    async def test_free_mode_requires_provider_tier_attestation_before_key_test(self):
+        from types import SimpleNamespace
+        from bot.commands import SetupModal
+
+        modal = SimpleNamespace(
+            bot=SimpleNamespace(http_session=object()),
+            provider="groq",
+            api_key=SimpleNamespace(value="test-api-key"),
+            model=SimpleNamespace(value="openai/gpt-oss-120b"),
+            free_tier_confirmation=SimpleNamespace(value=""),
+        )
+        interaction = SimpleNamespace(
+            user=SimpleNamespace(id=42),
+            response=SimpleNamespace(defer=AsyncMock()),
+            followup=SimpleNamespace(send=AsyncMock()),
+        )
+        with (
+            patch("core.ai_policy.get_mode", new=AsyncMock(return_value="free")),
+            patch("core.ai_policy.model_allowed", return_value=True),
+            patch("bot.commands.providers.chat.test_connection", new_callable=AsyncMock) as test_connection,
+            patch("bot.commands.credentials.add_key", new_callable=AsyncMock) as add_key,
+        ):
+            await SetupModal.on_submit(modal, interaction)
+
+        test_connection.assert_not_awaited()
+        add_key.assert_not_awaited()
+        setup_view = interaction.followup.send.await_args.kwargs["view"]
+        self.assertIn("Free-tier setup was not confirmed", setup_view.notice)
+
     async def test_free_mode_rejects_paid_model_before_testing_or_saving(self):
         from types import SimpleNamespace
         from bot.commands import SetupModal
