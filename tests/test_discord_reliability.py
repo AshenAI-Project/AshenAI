@@ -504,9 +504,6 @@ class ReplaceReplyActionTests(unittest.IsolatedAsyncioTestCase):
         )
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class ReplacementMessageGroupTests(unittest.IsolatedAsyncioTestCase):
     async def test_resolve_complete_answer_group_in_order(self):
@@ -663,3 +660,7 @@ class ReplaceReplyInPlaceFlowTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_shorter_edits_the_existing_public_message(self):
         await self._run("shorter")
+
+
+if __name__ == "__main__":
+    unittest.main()
