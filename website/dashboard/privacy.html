@@ -1,3 +1,66 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>Privacy · AshenAI</title><link rel="icon" href="../brand/ashenai-icon-512.svg"><link rel="stylesheet" href="css/dashboard.css"></head>
-<body><div class="dashboard"><aside class="sidebar"><div class="sidebar-logo"><img src="../brand/ashenai-icon-512.svg" alt="" width="24" height="24"><span>AshenAI</span></div><nav><div class="nav-section"><div class="nav-section-title">Dashboard</div><a href="index.html" class="nav-item">Overview</a><a href="providers.html" class="nav-item">My AI Providers</a><a href="my-servers.html" class="nav-item">My Servers</a><a href="templates.html" class="nav-item">Template Marketplace</a><a href="template-studio.html" class="nav-item">Template Studio</a></div></nav><div class="sidebar-footer">Not affiliated with Discord or any AI provider.</div></aside><main class="main"><header class="header"><h1 class="header-title">Privacy center</h1></header><div class="content"><section class="card"><h2 class="card-title">This dashboard section is not available yet</h2><p class="form-hint">A complete self-service privacy export and deletion workflow is not yet available in this dashboard. Contact the AshenAI support team for account data requests.</p><a class="btn" href="index.html">Back to overview</a></section></div></main></div><script src="shared-shell.js" defer></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Privacy center · AshenAI</title>
+  <link rel="icon" href="../brand/ashenai-icon-512.svg">
+  <link rel="stylesheet" href="css/dashboard.css">
+</head>
+<body>
+  <div class="dashboard">
+    <aside class="sidebar">
+      <div class="sidebar-logo"><img src="../brand/ashenai-icon-512.svg" alt="" width="24" height="24"><span>AshenAI</span></div>
+      <nav>
+        <div class="nav-section">
+          <div class="nav-section-title">Dashboard</div>
+          <a href="index.html" class="nav-item">Overview</a>
+          <a href="providers.html" class="nav-item">My AI Providers</a>
+          <a href="my-servers.html" class="nav-item">My Servers</a>
+          <a href="templates.html" class="nav-item">Template Marketplace</a>
+          <a href="template-studio.html" class="nav-item">Template Studio</a>
+          <a href="privacy.html" class="nav-item active" aria-current="page">Privacy center</a>
+        </div>
+      </nav>
+      <div class="sidebar-footer">Not affiliated with Discord or any AI provider.</div>
+    </aside>
+    <main class="main">
+      <header class="header"><h1 class="header-title">Privacy center</h1></header>
+      <div class="content">
+        <section class="card">
+          <h2 class="card-title">Your privacy and data</h2>
+          <p class="form-hint">Review what AshenAI stores, why it is processed, which service providers may receive it, and the controls available to you. Some account-data controls currently run through the Discord bot rather than this dashboard.</p>
+          <p><a class="btn" href="../privacy.html">Read the Privacy Notice</a> <a class="btn btn-secondary" href="../terms.html">Read Terms of Service</a></p>
+        </section>
+
+        <section class="card">
+          <h2 class="card-title">Available account controls</h2>
+          <ul>
+            <li><strong><code>/export</code></strong> — request an export of the locally stored information associated with your Discord account.</li>
+            <li><strong><code>/deletedata</code></strong> — request deletion of locally stored user-owned records, credentials and dashboard sessions. The bot asks for confirmation before deletion.</li>
+            <li><strong><code>/retention</code></strong> — review or change automatic chat-history retention.</li>
+            <li><strong><code>/revoke</code></strong> — remove a saved AI provider key.</li>
+            <li><strong><code>/mediareset</code></strong> — remove your personal image or Great Sage voice credential and selection.</li>
+          </ul>
+          <p class="form-hint">Run these commands in Discord while signed in to the same Discord account. Deleting data from AshenAI does not delete copies held by Discord or an AI provider, and it does not revoke a provider-side key or account.</p>
+          <a class="btn" href="https://discord.com/channels/@me" target="_blank" rel="noopener noreferrer">Open Discord</a>
+        </section>
+
+        <section class="card">
+          <h2 class="card-title">Provider credentials</h2>
+          <p class="form-hint">Your saved provider keys are encrypted at rest and are not displayed again after saving. You can review connected providers, rotate or remove keys, and check your model permissions in the provider settings.</p>
+          <a class="btn" href="providers.html">Manage AI providers</a>
+        </section>
+
+        <section class="card">
+          <h2 class="card-title">Privacy requests and questions</h2>
+          <p class="form-hint">For an access, correction, deletion or other privacy request, contact <a href="mailto:xhykelshy@gmail.com">xhykelshy@gmail.com</a>. Identify the Discord account concerned and describe the request, but never email passwords, API keys or authentication codes. The operator may request proportionate account verification before disclosing or deleting information.</p>
+          <p class="form-hint">This page describes currently available controls; it does not promise that every request can be completed automatically or that all third-party copies can be erased by AshenAI.</p>
+        </section>
+      </div>
+    </main>
+  </div>
+  <script src="shared-shell.js" defer></script>
+</body>
+</html>
