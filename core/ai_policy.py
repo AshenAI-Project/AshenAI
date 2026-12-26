@@ -143,7 +143,7 @@ async def model_allowed_for_user(user_id: int, provider: str, model: str) -> boo
     label = models.billing_label(provider, model)
     if label == "FREE":
         return True
-    if label == "CONDITIONAL FREE":
+    if label == "CONDITIONAL FREE" and models.free_tier_attestation(provider):
         return await has_free_tier_attestation(user_id, provider)
     return await has_paid_model_consent(user_id, provider, model)
 
