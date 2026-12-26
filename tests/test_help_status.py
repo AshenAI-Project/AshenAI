@@ -102,8 +102,7 @@ class HelpStatusTests(unittest.TestCase):
             self.assertEqual(container.children[0].content.split('\n', 1)[1], body)
         settings = HelpLayoutView(42, "settings").children[0].children[0].content
         self.assertNotIn("/aimode", settings)
-        self.assertIn("billing labels", settings)
-        self.assertIn("per model", settings)
+        self.assertIn("/setup", settings)
         self.assertIn("/keys", settings)
         self.assertIn("optional starter availability", settings)
 
