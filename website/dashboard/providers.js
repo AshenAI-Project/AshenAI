@@ -458,11 +458,11 @@
   catch(e){mediaStatus.textContent="Media provider settings unavailable: "+e.message;}
  }
  function selectedMediaModel(){return mediaModel.value;}
- function mediaPayload(){return {provider:mediaProvider.value,model:selectedMediaModel(),apiKey:mediaKey.value,accountId:mediaAccount.value};}
+ function mediaPayload(){return {provider:mediaProvider.value,model:selectedMediaModel(),apiKey:mediaKey.value,accountId:mediaAccount.value,paidConsent:mediaConsentApproved};}
  async function testMediaProvider(){
   if(!mediaProvider.value||!selectedMediaModel()){mediaStatus.textContent="Choose a provider and enter its model first.";return;}
   mediaTest.disabled=true;mediaStatus.textContent="Sending one real test generation request. This may consume quota…";
-  try{const path="/api/v1/dashboard/media-providers/"+encodeURIComponent(mediaService.value)+"/test";let payload=mediaPayload(),result;try{result=await request(path,{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(payload)});}catch(error){if(error.status!==402||!error.data?.consentRequired||!confirm((error.data.error||"This provider may incur charges.")+"\n\nAuthorize this provider for "+mediaService.value+"?"))throw error;payload.paidConsent=true;result=await request(path,{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(payload)});}mediaTestTicket=result.testTicket||"";mediaStatus.textContent="Test passed for "+result.provider+" / "+result.model+". You can save this exact setup for three minutes without another generation request. Billing remains unverified.";}
+  try{const path="/api/v1/dashboard/media-providers/"+encodeURIComponent(mediaService.value)+"/test";let payload=mediaPayload(),result;try{result=await request(path,{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(payload)});}catch(error){if(error.status!==402||!error.data?.consentRequired||!confirm((error.data.error||"This provider may incur charges.")+"\n\nAuthorize this provider for "+mediaService.value+"?"))throw error;mediaConsentApproved=true;payload.paidConsent=true;result=await request(path,{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(payload)});}mediaTestTicket=result.testTicket||"";mediaStatus.textContent="Test passed for "+result.provider+" / "+result.model+". You can save this exact setup for three minutes without another generation request. Billing remains unverified.";}
   catch(e){mediaStatus.textContent="Test failed; nothing was saved. "+e.message;}
   finally{mediaTest.disabled=false;}
  }
@@ -470,7 +470,7 @@
   if(!mediaProvider.value||!mediaModel.value){mediaStatus.textContent="Choose a provider and model first.";return;}
   if(!confirm("Save this "+mediaService.value+" setup? A recent exact-match test will be reused; otherwise AshenAI will send one real generation request that may consume quota or incur charges."))return;
   mediaSave.disabled=true;mediaStatus.textContent="Testing, then encrypting and saving…";
-  try{const payload=mediaPayload();payload.testTicket=mediaTestTicket;const path="/api/v1/dashboard/media-providers/"+encodeURIComponent(mediaService.value);let result;try{result=await request(path,{method:"PUT",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(payload)});}catch(error){if(error.status!==402||!error.data?.consentRequired||!confirm((error.data.error||"This provider may incur charges.")+"\n\nAuthorize this provider for "+mediaService.value+"?"))throw error;payload.paidConsent=true;result=await request(path,{method:"PUT",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(payload)});}mediaTestTicket="";mediaKey.value="";mediaAccount.value="";mediaStatus.textContent="Saved and synchronized with Discord /setup for this account. Exact-model test passed; billing remains unverified.";await loadMediaProviders();}
+  try{const payload=mediaPayload();payload.testTicket=mediaTestTicket;const path="/api/v1/dashboard/media-providers/"+encodeURIComponent(mediaService.value);let result;try{result=await request(path,{method:"PUT",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(payload)});}catch(error){if(error.status!==402||!error.data?.consentRequired||!confirm((error.data.error||"This provider may incur charges.")+"\n\nAuthorize this provider for "+mediaService.value+"?"))throw error;mediaConsentApproved=true;payload.paidConsent=true;result=await request(path,{method:"PUT",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(payload)});}mediaTestTicket="";mediaConsentApproved=false;mediaKey.value="";mediaAccount.value="";mediaStatus.textContent="Saved and synchronized with Discord /setup for this account. Exact-model test passed; billing remains unverified.";await loadMediaProviders();}
   catch(e){mediaStatus.textContent="Could not save media provider. "+e.message;}
   finally{mediaSave.disabled=false;}
  }
@@ -481,12 +481,12 @@
   catch(e){mediaStatus.textContent="Could not remove connection: "+e.message;}
   finally{mediaRemove.disabled=false;}
  }
- mediaService?.addEventListener("change",()=>{mediaTestTicket="";renderMediaProviderOptions();});
- mediaProvider?.addEventListener("change",()=>{mediaTestTicket="";renderMediaModelOptions();});
- mediaModel?.addEventListener("change",()=>{mediaTestTicket="";});
- mediaModelCustom?.addEventListener("input",()=>{mediaTestTicket="";});
- mediaKey?.addEventListener("input",()=>{mediaTestTicket="";});
- mediaAccount?.addEventListener("input",()=>{mediaTestTicket="";});
+ mediaService?.addEventListener("change",()=>{mediaTestTicket="";mediaConsentApproved=false;renderMediaProviderOptions();});
+ mediaProvider?.addEventListener("change",()=>{mediaTestTicket="";mediaConsentApproved=false;renderMediaModelOptions();});
+ mediaModel?.addEventListener("change",()=>{mediaTestTicket="";mediaConsentApproved=false;});
+ mediaModelCustom?.addEventListener("input",()=>{mediaTestTicket="";mediaConsentApproved=false;});
+ mediaKey?.addEventListener("input",()=>{mediaTestTicket="";mediaConsentApproved=false;});
+ mediaAccount?.addEventListener("input",()=>{mediaTestTicket="";mediaConsentApproved=false;});
  mediaTest?.addEventListener("click",testMediaProvider);
  mediaSave?.addEventListener("click",saveMediaProvider);
  mediaRemove?.addEventListener("click",removeMediaProvider);

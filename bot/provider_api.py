@@ -842,9 +842,12 @@ async def save_key(request: web.Request) -> web.Response:
         raise web.HTTPBadRequest(text="Enter a valid model name.")
     user_id = int(session["discord_user_id"])
     selected_model = model.strip()
+    grant_paid_consent = False
     if not await ai_policy.model_allowed_for_user(user_id, provider, selected_model):
         if payload.get("paidConsent") is True:
-            await ai_policy.set_paid_model_consent(user_id, provider, selected_model, True)
+            # The browser's explicit confirmation authorizes this one test.
+            # Persist it only after the test and encrypted key save succeed.
+            grant_paid_consent = True
         else:
             return web.json_response({
                 "ok": False,
@@ -891,6 +894,10 @@ async def save_key(request: web.Request) -> web.Response:
         "INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
         (order_key, __import__("json").dumps(provider_order[:len(gateway.PROVIDERS)])),
     )
+    if grant_paid_consent:
+        await ai_policy.set_paid_model_consent(
+            user_id, provider, selected_model, True
+        )
     return web.json_response({
         "ok": True, "provider": provider, "credentialId": credential_id,
         "model": model.strip(), "tested": True, "diagnostic": diagnostic,
@@ -1196,11 +1203,10 @@ def _media_provider_available(service: str, provider: str, billing_mode: str) ->
 
 
 async def _media_consent_response(user_id: int, service: str, provider: str, payload: dict):
-    """Return a consent-required response unless this exact media provider was approved."""
+    """Check existing consent or a one-request confirmation without persisting it."""
     if await ai_policy.media_provider_allowed_for_user(user_id, service, provider):
         return None
     if payload.get("paidConsent") is True:
-        await ai_policy.set_paid_media_consent(user_id, service, provider, True)
         return None
     return web.json_response({
         "ok": False,
@@ -1560,6 +1566,10 @@ async def save_media_provider_setup(request: web.Request) -> web.Response:
     except Exception as exc:
         log.error("dashboard media credential/config save failed error_type=%s", type(exc).__name__)
         raise web.HTTPInternalServerError(text="The provider test passed, but the encrypted configuration could not be saved. The previous configuration remains active.")
+    if payload.get("paidConsent") is True and not await ai_policy.media_provider_allowed_for_user(
+        user_id, service, provider
+    ):
+        await ai_policy.set_paid_media_consent(user_id, service, provider, True)
     return web.json_response({
         "ok": True, "saved": True, "provider": provider, "model": model,
         "credentialConfigured": bool(secret), "requestTestPassed": True,

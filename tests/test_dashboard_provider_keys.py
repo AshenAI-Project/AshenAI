@@ -97,6 +97,58 @@ class DashboardProviderKeyPoolTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(attempts, ["personal-primary"])
 
+    async def test_failed_dashboard_model_test_does_not_persist_paid_consent(self):
+        request = SimpleNamespace(json=AsyncMock(return_value={
+            "provider": "openai", "model": "gpt-4o", "apiKey": "valid-personal-key",
+            "paidConsent": True,
+        }))
+        with (
+            patch("bot.provider_api._write_session", new=AsyncMock(return_value={"discord_user_id": 123})),
+            patch("bot.provider_api.ai_policy.model_allowed_for_user", new=AsyncMock(return_value=False)),
+            patch("bot.provider_api.aiohttp.ClientSession") as session_cls,
+            patch("bot.provider_api.dashboard_runtime.test_personal_key", new=AsyncMock(
+                side_effect=dashboard_runtime.DashboardProviderError("Invalid key.", status=401)
+            )),
+            patch("bot.provider_api.credentials.add_key", new=AsyncMock()) as add_key,
+            patch("bot.provider_api.ai_policy.set_paid_model_consent", new=AsyncMock()) as set_consent,
+        ):
+            session_cls.return_value.__aenter__ = AsyncMock(return_value=object())
+            session_cls.return_value.__aexit__ = AsyncMock(return_value=False)
+            response = await provider_api.save_key(request)
+        self.assertEqual(response.status, 400)
+        add_key.assert_not_awaited()
+        set_consent.assert_not_awaited()
+
+    async def test_dashboard_model_consent_is_saved_after_test_and_encrypted_key(self):
+        events = []
+        async def test_key(*_args, **_kwargs):
+            events.append("test")
+            return {"protocol": "OpenAI-compatible", "latencyMs": 42}
+        async def add_key(*_args, **_kwargs):
+            events.append("key")
+            return "credential-1"
+        async def grant(*_args, **_kwargs):
+            events.append("consent")
+        request = SimpleNamespace(json=AsyncMock(return_value={
+            "provider": "openai", "model": "gpt-4o", "apiKey": "valid-personal-key",
+            "paidConsent": True,
+        }))
+        with (
+            patch("bot.provider_api._write_session", new=AsyncMock(return_value={"discord_user_id": 123})),
+            patch("bot.provider_api.ai_policy.model_allowed_for_user", new=AsyncMock(return_value=False)),
+            patch("bot.provider_api.aiohttp.ClientSession") as session_cls,
+            patch("bot.provider_api.dashboard_runtime.test_personal_key", new=AsyncMock(side_effect=test_key)),
+            patch("bot.provider_api.credentials.add_key", new=AsyncMock(side_effect=add_key)),
+            patch("bot.provider_api.ai_policy.set_paid_model_consent", new=AsyncMock(side_effect=grant)),
+            patch("bot.provider_api.db.fetchone", new=AsyncMock(return_value=None)),
+            patch("bot.provider_api.db.execute", new=AsyncMock(return_value=1)),
+        ):
+            session_cls.return_value.__aenter__ = AsyncMock(return_value=object())
+            session_cls.return_value.__aexit__ = AsyncMock(return_value=False)
+            response = await provider_api.save_key(request)
+        self.assertEqual(response.status, 200)
+        self.assertEqual(events, ["test", "key", "consent"])
+
     async def test_provider_attempt_history_is_redacted_and_bounded(self):
         stored = {"value": "[]"}
         async def fetchone(_query, args):

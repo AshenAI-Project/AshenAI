@@ -163,6 +163,66 @@ class MediaSetupEndpointTests(unittest.IsolatedAsyncioTestCase):
         run_test.assert_not_awaited()
 
 
+class MediaConsentLifecycleTests(unittest.IsolatedAsyncioTestCase):
+    async def test_media_test_confirmation_does_not_persist_consent(self):
+        request = SimpleNamespace(
+            match_info={"service": "image"},
+            json=AsyncMock(return_value={
+                "provider": "cloudflare", "model": "model-x",
+                "accountId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "apiKey": "high-entropy-key", "paidConsent": True,
+            }),
+        )
+        with (
+            patch("bot.provider_api._write_session", new=AsyncMock(return_value={"discord_user_id": 123})),
+            patch("bot.provider_api.ai_policy.media_provider_allowed_for_user", new=AsyncMock(return_value=False)),
+            patch("bot.provider_api._validate_media_setup", return_value=(
+                "cloudflare", "model-x",
+                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|high-entropy-key",
+            )),
+            patch("bot.provider_api._reserve_media_setup_test_slot", new=AsyncMock()),
+            patch("bot.provider_api._run_media_setup_test", new=AsyncMock()),
+            patch("bot.provider_api._issue_media_test_ticket", new=AsyncMock(
+                return_value=("one-use-ticket", int(time.time()) + 180)
+            )),
+            patch("bot.provider_api.ai_policy.set_paid_media_consent", new=AsyncMock()) as set_consent,
+        ):
+            response = await provider_api.test_media_provider_setup(request)
+        self.assertEqual(response.status, 200)
+        set_consent.assert_not_awaited()
+
+    async def test_media_paid_consent_is_saved_after_configuration_transaction(self):
+        events = []
+        async def save_transaction(_statements):
+            events.append("save")
+        async def grant(*_args, **_kwargs):
+            events.append("consent")
+        request = SimpleNamespace(
+            match_info={"service": "image"},
+            json=AsyncMock(return_value={
+                "provider": "cloudflare", "model": "model-x",
+                "accountId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "apiKey": "high-entropy-key", "paidConsent": True,
+                "testTicket": "one-use-ticket",
+            }),
+        )
+        with (
+            patch("bot.provider_api._write_session", new=AsyncMock(return_value={"discord_user_id": 123})),
+            patch("bot.provider_api.ai_policy.media_provider_allowed_for_user", new=AsyncMock(return_value=False)),
+            patch("bot.provider_api._validate_media_setup", return_value=(
+                "cloudflare", "model-x",
+                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|high-entropy-key",
+            )),
+            patch("bot.provider_api._consume_media_test_ticket", new=AsyncMock(return_value=True)),
+            patch("bot.provider_api.vault.encrypt", return_value=("ciphertext", "nonce")),
+            patch("bot.provider_api.db.execute_transaction", new=AsyncMock(side_effect=save_transaction)),
+            patch("bot.provider_api.ai_policy.set_paid_media_consent", new=AsyncMock(side_effect=grant)),
+        ):
+            response = await provider_api.save_media_provider_setup(request)
+        self.assertEqual(response.status, 200)
+        self.assertEqual(events, ["save", "consent"])
+
+
 class MediaSetupRateLimitTests(unittest.IsolatedAsyncioTestCase):
     async def test_first_media_test_slot_is_reserved(self):
         with patch("bot.provider_api.db.execute", new=AsyncMock(return_value=1)) as execute:
@@ -317,6 +377,13 @@ class MediaTestTicketTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(valid)
         execute.assert_not_awaited()
 
+
+    def test_dashboard_carries_unpersisted_media_consent_through_save(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "website" / "dashboard" / "providers.js").read_text(encoding="utf-8")
+        self.assertIn("paidConsent:mediaConsentApproved", script)
+        self.assertIn("mediaConsentApproved=true;payload.paidConsent=true", script)
+        self.assertIn("mediaConsentApproved=false", script)
 
     def test_media_provider_logo_falls_back_to_shared_registry(self):
         root = Path(__file__).resolve().parents[1]
