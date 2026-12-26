@@ -8,13 +8,16 @@ from core import gateway, models
 
 
 class ProviderCatalogTests(unittest.TestCase):
-    def test_free_catalog_contains_supported_free_tier_providers(self):
-        for provider in ("openrouter", "groq", "gemini"):
-            self.assertTrue(models.free_models(provider), provider)
+    def test_free_catalog_contains_only_billing_tier_independent_routes(self):
+        self.assertTrue(models.free_models("openrouter"))
+        for provider in ("groq", "gemini", "sambanova"):
+            self.assertFalse(models.free_models(provider), provider)
 
     def test_paid_models_are_not_marked_as_free_for_free_tier_providers(self):
         self.assertFalse(models.is_free_model("groq", "llama-3.3-70b-versatile"))
-        self.assertTrue(models.is_free_model("groq", "openai/gpt-oss-120b"))
+        self.assertFalse(models.is_free_model("groq", "openai/gpt-oss-120b"))
+        self.assertFalse(models.is_free_model("gemini", "gemini-3.5-flash-lite"))
+        self.assertFalse(models.is_free_model("sambanova", "gpt-oss-120b"))
         self.assertFalse(models.is_free_model("cloudflare", "@cf/zai-org/glm-4.7-flash"))
         self.assertFalse(models.is_free_model("cloudflare", "@cf/meta/llama-3.2-1b-instruct"))
         self.assertIsNone(models.default_free_model("cloudflare"))
@@ -55,6 +58,7 @@ class ProviderChainTests(unittest.IsolatedAsyncioTestCase):
         routes = [
             {"provider": "groq", "model": "openai/gpt-oss-120b", "keys": ["groq-key"]},
             {"provider": "gemini", "model": "gemini-3.5-flash-lite", "keys": ["gemini-key"]},
+            {"provider": "openrouter", "model": "openrouter/free", "keys": ["openrouter-key"]},
         ]
         with patch("core.gateway.stream_chat", side_effect=fake_stream):
             events = [
@@ -64,8 +68,8 @@ class ProviderChainTests(unittest.IsolatedAsyncioTestCase):
             ]
         self.assertEqual(events[0], ("delta", "hello"))
         self.assertEqual(route_state, {
-            "provider": "gemini",
-            "model": "gemini-3.5-flash-lite",
+            "provider": "openrouter",
+            "model": "openrouter/free",
             "request_source": "personal_byok",
         })
 
@@ -77,6 +81,7 @@ class ProviderChainTests(unittest.IsolatedAsyncioTestCase):
         routes = [
             {"provider": "groq", "model": "openai/gpt-oss-120b", "keys": ["groq-key"]},
             {"provider": "gemini", "model": "gemini-3.5-flash-lite", "keys": ["gemini-key"]},
+            {"provider": "openrouter", "model": "openrouter/free", "keys": ["openrouter-key"]},
         ]
         with patch("core.gateway.stream_chat", side_effect=fake_stream) as mocked:
             with self.assertRaises(gateway.GatewayError):
