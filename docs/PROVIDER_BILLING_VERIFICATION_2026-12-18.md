@@ -1,3 +1,11 @@
+## Current correction — 26 December 2026
+
+The 18 December Zhipu image row below is historical and is superseded. Current Z.AI documentation now specifies `POST https://api.z.ai/api/paas/v4/images/generations` with model `glm-image` and a required per-end-user `user_id`; the current pricing page lists GLM-Image at **$0.015 per image**. AshenAI now treats this image route as paid, blocks personal Z.AI image keys in Free mode, and allows them only after explicit `/aimode paid`. Shared operator keys remain subject to the shared per-user daily quota.
+
+The current key portal is https://z.ai/manage-apikey/apikey-list and the current API base is `https://api.z.ai/api/paas/v4`. Z.AI's pricing page still lists some free text models, but AshenAI does not treat them as verified Free routes; account eligibility, key-creation requirements and overage conditions remain unverified.
+
+Sources: https://docs.z.ai/api-reference/image/generate-image and https://docs.z.ai/guides/overview/pricing.
+
 # Provider billing and media API verification
 
 **Verified:** 18 December 2026  
