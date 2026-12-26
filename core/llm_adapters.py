@@ -68,6 +68,11 @@ _specs = {
 }
 # Gemini chat uses the OpenAI-compatible API, but its documented model catalog
 # is the native Gemini API and requires x-goog-api-key authentication.
+_specs["deepseek"] = AdapterSpec(
+    "deepseek", "DeepSeek", "openai_compatible_chat_completions",
+    "https://api.deepseek.com/v1", "/chat/completions", "/models", "bearer", _TEXT_STREAM,
+    model_list_base_url="https://api.deepseek.com",
+)
 _specs["gemini"] = AdapterSpec(
     "gemini", "Google Gemini", "openai_compatible_chat_completions",
     "https://generativelanguage.googleapis.com/v1beta/openai", "/chat/completions",
