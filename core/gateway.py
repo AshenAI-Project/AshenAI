@@ -58,8 +58,11 @@ def _quota_response_metadata(headers) -> dict:
     retry = source.get("retry-after")
     if retry and len(retry) <= 128:
         retry_seconds = None
-        if re.fullmatch(r"[0-9]+(?:\\.[0-9]+)?", retry):
-            retry_seconds = int(math.ceil(float(retry)))
+        if re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", retry):
+            try:
+                retry_seconds = int(math.ceil(float(retry)))
+            except OverflowError:
+                retry_seconds = 86400
         else:
             try:
                 retry_date = parsedate_to_datetime(retry)
