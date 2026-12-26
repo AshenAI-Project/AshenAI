@@ -351,12 +351,41 @@ def history_limit(setup: dict) -> int:
     return config.STARTER_HISTORY if setup.get("starter") else config.HISTORY_LIMIT
 
 
-async def configured_provider_fallbacks(user_id: int, primary_provider: str, billing_mode: str = "free") -> list[dict]:
+async def configured_provider_fallbacks(user_id: int, primary_provider: str, primary_model: str | None = None) -> list[dict]:
     """Resolve this user's saved providers using per-model eligibility and consent."""
     from core import ai_policy, models as model_catalog
     from core.gateway import PROVIDERS
     # Routing is per-model consent, not a global billing mode. A fallback is
     # eligible only when this user has explicitly authorized this exact model.
+    routes = []
+
+    # Try another already-authorized model on the same provider before moving
+    # to a different provider. This is useful when one model is rate-limited,
+    # unavailable, or has exhausted its provider quota.
+    if primary_provider in PROVIDERS and primary_model:
+        try:
+            oauth_key = await load_oauth_key(user_id) if primary_provider == "openrouter" else None
+            primary_keys = await load_keys(user_id, primary_provider, oauth_key)
+        except UserError:
+            primary_keys = []
+        for candidate_model in model_catalog.catalog(primary_provider):
+            if candidate_model == primary_model:
+                continue
+            if not await ai_policy.model_allowed_for_user(user_id, primary_provider, candidate_model):
+                continue
+            if not primary_keys:
+                break
+            routes.append({
+                "provider": primary_provider,
+                "model": candidate_model,
+                "keys": primary_keys,
+                "billing_mode": "paid",
+                "request_source": "personal_openrouter" if primary_provider == "openrouter" else "personal_byok",
+                "free_tier_attested": bool(
+                    model_catalog.free_tier_attestation(primary_provider)
+                    and await ai_policy.has_free_tier_attestation(user_id, primary_provider)
+                ),
+            })
 
     order_key = f"ai_provider_order:{user_id}"
     order_row = await db.fetchone("SELECT value FROM meta WHERE key=?", (order_key,))
@@ -396,7 +425,6 @@ async def configured_provider_fallbacks(user_id: int, primary_provider: str, bil
             continue
         candidates.append(provider)
 
-    routes = []
     for provider in candidates:
         try:
             key = None
@@ -568,7 +596,7 @@ async def load_setup(user_id: int, guild_id: int | None = None) -> dict:
             model_catalog.free_tier_attestation(provider)
             and await ai_policy.has_free_tier_attestation(user_id, provider)
         ),
-        "fallbacks": await configured_provider_fallbacks(user_id, provider, billing_mode),
+        "fallbacks": await configured_provider_fallbacks(user_id, provider, model),
     }
 
 
