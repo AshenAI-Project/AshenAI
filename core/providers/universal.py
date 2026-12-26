@@ -146,11 +146,17 @@ def _normalize_usage(usage: Any) -> Mapping[str, Any]:
 async def invoke_chat(session, provider: str, request: ChatRequest) -> ChatResult:
     """Invoke the existing guarded chat gateway through the shared contract."""
     from core import gateway
-    text, usage = await gateway.complete(
-        session, provider, request.model, request.credential,
-        list(request.messages), billing_mode=request.billing_mode,
-        free_tier_attested=request.free_tier_attested,
-    )
+    if request.free_tier_attested:
+        text, usage = await gateway.complete(
+            session, provider, request.model, request.credential,
+            list(request.messages), billing_mode=request.billing_mode,
+            free_tier_attested=True,
+        )
+    else:
+        text, usage = await gateway.complete(
+            session, provider, request.model, request.credential,
+            list(request.messages), billing_mode=request.billing_mode,
+        )
     return ChatResult(text=text, usage=_normalize_usage(usage))
 
 
