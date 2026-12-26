@@ -68,10 +68,10 @@ class WebsiteSeoContractsTests(unittest.TestCase):
     def test_gemini_and_groq_guides_qualify_account_specific_free_limits(self):
         gemini = " ".join((ROOT / "website" / "guides" / "gemini.html").read_text(encoding="utf-8").lower().split())
         groq = " ".join((ROOT / "website" / "guides" / "groq.html").read_text(encoding="utf-8").lower().split())
-        self.assertIn("eligible for the free tier", gemini)
-        self.assertIn("cannot inspect your google billing tier", gemini)
-        self.assertIn("organization level", groq)
-        self.assertIn("cannot inspect your provider billing tier", groq)
+        self.assertIn("blocked in ashenai free mode", gemini)
+        self.assertIn("cannot inspect project billing", gemini)
+        self.assertIn("developer tier", groq)
+        self.assertIn("cannot inspect your organization's billing tier", groq)
 
     def test_zai_media_uses_current_paid_glm_image_contract(self):
         source = (ROOT / "core" / "media.py").read_text(encoding="utf-8").lower()
