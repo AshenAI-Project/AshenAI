@@ -373,8 +373,7 @@ class SetupModelListTests(unittest.TestCase):
         picker = ProviderPicker(None)
         picker.select._values = ["groq"]
 
-        with patch("core.ai_policy.get_mode", AsyncMock(return_value="free")):
-            asyncio.run(picker.on_select(interaction))
+        asyncio.run(picker.on_select(interaction))
 
         send_modal.assert_not_awaited()
         self.assertTrue(send_message.await_args.kwargs["ephemeral"])
