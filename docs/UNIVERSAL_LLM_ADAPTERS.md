@@ -98,7 +98,7 @@ a model-list route merely because a chat API is OpenAI-compatible.
 | SiliconFlow | `GET /v1/models` — https://docs.siliconflow.com/en/usercases/use-siliconcloud-in-claudecode | Verified |
 | Z.AI | No official catalog contract verified in this audit | Curated fallback |
 | LLM7 | `GET /v1/models` — https://api.llm7.io/v1/models | Verified |
-| Anthropic | `GET /v1/models`, Bearer auth plus `anthropic-version` — https://platform.claude.com/docs/en/api/models/list | Verified |
+| Anthropic | `GET /v1/models?limit=1000`, Bearer auth plus `anthropic-version: 2026-10-21` — https://platform.claude.com/docs/en/api/models/list | Verified |
 | Cloudflare Workers AI | Account-scoped catalog route is intentionally not guessed | Curated fallback |
 
 The curated fallback is intentional, not an adapter failure: users can still
