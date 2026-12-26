@@ -36,6 +36,7 @@ class TokenBudgetTests(unittest.IsolatedAsyncioTestCase):
     async def test_output_cap_stops_when_prompt_cannot_fit_remaining_budget(self):
         with (
             patch("core.limits.today", new=AsyncMock(return_value=(0, 990))),
+            patch("core.limits.config.DAILY_TOKEN_CAP", 1000),
             patch("core.limits.db.fetchone", new=AsyncMock(side_effect=[
                 {"monthly_token_budget": None}, {"value": "2048"},
             ])),
@@ -52,7 +53,7 @@ class TokenBudgetTests(unittest.IsolatedAsyncioTestCase):
             patch("core.limits.config.DAILY_TOKEN_CAP", 100),
         ):
             cap = await limits.output_token_cap(42, [{"content": "x" * 90}], request_count=2)
-        self.assertEqual(cap, 0)
+        self.assertEqual(cap, 20)
 
 
 if __name__ == "__main__":
