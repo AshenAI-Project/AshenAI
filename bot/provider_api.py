@@ -565,11 +565,17 @@ async def _complete_with_personal_keys(
         for entry in entries:
             started = time.monotonic()
             try:
-                result = await dashboard_runtime.complete_personal(
-                    client, route_provider, route_model, entry["key"],
-                    system_prompt, user_message, billing_mode=billing_mode,
-                    free_tier_attested=await ai_policy.has_free_tier_attestation(user_id, route_provider),
-                )
+                if models.free_tier_attestation(route_provider):
+                    result = await dashboard_runtime.complete_personal(
+                        client, route_provider, route_model, entry["key"],
+                        system_prompt, user_message, billing_mode=billing_mode,
+                        free_tier_attested=True,
+                    )
+                else:
+                    result = await dashboard_runtime.complete_personal(
+                        client, route_provider, route_model, entry["key"],
+                        system_prompt, user_message, billing_mode=billing_mode,
+                    )
             except dashboard_runtime.DashboardProviderError as exc:
                 status_code = getattr(exc, "status", None)
                 attempts.append({
