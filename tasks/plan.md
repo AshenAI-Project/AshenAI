@@ -71,7 +71,7 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 - [ ] Run one successful personal provider inference with a user-owned key and verify no cross-user or global-key fallback.
 - [ ] Run one successful operator/shared OpenRouter Discord inference without exposing or copying the key.
 - [ ] Run live image generation using each configured provider (Cloudflare Workers AI, AI Horde, Z.AI and any configured fal route), including invalid-key and quota-exhaustion cases.
-- [ ] Run live Great Sage TTS with the configured Deepgram key; listen to the sample for clarity, pacing and voice identity. Current fixed identity is Deepgram Flux Cliff at speed 0.65; no exact character-voice match is guaranteed.
+- [ ] Run live Great Sage TTS with the configured Deepgram key; listen to the sample for clarity, pacing and voice identity. Current fixed identity is Deepgram Flux Cliff at default speed 1.00x with per-user /voice controls; no exact character-voice match is guaranteed.
 - [ ] Verify shared image/voice daily limits, personal-key quota isolation, UTC reset behavior and restart persistence.
 - [ ] Exercise all 73 slash commands in an owner-controlled test guild, including /setup connection indicators, Regenerate/Shorter replacement behavior, Stop cleanup and all 78 Ash actions.
 

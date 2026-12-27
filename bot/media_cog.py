@@ -13,7 +13,7 @@ log = logging.getLogger("ashen.media")
 
 
 
-def _voice_response_embed(provider: str, model: str) -> discord.Embed:
+def _voice_response_embed(provider: str, model: str, speed: float = 1.0) -> discord.Embed:
     """Build a branded voice response with verified provider assets."""
     info = provider_branding.get_provider_info(provider)
     provider_name = str(info.get("name") or provider.title())
@@ -21,10 +21,11 @@ def _voice_response_embed(provider: str, model: str) -> discord.Embed:
         title="AshenAI · Great Sage Voice",
         description=(
             f"**Provider:** {provider_name}\n"
-            f"**Model:** {model}\n\n"
+            f"**Model:** {model}\n"
+            f"**Speaking speed:** {speed:.2f}x\n\n"
             "Your generated speech is attached below."
         ),
-        color=0xE042FF,
+        color=0xF59E0B,
     )
     logo = provider_branding.logo_url(provider)
     if logo:
@@ -32,8 +33,29 @@ def _voice_response_embed(provider: str, model: str) -> discord.Embed:
     image = provider_branding.image_url(provider)
     if image:
         embed.set_image(url=image)
-    embed.set_footer(text="Fixed voice profile · Deepgram Flux Cliff")
+    embed.set_footer(text="Great Sage identity · Personal delivery settings")
     return embed
+
+
+async def _great_sage_speed(user_id: int) -> float:
+    """Load a validated per-user speed; unavailable preferences use the safe default."""
+    try:
+        row = await db.fetchone(
+            "SELECT value FROM meta WHERE key=?",
+            (f"great_sage_speed:{user_id}",),
+        )
+    except Exception as exc:  # noqa: BLE001 - voice should remain usable if preferences are unavailable
+        log.warning(
+            "Great Sage preference lookup failed user=%s error=%s; using default speed",
+            user_id,
+            type(exc).__name__,
+        )
+        return 1.0
+    try:
+        speed = float(row["value"]) if row and row["value"] is not None else 1.0
+    except (TypeError, ValueError):
+        return 1.0
+    return round(speed, 2) if 0.5 <= speed <= 1.5 else 1.0
 
 
 class MediaCog(commands.Cog):
@@ -349,11 +371,30 @@ class MediaCog(commands.Cog):
         )
 
     @app_commands.command(name="imagine", description="Generate an image using your configured provider")
-    @app_commands.describe(prompt="Describe the image you want AshenAI to create")
+    @app_commands.describe(
+        prompt="Describe the image you want AshenAI to create",
+        style="Optional art direction; your scene description remains intact",
+    )
+    @app_commands.choices(style=[
+        app_commands.Choice(name="Photorealistic", value="photorealistic"),
+        app_commands.Choice(name="Anime", value="anime"),
+        app_commands.Choice(name="Cinematic", value="cinematic"),
+        app_commands.Choice(name="Digital illustration", value="illustration"),
+    ])
     @app_commands.checks.cooldown(1, 45.0, key=lambda interaction: interaction.user.id)
-    async def imagine_cmd(self, interaction: discord.Interaction, prompt: app_commands.Range[str, 3, 1000]):
+    async def imagine_cmd(
+        self,
+        interaction: discord.Interaction,
+        prompt: app_commands.Range[str, 3, 1000],
+        style: app_commands.Choice[str] | None = None,
+    ):
         await interaction.response.defer(thinking=True)
         uid = interaction.user.id
+        try:
+            image_prompt = media.compose_image_prompt(prompt, style.value if style else None)
+        except media.MediaError as exc:
+            await interaction.followup.send(str(exc), ephemeral=True)
+            return
         provider = await self._selected_provider(uid, "image")
         try:
             personal = await self._personal_secret(uid, f"media_image_{provider}")
@@ -399,7 +440,7 @@ class MediaCog(commands.Cog):
             return await invoke_image(
                 self.bot.http_session, provider,
                 ImageRequest(
-                    model=model, credential=credential, prompt=prompt.strip(),
+                    model=model, credential=credential, prompt=image_prompt,
                     user_id=vault.keyed_fingerprint(str(uid), "zai-image-user-v1"),
                 ),
             )
@@ -409,7 +450,7 @@ class MediaCog(commands.Cog):
                 async with self.bot.sem:
                     if personal:
                         result, used_provider, used_model = await self._run_personal_image_with_failover(
-                            uid, provider, model, prompt.strip(), personal
+                            uid, provider, model, image_prompt, personal
                         )
                     else:
                         result = await self._run_with_credentials(provider, key_pool, generate)
@@ -447,6 +488,7 @@ class MediaCog(commands.Cog):
             return
         reserved_day = None
         model = await self._selected_model(uid, "voice", provider)
+        speed = await _great_sage_speed(uid)
         if provider not in providers.catalog.VOICE_PROVIDERS:
             await interaction.followup.send("That voice provider is not enabled. Run /setup again.", ephemeral=True)
             return
@@ -476,7 +518,7 @@ class MediaCog(commands.Cog):
         async def generate(credential):
             result = await invoke_voice(
                 self.bot.http_session, provider,
-                VoiceRequest(model=model, credential=credential, text=text.strip()),
+                VoiceRequest(model=model, credential=credential, text=text.strip(), speed=speed),
             )
             return result
         try:
@@ -488,7 +530,7 @@ class MediaCog(commands.Cog):
                     await self._refund_global_use(uid, "voice", reserved_day)
                 raise
             filename = "ashenai-speech." + media_extension(result.content_type)
-            await interaction.followup.send(embed=_voice_response_embed(provider, model), file=discord.File(io.BytesIO(result.content), filename=filename))
+            await interaction.followup.send(embed=_voice_response_embed(provider, model, speed), file=discord.File(io.BytesIO(result.content), filename=filename))
         except media.MediaError as exc:
             await interaction.followup.send(str(exc), ephemeral=True)
         except gateway.GatewayError as exc:

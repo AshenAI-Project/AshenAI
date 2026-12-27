@@ -78,4 +78,4 @@ existing encrypted per-user storage and are never included in public catalog dat
 
 ## Fixed Great Sage TTS contract
 
-AshenAI uses the single masculine Deepgram Flux TTS voice `flux-cliff-en` through the documented `/v2/speak` endpoint. The official voice catalog identifies Cliff as American English, male: [Deepgram Flux TTS voices](https://developers.deepgram.com/docs/flux-tts/voices). The request pins MP3 output, speed 0.65, expressivity 0 and volume normalization. Do not substitute an Aura voice or add a voice picker. Video generation remains out of scope.
+AshenAI uses the single masculine Deepgram Flux TTS voice `flux-cliff-en` through the documented `/v2/speak` endpoint. The official voice catalog identifies Cliff as American English, male: [Deepgram Flux TTS voices](https://developers.deepgram.com/docs/flux-tts/voices). The request pins the `flux-cliff-en` identity, MP3 output, expressivity 0 and volume normalization. Default speed is 1.00x; `/voice` stores a per-user speed preference in the supported 0.5–1.5 range. Do not substitute an Aura voice or add an identity picker. Video generation remains out of scope.

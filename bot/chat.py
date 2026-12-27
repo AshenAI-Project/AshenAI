@@ -769,16 +769,13 @@ async def keyguard_enabled(guild_id: int) -> bool:
 
 
 async def build_system(bot, user_id: int, scope: str, setup: dict) -> tuple[str, bool]:
-    """Work out the system prompt for one message. Precedence, documented:
+    """Build the effective prompt with explicit server/user instruction precedence.
 
-    1. A channel persona set by an admin wins for that channel (D3).
-    2. Otherwise the user's own personality, once they have chosen one (D1).
-    3. Otherwise this server's default personality, if an admin set one (D1).
-    4. Server lore (B6) is always appended when the server has some.
-
-    Returns (system_prompt, has_lore).
+    Channel persona overrides the selected personality. Server instructions and
+    lore are appended as context, then the user's response preferences are
+    applied last. Each section is initialized before it is used.
     """
-    system = setup["system"]
+    system = str(setup.get("system") or "")
     channel_id = int(scope.split(":", 1)[1]) if scope.startswith("ch:") else None
     guild_id = None
     if channel_id is not None:
@@ -790,63 +787,79 @@ async def build_system(bot, user_id: int, scope: str, setup: dict) -> tuple[str,
         row = await db.fetchone(
             "SELECT text FROM channel_personas WHERE channel_id=?", (channel_id,)
         )
-        if row and row["text"].strip():
-            persona = row["text"].strip()
-            system = personalities.get(persona, persona)  # preset name or raw text
+        if row and str(row["text"] or "").strip():
+            persona = str(row["text"]).strip()
+            system = personalities.get(persona, persona)
             chosen = True
+
     if not chosen:
         urow = await db.fetchone(
             "SELECT personality_custom FROM users WHERE user_id=?", (user_id,)
         )
         if guild_id and not (urow and urow["personality_custom"]):
             grow = await db.fetchone(
-                "SELECT default_personality, system_prompt FROM guild_settings WHERE guild_id=?",
+                "SELECT default_personality FROM guild_settings WHERE guild_id=?",
                 (guild_id,),
             )
             if grow and grow["default_personality"]:
-                default = grow["default_personality"].strip()
+                default = str(grow["default_personality"]).strip()
                 system = personalities.get(default, default)
 
+    # Server instructions are additive. Previously this branch referenced
+    # preference_parts before initialization and accidentally discarded the
+    # actual admin prompt.
     if guild_id:
         prompt_row = await db.fetchone(
-            "SELECT system_prompt FROM guild_settings WHERE guild_id=?", (guild_id,)
+            "SELECT system_prompt FROM guild_settings WHERE guild_id=?",
+            (guild_id,),
         )
-        if prompt_row and prompt_row["system_prompt"] and prompt_row["system_prompt"].strip():
-            system = (system + "\n\nUser response preferences:\n" + "\n".join(preference_parts)).strip()
+        server_prompt = str(prompt_row["system_prompt"] or "").strip() if prompt_row else ""
+        if server_prompt:
+            system = (
+                f"{system}\n\nServer instructions (set by this server's admins):\n"
+                f"{server_prompt}"
+            ).strip()
 
     has_lore = False
     if guild_id:
         lrow = await db.fetchone(
             "SELECT text FROM guild_lore WHERE guild_id=?", (guild_id,)
         )
-        if lrow and lrow["text"].strip():
+        lore = str(lrow["text"] or "").strip() if lrow else ""
+        if lore:
             system = (
                 f"{system}\n\nServer context (always apply, the admins asked for this):\n"
-                f"{lrow['text'].strip()}"
-            )
+                f"{lore}"
+            ).strip()
             has_lore = True
-    # User response preferences are stored independently of personality and
-    # server context, then applied consistently to both DM and server chats.
+
     preference = await db.fetchone(
         "SELECT reply_length, reply_language FROM users WHERE user_id=?",
         (user_id,),
     )
+    preference_parts = []
     if preference:
         reply_length = preference["reply_length"]
         reply_language = preference["reply_language"]
-        preference_parts = []
         if reply_length == "short":
-            preference_parts.append("Keep replies concise and focused; prefer a few sentences unless detail is necessary.")
+            preference_parts.append(
+                "Keep replies concise and focused; prefer a few sentences unless detail is necessary."
+            )
         elif reply_length == "detailed":
-            preference_parts.append("Give thorough, well-structured explanations with useful steps and examples when appropriate.")
+            preference_parts.append(
+                "Give thorough, well-structured explanations with useful steps and examples when appropriate."
+            )
         elif reply_length == "normal":
             preference_parts.append("Use a balanced level of detail appropriate to the question.")
-        if reply_language and reply_language.strip():
+        if reply_language and str(reply_language).strip():
             preference_parts.append(
-                f"Respond in {reply_language.strip()} unless the user explicitly requests another language."
+                f"Respond in {str(reply_language).strip()} unless the user explicitly requests another language."
             )
-        if preference_parts:
-            system = (system + "\\n\\nUser response preferences:\\n" + "\\n".join(preference_parts)).strip()
+    if preference_parts:
+        system = (
+            f"{system}\n\nUser response preferences:\n"
+            + "\n".join(preference_parts)
+        ).strip()
 
     return system, has_lore
 

@@ -392,12 +392,24 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("/v2/speak?", session.calls[0][0])
         self.assertIn("model=flux-cliff-en", session.calls[0][0])
         self.assertIn("encoding=mp3", session.calls[0][0])
-        self.assertIn("speed=0.65", session.calls[0][0])
+        self.assertIn("speed=1.00", session.calls[0][0])
         self.assertIn("expressivity=0", session.calls[0][0])
         self.assertIn("normalize_volume=true", session.calls[0][0])
         self.assertNotIn("aura-", session.calls[0][0])
         self.assertEqual(session.calls[0][1]["json"], {"text": "Hello there."})
 
+
+    async def test_speech_speed_is_per_request_and_range_checked(self):
+        session = FakeSession(FakeResponse(fake_mp3(), content_type="audio/mpeg"))
+        await synthesize_speech(session, "Hello", "key", speed=0.85)
+        self.assertIn("speed=0.85", session.calls[0][0])
+        with self.assertRaisesRegex(MediaError, "between 0.5x and 1.5x"):
+            await synthesize_speech(
+                FakeSession(FakeResponse(fake_mp3(), content_type="audio/mpeg")),
+                "Hello",
+                "key",
+                speed=2.0,
+            )
 
     async def test_provider_streams_are_drained_across_partial_reads(self):
         png = b"\x89PNG\r\n\x1a\n" + b"x" * 200_000
@@ -470,7 +482,7 @@ class MediaProviderTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("/v2/speak?", session.calls[0][0])
         self.assertIn("model=flux-cliff-en", session.calls[0][0])
         self.assertNotIn("retired-model-id", session.calls[0][0])
-        self.assertIn("speed=0.65", session.calls[0][0])
+        self.assertIn("speed=1.00", session.calls[0][0])
         self.assertIn("expressivity=0", session.calls[0][0])
         self.assertIn("normalize_volume=true", session.calls[0][0])
         self.assertIn("encoding=mp3", session.calls[0][0])
@@ -529,7 +541,7 @@ class MediaCredentialFailureTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             url,
             "https://api.deepgram.com/v2/speak?model=flux-cliff-en"
-            "&encoding=mp3&speed=0.65&expressivity=0&normalize_volume=true",
+            "&encoding=mp3&speed=1.00&expressivity=0&normalize_volume=true",
         )
         self.assertEqual(kwargs["headers"]["Authorization"], "Token test-deepgram-key")
         self.assertEqual(kwargs["json"], {"text": "hello."})
