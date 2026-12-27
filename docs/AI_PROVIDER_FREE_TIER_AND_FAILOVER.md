@@ -22,14 +22,14 @@ These are separate systems and must not be described as one daily starter allowa
 - **Optional starter backend:** a separate OpenAI-compatible backend controlled by `STARTER_ENABLED`, `STARTER_URL`, and `STARTER_KEY`. It is disabled by default and is not currently offered. Do not present it as an available free trial unless the owner explicitly configures it, confirms provider terms, and enables it.
 - **Personal BYOK:** uses the requesting user's own provider credentials. Dashboard inference is personal-key-only.
 
-The `/settings starter` command reports whether the optional starter backend is available. `/settings panel` opens AI chat provider selection; `/settings panel` summarizes saved AI, image, and Great Sage voice connections. Per-model billing labels and consent do not enable the starter backend or alter the operator-global route.
+The `/settings starter` command reports whether the optional starter backend is available. `/settings panel` opens one category-driven hub for AI chat, image, and Great Sage voice connections. Per-model billing labels and consent do not enable the starter backend or alter the operator-global route.
 
 ## User experience
 
 ### Discord
 
 - `/settings panel` opens the private connections hub for AI Chat, Image Generation and Great Sage Voice. Each category shows **Already set up** with the number of saved providers, or **Not set up** when no connection is saved. Every provider choice is marked **Already set up** when a saved connection exists or **Not set up** when it does not. This is a saved-configuration indicator, not a live provider health check; use the provider test to confirm current access. It never displays API keys.
-- `/settings panel` opens directly to AI Chat Providers and shows the same per-provider saved-connection indicators for that category.
+- Choose **AI Chat Providers** inside `/settings panel` to review the same per-provider saved-connection indicators for that category.
 - Provider/settings model discovery is automatic and does not require a Search providers or View discovered providers action in Discord setup. `/settings panel` lists only connectable AI chat integrations; `/settings panel` lists connectable AI, image, and voice integrations; the Dashboard remains the place to browse the full discovery catalog and model metadata.
 - `/settings panel` → AI Chat Providers: connect a chat provider and choose a model. Every model option displays its billing label.
 - FREE models are eligible under their reviewed conditions. CONDITIONAL FREE requires typing `FREE` only when the provider dashboard confirms the eligible tier.
