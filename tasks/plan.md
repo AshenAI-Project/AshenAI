@@ -3,8 +3,8 @@
 **Updated:** 27 December 2026  
 **Canonical repository:** AshenAI-Project/AshenAI  
 **Production host:** Wispbyte only  
-**Latest `main` commit:** `723373e296dd410fb5451419ba5cab831f92beea` (PR #199). Exact-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed.
-**Latest confirmed production:** PR #198 commit `8b05a80` is the last release confirmed by the public command API. `/healthz` and `/readyz` reported ready; `/api/v1/commands` reported 84 flattened actions and 54 top-level application-command entries (52 slash roots plus 2 message context menus). PR #199 is merged but its production rollout is not yet verified.
+**Latest `main` commit:** `7bdf7c06c5bc81fb969e5475bd1cedbf94d30d1b` (PR #201, documentation refresh). Latest feature release PR #199 is `723373e296dd410fb5451419ba5cab831f92beea`; exact-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed.
+**Latest confirmed production:** PR #199 commit `723373e` is reflected by the public command API. `/healthz` returns `ok`, `/readyz` returns `ready`, and `/api/v1/commands` reports 84 flattened actions and 38 top-level application-command entries (36 slash roots plus 2 message context menus).
 
 This is the current source of truth. Dated audit reports and old roadmap snapshots are historical, not current acceptance evidence.
 
@@ -53,6 +53,7 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 - [x] PR #197 — grouped moderation actions under `/mod`, preserved the private panel and existing authorization/audit behavior. Exact-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed. Merge: `b4dcce7`.
 - [x] PR #198 — grouped server configuration under `/server`, nested lore/persona/QOTD, retained guided setup and permission checks. Exact-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed. Merge: `8b05a80`.
 - [x] PR #199 — grouped provider, key, model, consent, budget, retention, personality, profiles, reply style, language, starter and mode actions under `/settings`; the private hub is `/settings panel`. Exact-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed. Merge: `723373e`.
+- [x] PR #201 — synchronized README, portal and public command references with the nested `/settings`, `/server` and `/mod` command architecture; corrected the latest deployment snapshot. Exact-head unit tests, TypeScript tests, Docker build and CodeQL passed. Merge: `7bdf7c0`.
 - [x] Exact-head Python/TypeScript tests, Docker image build and CodeQL passed for PRs #157–#163 and #166.
 - [x] PR #173 merged as `c9978e7`; PR #174 merged as `40943d9`; PR #175 merged as `5557c00`.
 - [x] PR-head tests, Python/TypeScript analysis, Docker builds and CodeQL passed for PRs #173, #174 and #175.
@@ -75,11 +76,13 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 
 - [x] Wispbyte GitHub deployment follows AshenAI-Project/AshenAI, branch main, repository root, with pip install -r requirements.txt and restart.
 - [x] Last successful Wispbyte AI Pass check reported active with expiry `2026-12-27T06:01:17Z`; a subsequent check confirmed it is expired. Wispbyte management tools reject requests until the owner renews through AI Connections.
-- [ ] Renew Wispbyte AI Pass, then verify PR #199 auto-deploy, startup, Discord sync, website/API health and the public command catalog.
+- [x] PR #199 auto-deploy is confirmed indirectly by the live public API reflecting its command tree; the Wispbyte AI Pass is expired, so direct deployment-console/log verification is unavailable.
+- [ ] Renew Wispbyte AI Pass to inspect Wispbyte deployment history, startup logs, Discord sync and server resource state.
 - [x] Verified Wispbyte deployment for `162e10c` completed successfully before PR #193 and #194.
-- [x] Public production API/health after PR #198: `/healthz` and `/readyz` report ready; `/api/v1/commands` reflects nested `/server` actions and reports 84 flattened actions across 8 categories.
-- [x] Counted 54 unique top-level command roots from the live flattened command catalog; the root count is distinct from the 84 leaf actions.
-- [ ] Recheck Wispbyte deployment details and startup console for the 114 application emoji count when the hourly AI-tool-call limit resets.
+- [x] Public production after PR #199: `/healthz` returns `ok`, `/readyz` returns `ready`, and `/api/v1/commands` reports 84 flattened actions across 8 categories.
+- [x] Counted 38 top-level application-command entries in production (36 slash roots plus the `Summarize` and `Translate` message context menus).
+- [ ] After PR #203, verify `/charmod` is absent and `/character moderation` is live; expected count is 37 top-level entries (35 slash roots plus 2 message context menus).
+- [ ] Recheck Wispbyte deployment details and startup console for the 114 application emoji count after AI Pass renewal.
 - [x] After deployment a60b05dc (3142051), the homepage rendered, /healthz returned status=ok, /readyz returned status=ready, and both reported bot_ready=true and gateway_ready=true.
 - [x] Public smoke check on 26 December 2026: homepage and dashboard shell loaded; `/healthz` reported `status=ok`, bot/gateway ready, and `tracked_credentials=0`; `/readyz` reported `status=ready`. This verifies public availability, not current deployed SHA, saved provider keys or successful inference.
 - [x] Post-deploy public smoke test confirmed the Gemini guide no longer contains /aimode and explains exact provider/model billing labels and per-model consent.
@@ -112,7 +115,7 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 
 ## Priority 2 — Discord and media quality
 
-Command-count convention: Wispbyte startup reports top-level global slash-command entries. The public live registry flattens nested subcommands and includes message context-menu actions; these are different counting layers. The pre-consolidation baseline was 76 top-level entries and 89 flattened actions. After PRs #193–#198, the last confirmed live catalog reported 54 unique top-level application-command entries (52 slash roots plus 2 message context menus) and 84 flattened application actions. PR #199 is merged and is expected to reduce this to 44 entries (42 slash roots plus 2 context menus) while retaining 84 flattened actions; production verification remains open. The root count is derived from the first segment of each flattened command name; startup logs count root entries separately. The design target remains approximately 35 top-level entries while retaining useful nested actions.
+Command-count convention: Wispbyte startup reports top-level global slash-command entries. The public live registry flattens nested subcommands and includes message context-menu actions; these are different counting layers. The pre-consolidation baseline was 76 top-level entries and 89 flattened actions. After PR #199, the confirmed live catalog reports 38 top-level application-command entries (36 slash roots plus 2 message context menus) and 84 flattened application actions. PR #203 is expected to reduce this to 37 entries (35 slash roots plus 2 context menus) while retaining 84 flattened actions. The root count is derived from the first segment of each flattened command name; startup logs count root entries separately. The design target remains approximately 35 top-level entries while retaining useful nested actions.
 
 - [ ] Owner-controlled acceptance for the current post-PR #193–#198 top-level slash-command catalog (52 slash roots plus 2 context menus, 84 flattened actions) and its nested actions, permission checks, ephemeral/private responses, rate limits and mobile layouts.
 - [ ] Confirm Regenerate and Shorter edit the existing response instead of posting duplicate messages.

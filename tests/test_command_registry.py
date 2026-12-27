@@ -41,6 +41,24 @@ class CommandRegistryTests(unittest.TestCase):
         self.assertEqual(payload["commands"][0]["category"], "actions")
         self.assertEqual(payload["commands"][0]["aliases"], ["embrace"])
 
+    def test_nested_character_moderation_actions_are_owner_only(self):
+        leaf = SimpleNamespace(
+            name="approve", qualified_name="character moderation approve",
+            description="Approve a shared character", commands=[],
+            guild_only=False, default_permissions=None, checks=[],
+        )
+        moderation = SimpleNamespace(
+            name="moderation", qualified_name="character moderation", commands=[leaf],
+        )
+        character = SimpleNamespace(
+            name="character", qualified_name="character", commands=[moderation],
+        )
+        bot = SimpleNamespace(tree=SimpleNamespace(get_commands=lambda: [character]), walk_commands=lambda: [])
+        payload = build_command_registry(bot)
+        action = next(item for item in payload["commands"] if item["name"] == "character moderation approve")
+        self.assertTrue(action["owner_only"])
+        self.assertEqual(action["category"], "games")
+
     def test_empty_bot_returns_a_valid_empty_catalog(self):
         payload = build_command_registry(SimpleNamespace())
         self.assertEqual(payload["schema_version"], 1)

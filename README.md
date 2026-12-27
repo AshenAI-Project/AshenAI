@@ -26,7 +26,7 @@ Thanks to everyone who contributes to AshenAI.
 
 **People and servers**
 
-- **Characters** — `/character create`, `/character say`, plus `/character publish` and `/character install` to share a character by code; replies appear through a webhook under the character's name and avatar.
+- **Characters** — `/character create`, `/character say`, `/character publish`, and `/character install` manage and share characters; `/character moderation list|approve|remove` is reserved for bot-owner review of shared characters and reports.
 - **`/server panel`** — open the private server center and guided setup. Configure channel restrictions with `/server allowhere` and `/server allowanywhere`, automatic threads with `/server autothread`, shared lore with `/server lore set/clear`, channel style with `/server channelpersona set/clear`, daily questions with `/server qotd set/off`, and credential safety with `/server keyguard`.
 
 **Study, games and fun (no AI cost unless noted)**
