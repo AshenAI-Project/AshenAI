@@ -816,7 +816,7 @@ async def build_system(bot, user_id: int, scope: str, setup: dict) -> tuple[str,
         server_prompt = str(prompt_row["system_prompt"] or "").strip() if prompt_row else ""
         if server_prompt:
             system = (
-                f"{system}\\n\\nServer instructions (set by this server's admins):\\n"
+                f"{system}\n\nServer instructions (set by this server's admins):\n"
                 f"{server_prompt}"
             ).strip()
 
@@ -828,7 +828,7 @@ async def build_system(bot, user_id: int, scope: str, setup: dict) -> tuple[str,
         lore = str(lrow["text"] or "").strip() if lrow else ""
         if lore:
             system = (
-                f"{system}\\n\\nServer context (always apply, the admins asked for this):\\n"
+                f"{system}\n\nServer context (always apply, the admins asked for this):\n"
                 f"{lore}"
             ).strip()
             has_lore = True
@@ -857,8 +857,8 @@ async def build_system(bot, user_id: int, scope: str, setup: dict) -> tuple[str,
             )
     if preference_parts:
         system = (
-            f"{system}\\n\\nUser response preferences:\\n"
-            + "\\n".join(preference_parts)
+            f"{system}\n\nUser response preferences:\n"
+            + "\n".join(preference_parts)
         ).strip()
 
     return system, has_lore
