@@ -1,7 +1,6 @@
-"""Private navigation hub for AshenAI's existing moderation commands.
+"""Private moderation navigation view used by the /mod panel subcommand.
 
-This cog does not perform moderation actions itself. It routes moderators to
-the established, separately permission-checked commands in bot.moderation.
+Action execution and authorization remain in bot.moderation.
 """
 from __future__ import annotations
 
