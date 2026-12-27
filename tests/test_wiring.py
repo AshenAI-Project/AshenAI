@@ -32,6 +32,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # from setup_hook without this test noticing.
 EXTENSIONS = [
     "bot.commands",
+    "bot.moderation",
+    "bot.mod_center",
+    "bot.server_center",
     "bot.community",
     "bot.games",
     "bot.reminders",
@@ -41,8 +44,11 @@ EXTENSIONS = [
     "bot.style",
     "bot.personality",
     "bot.profiles",
+    "bot.profile_center",
     "bot.privacy",
+    "bot.nekos",
     "bot.media",
+    "bot.voice",
 ]
 
 # Commands that must be reachable for the README's feature list to be true.
