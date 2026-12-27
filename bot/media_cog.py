@@ -405,7 +405,7 @@ class MediaCog(commands.Cog):
         reserved_day = None
         model = await self._selected_model(uid, "image", provider)
         if provider not in providers.catalog.IMAGE_PROVIDERS:
-            await interaction.followup.send("That image provider is not enabled. Run /settings again.", ephemeral=True)
+            await interaction.followup.send("That image provider is not enabled. Run /settings → Image Generation again.", ephemeral=True)
             return
         if personal and not await ai_policy.media_provider_allowed_for_user(uid, "image", provider):
             await interaction.followup.send(
@@ -420,7 +420,7 @@ class MediaCog(commands.Cog):
                 await interaction.followup.send("Connect your own Cloudflare key in /settings → Image Generation, or ask the operator to set a shared default.", ephemeral=True)
                 return
         elif provider == "zhipu" and not personal and not shared:
-            await interaction.followup.send("Connect a Z.AI key in /setup → Imagine, or ask the operator to set a shared default.", ephemeral=True)
+            await interaction.followup.send("Connect a Z.AI key in /settings → Image Generation, or ask the operator to set a shared default.", ephemeral=True)
             return
 
         # Personal keys use the user's own provider quota. Shared owner/env
@@ -490,7 +490,7 @@ class MediaCog(commands.Cog):
         model = await self._selected_model(uid, "voice", provider)
         speed = await _great_sage_speed(uid)
         if provider not in providers.catalog.VOICE_PROVIDERS:
-            await interaction.followup.send("That voice provider is not enabled. Run /setup again.", ephemeral=True)
+            await interaction.followup.send("That voice provider is not enabled. Run /settings → Great Sage Voice again.", ephemeral=True)
             return
         if personal and not await ai_policy.media_provider_allowed_for_user(uid, "voice", provider):
             await interaction.followup.send(
