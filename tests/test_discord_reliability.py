@@ -261,11 +261,61 @@ class ProviderLogoRenderingTests(unittest.TestCase):
 
 
 class NamedPrivateCommandTests(unittest.TestCase):
-    def test_setup_status_and_help_responses_are_supported(self):
-        # These names remain registered; response style is checked in their
-        # dedicated tests. This guards accidental command removal.
-        for name in ("setup", "status", "help", "usage", "provider"):
+    def test_setup_and_settings_have_distinct_entry_flows(self):
+        from bot.commands import UnifiedSetupView
+
+        for name in ("setup", "settings", "status", "help", "usage", "provider"):
             self.assertTrue(hasattr(AshenCog, name + "_cmd"))
+
+        async def run_setup():
+            send = AsyncMock()
+            interaction = SimpleNamespace(
+                user=SimpleNamespace(id=42),
+                response=SimpleNamespace(defer=AsyncMock()),
+                followup=SimpleNamespace(send=send),
+            )
+            cog = object.__new__(AshenCog)
+            cog.bot = object()
+            with (
+                patch("bot.commands.insights.record_event", AsyncMock()),
+                patch(
+                    "bot.commands._setup_connected_providers",
+                    AsyncMock(return_value={"openai"}),
+                ),
+            ):
+                await AshenCog.setup_cmd.callback(cog, interaction)
+            view = send.await_args.kwargs["view"]
+            self.assertIsInstance(view, UnifiedSetupView)
+            self.assertEqual(view.mode, "provider")
+            self.assertEqual(view.category, "ai")
+            self.assertEqual(view.connected_providers, {"openai"})
+            self.assertTrue(send.await_args.kwargs["ephemeral"])
+
+        async def run_settings():
+            send = AsyncMock()
+            interaction = SimpleNamespace(
+                user=SimpleNamespace(id=42),
+                response=SimpleNamespace(defer=AsyncMock()),
+                followup=SimpleNamespace(send=send),
+            )
+            cog = object.__new__(AshenCog)
+            cog.bot = object()
+            with (
+                patch("bot.commands.insights.record_event", AsyncMock()),
+                patch(
+                    "bot.commands._setup_connection_status",
+                    AsyncMock(return_value={"ai": "Connected"}),
+                ),
+            ):
+                await AshenCog.settings_cmd.callback(cog, interaction)
+            view = send.await_args.kwargs["view"]
+            self.assertIsInstance(view, UnifiedSetupView)
+            self.assertEqual(view.mode, "overview")
+            self.assertEqual(view.setup_status["ai"], "Connected")
+            self.assertTrue(send.await_args.kwargs["ephemeral"])
+
+        asyncio.run(run_setup())
+        asyncio.run(run_settings())
 
 
 class SetupViewErrorTests(unittest.TestCase):
