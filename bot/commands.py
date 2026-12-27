@@ -1621,9 +1621,9 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 "This menu shows supported integrations you can connect; unavailable research entries stay out of setup."
             )
             body = (
-                f"### {icons.custom('spark', '')} AshenAI, Setup\n"
-                "Hi! Connect your own provider API keys privately.\n"
-                "Pick a category from the menu below to get started.\n\n"
+                f"### {icons.custom('spark', '')} AshenAI · Settings & Connections\n"
+                "Review and manage your AI, image, and Great Sage voice connections.\n"
+                "Choose a category below to configure or update a provider.\n\n"
                 f"{icons.custom('chat', '')} **AI Chat Providers**, Connect OpenRouter, Gemini, Groq, DeepSeek, OpenAI, and more.\n"
                 f"{icons.custom('image', '')} **Image Generation**, Create images with Cloudflare Workers AI, Zhipu, or AI Horde.\n"
                 f"{icons.custom('spark', '')} **Great Sage Voice**, Set up Deepgram Flux Cliff for /speak.\n"
@@ -2759,13 +2759,19 @@ class AshenCog(commands.Cog):
         except Exception as exc:  # noqa: BLE001 - setup must remain available
             log.warning("setup status lookup failed: %s", type(exc).__name__)
             status = {}
+        try:
+            connected = await _setup_connected_providers(interaction.user.id, "ai")
+        except Exception as exc:  # noqa: BLE001 - provider setup must remain available
+            log.warning("setup provider status lookup failed: %s", type(exc).__name__)
+            connected = set()
         view = UnifiedSetupView(
-            self.bot, interaction.user.id, mode="overview", setup_status=status
+            self.bot, interaction.user.id, mode="provider", category="ai",
+            connected_providers=connected,
         )
         await interaction.followup.send(view=view, ephemeral=True)
 
     @app_commands.command(
-        name="settings", description="Open your private AshenAI settings and setup hub"
+        name="settings", description="Open your private AshenAI settings and connections hub"
     )
     async def settings_cmd(self, interaction: discord.Interaction):
         """Friendly entry point for account setup; existing focused commands remain available."""
