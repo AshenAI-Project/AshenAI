@@ -2843,8 +2843,8 @@ class AskCompareModal(discord.ui.Modal, title="Compare AI models"):
         )
 
 
-class AskControlsView(discord.ui.View):
-    """Private /ask controls for conversation reset and model comparison."""
+class AskPanelView(discord.ui.View):
+    """Top-level /ask navigation: controls and options are kept separate."""
 
     def __init__(self, cog, owner_id: int):
         super().__init__(timeout=300)
@@ -2854,22 +2854,88 @@ class AskControlsView(discord.ui.View):
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.owner_id:
             await interaction.response.send_message(
-                "These /ask controls belong to the person who opened them.",
+                "These /ask options belong to the person who opened them.",
                 ephemeral=True,
             )
             return False
         return True
 
     @discord.ui.button(
-        label="Reset conversation", style=discord.ButtonStyle.secondary,
+        label="Controls", style=discord.ButtonStyle.secondary,
+        custom_id="ashen:ask:controls",
+    )
+    async def controls(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.edit_message(
+            content="**/ask · Controls**\nManage your current channel conversation.",
+            embed=None, view=AskControlsView(self.cog, self.owner_id),
+        )
+
+    @discord.ui.button(
+        label="Options", style=discord.ButtonStyle.primary,
+        custom_id="ashen:ask:options",
+    )
+    async def options(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.edit_message(
+            content="**/ask · Options**\nCompare answers across your authorized AI models.",
+            embed=None, view=AskOptionsView(self.cog, self.owner_id),
+        )
+
+
+class AskControlsView(discord.ui.View):
+    """Conversation controls nested under /ask → Controls."""
+
+    def __init__(self, cog, owner_id: int):
+        super().__init__(timeout=300)
+        self.cog = cog
+        self.owner_id = int(owner_id)
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message(
+                "These conversation controls belong to the person who opened them.",
+                ephemeral=True,
+            )
+            return False
+        return True
+
+    @discord.ui.button(
+        label="Reset conversation", style=discord.ButtonStyle.danger,
         custom_id="ashen:ask:reset",
     )
     async def reset_conversation(self, interaction: discord.Interaction, button: discord.ui.Button):
         removed = await history.clear(self.owner_id, scope_for(interaction.channel_id))
         await interaction.response.edit_message(
             content=f"Conversation reset. Removed {removed} stored message(s) from this channel.",
-            embed=None, view=None,
+            embed=None, view=AskPanelView(self.cog, self.owner_id),
         )
+
+    @discord.ui.button(
+        label="Back", style=discord.ButtonStyle.secondary,
+        custom_id="ashen:ask:controls:back",
+    )
+    async def back(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.edit_message(
+            content="**Ask AshenAI**\nChoose Controls to manage your conversation or Options to compare models.",
+            view=AskPanelView(self.cog, self.owner_id),
+        )
+
+
+class AskOptionsView(discord.ui.View):
+    """Model and response options nested under /ask → Options."""
+
+    def __init__(self, cog, owner_id: int):
+        super().__init__(timeout=300)
+        self.cog = cog
+        self.owner_id = int(owner_id)
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message(
+                "These /ask options belong to the person who opened them.",
+                ephemeral=True,
+            )
+            return False
+        return True
 
     @discord.ui.button(
         label="Compare models", style=discord.ButtonStyle.primary,
@@ -2877,6 +2943,16 @@ class AskControlsView(discord.ui.View):
     )
     async def compare_models(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.send_modal(AskCompareModal(self.cog, self.owner_id))
+
+    @discord.ui.button(
+        label="Back", style=discord.ButtonStyle.secondary,
+        custom_id="ashen:ask:options:back",
+    )
+    async def back(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.edit_message(
+            content="**Ask AshenAI**\nChoose Controls to manage your conversation or Options to compare models.",
+            view=AskPanelView(self.cog, self.owner_id),
+        )
 
 
 # ---------------- the cog ----------------
@@ -3681,7 +3757,7 @@ class AshenCog(commands.Cog):
                 "to reset this channel's conversation or compare two AI models.",
             )
             await interaction.response.send_message(
-                embed=embed, view=AskControlsView(self, interaction.user.id), ephemeral=True,
+                embed=embed, view=AskPanelView(self, interaction.user.id), ephemeral=True,
             )
             return
         if not await self.allowed_here(interaction):
