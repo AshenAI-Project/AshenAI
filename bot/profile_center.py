@@ -2,8 +2,6 @@
 from __future__ import annotations
 
 import discord
-from discord import app_commands
-from discord.ext import commands
 
 BRAND_ORANGE = 0xE8590C
 
@@ -12,25 +10,25 @@ SECTIONS = {
         "label": "Saved profiles",
         "description": (
             "**Save and switch complete configurations**\n"
-            "`/profile create` — save a provider, model, and personality together\n"
-            "`/profile list` — view your saved profiles\n"
-            "`/profile use` — activate a saved profile"
+            "`/settings profile create` — save a provider, model, and personality together\n"
+            "`/settings profile list` — view your saved profiles\n"
+            "`/settings profile use` — activate a saved profile"
         ),
     },
     "personality": {
         "label": "Personality",
         "description": (
             "**Control how AshenAI communicates**\n"
-            "`/personality` — choose a built-in personality or provide custom instructions\n"
-            "`/build-personality` — create and save a custom personality\n"
-            "`/list-personalities` — view your saved custom personalities"
+            "`/settings personality set` — choose a built-in personality or provide custom instructions\n"
+            "`/settings personality build` — create and save a custom personality\n"
+            "`/settings personality list` — view your saved custom personalities"
         ),
     },
     "style": {
         "label": "Reply style",
         "description": (
             "**Choose the level of detail in responses**\n"
-            "`/style` — choose short, normal, or detailed replies. This preference is saved "
+            "`/settings style` — choose short, normal, or detailed replies. This preference is saved "
             "to your account and applied to future chat prompts."
         ),
     },
@@ -38,7 +36,7 @@ SECTIONS = {
         "label": "Reply language",
         "description": (
             "**Set your preferred response language**\n"
-            "`/language` — enter a language name or code. This preference is saved "
+            "`/settings language` — enter a language name or code. This preference is saved "
             "to your account and applied to future chat prompts."
         ),
     },
@@ -83,23 +81,3 @@ class PersonalizationCenterView(discord.ui.View):
     async def on_timeout(self) -> None:
         for item in self.children:
             item.disabled = True
-
-
-class PersonalizationCenterCog(commands.Cog):
-    def __init__(self, bot: commands.Bot) -> None:
-        self.bot = bot
-
-    @app_commands.command(
-        name="personalize",
-        description="Open your private profile and response preferences center",
-    )
-    async def personalize(self, interaction: discord.Interaction) -> None:
-        await interaction.response.send_message(
-            embed=personalization_embed(),
-            view=PersonalizationCenterView(),
-            ephemeral=True,
-        )
-
-
-async def setup(bot: commands.Bot) -> None:
-    await bot.add_cog(PersonalizationCenterCog(bot))
