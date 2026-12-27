@@ -23,9 +23,9 @@ SECTIONS = {
         "label": "Setup providers",
         "description": (
             "**Connect or change a provider**\n"
-            "`/setup` → **Imagine** — choose an image provider/model, connect a key, "
+            "`/settings` → **Image Generation** — choose an image provider/model, connect a key, "
             "review its billing label, test it, and save it\n"
-            "`/setup` → **Great Sage Voice** — configure the supported voice provider\n\n"
+            "`/settings` → **Great Sage Voice** — configure the supported voice provider\n\n"
             "Provider availability, billing labels, and any required paid-use consent "
             "are shown during setup. Never paste an API key into a public channel."
         ),
@@ -62,7 +62,7 @@ def media_embed(section: str = "generate") -> discord.Embed:
         description=selected["description"],
         color=BRAND_ORANGE,
     )
-    embed.set_footer(text="Private media guide · Provider setup and credential checks remain in /setup")
+    embed.set_footer(text="Private media guide · Provider setup and credential checks remain in /settings")
     return embed
 
 
