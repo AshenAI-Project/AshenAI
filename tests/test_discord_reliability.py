@@ -317,6 +317,14 @@ class NamedPrivateCommandTests(unittest.TestCase):
         asyncio.run(run_setup())
         asyncio.run(run_settings())
 
+    def test_media_center_points_media_provider_setup_to_settings(self):
+        from bot.media_center import media_embed
+
+        description = media_embed("setup").description
+        self.assertIn("`/settings` → **Image Generation**", description)
+        self.assertIn("`/settings` → **Great Sage Voice**", description)
+        self.assertNotIn("`/setup` →", description)
+
 
 class SetupViewErrorTests(unittest.TestCase):
     def test_starter_byok_uses_components_v2_view_without_legacy_content(self):
