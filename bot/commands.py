@@ -397,6 +397,73 @@ class SetupModal(discord.ui.Modal):
 
 
 
+class ExistingProviderAuthorizationModal(discord.ui.Modal):
+    """Grant billing consent for a model/provider without replacing saved keys."""
+
+    def __init__(self, setup_view, model: str):
+        self.setup_view = setup_view
+        self.model = model
+        super().__init__(title="Authorize model change")
+        self.confirmation = discord.ui.TextInput(
+            label="Billing authorization",
+            placeholder="Type FREE (eligible conditional tier) or I AGREE",
+            min_length=4,
+            max_length=7,
+        )
+        self.add_item(self.confirmation)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        view = self.setup_view
+        uid, provider, category = view.owner_id, view.provider, view.category
+        answer = self.confirmation.value.strip().upper()
+        try:
+            if category == "ai":
+                label = models.billing_label(provider, self.model)
+                if label == "CONDITIONAL FREE" and answer == "FREE":
+                    await ai_policy.set_free_tier_attestation(uid, provider, True)
+                elif answer == "I AGREE":
+                    await ai_policy.set_paid_model_consent(uid, provider, self.model, True)
+                else:
+                    await interaction.response.send_message(
+                        "No authorization was saved. Type FREE only if your provider dashboard confirms an eligible Free tier, or type I AGREE to authorize charges for this exact model.",
+                        ephemeral=True,
+                    )
+                    return
+                allowed = await ai_policy.model_allowed_for_user(uid, provider, self.model)
+            else:
+                if answer != "I AGREE":
+                    await interaction.response.send_message(
+                        "No authorization was saved. Type I AGREE only if you authorize possible charges for this media provider.",
+                        ephemeral=True,
+                    )
+                    return
+                await ai_policy.set_paid_media_consent(uid, category, provider, True)
+                allowed = await ai_policy.media_provider_allowed_for_user(uid, category, provider)
+            if not allowed:
+                await interaction.response.send_message(
+                    "The provider policy still does not allow this selection. Your saved credential was not changed.",
+                    ephemeral=True,
+                )
+                return
+            await interaction.response.defer(ephemeral=True, thinking=True)
+            await view._save_existing_model(
+                interaction, self.model, authorization_confirmed=True
+            )
+        except Exception as exc:
+            log.warning("existing provider model authorization failed category=%s provider=%s type=%s", category, provider, type(exc).__name__)
+            if interaction.response.is_done():
+                await interaction.followup.send(
+                    "Authorization could not be saved. Your existing provider key and model selection were left unchanged.",
+                    ephemeral=True,
+                )
+            else:
+                await interaction.response.send_message(
+                    "Authorization could not be saved. Your existing provider key and model selection were left unchanged.",
+                    ephemeral=True,
+                )
+
+
+
 class CredentialSelect(discord.ui.Select):
     def __init__(self, parent):
         self.parent_view = parent
@@ -2115,13 +2182,14 @@ class UnifiedSetupView(discord.ui.LayoutView):
             return
         await self._open_credential_modal(interaction, model)
 
-    async def _save_existing_model(self, interaction, model: str):
+    async def _save_existing_model(
+        self, interaction, model: str, *, authorization_confirmed: bool = False
+    ):
         """Update an existing provider selection without prompting for a secret."""
         if self.category == "ai":
-            if not await ai_policy.model_allowed_for_user(self.owner_id, self.provider, model):
-                await interaction.response.send_message(
-                    "This model is not authorized for your account. Choose an eligible Free model or authorize this exact model before switching.",
-                    ephemeral=True,
+            if not authorization_confirmed and not await ai_policy.model_allowed_for_user(self.owner_id, self.provider, model):
+                await interaction.response.send_modal(
+                    ExistingProviderAuthorizationModal(self, model)
                 )
                 return
             await db.execute(
@@ -2130,10 +2198,9 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 (self.owner_id, self.provider, model, int(time.time())),
             )
         else:
-            if not await ai_policy.media_provider_allowed_for_user(self.owner_id, self.category, self.provider):
-                await interaction.response.send_message(
-                    "This media provider is not authorized for your account. Review its billing label and consent in Settings before switching.",
-                    ephemeral=True,
+            if not authorization_confirmed and not await ai_policy.media_provider_allowed_for_user(self.owner_id, self.category, self.provider):
+                await interaction.response.send_modal(
+                    ExistingProviderAuthorizationModal(self, model)
                 )
                 return
             await db.execute(
@@ -2144,11 +2211,15 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 "INSERT INTO meta(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                 (f"media_model:{self.category}:{self.owner_id}", model),
             )
-        await interaction.response.edit_message(view=UnifiedSetupView(
+        completed = UnifiedSetupView(
             self.bot, self.owner_id, mode="done", category=self.category,
             provider=self.provider, selected_model=model, credential_saved=False,
             notice="Model updated. Your existing encrypted credential was kept unchanged.",
-        ))
+        )
+        if interaction.response.is_done():
+            await interaction.followup.send(view=completed, ephemeral=True)
+        else:
+            await interaction.response.edit_message(view=completed)
 
     async def on_test_connection(self, interaction):
         if not await self._owner(interaction):
@@ -2172,14 +2243,18 @@ class UnifiedSetupView(discord.ui.LayoutView):
                     )
                     return
                 label = models.billing_label(self.provider, self.selected_model)
-                billing_mode = "free" if label in {"FREE", "CONDITIONAL FREE"} else "paid"
+                conditional_free_attested = (
+                    label == "CONDITIONAL FREE"
+                    and await ai_policy.has_free_tier_attestation(self.owner_id, self.provider)
+                )
+                billing_mode = "free" if label == "FREE" or conditional_free_attested else "paid"
                 last_error = None
                 for item in saved:
                     try:
                         await providers.chat.test_connection(
                             self.bot.http_session, self.provider, self.selected_model,
                             item["key"], billing_mode=billing_mode,
-                            free_tier_attested=(label == "CONDITIONAL FREE"),
+                            free_tier_attested=conditional_free_attested,
                         )
                         await interaction.followup.send(
                             f"Connection test passed for **{self.provider} / {self.selected_model}**. Your saved key was not changed.",
