@@ -110,7 +110,7 @@ class ExtensionTests(unittest.TestCase):
         names = {command.name for command in AshenCog.settings.commands}
         self.assertTrue({
             "panel", "consent", "keys", "provider", "model", "revoke",
-            "personality", "retention", "budget", "starter", "mode",
+            "personality", "profile", "personalize", "style", "language", "retention", "budget", "starter", "mode",
         }.issubset(names))
         personality_names = {command.name for command in AshenCog.personality_group.commands}
         self.assertEqual(personality_names, {"set", "build", "list"})
