@@ -71,6 +71,31 @@ class BackendApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status, 200)
         self.assertEqual((await response.json())["status"], "ready")
 
+    async def test_live_command_catalog_returns_registered_commands_only(self):
+        class FakeCommand:
+            def __init__(self, name, description):
+                self.name = name
+                self.qualified_name = name
+                self.description = description
+                self.commands = []
+                self.guild_only = False
+                self.default_permissions = None
+                self.checks = []
+
+        class FakeTree:
+            def get_commands(self):
+                return [FakeCommand("chat", "Chat with AshenAI")]
+
+        self.client.app["bot"].tree = FakeTree()
+        response = await self.client.get("/api/v1/commands")
+        self.assertEqual(response.status, 200)
+        payload = await response.json()
+        self.assertEqual(payload["source"], "registered_discord_commands")
+        self.assertEqual(payload["counts"]["application"], 1)
+        self.assertEqual(payload["commands"][0]["name"], "chat")
+        self.assertEqual(payload["commands"][0]["category"], "ai")
+        self.assertNotIn("apiKey", str(payload))
+
     async def test_public_provider_catalog_exposes_separate_service_catalogs(self):
         snapshot = {
             "schema_version": 1,
