@@ -56,6 +56,40 @@ class ProviderCatalogTests(unittest.TestCase):
         self.assertNotIn("secret-token", result)
 
 
+class RouteFallbackNoticeTests(unittest.TestCase):
+    def test_successful_fallback_explains_previous_route_failure(self):
+        state = {
+            "provider": "gemini",
+            "model": "gemini-free-model",
+            "last_failure": {
+                "provider": "groq",
+                "model": "groq-free-model",
+                "status": 429,
+            },
+        }
+        with patch("bot.chat.provider_branding.provider_label", return_value="Groq"):
+            notice = chat._route_fallback_notice(state)
+        self.assertIn("Automatic fallback", notice)
+        self.assertIn("Groq / groq-free-model", notice)
+        self.assertIn("rate limit or quota", notice)
+        self.assertIn("/setup", notice)
+
+    def test_no_notice_when_selected_route_did_not_change(self):
+        state = {
+            "provider": "groq",
+            "model": "same-model",
+            "last_failure": {
+                "provider": "groq",
+                "model": "same-model",
+                "status": 429,
+            },
+        }
+        self.assertEqual(chat._route_fallback_notice(state), "")
+
+    def test_no_notice_without_a_structured_failure(self):
+        self.assertEqual(chat._route_fallback_notice({}), "")
+
+
 class ProviderChainTests(unittest.IsolatedAsyncioTestCase):
     async def test_paid_mode_quota_failure_switches_to_next_configured_provider(self):
         async def fake_stream(session, provider, model, keys, messages, billing_mode="free"):

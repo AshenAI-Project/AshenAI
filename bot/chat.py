@@ -33,6 +33,46 @@ LOADING_AMBER = 0xF59E0B
 LOADING_FRAMES = ("◌", "◔", "◑", "◕")
 
 
+_ROUTE_FAILURE_HINTS = {
+    401: "the provider rejected its credential",
+    402: "the provider account has no available credit or quota",
+    403: "the provider denied access to this model or account",
+    404: "the selected model was not available",
+    408: "the provider request timed out",
+    429: "the provider rate limit or quota was reached",
+    500: "the provider returned an internal error",
+    502: "the provider's upstream service failed",
+    503: "the provider was temporarily unavailable",
+    504: "the provider's upstream request timed out",
+}
+
+
+def _route_fallback_notice(route_state: dict) -> str:
+    """Explain a successful automatic route change without exposing credentials."""
+    failure = route_state.get("last_failure")
+    if not isinstance(failure, dict):
+        return ""
+    failed_provider = str(failure.get("provider") or "").strip()
+    failed_model = str(failure.get("model") or "").strip()
+    current_provider = str(route_state.get("provider") or "").strip()
+    current_model = str(route_state.get("model") or "").strip()
+    if not failed_provider or not failed_model:
+        return ""
+    if (failed_provider, failed_model) == (current_provider, current_model):
+        return ""
+    try:
+        status = int(failure.get("status"))
+    except (TypeError, ValueError):
+        status = 0
+    reason = _ROUTE_FAILURE_HINTS.get(status, "the route could not complete the request")
+    label = provider_branding.provider_label(failed_provider)
+    return (
+        f"\n-# Automatic fallback: {label} / {failed_model} failed because {reason}. "
+        "AshenAI switched to another authorized route. Review /setup → AI Provider "
+        "if this keeps happening."
+    )
+
+
 def loading_embed(frame: int, label: str = "Generating your answer") -> discord.Embed:
     """Build AshenAI's compact amber loading card."""
     indicator = LOADING_FRAMES[frame % len(LOADING_FRAMES)]
@@ -1125,6 +1165,7 @@ async def _answer(
             current_provider = route_state.get("provider", provider)
             current_model = route_state.get("model", model)
             value = f"\n-# {provider_branding.provider_label(current_provider)} / {current_model}"
+            value += _route_fallback_notice(route_state)
             if has_lore:
                 value += "\n-# " + icons.custom("doc", "📜") + " this server has custom instructions"
             if warning:

@@ -175,3 +175,9 @@ Official evidence:
 - OpenRouter zero-price free variants and limits: https://openrouter.ai/docs/api_reference/limits
 - Gemini Free-tier availability may be denied per project: https://ai.google.dev/gemini-api/docs/billing
 
+
+## Runtime failover visibility
+
+When a chat request succeeds on a later authorized provider/model route, the Discord response footer identifies the route that actually answered and now adds a concise automatic-fallback notice for the previous failed route. The notice maps common provider failures (invalid credential, billing/quota, permission, unavailable model, rate limit, and upstream outage) to a plain-language reason and points the user to `/setup → AI Provider` for review.
+
+This is informational only: it does not expose credentials, automatically authorize a model, or change the routing policy. The gateway still switches routes only before the first response token is emitted. Paid or unverified fallback remains disabled unless the user separately enables paid auto-failover and has authorized the exact fallback model. Free-tier attestations and exact model consent are checked again at execution time.
