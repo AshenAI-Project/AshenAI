@@ -4,7 +4,7 @@
 **Canonical repository:** AshenAI-Project/AshenAI  
 **Production host:** Wispbyte single-host deployment only  
 **Latest `main` commit:** `c790d51835992b3e44acecd99ee170c0dbdc6618` (PR #203). PR #203 exact-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed.
-**Latest confirmed production:** PR #199 commit `723373e` is reflected by the public command API. `/healthz` returns `ok`, `/readyz` returns `ready`, and `/api/v1/commands` reports 84 flattened actions and 38 top-level application-command entries (36 slash roots plus 2 message context menus).
+**Last confirmed healthy production snapshot:** PR #199 commit `723373e` was reflected by the public command API, with 84 flattened actions and 38 top-level application-command entries (36 slash roots plus 2 message context menus). **Latest public check:** Wispbyte now serves its “Web server isn't running” page for `/api/v1/commands`, `/healthz` and `/readyz`; current production availability and PR #203 rollout are unverified.
 
 The authoritative checklist is [tasks/plan.md](../tasks/plan.md). This roadmap summarizes the current architecture, verified releases and the remaining release gates. Older dated audits are historical snapshots and must not be treated as current status.
 
@@ -38,7 +38,7 @@ PR #173 head `a31bfab` passed Python/TypeScript analysis, unit tests, TypeScript
 
 ## Production status
 
-Public production now reflects PR #199 (`723373e`): `/healthz` is `ok`, `/readyz` is `ready`, and the live command API reports 84 flattened actions across 8 categories with 38 top-level application-command entries (36 slash roots plus 2 context menus). These counts are different counting layers. The current verified runtime snapshot is:
+The last successful public production snapshot reflected PR #199 (`723373e`): `/healthz` was `ok`, `/readyz` was `ready`, and the live command API reported 84 flattened actions across 8 categories with 38 top-level application-command entries (36 slash roots plus 2 context menus). The latest public check now returns Wispbyte's “Web server isn't running” page for the command API and both health endpoints; restore service and verify the PR #203 rollout before treating production as healthy. These counts are different counting layers. The current verified runtime snapshot is:
 - Single-host website/dashboard API startup.
 - Discord connected as AshenAI#1467.
 - After PR #199, the live flattened command API reports 84 application actions, including nested subcommands and two message context-menu actions; the 38 unique first-segment names represent 36 slash roots plus 2 context menus. PR #203 has merged and is expected to reduce this to 35 slash roots plus 2 context menus while retaining 84 actions; production deployment verification is pending.
