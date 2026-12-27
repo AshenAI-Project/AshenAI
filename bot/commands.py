@@ -4024,8 +4024,11 @@ class AshenCog(commands.Cog):
                 icons.custom("warn", "⚠️") + f" {e}", ephemeral=True
             )
             return
+        system_prompt, _has_lore = await chat.build_system(
+            self.bot, uid, scope_for(interaction.channel_id), a
+        )
         msgs = [
-            {"role": "system", "content": a["system"]},
+            {"role": "system", "content": system_prompt},
             {"role": "user", "content": question},
         ]
         compare_output_cap, compare_reservation = await limits.reserve_personal_budget(
