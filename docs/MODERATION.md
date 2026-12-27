@@ -4,6 +4,8 @@ AshenAI's manual moderation commands are permission-gated and record a case in t
 
 ## Commands and permissions
 
+Use `/mod` to open the private category-based command guide. It is a navigation surface only; it does not execute actions or replace the individual command permission checks.
+
 | Command | Moderator permission | AshenAI permission | Purpose |
 |---|---|---|---|
 | `/warn` | Moderate Members | None beyond sending responses/DMs | Record a warning and best-effort DM the member. |
