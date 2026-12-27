@@ -229,11 +229,13 @@ class SetupComponentsV2Tests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(ai_links), 1)
         self.assertEqual(ai_links[0].label, "Get Groq API Key")
         self.assertEqual(ai_links[0].url, "https://console.groq.com/keys")
+        self.assertFalse(any(getattr(item, "label", "") == "Search models" for item in ai.children))
 
         media = MediaModelSelectView("voice", "deepgram", 123, object())
         media_links = [item for item in media.children if isinstance(item, discord.ui.Button) and item.style == discord.ButtonStyle.link]
         self.assertEqual(len(media_links), 1)
         self.assertEqual(media_links[0].label, "Get Deepgram API Key")
+        self.assertFalse(any(getattr(item, "label", "") == "Search models" for item in media.children))
 
         openrouter = OpenRouterPicker(object(), connected=False)
         router_links = [item for item in openrouter.children if isinstance(item, discord.ui.Button) and item.style == discord.ButtonStyle.link]
@@ -360,7 +362,7 @@ class SingleCardSetupRegressionTests(unittest.TestCase):
         )
         self.assertEqual(
             [button.label for button in model.children[1].children],
-            ["← Back", "Search models", "Get OpenAI API Key"],
+            ["← Back", "Get OpenAI API Key"],
         )
 
         voice = UnifiedSetupView(
@@ -390,7 +392,7 @@ class SingleCardSetupRegressionTests(unittest.TestCase):
         self.assertEqual(
             labels,
             [
-                "← Back", "Search models", "Get OpenRouter API Key",
+                "← Back", "Get OpenRouter API Key",
                 "Connect OAuth", "Disconnect OAuth",
             ],
         )
