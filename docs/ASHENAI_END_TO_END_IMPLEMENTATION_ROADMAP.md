@@ -63,7 +63,7 @@ After deployment a60b05dc (3142051), the homepage rendered, /healthz returned st
 - Verify the 10 image + 10 voice shared daily per-user UTC limits, aggregate safety ceilings and personal-key quota isolation.
 
 ### 3. Discord command and interaction acceptance
-- Exercise all 73 slash commands in an owner-controlled test guild.
+- Exercise all 79 synced global slash commands (92 live registry entries including nested subcommands and context-menu commands) in an owner-controlled test guild.
 - Verify permissions, ephemeral responses, mobile layouts, interaction timeouts and rate limits.
 - Confirm Regenerate/Shorter replace the existing response, Stop halts generation and Thinking indicators clear on all outcomes.
 - Verify all 78 Ash actions and their GIF display behavior.
