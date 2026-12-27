@@ -102,7 +102,7 @@ class ExtensionTests(unittest.TestCase):
         self.assertEqual(
             problems, [], "extensions that failed to load:\n" + "\n".join(problems)
         )
-        self.assertGreaterEqual(len(bot.tree.get_commands()), 40)
+        self.assertGreaterEqual(len(bot.tree.get_commands()), 35)
 
     def test_settings_group_replaces_connection_and_account_shortcuts(self):
         from bot.commands import AshenCog
@@ -196,7 +196,8 @@ class ExtensionTests(unittest.TestCase):
             bot = commands.Bot(command_prefix="!", intents=discord.Intents.default())
             for ext in EXTENSIONS:
                 await bot.load_extension(ext)
-            profile = next(c for c in bot.tree.get_commands() if c.name == "profile")
+            settings = next(c for c in bot.tree.get_commands() if c.name == "settings")
+            profile = next(c for c in settings.commands if c.name == "profile")
             return {command.name for command in profile.commands}
 
         names = asyncio.run(run())
