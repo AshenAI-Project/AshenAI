@@ -55,6 +55,7 @@
   </div>
   <p id="commandEmpty" class="notice" hidden>No commands match that search. Try a shorter term or clear the search field.</p>
 
+  <div id="commandCatalog" aria-live="polite">
   <section><h2>Chat and model controls</h2><div class="grid">
     <article><h3>/chat</h3><p>Chat with your selected AI model using channel-scoped conversation memory.</p></article>
     <article><h3>/ask</h3><p>Ask a one-shot question without adding it to the conversation memory.</p></article>
@@ -134,16 +135,18 @@
     <article><h3>/ownerstats · /global_status</h3><p>Bot-owner-only health and global service information.</p></article>
     <article><h3>/set_global_request_limit · /set_global_token_limit · /toggle_free_mode</h3><p>Bot-owner-only controls for persistent daily request and token-budget caps on the Discord shared free route. Shared requests reserve input tokens and cap output to the remaining budget. The operator route is permanently free-only; /toggle_free_mode cannot disable that safety policy. Personal BYOK and dashboard requests are excluded from shared-route caps.</p></article>
   </div></section>
+  </div>
   <p class="notice">This reference is maintained against the bot's current command source. Discord may take a short time to show newly synchronized commands. Some actions are available only in servers or to users with the required permissions.</p>
 </main>
 <script>
 (() => {
   const field = document.getElementById("commandSearch");
-  if (!field) return;
-  const cards = Array.from(document.querySelectorAll("main section article"));
-  const sections = Array.from(document.querySelectorAll("main section"));
+  const catalog = document.getElementById("commandCatalog");
+  if (!field || !catalog) return;
   const status = document.getElementById("commandCount");
   const empty = document.getElementById("commandEmpty");
+  let cards = [];
+  let sections = [];
   const filter = () => {
     const query = field.value.trim().toLowerCase();
     let visible = 0;
@@ -156,12 +159,62 @@
       section.hidden = !section.querySelector("article:not([hidden])");
     });
     status.textContent = query
-      ? visible + " matching command group" + (visible === 1 ? "" : "s")
-      : cards.length + " command groups available";
+      ? visible + " matching command" + (visible === 1 ? "" : "s")
+      : cards.length + " registered commands";
     empty.hidden = visible > 0;
+  };
+  const render = data => {
+    if (!data || data.schema_version !== 1 || !Array.isArray(data.categories)) return;
+    const fragment = document.createDocumentFragment();
+    data.categories.forEach(category => {
+      const section = document.createElement("section");
+      const heading = document.createElement("h2");
+      heading.textContent = category.label;
+      const description = document.createElement("p");
+      description.className = "muted";
+      description.textContent = category.description || "";
+      const grid = document.createElement("div");
+      grid.className = "grid";
+      (category.commands || []).forEach(command => {
+        const article = document.createElement("article");
+        const title = document.createElement("h3");
+        title.textContent = (command.kind === "application" ? "/" : "ash ") + (command.kind === "prefix" ? command.name.replace(/^ash\s+/, "") : command.name);
+        const detail = document.createElement("p");
+        const tags = [];
+        if (command.owner_only) tags.push("Bot owner only");
+        if (command.guild_only) tags.push("Server only");
+        if (command.default_permissions !== null && command.default_permissions !== undefined) {
+          tags.push("Discord permissions: " + ((command.default_permission_names || []).join(", ") || ("bits " + command.default_permissions)));
+        }
+        if (command.checks) tags.push("Additional command checks");
+        detail.textContent = [command.description, ...tags].filter(Boolean).join(" · ");
+        article.append(title, detail);
+        grid.append(article);
+      });
+      section.append(heading, description, grid);
+      fragment.append(section);
+    });
+    catalog.replaceChildren(fragment);
+    cards = Array.from(catalog.querySelectorAll("article"));
+    sections = Array.from(catalog.querySelectorAll("section"));
+    filter();
   };
   field.addEventListener("input", filter);
   field.closest(".command-search").hidden = false;
+  fetch("/api/v1/commands", {headers: {"Accept": "application/json"}, credentials: "same-origin"})
+    .then(response => {
+      if (!response.ok) throw new Error("Command catalog unavailable");
+      return response.json();
+    })
+    .then(render)
+    .catch(() => {
+      cards = Array.from(catalog.querySelectorAll("article"));
+      sections = Array.from(catalog.querySelectorAll("section"));
+      filter();
+      status.textContent = "Showing the built-in reference; live command sync is unavailable.";
+    });
+  cards = Array.from(catalog.querySelectorAll("article"));
+  sections = Array.from(catalog.querySelectorAll("section"));
   filter();
 })();
 </script>

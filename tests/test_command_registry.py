@@ -1,0 +1,52 @@
+"""Unit tests for the shared live command registry."""
+import unittest
+from types import SimpleNamespace
+
+from bot.command_registry import build_command_registry
+
+
+class CommandRegistryTests(unittest.TestCase):
+    def test_application_groups_are_flattened_and_categorized(self):
+        child = SimpleNamespace(
+            name="create", qualified_name="profile create",
+            description="Create a saved profile", commands=[],
+            guild_only=True, default_permissions=None, checks=[],
+        )
+        group = SimpleNamespace(
+            name="profile", qualified_name="profile", commands=[child],
+        )
+        tree = SimpleNamespace(get_commands=lambda: [group])
+        bot = SimpleNamespace(tree=tree, walk_commands=lambda: [])
+        payload = build_command_registry(bot)
+        self.assertEqual(payload["counts"]["application"], 1)
+        self.assertEqual(payload["commands"][0]["name"], "profile create")
+        self.assertEqual(payload["commands"][0]["category"], "settings")
+        self.assertTrue(payload["commands"][0]["guild_only"])
+
+    def test_prefix_commands_are_discovered_without_hidden_commands(self):
+        visible = SimpleNamespace(
+            name="hug", qualified_name="ash hug", description="Send a hug",
+            hidden=False, enabled=True, commands=[], guild_only=False,
+            checks=[], aliases=["embrace"],
+        )
+        hidden = SimpleNamespace(
+            name="secret", qualified_name="ash secret", description="Hidden",
+            hidden=True, enabled=True, commands=[], guild_only=False,
+            checks=[], aliases=[],
+        )
+        bot = SimpleNamespace(tree=None, walk_commands=lambda: [visible, hidden])
+        payload = build_command_registry(bot)
+        self.assertEqual(payload["counts"]["prefix"], 1)
+        self.assertEqual(payload["commands"][0]["name"], "ash hug")
+        self.assertEqual(payload["commands"][0]["category"], "actions")
+        self.assertEqual(payload["commands"][0]["aliases"], ["embrace"])
+
+    def test_empty_bot_returns_a_valid_empty_catalog(self):
+        payload = build_command_registry(SimpleNamespace())
+        self.assertEqual(payload["schema_version"], 1)
+        self.assertEqual(payload["counts"]["total"], 0)
+        self.assertEqual(payload["categories"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -11,6 +11,7 @@ from aiohttp import web
 
 from bot import dashboard_auth, openrouter_oauth, provider_api, server_api, template_api
 from core import config, gateway, provider_intelligence, providers
+from bot.command_registry import build_command_registry
 
 log = logging.getLogger("ashen.api")
 DEFAULT_ALLOWED_ORIGINS: set[str] = set()
@@ -50,6 +51,11 @@ async def _security_middleware(request: web.Request, handler: Callable[[web.Requ
         response.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, DELETE, OPTIONS"
         response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-CSRF-Token"
     return response
+
+
+async def command_catalog(request: web.Request) -> web.Response:
+    """Public metadata for commands currently registered by the live bot."""
+    return web.json_response(build_command_registry(request.app["bot"]))
 
 
 async def provider_catalog(request: web.Request) -> web.Response:
@@ -136,6 +142,7 @@ def create_app(bot: object) -> web.Application:
         web.get("/readyz", readyz),
         web.get("/api/v1", api_info),
         web.get("/api/v1/provider-catalog", provider_catalog),
+        web.get("/api/v1/commands", command_catalog),
         web.get("/auth/discord", dashboard_auth.oauth_start),
         web.get("/auth/discord/callback", dashboard_auth.oauth_callback),
         web.get("/oauth/start", openrouter_oauth.start),
