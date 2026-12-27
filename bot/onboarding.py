@@ -32,7 +32,7 @@ def build_server_welcome_embed(guild: discord.Guild) -> discord.Embed:
             "games, and configurable community features.\n\n"
             "**Get started**\n"
             "1. Run `/help` to explore commands.\n"
-            "2. Run `/setup` to connect an AI chat provider and model.\n"
+            "2. Run `/settings` to connect an AI chat provider and model.\n"
             "3. Run `/settings` to manage AI, image, and Great Sage voice connections.\n"
             "4. Run `/about` for bot information and links.\n\n"
             "Server admins can use `/server` and `/mod` to manage server features."
@@ -89,7 +89,7 @@ async def send_server_welcome(guild: discord.Guild) -> bool:
     permissions = channel.permissions_for(guild.me) if getattr(guild, "me", None) else None
     if permissions and not getattr(permissions, "embed_links", False):
         content = (
-            "AshenAI is ready. Run /help to explore commands, /setup to connect "
+            "AshenAI is ready. Run /help to explore commands, /settings to connect "
             "an AI provider, and /settings to manage your media and AI connections. "
             f"Website: {WEBSITE_URL} | Commands: {COMMANDS_URL} | Support: {SUPPORT_URL}"
         )
