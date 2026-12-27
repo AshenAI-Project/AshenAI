@@ -94,9 +94,10 @@ ashenai/
 │   ├── commands.py         core slash commands, menus, @mention, context menus
 │   ├── community.py        characters, lore, channel personas, daily question, setup wizard
 │   ├── games.py            legacy trivia, arena model battles, leaderboard
-│   ├── reminders.py        persistent reminder storage and background scheduler\n│   └── memory_center.py    /memory notes and reminders command center
-│   └── <feature>.py        thin extension entry point that loads <feature>_cog.py
-│                           (quiz, code_helper, notes, style, personality, profiles, privacy)
+│   ├── reminders.py        persistent reminder storage and background scheduler
+│   ├── memory_center.py    /memory notes and reminders command center
+│   └── <feature>.py        thin extension entry points for feature cogs
+│                           (quiz, code_helper, style, personality, profiles, privacy)
 ├── core/
 │   ├── config.py           reads .env
 │   ├── vault.py            key encryption (AES-256-GCM)
