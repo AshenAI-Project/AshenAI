@@ -57,6 +57,41 @@ class CompareProviderLabelTests(unittest.TestCase):
         self.assertTrue(hasattr(AshenCog, "run_compare"))
 
 
+class IdentityConfigurationTests(unittest.TestCase):
+    def test_custom_identity_name_and_prompt_do_not_change_provider_or_model(self):
+        from discord import app_commands
+        from bot.commands import AshenCog
+
+        execute = AsyncMock()
+        interaction = SimpleNamespace(
+            user=SimpleNamespace(id=42),
+            response=SimpleNamespace(send_message=AsyncMock()),
+        )
+        cog = object.__new__(AshenCog)
+        with patch("bot.commands.db.execute", execute):
+            asyncio.run(
+                AshenCog.identity_cmd.callback(
+                    cog,
+                    interaction,
+                    app_commands.Choice(name="custom", value="custom"),
+                    custom_name="Study Partner",
+                    custom_text="Teach patiently and use examples.",
+                )
+            )
+
+        sql, params = execute.await_args.args
+        self.assertIn("personality", sql)
+        self.assertIn("custom_prompt", sql)
+        self.assertNotIn("provider=excluded.provider", sql)
+        self.assertNotIn("model=excluded.model", sql)
+        self.assertEqual(params[0:3], (
+            42,
+            "custom",
+            "You are Study Partner.\n\nTeach patiently and use examples.",
+        ))
+        interaction.response.send_message.assert_awaited_once()
+        self.assertIn("Study Partner", interaction.response.send_message.await_args.args[0])
+
 class HelpStatusTests(unittest.TestCase):
     def test_help_uses_components_v2_and_preserves_link_buttons(self):
         import discord
