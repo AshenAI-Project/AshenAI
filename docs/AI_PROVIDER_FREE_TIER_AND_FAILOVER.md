@@ -172,7 +172,7 @@ Gemini remains UNVERIFIED in AshenAI until account eligibility can be verified r
 Official evidence:
 - Groq billing tiers: https://console.groq.com/docs/billing-faqs
 - Groq Free/Developer rate limits: https://console.groq.com/docs/rate-limits
-- SambaNova tier conditions and per-model quotas: https://docs.sambanova.ai/docs/en/settings models/rate-limits
+- SambaNova tier conditions and per-model quotas: https://docs.sambanova.ai/docs/en/models/rate-limits
 - OpenRouter zero-price free variants and limits: https://openrouter.ai/docs/api_reference/limits
 - Gemini Free-tier availability may be denied per project: https://ai.google.dev/gemini-api/docs/billing
 
