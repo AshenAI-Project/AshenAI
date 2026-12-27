@@ -19,7 +19,7 @@ AshenAI is a Discord bot with an authenticated web dashboard and a native, in-pr
 | Area | Responsibility |
 |---|---|
 | `main.py` | Process entry point, dependency checks, bot startup and extension loading |
-| `bot/` | Discord commands, chat flow, setup UX, community features, privacy, reminders, media and dashboard HTTP handlers |
+| `bot/` | Discord commands, chat flow, setup UX, community features, memory center, privacy, reminder scheduler, media and dashboard HTTP handlers |
 | `core/` | Provider adapters and gateway, model policy/catalog, encrypted credentials, database, limits, templates, history and runtime services |
 | `website/` | Public website, guides, dashboard pages, styles, scripts, branding and static assets |
 | `worker_gateway.ts` | Retained legacy Cloudflare OAuth Worker source; not part of the Wispbyte runtime. Keep until the deployed Worker and its D1/KV data are formally retired. |
