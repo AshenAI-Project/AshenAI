@@ -13,6 +13,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from core import config, db
+from bot.mod_center import ModerationCenterView, moderation_embed
 
 log = logging.getLogger("ashen.moderation")
 BRAND_ORANGE = 0xE8590C
@@ -194,10 +195,34 @@ async def notify_member(
 class ModerationCog(commands.Cog):
     """Explicit moderator actions, each permission-checked and audit-recorded."""
 
+    mod = app_commands.Group(
+        name="mod",
+        description="Moderation actions, cases, and the private command center",
+    )
+
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    @app_commands.command(name="warn", description="Record a warning for a server member")
+    @mod.command(name="panel", description="Open the private moderation command center")
+    @app_commands.guild_only()
+    @app_commands.default_permissions(moderate_members=True)
+    async def mod_panel(self, interaction: discord.Interaction) -> None:
+        permissions = getattr(interaction.user, "guild_permissions", None)
+        if not getattr(permissions, "moderate_members", False) and not getattr(
+            permissions, "administrator", False
+        ):
+            await interaction.response.send_message(
+                "You need the Moderate Members permission to open this center.",
+                ephemeral=True,
+            )
+            return
+        await interaction.response.send_message(
+            embed=moderation_embed(),
+            view=ModerationCenterView(),
+            ephemeral=True,
+        )
+
+    @mod.command(name="warn", description="Record a warning for a server member")
     @app_commands.guild_only()
     @app_commands.default_permissions(moderate_members=True)
     @app_commands.describe(member="Member to warn", reason="Why this warning is being issued")
@@ -225,7 +250,7 @@ class ModerationCog(commands.Cog):
             allowed_mentions=discord.AllowedMentions.none(),
         )
 
-    @app_commands.command(name="timeout", description="Temporarily timeout a server member")
+    @mod.command(name="timeout", description="Temporarily timeout a server member")
     @app_commands.guild_only()
     @app_commands.default_permissions(moderate_members=True)
     @app_commands.describe(
@@ -279,7 +304,7 @@ class ModerationCog(commands.Cog):
             allowed_mentions=discord.AllowedMentions.none(),
         )
 
-    @app_commands.command(name="untimeout", description="Remove a member's active timeout")
+    @mod.command(name="untimeout", description="Remove a member's active timeout")
     @app_commands.guild_only()
     @app_commands.default_permissions(moderate_members=True)
     @app_commands.describe(member="Member whose timeout should be removed", reason="Why the timeout is being removed")
@@ -318,7 +343,7 @@ class ModerationCog(commands.Cog):
             allowed_mentions=discord.AllowedMentions.none(),
         )
 
-    @app_commands.command(name="kick", description="Kick a member from this server")
+    @mod.command(name="kick", description="Kick a member from this server")
     @app_commands.guild_only()
     @app_commands.default_permissions(kick_members=True)
     @app_commands.describe(member="Member to kick", reason="Why this member is being kicked")
@@ -350,7 +375,7 @@ class ModerationCog(commands.Cog):
         await notify_member(member, title="AshenAI server removal", reason=reason, case_id=case_id)
         await interaction.followup.send(f"{member} was kicked. Case #{case_id}.", ephemeral=True)
 
-    @app_commands.command(name="ban", description="Ban a member from this server")
+    @mod.command(name="ban", description="Ban a member from this server")
     @app_commands.guild_only()
     @app_commands.default_permissions(ban_members=True)
     @app_commands.describe(member="Member to ban", reason="Why this member is being banned")
@@ -382,7 +407,7 @@ class ModerationCog(commands.Cog):
         await notify_member(member, title="AshenAI server ban", reason=reason, case_id=case_id)
         await interaction.followup.send(f"{member} was banned. Case #{case_id}.", ephemeral=True)
 
-    @app_commands.command(name="unban", description="Unban a user by Discord ID")
+    @mod.command(name="unban", description="Unban a user by Discord ID")
     @app_commands.guild_only()
     @app_commands.default_permissions(ban_members=True)
     @app_commands.describe(user_id="Discord user ID to unban", reason="Why the ban is being removed")
@@ -414,7 +439,7 @@ class ModerationCog(commands.Cog):
             return await interaction.followup.send("Discord could not complete the unban.", ephemeral=True)
         await interaction.followup.send(f"Unbanned {entry.user}. Case #{case_id}.", ephemeral=True)
 
-    @app_commands.command(name="purge", description="Bulk-delete recent messages in this channel")
+    @mod.command(name="purge", description="Bulk-delete recent messages in this channel")
     @app_commands.guild_only()
     @app_commands.default_permissions(manage_messages=True)
     @app_commands.describe(
@@ -457,7 +482,7 @@ class ModerationCog(commands.Cog):
             return await interaction.followup.send("Discord could not complete the purge.", ephemeral=True)
         await interaction.followup.send(f"Deleted {len(deleted)} message(s). Case #{case_id}.", ephemeral=True)
 
-    @app_commands.command(name="slowmode", description="Set this text channel's slowmode")
+    @mod.command(name="slowmode", description="Set this text channel's slowmode")
     @app_commands.guild_only()
     @app_commands.default_permissions(manage_channels=True)
     @app_commands.describe(seconds="0 disables slowmode; maximum 21,600 seconds", reason="Why slowmode is changing")
@@ -502,7 +527,7 @@ class ModerationCog(commands.Cog):
             return await interaction.followup.send("Discord could not change slowmode.", ephemeral=True)
         await interaction.followup.send(f"Slowmode set to {int(seconds)} second(s). Case #{case_id}.", ephemeral=True)
 
-    @app_commands.command(name="modhistory", description="View recent moderation cases for a member")
+    @mod.command(name="history", description="View recent moderation cases for a member")
     @app_commands.guild_only()
     @app_commands.default_permissions(moderate_members=True)
     @app_commands.describe(member="Member whose moderation history should be shown")
@@ -542,7 +567,7 @@ class ModerationCog(commands.Cog):
         )
 
 
-    @app_commands.command(name="modlogs", description="View recent moderation cases in this server")
+    @mod.command(name="logs", description="View recent moderation cases in this server")
     @app_commands.guild_only()
     @app_commands.default_permissions(moderate_members=True)
     async def modlogs(self, interaction: discord.Interaction):
