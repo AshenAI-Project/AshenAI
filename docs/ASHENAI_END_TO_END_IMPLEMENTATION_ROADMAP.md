@@ -1,10 +1,10 @@
 # AshenAI — end-to-end implementation roadmap
 
-**Updated:** 26 December 2026  
+**Updated:** 27 December 2026  
 **Canonical repository:** AshenAI-Project/AshenAI  
 **Production host:** Wispbyte single-host deployment only  
-**Latest `main` commit:** `5557c00f77b447c1c61116d80ed4e3e4728fb104` (PR #175). PRs #173, #174 and #175 all passed their PR-head test, analysis, Docker and CodeQL checks. Main-branch CI for `5557c00` was queued at the last check.
-**Latest confirmed Wispbyte deployment:** commit `3142051`; the AI Pass is confirmed active, but Wispbyte reports its daily limit of 300 AI tool calls has been reached (reset in approximately 11 hours). The live deployed SHA and health therefore cannot yet be rechecked.
+**Latest `main` commit:** `f31b1d1d4e543be83ae66f30f19f6e924632e40f` (26 December 2026). Exact-SHA Tests, Docker image build and CodeQL push runs all completed successfully; provider-intelligence refresh also succeeded.
+**Latest confirmed Wispbyte deployment:** historical record `3142051` only. On 27 December 2026 the connected Wispbyte listing reports the AI Pass inactive, so current deployed SHA and server status cannot be verified. Public homepage, `/healthz` and `/readyz` checks succeeded; these do not establish the deployed commit.
 
 The authoritative checklist is [tasks/plan.md](../tasks/plan.md). This roadmap summarizes the current architecture, verified releases and the remaining release gates. Older dated audits are historical snapshots and must not be treated as current status.
 
@@ -38,7 +38,7 @@ PR #173 head `a31bfab` passed Python/TypeScript analysis, unit tests, TypeScript
 
 ## Production status
 
-The latest successful Wispbyte deployment record that has been independently confirmed is commit 3142051. The repository has since advanced to `5557c00`; the current Wispbyte connector reports the AI Pass inactive and blocks a fresh deployed-SHA check. Renew access before claiming the latest `main` commit is live. Its console confirmed:
+The latest successful Wispbyte deployment record that has been independently confirmed is historical commit 3142051. The repository has since advanced to `f31b1d1`; the current Wispbyte connector reports the AI Pass inactive and blocks a fresh deployed-SHA check. Renew access before claiming the latest `main` commit is live. No console output was read in this audit.
 - Single-host website/dashboard API startup.
 - Discord connected as AshenAI#1467.
 - 73 global slash commands synced.
