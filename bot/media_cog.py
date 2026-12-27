@@ -38,11 +38,19 @@ def _voice_response_embed(provider: str, model: str, speed: float = 1.0) -> disc
 
 
 async def _great_sage_speed(user_id: int) -> float:
-    """Load a validated per-user speed; stale data never breaks speech."""
-    row = await db.fetchone(
-        "SELECT value FROM meta WHERE key=?",
-        (f"great_sage_speed:{user_id}",),
-    )
+    """Load a validated per-user speed; unavailable preferences use the safe default."""
+    try:
+        row = await db.fetchone(
+            "SELECT value FROM meta WHERE key=?",
+            (f"great_sage_speed:{user_id}",),
+        )
+    except Exception as exc:  # noqa: BLE001 - voice should remain usable if preferences are unavailable
+        log.warning(
+            "Great Sage preference lookup failed user=%s error=%s; using default speed",
+            user_id,
+            type(exc).__name__,
+        )
+        return 1.0
     try:
         speed = float(row["value"]) if row and row["value"] is not None else 1.0
     except (TypeError, ValueError):
