@@ -75,7 +75,7 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 - [ ] Run live image generation using each configured provider (Cloudflare Workers AI, AI Horde, Z.AI and any configured fal route), including invalid-key and quota-exhaustion cases.
 - [ ] Run live Great Sage TTS with the configured Deepgram key; listen to the sample for clarity, pacing and voice identity. Current fixed identity is Deepgram Flux Cliff at default speed 1.00x with per-user `/voice` speed controls; code is deployed. Live audio quality still requires owner listening acceptance.
 - [ ] Verify shared image/voice daily limits, personal-key quota isolation, UTC reset behavior and restart persistence.
-- [ ] Exercise all 73 slash commands in an owner-controlled test guild, including /setup connection indicators, Regenerate/Shorter replacement behavior, Stop cleanup and all 78 Ash actions.
+- [ ] Exercise all 79 synced global slash commands (92 live application-command entries including nested subcommands/context-menu commands) in an owner-controlled test guild, including /setup connection indicators, Regenerate/Shorter replacement behavior, Stop cleanup and all 78 Ash actions.
 
 ## Priority 1 — AI routing, quotas and spend protection
 
@@ -91,7 +91,7 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 
 ## Priority 2 — Discord and media quality
 
-- [ ] Owner-controlled acceptance for all 73 commands, permission checks, ephemeral/private responses, rate limits and mobile layouts.
+- [ ] Owner-controlled acceptance for all 79 synced global slash commands (92 live registry entries), permission checks, ephemeral/private responses, rate limits and mobile layouts.
 - [ ] Confirm Regenerate and Shorter edit the existing response instead of posting duplicate messages.
 - [ ] Confirm Thinking indicators clear on success, failure, cancellation and timeout.
 - [ ] Confirm Stop halts generation and cleans up the status message.
@@ -117,7 +117,7 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 
 - [x] CodeQL runs in GitHub Actions; Dependabot and stale automation configuration exist.
 - [ ] Verify active repository installations and first scans for CodeRabbit, SonarQube Cloud, GitGuardian, Snyk, Imgbot and All Contributors. Do not treat a config file as an active integration.
-- [ ] Enable main branch protection/ruleset after GitHub sudo verification.
+- [x] Main branch protection/ruleset is active: PRs required, required checks enforced, conversation resolution required, force-push and deletion blocked, bypass list empty. Strict up-to-date checks remain off and should be considered as a separate tightening change.
 - [x] SQLite online-backup helper exists at scripts/db_maintenance.py; it uses SQLite's backup API and integrity checks.
 - [ ] Verify a protected, writable, persistent, encrypted off-host backup destination and retention policy.
 - [ ] Download/verify the current Wispbyte snapshot from the Wispbyte panel. Wispbyte's Free plan help states snapshots are off-node every 14 days and keeps only the latest one; a restore replaces all server files.
