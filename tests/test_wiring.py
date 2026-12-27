@@ -184,6 +184,19 @@ class ExtensionTests(unittest.TestCase):
         self.assertNotIn("channelpersona", names)
         self.assertNotIn("qotd", names)
 
+    def test_character_moderation_is_nested_under_character(self):
+        async def run():
+            bot = commands.Bot(command_prefix="!", intents=discord.Intents.default())
+            for ext in EXTENSIONS:
+                await bot.load_extension(ext)
+            return {command.name: command for command in bot.tree.get_commands()}
+
+        roots = asyncio.run(run())
+        character = roots["character"]
+        self.assertNotIn("charmod", roots)
+        moderation = next(command for command in character.commands if command.name == "moderation")
+        self.assertEqual({command.name for command in moderation.commands}, {"list", "approve", "remove"})
+
     def test_server_center_has_guided_setup_button(self):
         from bot.server_center import GuidedSetupButton, ServerCenterView
 
