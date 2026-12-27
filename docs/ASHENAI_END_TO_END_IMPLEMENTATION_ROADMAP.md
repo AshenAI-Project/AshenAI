@@ -3,8 +3,8 @@
 **Updated:** 27 December 2026  
 **Canonical repository:** AshenAI-Project/AshenAI  
 **Production host:** Wispbyte single-host deployment only  
-**Latest `main` commit:** `be0c593fafa85067d5284504c9a187b758fcb7b0` (PR #187). Main-branch Tests, Docker build and CodeQL are running; PR #187's exact-head checks passed.
-**Latest confirmed Wispbyte deployment:** historical record `3142051` only. Wispbyte reports AI Pass inactive on 27 December 2026, so the current deployed SHA and server status cannot be verified.
+**Latest `main` commit:** `be0c593fafa85067d5284504c9a187b758fcb7b0` (PR #187). Main-branch Tests and Docker build passed; CodeQL remains in progress. PR #187's exact-head checks passed.
+**Latest confirmed Wispbyte deployment:** commit `be0c593` (PR #187). Wispbyte's automatic deployment succeeded, reports `live_commit=be0c593`, and the Ashenai server is running.
 
 The authoritative checklist is [tasks/plan.md](../tasks/plan.md). This roadmap summarizes the current architecture, verified releases and the remaining release gates. Older dated audits are historical snapshots and must not be treated as current status.
 
@@ -38,7 +38,7 @@ PR #173 head `a31bfab` passed Python/TypeScript analysis, unit tests, TypeScript
 
 ## Production status
 
-The latest successful Wispbyte deployment record that has been independently confirmed is historical commit 3142051. The repository has since advanced to `be0c593`; the current Wispbyte connector reports the AI Pass inactive and blocks a fresh deployed-SHA check. Renew access before claiming the latest `main` commit is live. Its console confirmed:
+Wispbyte's latest automatic deployment from `main` completed successfully for commit `be0c593`. The console confirms the website/API started, 79 global slash commands synced, Discord connected as AshenAI#1467, and 114 application emojis available. The `/healthz` and `/readyz` endpoints both return ready with bot and gateway ready. Its live status is:
 - Single-host website/dashboard API startup.
 - Discord connected as AshenAI#1467.
 - 73 global slash commands synced.
@@ -78,7 +78,7 @@ After deployment a60b05dc (3142051), the homepage rendered, /healthz returned st
 - Configure an ACTIVE main branch ruleset requiring PRs and passing unit-tests, typescript-tests, build-and-push and CodeQL checks; block force-pushes and deletion.
 - Verify CodeRabbit, SonarQube Cloud, GitGuardian, Snyk, Imgbot and All Contributors are actually enabled and scanning. Configuration files are not operational evidence.
 - CodeRabbit auto-review is disabled for this repository because it has fewer than 10 stars; manual reviews are subject to its free review limit. CodeRabbit Verify also needs a billing-admin update.
-- Verify the latest CodeQL push run on final main.
+- Verify the latest CodeQL push run on final main (still in progress at this update).
 - Confirm Wispbyte's current off-node snapshot, download a protected copy, choose encrypted off-host backup storage and perform backup/restore drills on isolated copies only.
 - Preserve the exact existing MASTER_KEY separately. Never rotate it or restore over production as part of ordinary deployment.
 
