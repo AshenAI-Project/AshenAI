@@ -21,7 +21,7 @@ Thanks to everyone who contributes to AshenAI.
 - **`/chat`, `/ask`, @mention, reply, DMs** — streaming replies that grow live, remembered per channel, split cleanly across messages (code blocks stay intact).
 - **Buttons** — Regenerate, Shorter, Continue, Delete under every answer.
 - **`/compare`** — ask two models the same question side by side.
-- **`/settings model` `/settings provider` `/settings keys` `/settings personality` `/style` `/language` `/reset`** — switch models and providers, privately manage and rotate saved keys, four personality presets plus your own custom prompt, reply length and reply language.
+- **`/settings model` `/settings provider` `/settings keys` `/settings personality set` `/settings style` `/settings language` `/settings profile` `/settings personalize` `/reset`** — switch models and providers, privately manage and rotate saved keys, four personality presets plus your own custom prompt, reply length and reply language.
 - **Automatic billing-safe routing** — FREE, CONDITIONAL FREE, PAID and UNVERIFIED labels with exact per-model consent. Automatic fallback to paid/unverified models is off by default and requires a separate `/settings budget paid_auto_failover:true` opt-in plus approval of the exact model through `/settings consent`.
 
 **People and servers**
