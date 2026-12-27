@@ -8,7 +8,7 @@ from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from bot import moderation, mod_center, server_center
+from bot import community, moderation, mod_center, server_center
 from core import db
 
 
@@ -320,15 +320,18 @@ class ModerationCasePersistenceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("/mod logs", embed.description)
 
     def test_server_center_registers_private_admin_navigation(self):
-        names = {command.name for command in server_center.ServerCenterCog.__cog_app_commands__}
-        self.assertIn("server", names)
+        names = {command.name for command in community.CommunityCog.server.commands}
+        self.assertTrue({
+            "panel", "allowhere", "allowanywhere", "autothread", "keyguard",
+            "lore", "channelpersona", "qotd",
+        }.issubset(names))
         self.assertEqual(
             {option.value for option in server_center.ServerSectionSelect().options},
             {"setup", "chat", "context", "safety"},
         )
         embed = server_center.server_embed("context")
-        self.assertIn("/lore set", embed.description)
-        self.assertIn("/qotd set", embed.description)
+        self.assertIn("/server lore set", embed.description)
+        self.assertIn("/server qotd set", embed.description)
 
     def test_moderation_cog_registers_all_public_commands(self):
         root_names = {command.name for command in moderation.ModerationCog.__cog_app_commands__}

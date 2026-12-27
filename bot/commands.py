@@ -3581,40 +3581,6 @@ class AshenCog(commands.Cog):
         return bool(row and row["auto_thread"])
 
     @app_commands.command(
-        name="autothread",
-        description="Admins: open a thread for each /chat so channels stay tidy",
-    )
-    @app_commands.guild_only()
-    @app_commands.default_permissions(manage_guild=True)
-    @app_commands.choices(
-        mode=[
-            app_commands.Choice(name="on", value=1),
-            app_commands.Choice(name="off", value=0),
-        ]
-    )
-    async def autothread_cmd(
-        self, interaction: discord.Interaction, mode: app_commands.Choice[int]
-    ):
-        if not interaction.user.guild_permissions.manage_guild:
-            await interaction.response.send_message(
-                "You need the Manage Server permission.", ephemeral=True
-            )
-            return
-        await db.execute(
-            "INSERT INTO guild_settings(guild_id, auto_thread) VALUES(?,?) "
-            "ON CONFLICT(guild_id) DO UPDATE SET auto_thread=excluded.auto_thread",
-            (interaction.guild_id, mode.value),
-        )
-        note = (
-            icons.custom_prefix("check_circle", "✅")
-            + "Each `/chat` in a normal channel now opens a thread named after your message. "
-            "I need the Create Public Threads permission."
-            if mode.value
-            else "Threads are off; `/chat` answers directly in the channel."
-        )
-        await interaction.response.send_message(note, ephemeral=True)
-
-    @app_commands.command(
         name="reset", description="Forget the conversation in this channel"
     )
     async def reset_cmd(self, interaction: discord.Interaction):
@@ -3844,83 +3810,6 @@ class AshenCog(commands.Cog):
         )
 
     # ----- server settings -----
-
-    @app_commands.command(
-        name="allowhere", description="Admins: only answer in this channel"
-    )
-    @app_commands.guild_only()
-    @app_commands.default_permissions(manage_guild=True)
-    async def allowhere_cmd(self, interaction: discord.Interaction):
-        if not interaction.user.guild_permissions.manage_guild:
-            await interaction.response.send_message(
-                "You need the Manage Server permission.", ephemeral=True
-            )
-            return
-        await db.execute(
-            "INSERT INTO guild_settings(guild_id, allowed_channel_id) VALUES(?,?) "
-            "ON CONFLICT(guild_id) DO UPDATE SET allowed_channel_id=excluded.allowed_channel_id",
-            (interaction.guild_id, interaction.channel_id),
-        )
-        await interaction.response.send_message(
-            icons.custom("check_circle", "✅")
-            + " I will only answer in this channel (and its threads).",
-            ephemeral=True,
-        )
-
-    @app_commands.command(
-        name="allowanywhere", description="Admins: answer in every channel again"
-    )
-    @app_commands.guild_only()
-    @app_commands.default_permissions(manage_guild=True)
-    async def allowanywhere_cmd(self, interaction: discord.Interaction):
-        if not interaction.user.guild_permissions.manage_guild:
-            await interaction.response.send_message(
-                "You need the Manage Server permission.", ephemeral=True
-            )
-            return
-        await db.execute(
-            "UPDATE guild_settings SET allowed_channel_id=NULL WHERE guild_id=?",
-            (interaction.guild_id,),
-        )
-        await interaction.response.send_message(
-            icons.custom("check_circle", "✅") + " Channel restriction removed.",
-            ephemeral=True,
-        )
-
-    @app_commands.command(
-        name="keyguard",
-        description="Admins: remove messages that look like secret API keys",
-    )
-    @app_commands.guild_only()
-    @app_commands.default_permissions(manage_guild=True)
-    @app_commands.choices(
-        mode=[
-            app_commands.Choice(name="on", value=1),
-            app_commands.Choice(name="off", value=0),
-        ]
-    )
-    async def keyguard_cmd(
-        self, interaction: discord.Interaction, mode: app_commands.Choice[int]
-    ):
-        if not interaction.user.guild_permissions.manage_guild:
-            await interaction.response.send_message(
-                "You need the Manage Server permission.", ephemeral=True
-            )
-            return
-        await db.execute(
-            "INSERT INTO guild_settings(guild_id, keyguard) VALUES(?,?) "
-            "ON CONFLICT(guild_id) DO UPDATE SET keyguard=excluded.keyguard",
-            (interaction.guild_id, mode.value),
-        )
-        note = (
-            "I will delete messages that look like API keys or bot tokens (needs the Manage Messages "
-            "permission) and warn the sender. I only pattern-check; nothing is stored."
-            if mode.value
-            else "Key guard is off."
-        )
-        await interaction.response.send_message(
-            icons.custom("lock", "🔒") + f" {note}", ephemeral=True
-        )
 
     # ----- insights -----
 
@@ -4468,7 +4357,7 @@ class HelpLayoutView(discord.ui.LayoutView):
         "actions": ("Ash Actions", "heart", "78 animated reactions, including hug, dance, and wave.",
             "Use `ash hug @member`, `ash dance`, or `ash wave`.\n78 reaction actions with animated GIFs, including hugs, pats, cuddles, dances, greetings, expressions, and playful reactions.\nRun `ash help` for the full action directory."),
         "moderation": ("Server & Moderation", "shield", "Warnings, timeouts, bans, message cleanup, slowmode and case history.",
-            "`/server` private server settings center and guided setup\n`/allowhere` and `/allowanywhere` channel restrictions\n`/autothread` create chat threads automatically\n`/mod panel` private moderation command center\n`/mod warn` record a member warning\n`/mod timeout` and `/mod untimeout` manage timeouts\n`/mod kick`, `/mod ban`, and `/mod unban` manage membership\n`/mod purge` remove recent messages  |  `/mod slowmode` adjust channel slowmode\n`/mod history` member cases  |  `/mod logs` recent server cases\n`/keyguard` detect and remove messages that look like API keys."),
+            "`/server panel` private server settings center and guided setup\n`/server allowhere` and `/server allowanywhere` channel restrictions\n`/server autothread` create chat threads automatically\n`/server keyguard` detect and remove pasted API keys\n`/server lore set/clear`, `/server channelpersona set/clear`, `/server qotd set/off`\n`/mod panel` private moderation command center\n`/mod warn` record a member warning\n`/mod timeout` and `/mod untimeout` manage timeouts\n`/mod kick`, `/mod ban`, and `/mod unban` manage membership\n`/mod purge` remove recent messages  |  `/mod slowmode` adjust channel slowmode\n`/mod history` member cases  |  `/mod logs` recent server cases"),
         "privacy": ("Memory & Privacy", "bookmark", "Notes, reminders, chat resets, and data controls.",
             "`/memory` save and review personal notes and reminders\n`/reset` clear this channel's AI conversation\n`/privacy` data controls  |  `/export` export chat\n`/revoke` remove a saved provider key  |  `/deletedata` delete your data."),
         "insights": ("Status & Insights", "chart", "Bot status, provider health, usage, and top models.",

@@ -6,8 +6,6 @@ and retain their original Manage Server checks and confirmation flows.
 from __future__ import annotations
 
 import discord
-from discord import app_commands
-from discord.ext import commands
 
 from core import db
 
@@ -19,34 +17,34 @@ SECTIONS = {
         "description": (
             "**Guided setup**\n"
             "Use the **Guided setup** button below to stage server defaults and save them with a read-back summary.\n"
-            "`/allowhere` — restrict replies to the current channel\n"
-            "`/allowanywhere` — remove the channel restriction"
+            "`/server allowhere` — restrict replies to the current channel\n"
+            "`/server allowanywhere` — remove the channel restriction"
         ),
     },
     "chat": {
         "label": "Chat behavior",
         "description": (
             "**Keep conversations organized**\n"
-            "`/autothread` — configure automatic threads for /chat\n"
-            "`/channelpersona set` — set a style for this channel\n"
-            "`/channelpersona clear` — remove the channel-specific style"
+            "`/server autothread` — configure automatic threads for /chat\n"
+            "`/server channelpersona set` — set a style for this channel\n"
+            "`/server channelpersona clear` — remove the channel-specific style"
         ),
     },
     "context": {
         "label": "Server context",
         "description": (
             "**Shared context and community prompts**\n"
-            "`/lore set` — save rules, norms, and running context\n"
-            "`/lore clear` — remove saved server lore\n"
-            "`/qotd set` — configure a daily question channel\n"
-            "`/qotd off` — stop daily questions"
+            "`/server lore set` — save rules, norms, and running context\n"
+            "`/server lore clear` — remove saved server lore\n"
+            "`/server qotd set` — configure a daily question channel\n"
+            "`/server qotd off` — stop daily questions"
         ),
     },
     "safety": {
         "label": "Safety controls",
         "description": (
             "**Credential protection**\n"
-            "`/keyguard` — enable or disable detection of messages that look like pasted API keys\n\n"
+            "`/server keyguard` — enable or disable detection of messages that look like pasted API keys\n\n"
             "These controls are available to server administrators. The original "
             "commands remain responsible for permission checks and saving changes."
         ),
@@ -140,31 +138,3 @@ class ServerCenterView(discord.ui.View):
     async def on_timeout(self) -> None:
         for item in self.children:
             item.disabled = True
-
-
-class ServerCenterCog(commands.Cog):
-    def __init__(self, bot: commands.Bot) -> None:
-        self.bot = bot
-
-    @app_commands.command(
-        name="server", description="Open the private server configuration center"
-    )
-    @app_commands.guild_only()
-    @app_commands.default_permissions(manage_guild=True)
-    async def server(self, interaction: discord.Interaction) -> None:
-        permissions = getattr(interaction.user, "guild_permissions", None)
-        if not getattr(permissions, "manage_guild", False):
-            await interaction.response.send_message(
-                "You need the Manage Server permission to open this center.",
-                ephemeral=True,
-            )
-            return
-        await interaction.response.send_message(
-            embed=server_embed(),
-            view=ServerCenterView(),
-            ephemeral=True,
-        )
-
-
-async def setup(bot: commands.Bot) -> None:
-    await bot.add_cog(ServerCenterCog(bot))

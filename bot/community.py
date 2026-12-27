@@ -75,9 +75,148 @@ def make_code() -> str:
 
 
 class CommunityCog(commands.Cog):
+    server = app_commands.Group(
+        name="server",
+        description="Server setup, channel behavior, shared context and safety",
+    )
+
     def __init__(self, bot):
         """__init__ command."""
         self.bot = bot
+
+    @server.command(name="panel", description="Open the private server configuration center")
+    @app_commands.guild_only()
+    @app_commands.default_permissions(manage_guild=True)
+    async def server_panel(self, interaction: discord.Interaction):
+        if not await _admin(interaction):
+            return
+        from bot.server_center import ServerCenterView, server_embed
+
+        await interaction.response.send_message(
+            embed=server_embed(),
+            view=ServerCenterView(),
+            ephemeral=True,
+        )
+
+
+    @server.command(
+        name="autothread",
+        description="Admins: open a thread for each /chat so channels stay tidy",
+    )
+    @app_commands.guild_only()
+    @app_commands.default_permissions(manage_guild=True)
+    @app_commands.choices(
+        mode=[
+            app_commands.Choice(name="on", value=1),
+            app_commands.Choice(name="off", value=0),
+        ]
+    )
+    async def autothread_cmd(
+        self, interaction: discord.Interaction, mode: app_commands.Choice[int]
+    ):
+        if not interaction.user.guild_permissions.manage_guild:
+            await interaction.response.send_message(
+                "You need the Manage Server permission.", ephemeral=True
+            )
+            return
+        await db.execute(
+            "INSERT INTO guild_settings(guild_id, auto_thread) VALUES(?,?) "
+            "ON CONFLICT(guild_id) DO UPDATE SET auto_thread=excluded.auto_thread",
+            (interaction.guild_id, mode.value),
+        )
+        note = (
+            icons.custom_prefix("check_circle", "✅")
+            + "Each `/chat` in a normal channel now opens a thread named after your message. "
+            "I need the Create Public Threads permission."
+            if mode.value
+            else "Threads are off; `/chat` answers directly in the channel."
+        )
+        await interaction.response.send_message(note, ephemeral=True)
+
+
+
+    @server.command(
+        name="allowhere", description="Admins: only answer in this channel"
+    )
+    @app_commands.guild_only()
+    @app_commands.default_permissions(manage_guild=True)
+    async def allowhere_cmd(self, interaction: discord.Interaction):
+        if not interaction.user.guild_permissions.manage_guild:
+            await interaction.response.send_message(
+                "You need the Manage Server permission.", ephemeral=True
+            )
+            return
+        await db.execute(
+            "INSERT INTO guild_settings(guild_id, allowed_channel_id) VALUES(?,?) "
+            "ON CONFLICT(guild_id) DO UPDATE SET allowed_channel_id=excluded.allowed_channel_id",
+            (interaction.guild_id, interaction.channel_id),
+        )
+        await interaction.response.send_message(
+            icons.custom("check_circle", "✅")
+            + " I will only answer in this channel (and its threads).",
+            ephemeral=True,
+        )
+
+
+
+    @server.command(
+        name="allowanywhere", description="Admins: answer in every channel again"
+    )
+    @app_commands.guild_only()
+    @app_commands.default_permissions(manage_guild=True)
+    async def allowanywhere_cmd(self, interaction: discord.Interaction):
+        if not interaction.user.guild_permissions.manage_guild:
+            await interaction.response.send_message(
+                "You need the Manage Server permission.", ephemeral=True
+            )
+            return
+        await db.execute(
+            "UPDATE guild_settings SET allowed_channel_id=NULL WHERE guild_id=?",
+            (interaction.guild_id,),
+        )
+        await interaction.response.send_message(
+            icons.custom("check_circle", "✅") + " Channel restriction removed.",
+            ephemeral=True,
+        )
+
+
+
+    @server.command(
+        name="keyguard",
+        description="Admins: remove messages that look like secret API keys",
+    )
+    @app_commands.guild_only()
+    @app_commands.default_permissions(manage_guild=True)
+    @app_commands.choices(
+        mode=[
+            app_commands.Choice(name="on", value=1),
+            app_commands.Choice(name="off", value=0),
+        ]
+    )
+    async def keyguard_cmd(
+        self, interaction: discord.Interaction, mode: app_commands.Choice[int]
+    ):
+        if not interaction.user.guild_permissions.manage_guild:
+            await interaction.response.send_message(
+                "You need the Manage Server permission.", ephemeral=True
+            )
+            return
+        await db.execute(
+            "INSERT INTO guild_settings(guild_id, keyguard) VALUES(?,?) "
+            "ON CONFLICT(guild_id) DO UPDATE SET keyguard=excluded.keyguard",
+            (interaction.guild_id, mode.value),
+        )
+        note = (
+            "I will delete messages that look like API keys or bot tokens (needs the Manage Messages "
+            "permission) and warn the sender. I only pattern-check; nothing is stored."
+            if mode.value
+            else "Key guard is off."
+        )
+        await interaction.response.send_message(
+            icons.custom("lock", "🔒") + f" {note}", ephemeral=True
+        )
+
+
 
     @commands.Cog.listener()
     async def on_guild_join(self, guild: discord.Guild):
@@ -460,7 +599,7 @@ class CommunityCog(commands.Cog):
     # ---------------- B6: server lore ----------------
 
     lore = app_commands.Group(
-        name="lore", description="Server context the bot always knows (B6)"
+        name="lore", description="Server context the bot always knows (B6)", parent=server
     )
 
     class LoreModal(discord.ui.Modal):
@@ -527,7 +666,7 @@ class CommunityCog(commands.Cog):
     # ---------------- D3: channel personas ----------------
 
     persona = app_commands.Group(
-        name="channelpersona", description="Give this channel its own AI style (D3)"
+        name="channelpersona", description="Give this channel its own AI style (D3)", parent=server
     )
 
     @persona.command(
@@ -625,7 +764,7 @@ class CommunityCog(commands.Cog):
     # ---------------- B5: question of the day ----------------
 
     qotd_group = app_commands.Group(
-        name="qotd", description="Post a daily conversation starter (B5)"
+        name="qotd", description="Post a daily conversation starter (B5)", parent=server
     )
 
     @qotd_group.command(
@@ -876,9 +1015,9 @@ class SetupWizard(discord.ui.LayoutView):
             f"• **Default personality:** {pers} (for users who haven't chosen one)\n"
             f"• **Auto-thread for /chat:** {thread}\n"
             f"• **Server lore:** {lore_txt}\n"
-            f"• **Key guard:** {guard} (change with `/keyguard`)\n\n"
+            f"• **Key guard:** {guard} (change with `/server keyguard`)\n\n"
             "Users can override the personality with `/personality`. "
-            "Admins can lift channel restrictions with `/allowanywhere`."
+            "Admins can lift channel restrictions with `/server allowanywhere`."
         )
         result_view = discord.ui.LayoutView(timeout=300)
         result_view.add_item(discord.ui.Container(discord.ui.TextDisplay(content=summary)))

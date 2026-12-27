@@ -297,7 +297,6 @@ class AshenBot(commands.Bot):
         )
         await self.load_extension("bot.commands")
         await self.load_extension("bot.moderation")
-        await self.load_extension("bot.server_center")
         await self.load_extension("bot.community")
         await self.load_extension("bot.games")
         await self.load_extension("bot.quiz")

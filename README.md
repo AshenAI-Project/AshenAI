@@ -27,7 +27,7 @@ Thanks to everyone who contributes to AshenAI.
 **People and servers**
 
 - **Characters** — `/character create`, `/character say`, plus `/character publish` and `/character install` to share a character by code; replies appear through a webhook under the character's name and avatar.
-- **`/server` `/lore` `/channelpersona` `/allowhere` `/autothread`** — server context the bot always knows, a style for one channel, a channel restriction, auto-created threads and guided admin setup from the private server center.
+- **`/server panel`** — open the private server center and guided setup. Configure channel restrictions with `/server allowhere` and `/server allowanywhere`, automatic threads with `/server autothread`, shared lore with `/server lore set/clear`, channel style with `/server channelpersona set/clear`, daily questions with `/server qotd set/off`, and credential safety with `/server keyguard`.
 
 **Study, games and fun (no AI cost unless noted)**
 
@@ -36,7 +36,7 @@ Thanks to everyone who contributes to AshenAI.
 - **`/memory`** — one private center to save and review personal notes and recurring reminders that survive a restart.
 - **Moderation** — `/mod panel` opens the private command center; `/mod warn`, `/mod timeout`, `/mod untimeout`, `/mod kick`, `/mod ban`, `/mod unban`, `/mod purge`, `/mod slowmode`, `/mod history` and `/mod logs` cover actions and case history. Each subcommand keeps its Discord permission checks and member-role hierarchy safeguards.
 
-- **`/arena` `/leaderboard` `/toolbox` `/qotd`** — side-by-side model battles the server votes on, points, one-shot fun prompts and a daily question.
+- **`/arena` `/leaderboard` `/toolbox` `/server qotd`** — side-by-side model battles the server votes on, points, one-shot fun prompts and a daily question.
 
 **Media** — `/imagine` generates images through fal.ai FLUX Schnell, Cloudflare Workers AI, Zhipu CogView, or the AI Horde community queue. `/speak` uses one fixed masculine Great Sage identity: Deepgram Flux Cliff (`flux-cliff-en`) only. The voice engine and model remain pinned so users never hear a different identity after changing delivery speed; speech uses normalized loudness and speech-text pause normalization. The default speed is 1.00x; users can privately choose a supported speed with `/voice` without changing the Great Sage identity. Use `/settings` → **Image Generation** for image keys and `/settings` → **Great Sage Voice** to test and save your own encrypted Deepgram API key, or use the owner-only shared-default option. Personal keys take priority and shared use remains capped per user/day. Environment-configured Deepgram keys remain supported as a fallback. Video generation is intentionally out of scope.
 
@@ -52,7 +52,7 @@ Thanks to everyone who contributes to AshenAI.
 - **Usage Insights** — private dashboard Playground and Template Studio request analytics, daily breakdowns and provider-reported token totals. It excludes Discord inference and does not estimate provider charges.
 - **Template Marketplace / Studio and My Servers** — server setup and template workflows are authenticated to the signed-in Discord account. Dashboard AI inference uses the user's own saved credentials; the operator's global OpenRouter route is Discord-only.
 
-**Privacy controls** — `/privacy` (see and export what is stored, delete it), `/revoke`, `/deletedata`, `/export`, `/keyguard` (removes messages that look like pasted API keys).
+**Privacy controls** — `/privacy` (see and export what is stored, delete it), `/revoke`, `/deletedata`, `/export`, `/server keyguard` (removes messages that look like pasted API keys).
 
 **Right-click actions** — Summarize / Translate any message (only you see the answer).
 
