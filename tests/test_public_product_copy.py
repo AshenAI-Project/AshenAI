@@ -101,6 +101,11 @@ class DashboardProviderIconRegistryTests(unittest.TestCase):
         self.assertIn("/settings", privacy)
         self.assertNotIn("/mediareset", privacy)
 
+    def test_dashboard_privacy_controls_use_current_settings_hub(self):
+        dashboard_privacy = (ROOT / "website/dashboard/privacy.html").read_text(encoding="utf-8").lower()
+        self.assertIn("/settings", dashboard_privacy)
+        self.assertNotIn("/mediareset", dashboard_privacy)
+
     def test_status_page_does_not_imply_media_is_live_monitored(self):
         status = (ROOT / "website/status.html").read_text(encoding="utf-8").lower()
         self.assertIn("image generation and great sage voice delivery are not probed", status)

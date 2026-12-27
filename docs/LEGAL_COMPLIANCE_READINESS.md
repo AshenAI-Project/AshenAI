@@ -15,7 +15,7 @@
 - Provider credentials and OAuth tokens are documented as encrypted at rest.
 - Personal dashboard inference uses the user's saved provider credential.
 - Eligible Discord inference may use the operator-managed OpenRouter free-only fallback; dashboard inference does not.
-- Dashboard daily usage aggregates are documented as retained up to 90 days; privacy controls include /retention, /reset, /revoke, /mediareset, /export, /privacy and /deletedata.
+- Dashboard daily usage aggregates are documented as retained up to 90 days; privacy controls include /retention, /reset, /revoke, /settings (for image and Great Sage voice credential management), /export, /privacy and /deletedata.
 - Shared templates, characters, marketplace activity, moderation and installation metadata are processed.
 - The public Privacy Notice now identifies the designated privacy-request email. The operator's verified legal name/address, complete verified subprocessor list, per-category retention schedule, age threshold and transfer-mechanism register remain to be confirmed. The operator must ensure the privacy inbox is monitored and requests are handled within applicable deadlines.
 
