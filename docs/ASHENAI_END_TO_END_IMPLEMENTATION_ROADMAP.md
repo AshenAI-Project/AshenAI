@@ -4,7 +4,7 @@
 **Canonical repository:** AshenAI-Project/AshenAI  
 **Production host:** Wispbyte single-host deployment only  
 **Latest `main` commit:** `ee34234f3dc216769be2cb6fdbca29d5fd8194f3` (PR #194). PR-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed.
-**Latest Wispbyte deployment:** automatic deployment for `ee34234` was still running/restarting when this document was refreshed; live production verification remains open.
+**Latest confirmed Wispbyte deployment:** `ee34234` (PR #194). Pull/install/restart completed successfully; post-deploy health checks are ready.
 
 The authoritative checklist is [tasks/plan.md](../tasks/plan.md). This roadmap summarizes the current architecture, verified releases and the remaining release gates. Older dated audits are historical snapshots and must not be treated as current status.
 
@@ -38,7 +38,7 @@ PR #173 head `a31bfab` passed Python/TypeScript analysis, unit tests, TypeScript
 
 ## Production status
 
-Wispbyte's last confirmed successful deployment before PR #194 was `12007eb`. Deployment for `ee34234` was in progress at the time of this refresh, so the previous startup snapshot must not be presented as current production evidence. Recheck the deployment, health endpoints and live command API before calling this release live. The last verified runtime snapshot was:
+Wispbyte successfully deployed `ee34234` from `main`. Post-deploy console confirms the website/API started, Discord connected as AshenAI#1467, 74 top-level global slash commands synced and 114 application emojis available. Public `/healthz` and `/readyz` both report ready. The live command API reports 87 flattened application-command actions across 8 categories. These counts are different counting layers. The current verified runtime snapshot is:
 - Single-host website/dashboard API startup.
 - Discord connected as AshenAI#1467.
 - 76 top-level global slash command entries synced; the live command registry reports 89 flattened application-command actions, including nested subcommands and two message context-menu actions.
@@ -48,7 +48,7 @@ After deployment a60b05dc (3142051), the homepage rendered, /healthz returned st
 
 ## Remaining delivery phases
 
-Command-count convention: the startup log counts top-level global slash-command entries; the live registry flattens nested subcommands and includes message context-menu actions. The last confirmed pre-consolidation baseline was 76 top-level entries and 89 flattened actions. PR #193 and PR #194 each retire one root entry. The exact post-PR #194 count must be read from the deployed runtime. The command-consolidation design target remains approximately 35 top-level entries, with existing functionality retained as nested actions.
+Command-count convention: the startup log counts top-level global slash-command entries; the live registry flattens nested subcommands and includes message context-menu actions. The last confirmed pre-consolidation baseline was 76 top-level entries and 89 flattened actions. After PR #193 and PR #194, the live deployed count is 74 top-level entries and 87 flattened actions. The command-consolidation design target remains approximately 35 top-level entries, with existing functionality retained as nested actions.
 
 ### 1. Live provider and model acceptance
 - Test one user-owned provider key and one shared Discord route without exposing credentials.
