@@ -3,7 +3,7 @@
 **Updated:** 27 December 2026  
 **Canonical repository:** AshenAI-Project/AshenAI  
 **Production host:** Wispbyte only  
-**Latest `main` commit:** `be0c593fafa85067d5284504c9a187b758fcb7b0` (PR #187). Main-branch Tests and Docker build passed; CodeQL is still running. PR #187's exact-head Tests, Docker build and CodeQL all passed.
+**Latest `main` commit:** `be0c593fafa85067d5284504c9a187b758fcb7b0` (PR #187). Main-branch Tests, Docker build and CodeQL all passed. PR #187's exact-head Tests, Docker build and CodeQL all passed.
 **Latest confirmed Wispbyte deployment:** commit `be0c593` (PR #187). Wispbyte's GitHub deployment reports success and live commit `be0c593`; the Ashenai server is running.
 
 This is the current source of truth. Dated audit reports and old roadmap snapshots are historical, not current acceptance evidence.
@@ -46,7 +46,7 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 - [x] Exact-head Python/TypeScript tests, Docker image build and CodeQL passed for PRs #157–#163 and #166.
 - [x] PR #173 merged as `c9978e7`; PR #174 merged as `40943d9`; PR #175 merged as `5557c00`.
 - [x] PR-head tests, Python/TypeScript analysis, Docker builds and CodeQL passed for PRs #173, #174 and #175.
-- [x] Main-branch Tests and Docker build passed for merge commit `be0c593`; CodeQL is still running and must finish before the main-branch security gate is fully green.
+- [x] Main-branch Tests, Docker build and CodeQL all passed for merge commit `be0c593`.
 - [x] Superseded the stale documentation-only PR #178 with a refreshed deployment-status PR.
 - [x] Saved and verified ACTIVE `Protect main branch` ruleset targeting the default branch. It requires PRs, conversation resolution, `unit-tests`, `typescript-tests`, `build-and-push`, and `Analyze Python and TypeScript`; blocks force pushes and deletion; has zero required approvals and an empty bypass list. Follow-up refinement remains: strict up-to-date status checks are currently OFF (`strict_required_status_checks_policy=false`).
 - [ ] Verify CodeRabbit, SonarQube Cloud, GitGuardian, Snyk, Imgbot and All Contributors are enabled for this repository and actively running. Config files alone are not evidence of active scans.
