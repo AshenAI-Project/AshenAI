@@ -35,4 +35,4 @@ When adding a command:
 - The `ash <action>` reaction system is a message/prefix listener, not a Discord application command tree entry. Its 78 actions are not included in the API command total today. Do not add them to slash-command counts or imply they are slash commands.
 - Retired commands must be removed from the active registry mapping and from README, help, website and operational documentation in the same change.
 
-The API and registry tests protect discovery and serialization. Production still requires Discord command sync and a live endpoint check after deployment. The last pre-PR #193/#194 baseline was 76 top-level entries and 89 flattened application actions; obtain a fresh live count after those releases before publishing a new number.
+The API and registry tests protect discovery and serialization. Production still requires Discord command sync and a live endpoint check after deployment. The pre-PR #193/#194 baseline was 76 top-level entries and 89 flattened application actions. After both releases, the deployed runtime reports 74 top-level entries and 87 flattened application actions.
