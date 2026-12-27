@@ -1634,12 +1634,12 @@ class CustomIdentityModal(discord.ui.Modal, title="Create custom AshenAI identit
             "personality='custom', custom_prompt=excluded.custom_prompt, personality_custom=1",
             (self.owner_id, "custom", prompt, 1, int(time.time())),
         )
-        await _replace_setup_card(
-            interaction,
-            UnifiedSetupView(
+        await interaction.response.send_message(
+            view=UnifiedSetupView(
                 self.bot, self.owner_id, mode="identity", category="identity",
                 selected_model="custom", identity_label=name,
             ),
+            ephemeral=True,
         )
 
 
