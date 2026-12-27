@@ -121,11 +121,21 @@ class ExtensionTests(unittest.TestCase):
         self.assertIn("voice", settings_names)
         self.assertIn("identity", settings_names)
 
-        from bot.commands import AskControlsView, AskCompareModal
+        from bot.commands import AskCompareModal, AskControlsView, AskOptionsView, AskPanelView
+        panel = AskPanelView(None, 12345)
         controls = AskControlsView(None, 12345)
+        options = AskOptionsView(None, 12345)
+        self.assertEqual(
+            {item.custom_id for item in panel.children},
+            {"ashen:ask:controls", "ashen:ask:options"},
+        )
         self.assertEqual(
             {item.custom_id for item in controls.children},
-            {"ashen:ask:reset", "ashen:ask:compare"},
+            {"ashen:ask:reset", "ashen:ask:controls:back"},
+        )
+        self.assertEqual(
+            {item.custom_id for item in options.children},
+            {"ashen:ask:compare", "ashen:ask:options:back"},
         )
         self.assertEqual(len(AskCompareModal(None, 12345).children), 3)
 
