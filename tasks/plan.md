@@ -4,7 +4,7 @@
 **Canonical repository:** AshenAI-Project/AshenAI  
 **Production host:** Wispbyte only  
 **Latest `main` commit:** `8b05a80ab1b85555663f25af373537a4e75f571b` (PR #198). PR-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed.
-**Last live production snapshot:** PR #197 commit `b4dcce7` is reflected by the public command API; `/healthz` and `/readyz` report ready and the API reports 84 flattened actions. The automatic Wispbyte deployment for PR #198 had not yet appeared in the public catalog at the time of this update.
+**Latest confirmed production:** PR #198 commit `8b05a80` is reflected by the public command API. `/healthz` and `/readyz` report ready; `/api/v1/commands` reports 84 flattened actions and 54 unique top-level command roots.
 
 This is the current source of truth. Dated audit reports and old roadmap snapshots are historical, not current acceptance evidence.
 
@@ -74,11 +74,9 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 - [x] Wispbyte GitHub deployment follows AshenAI-Project/AshenAI, branch main, repository root, with pip install -r requirements.txt and restart.
 - [x] Last successful Wispbyte AI Pass check on 27 December 2026 reported active with expiry `2026-12-27T06:01:17Z`. A later status read was blocked by Wispbyte's free-server hourly AI-tool-call limit; recheck when the limit resets. The owner must renew through Wispbyte AI Connections before expiry.
 - [x] Verified Wispbyte deployment for `162e10c` completed successfully before PR #193 and #194.
-- [x] Wispbyte automatic deployment of `713a7c2` completed successfully before PR #197/#198.
-- [x] Public API/health after PR #197: `/healthz` and `/readyz` report ready; `/api/v1/commands` reports 84 flattened actions across 8 categories.
-- [ ] Verify automatic deployment of `8b05a80` completes pull/install/restart and the live catalog reflects the nested `/server` group.
-- [ ] Recheck Wispbyte startup log for top-level command count and confirm Discord gateway/114 application emojis after PR #198 deployment.
-- [ ] Expected command-surface effect after PR #197/#198: 54 top-level entries and 84 flattened actions; confirm the root count from Wispbyte startup after deployment.
+- [x] Public production API/health after PR #198: `/healthz` and `/readyz` report ready; `/api/v1/commands` reflects nested `/server` actions and reports 84 flattened actions across 8 categories.
+- [x] Counted 54 unique top-level command roots from the live flattened command catalog; the root count is distinct from the 84 leaf actions.
+- [ ] Recheck Wispbyte deployment details and startup console for the 114 application emoji count when the hourly AI-tool-call limit resets.
 - [x] After deployment a60b05dc (3142051), the homepage rendered, /healthz returned status=ok, /readyz returned status=ready, and both reported bot_ready=true and gateway_ready=true.
 - [x] Public smoke check on 26 December 2026: homepage and dashboard shell loaded; `/healthz` reported `status=ok`, bot/gateway ready, and `tracked_credentials=0`; `/readyz` reported `status=ready`. This verifies public availability, not current deployed SHA, saved provider keys or successful inference.
 - [x] Post-deploy public smoke test confirmed the Gemini guide no longer contains /aimode and explains exact provider/model billing labels and per-model consent.
@@ -111,9 +109,9 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 
 ## Priority 2 — Discord and media quality
 
-Command-count convention: Wispbyte startup reports top-level global slash-command entries. The public live registry flattens nested subcommands and includes message context-menu actions; these are different counting layers. The pre-consolidation baseline was 76 top-level entries and 89 flattened actions. The last live startup count after PR #196 was 71 top-level entries; after PR #197/#198 the expected root count is 54. The live flattened API count after PR #197 is 84; PR #198 preserves the same leaf-action count. The design target remains approximately 35 top-level entries while retaining useful nested actions.
+Command-count convention: Wispbyte startup reports top-level global slash-command entries. The public live registry flattens nested subcommands and includes message context-menu actions; these are different counting layers. The pre-consolidation baseline was 76 top-level entries and 89 flattened actions. After PRs #193–#198, the live catalog reports 54 unique top-level roots and 84 flattened application actions. The root count is derived from the first segment of each flattened command name; startup logs count root entries separately. The design target remains approximately 35 top-level entries while retaining useful nested actions.
 
-- [ ] Owner-controlled acceptance for the current post-PR #193/#194/#196 top-level slash-command catalog (71 roots, 84 flattened actions) and its nested actions, permission checks, ephemeral/private responses, rate limits and mobile layouts.
+- [ ] Owner-controlled acceptance for the current post-PR #193–#198 top-level slash-command catalog (54 roots, 84 flattened actions) and its nested actions, permission checks, ephemeral/private responses, rate limits and mobile layouts.
 - [ ] Confirm Regenerate and Shorter edit the existing response instead of posting duplicate messages.
 - [ ] Confirm Thinking indicators clear on success, failure, cancellation and timeout.
 - [ ] Confirm Stop halts generation and cleans up the status message.
