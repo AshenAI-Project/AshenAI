@@ -23,6 +23,15 @@ def parse_days(value: str, *, minimum: int, maximum: int) -> int | None:
     return days if minimum <= days <= maximum else None
 
 
+async def purge_expired_notes(now: int | None = None) -> int:
+    """Delete notes whose requested keep-until timestamp has passed."""
+    timestamp = int(now if now is not None else time.time())
+    return await db.execute(
+        "DELETE FROM notes WHERE created_at<?",
+        (timestamp,),
+    )
+
+
 def _safe_text(value: str, limit: int = 180) -> str:
     text = discord.utils.escape_markdown(str(value or "").strip())
     text = discord.utils.escape_mentions(text)
