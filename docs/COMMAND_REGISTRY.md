@@ -14,7 +14,7 @@ AshenAI's command catalog is generated from the commands registered by the runni
 
 The public endpoint returns schema version 1 with counts, categories, and flattened command records. Records contain the qualified command name, command kind, description, category, guild-only flag, Discord default permission bits and names, additional-check count, owner-only metadata, and prefix aliases where applicable.
 
-The endpoint contains command metadata only. It never returns credentials, user data, guild configuration, or provider secrets.
+The endpoint contains command metadata only. It never returns credentials, user data, guild configuration, or provider secrets. It reflects the runtime tree after Discord extensions are loaded; it is not a hand-maintained planned-command list.
 
 ## Permission interpretation
 
@@ -28,4 +28,11 @@ When adding a command:
 3. Add explicit owner-only metadata only when the command truly enforces owner authorization.
 4. Add or update tests for nested groups, visibility, and permission metadata.
 
-The API and registry tests protect discovery and serialization. Production still requires Discord command sync and a live endpoint check after deployment.
+## Counting and non-slash features
+
+- Startup logs count top-level global slash-command entries.
+- The API flattens nested groups/subcommands into leaf action records and includes registered message context-menu commands; its total is therefore not the same as the startup root-command count.
+- The `ash <action>` reaction system is a message/prefix listener, not a Discord application command tree entry. Its 78 actions are not included in the API command total today. Do not add them to slash-command counts or imply they are slash commands.
+- Retired commands must be removed from the active registry mapping and from README, help, website and operational documentation in the same change.
+
+The API and registry tests protect discovery and serialization. Production still requires Discord command sync and a live endpoint check after deployment. The last pre-PR #193/#194 baseline was 76 top-level entries and 89 flattened application actions; obtain a fresh live count after those releases before publishing a new number.
