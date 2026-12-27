@@ -116,7 +116,7 @@ class MediaCog(commands.Cog):
             if label == "personal":
                 message = (
                     "Your saved media API key could not be decrypted. Run "
-                    "`/mediareset` for this provider, then reconnect it in `/settings`."
+                    "Open `/settings` → the affected provider and remove or reconnect the saved connection."
                 )
             else:
                 # Shared credentials are optional: an unreadable stored shared
