@@ -20,7 +20,7 @@
 
 ## Shared media credential ownership
 
-- Shared image/voice credentials and shared provider/settings model selection are operator-controlled. Only the configured AshenAI owner may change or revoke them.
+- Shared image/voice credentials and shared provider/model selection are operator-controlled. Only the configured AshenAI owner may change or revoke them.
 - Shared media requests must reserve quota atomically and refund reservations when generation fails before delivery. The quota day is UTC.
 - User-facing setup/status must never render plaintext keys, ciphertext, or secret-bearing environment values.
 
