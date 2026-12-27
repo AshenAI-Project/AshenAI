@@ -22,7 +22,7 @@ _COMMAND_CATEGORY = {
     "toolbox": "media", "explain-error": "media", "review": "media", "regex": "media", "sql": "media",
     "settings": "settings",
     "quiz": "games", "leaderboard": "games", "character": "games",
-    "charmod": "games", "ash": "actions",
+    "character": "games", "ash": "actions",
     "mod": "moderation", "server": "moderation",
     "memory": "privacy", "reset": "privacy", "privacy": "privacy",
     "export": "privacy", "deletedata": "privacy",
@@ -34,8 +34,14 @@ _COMMAND_CATEGORY = {
 }
 _OWNER_ONLY = {
     "ownerstats", "global_status", "set_global_request_limit",
-    "set_global_token_limit", "toggle_free_mode", "charmod",
+    "set_global_token_limit", "toggle_free_mode",
 }
+
+
+def _is_owner_only(name: str) -> bool:
+    normalized = str(name or "").strip().lower()
+    root = normalized.split()[0] if normalized else ""
+    return root in _OWNER_ONLY or normalized.startswith("character moderation ")
 
 
 def _description(command: Any) -> str:
@@ -101,7 +107,7 @@ def _application_commands(tree: Any) -> list[dict[str, Any]]:
             "default_permissions": _default_permissions(command),
             "default_permission_names": _permission_names(command),
             "checks": len(getattr(command, "checks", ()) or ()),
-            "owner_only": (qualified or name).split()[0] in _OWNER_ONLY,
+            "owner_only": _is_owner_only(qualified or name),
             "aliases": [],
         })
 
@@ -132,7 +138,7 @@ def _prefix_commands(bot: Any) -> list[dict[str, Any]]:
             "default_permissions": None,
             "default_permission_names": [],
             "checks": len(getattr(command, "checks", ()) or ()),
-            "owner_only": qualified.split()[0].lower() in _OWNER_ONLY,
+            "owner_only": _is_owner_only(qualified),
             "aliases": sorted(str(alias) for alias in (getattr(command, "aliases", ()) or ())),
         })
     return records
