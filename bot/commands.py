@@ -16,7 +16,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from bot import chat, dashboard_auth
+from bot import chat, dashboard_auth, voice as voice_settings
 from bot.style_cog import STYLE_CHOICES, _LANGUAGE_PATTERN
 from bot.command_registry import build_command_registry
 from core.discord_invite import DISCORD_INVITE_PERMISSIONS, discord_invite_url
@@ -2802,6 +2802,83 @@ class AboutLayoutView(discord.ui.LayoutView):
         )
 
 
+# ---------------- /ask controls ----------------
+
+
+class AskCompareModal(discord.ui.Modal, title="Compare AI models"):
+    """Collect a comparison prompt without exposing a separate slash command."""
+
+    def __init__(self, cog, owner_id: int):
+        super().__init__(timeout=300)
+        self.cog = cog
+        self.owner_id = int(owner_id)
+        self.question = discord.ui.TextInput(
+            label="Question", placeholder="Ask both models the same question",
+            min_length=1, max_length=2000,
+        )
+        self.other_model = discord.ui.TextInput(
+            label="Second model", placeholder="Exact provider model ID",
+            min_length=1, max_length=100,
+        )
+        self.other_provider = discord.ui.TextInput(
+            label="Second provider (optional)",
+            placeholder="Leave blank to use your current provider",
+            required=False, max_length=32,
+        )
+        self.add_item(self.question)
+        self.add_item(self.other_model)
+        self.add_item(self.other_provider)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message(
+                "This comparison form belongs to the person who opened it.",
+                ephemeral=True,
+            )
+            return
+        provider = self.other_provider.value.strip().lower() or None
+        await self.cog.run_compare(
+            interaction, self.question.value.strip(),
+            self.other_model.value.strip(), provider,
+        )
+
+
+class AskControlsView(discord.ui.View):
+    """Private /ask controls for conversation reset and model comparison."""
+
+    def __init__(self, cog, owner_id: int):
+        super().__init__(timeout=300)
+        self.cog = cog
+        self.owner_id = int(owner_id)
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message(
+                "These /ask controls belong to the person who opened them.",
+                ephemeral=True,
+            )
+            return False
+        return True
+
+    @discord.ui.button(
+        label="Reset conversation", style=discord.ButtonStyle.secondary,
+        custom_id="ashen:ask:reset",
+    )
+    async def reset_conversation(self, interaction: discord.Interaction, button: discord.ui.Button):
+        removed = await history.clear(self.owner_id, scope_for(interaction.channel_id))
+        await interaction.response.edit_message(
+            content=f"Conversation reset. Removed {removed} stored message(s) from this channel.",
+            embed=None, view=None,
+        )
+
+    @discord.ui.button(
+        label="Compare models", style=discord.ButtonStyle.primary,
+        custom_id="ashen:ask:compare",
+    )
+    async def compare_models(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.send_modal(AskCompareModal(self.cog, self.owner_id))
+
+
 # ---------------- the cog ----------------
 
 
@@ -3114,6 +3191,68 @@ class AshenCog(commands.Cog):
             self.bot, interaction.user.id, mode="overview", setup_status=status
         )
         await interaction.followup.send(view=view, ephemeral=True)
+
+    @settings.command(
+        name="voice", description="Configure your personal Great Sage speaking voice"
+    )
+    async def settings_voice_cmd(self, interaction: discord.Interaction):
+        speed = await voice_settings.get_voice_speed(interaction.user.id)
+        await interaction.response.send_message(
+            embed=voice_settings.voice_settings_embed(speed),
+            view=voice_settings.VoiceSettingsView(interaction.user.id, speed),
+            ephemeral=True,
+        )
+
+    @settings.command(
+        name="identity",
+        description="Choose or customize AshenAI identity independently of provider and model",
+    )
+    @app_commands.choices(identity=PERSONA_CHOICES)
+    @app_commands.describe(
+        identity="Great Sage is the default; choose another built-in or custom identity",
+        custom_text="Custom identity instructions; required for custom",
+    )
+    async def identity_cmd(
+        self,
+        interaction: discord.Interaction,
+        identity: Optional[app_commands.Choice[str]] = None,
+        custom_text: Optional[app_commands.Range[str, 1, 1000]] = None,
+    ):
+        uid = interaction.user.id
+        if identity is None:
+            row = await db.fetchone(
+                "SELECT personality FROM users WHERE user_id=?", (uid,)
+            )
+            selected = str(row["personality"]) if row and row["personality"] else "great_sage"
+            label = "Great Sage (default)" if selected == "great_sage" else selected.replace("_", " ").title()
+            embed = _brand_embed(
+                "Your AshenAI identity",
+                f"**Current identity:** {label}\n\n"
+                "**Available identities:** " + ", ".join(item.name for item in PERSONA_CHOICES)
+                + "\n\nChoose an identity with /settings identity. For custom, provide your own "
+                "instructions. Identity is independent of your AI provider, model, and voice.",
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            return
+        if identity.value == "custom" and not custom_text:
+            await interaction.response.send_message(
+                "For the custom identity, provide custom_text with your instructions.",
+                ephemeral=True,
+            )
+            return
+        chosen = identity.value
+        prompt = custom_text.strip() if chosen == "custom" and custom_text else None
+        await db.execute(
+            "INSERT INTO users(user_id, personality, custom_prompt, personality_custom, created_at) "
+            "VALUES(?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET "
+            "personality=excluded.personality, custom_prompt=excluded.custom_prompt, personality_custom=1",
+            (uid, chosen, prompt, 1, int(time.time())),
+        )
+        label = "Custom identity" if chosen == "custom" else chosen.replace("_", " ").title()
+        await interaction.response.send_message(
+            f"AshenAI identity set to **{label}**. Your provider, model, and voice settings were left unchanged.",
+            ephemeral=True,
+        )
 
     @settings.command(
         name="keys", description="Manage, rotate or remove your saved provider API keys"
@@ -3524,22 +3663,33 @@ class AshenCog(commands.Cog):
 
     # ----- chatting -----
 
-    @app_commands.command(name="ask", description="One-shot question (no memory)")
+    @app_commands.command(
+        name="ask", description="Ask AshenAI or open conversation controls and model options"
+    )
+    @app_commands.describe(
+        question="Your question. Leave blank to open reset and model-comparison controls."
+    )
     async def ask_cmd(
         self,
         interaction: discord.Interaction,
-        question: app_commands.Range[str, 1, 4000],
+        question: Optional[app_commands.Range[str, 1, 4000]] = None,
     ):
+        if question is None:
+            embed = _brand_embed(
+                "Ask AshenAI",
+                "Send a question with /ask for a one-shot answer. Use the controls below "
+                "to reset this channel's conversation or compare two AI models.",
+            )
+            await interaction.response.send_message(
+                embed=embed, view=AskControlsView(self, interaction.user.id), ephemeral=True,
+            )
+            return
         if not await self.allowed_here(interaction):
             return
         await interaction.response.defer()
         await chat.answer(
-            self.bot,
-            interaction.user.id,
-            "",
-            chat.followup_sender(interaction),
-            user_text=question,
-            one_shot=True,
+            self.bot, interaction.user.id, "", chat.followup_sender(interaction),
+            user_text=question, one_shot=True,
         )
 
     @app_commands.command(
@@ -3596,30 +3746,9 @@ class AshenCog(commands.Cog):
         )
         return bool(row and row["auto_thread"])
 
-    @app_commands.command(
-        name="reset", description="Forget the conversation in this channel"
-    )
-    async def reset_cmd(self, interaction: discord.Interaction):
-        await history.clear(interaction.user.id, scope_for(interaction.channel_id))
-        await interaction.response.send_message(
-            icons.custom("trash", "🧹") + " Conversation cleared for this channel.",
-            ephemeral=True,
-        )
-
-    @app_commands.command(
-        name="compare", description="Ask two models the same question"
-    )
-    @app_commands.choices(other_provider=PROVIDER_CHOICES)
-    @app_commands.describe(
-        other_model="Second model to compare against your current one",
-        other_provider="Provider of the second model (default: your current provider)",
-    )
-    async def compare_cmd(
-        self,
-        interaction: discord.Interaction,
-        question: app_commands.Range[str, 1, 2000],
-        other_model: app_commands.Range[str, 1, 100],
-        other_provider: Optional[app_commands.Choice[str]] = None,
+    async def run_compare(
+        self, interaction: discord.Interaction, question: str,
+        other_model: str, other_provider: str | None = None,
     ):
         if not await self.allowed_here(interaction):
             return
@@ -3630,12 +3759,12 @@ class AshenCog(commands.Cog):
             if blocked:
                 raise chat.UserError(blocked)
             a = await chat.load_setup(uid)
-            prov_b = other_provider.value if other_provider else a["provider"]
+            prov_b = (other_provider or a["provider"]).strip().lower()
             from core import ai_policy
             if not await ai_policy.model_allowed_for_user(uid, prov_b, other_model.strip()):
                 raise chat.UserError(
                     f"{prov_b} / {other_model.strip()} is not authorized for this account. "
-                    "Approve this exact model in /settings panel before using /compare."
+                    "Approve this exact model in /settings panel before comparing models."
                 )
             key_b = (
                 a["key"]
