@@ -22,21 +22,21 @@ These are separate systems and must not be described as one daily starter allowa
 - **Optional starter backend:** a separate OpenAI-compatible backend controlled by `STARTER_ENABLED`, `STARTER_URL`, and `STARTER_KEY`. It is disabled by default and is not currently offered. Do not present it as an available free trial unless the owner explicitly configures it, confirms provider terms, and enables it.
 - **Personal BYOK:** uses the requesting user's own provider credentials. Dashboard inference is personal-key-only.
 
-The `/starter` command reports whether the optional starter backend is available. `/settings` opens AI chat provider selection; `/settings` summarizes saved AI, image, and Great Sage voice connections. Per-model billing labels and consent do not enable the starter backend or alter the operator-global route.
+The `/settings starter` command reports whether the optional starter backend is available. `/settings panel` opens one category-driven hub for AI chat, image, and Great Sage voice connections. Per-model billing labels and consent do not enable the starter backend or alter the operator-global route.
 
 ## User experience
 
 ### Discord
 
-- `/settings` opens the private connections hub for AI Chat, Image Generation and Great Sage Voice. Each category shows **Already set up** with the number of saved providers, or **Not set up** when no connection is saved. Every provider choice is marked **Already set up** when a saved connection exists or **Not set up** when it does not. This is a saved-configuration indicator, not a live provider health check; use the provider test to confirm current access. It never displays API keys.
-- `/settings` opens directly to AI Chat Providers and shows the same per-provider saved-connection indicators for that category.
-- Provider/model discovery is automatic and does not require a Search providers or View discovered providers action in Discord setup. `/settings` lists only connectable AI chat integrations; `/settings` lists connectable AI, image, and voice integrations; the Dashboard remains the place to browse the full discovery catalog and model metadata.
-- `/settings` → AI Chat Providers: connect a chat provider and choose a model. Every model option displays its billing label.
+- `/settings panel` opens the private connections hub for AI Chat, Image Generation and Great Sage Voice. Each category shows **Already set up** with the number of saved providers, or **Not set up** when no connection is saved. Every provider choice is marked **Already set up** when a saved connection exists or **Not set up** when it does not. This is a saved-configuration indicator, not a live provider health check; use the provider test to confirm current access. It never displays API keys.
+- Choose **AI Chat Providers** inside `/settings panel` to review the same per-provider saved-connection indicators for that category.
+- Provider/settings model discovery is automatic and does not require a Search providers or View discovered providers action in Discord setup. `/settings panel` lists only connectable AI chat integrations; `/settings panel` lists connectable AI, image, and voice integrations; the Dashboard remains the place to browse the full discovery catalog and model metadata.
+- `/settings panel` → AI Chat Providers: connect a chat provider and choose a model. Every model option displays its billing label.
 - FREE models are eligible under their reviewed conditions. CONDITIONAL FREE requires typing `FREE` only when the provider dashboard confirms the eligible tier.
 - PAID and UNVERIFIED models require typing `I AGREE` to authorize charges for that exact provider/model before the connection test. A newly supplied consent grant is persisted only after the provider test and encrypted credential save succeed; failed setup does not leave a new authorization behind.
-- `/consent` privately lists paid-model, paid-media and conditional-Free authorizations. Users can revoke an individual record; revocation affects future AshenAI requests and does not reverse charges already incurred with the provider.
+- `/settings consent` privately lists paid-model, paid-media and conditional-Free authorizations. Users can revoke an individual record; revocation affects future AshenAI requests and does not reverse charges already incurred with the provider.
 - A CONDITIONAL FREE model can be used as paid when the user types `I AGREE` instead of attesting to the Free tier.
-- `/model` can select only a model already eligible or explicitly authorized. To grant consent for another chat model, use `/settings`.
+- `/settings model` can select only a model already eligible or explicitly authorized. To grant consent for another chat model, use `/settings panel`.
 - Provider-priority selection and automatic failover include only providers with at least one model already authorized for the user. Within each provider, fallback models are ranked for coding, reasoning or long-context prompts without changing billing eligibility.
 - Model capability metadata is read conservatively from the discovery snapshot. Vision/audio/video/context support is used only when explicitly described for that exact model; tool-calling and structured-output support remain unknown unless a source supplies those fields. A requested capability that is unknown is not considered supported for automatic fallback.
 - The global `/aimode` command has been removed.
@@ -104,7 +104,7 @@ SambaNova uses the existing direct OpenAI-compatible adapter at `https://api.sam
 - 401: credential rejected; try another eligible saved credential for the same provider, then another authorized provider where safe.
 - 402: account billing/credit exhausted; skip that credential and try another route only if that exact model is eligible or consented. Never upgrade an unapproved Free route to paid.
 - 403: permission denied; do not retry another key for the same provider, but a separately authorized provider may be tried.
-- 404 / 400 model errors: retry another already-authorized model only when the response explicitly identifies a missing/unavailable model; otherwise report a model/settings issue.
+- 404 / 400 model errors: retry another already-authorized model only when the response explicitly identifies a missing/unavailable model; otherwise report a model issue.
 - 408 / 429 / 5xx: retry the next eligible key/model/provider before output begins; honor numeric or HTTP-date Retry-After headers (bounded to 24 hours) when supplied, otherwise use provider-specific cooldowns. Same-provider alternate models are capped to a small shortlist and are checked against exact consent.
 - After the first streamed delta, do not switch provider/model. Return an interruption error rather than combining answers.
 - Logs must redact API keys and Cloudflare account/token components. Health telemetry stores only purpose-separated HMAC fingerprints derived from MASTER_KEY, counts, status, cooldown, and latency; records are retained for at most 30 days and never contain raw API keys. Rotating MASTER_KEY intentionally makes older fingerprints stop matching; stale rows age out through the retention cleanup.
@@ -137,7 +137,7 @@ GitHub Actions is the authoritative verification path. Do not mark deployment co
 ## Known limitations / follow-up work
 
 - Provider and model discovery is refreshed automatically into `data/provider-intelligence.json` from the open-free status feed and mnfst catalog/evidence feed. Discovered model IDs are merged into the catalog for existing native adapters and shown in Dashboard → My AI Providers. Imported entries remain discovery-only: they are not automatically Free, routable, or connectable. Official billing verification and deliberate adapter implementation remain manual approval gates.
-- Free quotas are provider-managed and often project/model specific. AshenAI can stop before intentionally selecting a paid model, but cannot guarantee a provider will not change its own billing rules or retroactively charge for an allowance that the provider labels free.
+- Free quotas are provider-managed and often project/settings model specific. AshenAI can stop before intentionally selecting a paid model, but cannot guarantee a provider will not change its own billing rules or retroactively charge for an allowance that the provider labels free.
 - Exact-model consent does not impose a universal per-user USD budget or spend ceiling. Add provider pricing metadata and enforce a configurable per-user budget before presenting paid usage as cost-controlled.
 - Dashboard and Discord share consent policy and routing candidates. Discord setup intentionally shows only connectable integrations and saved-connection indicators; the Dashboard provides the browsable discovery catalog. Neither surface can guarantee live provider quota or account-specific billing.
 - Bifrost is not configured as an active production inference gateway in this repository. Keep the native gateway unless a later measured need justifies an optional proxy.
@@ -179,6 +179,6 @@ Official evidence:
 
 ## Runtime failover visibility
 
-When a chat request succeeds on a later authorized provider/model route, the Discord response footer identifies the route that actually answered and now adds a concise automatic-fallback notice for the previous failed route. The notice maps common provider failures (invalid credential, billing/quota, permission, unavailable model, rate limit, and upstream outage) to a plain-language reason and points the user to `/settings → AI Chat Providers` for review.
+When a chat request succeeds on a later authorized provider/model route, the Discord response footer identifies the route that actually answered and now adds a concise automatic-fallback notice for the previous failed route. The notice maps common provider failures (invalid credential, billing/quota, permission, unavailable model, rate limit, and upstream outage) to a plain-language reason and points the user to `/settings panel → AI Chat Providers` for review.
 
 This is informational only: it does not expose credentials, automatically authorize a model, or change the routing policy. The gateway still switches routes only before the first response token is emitted. Paid or unverified fallback remains disabled unless the user separately enables paid auto-failover and has authorized the exact fallback model. Free-tier attestations and exact model consent are checked again at execution time.

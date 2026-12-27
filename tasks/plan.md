@@ -3,8 +3,8 @@
 **Updated:** 27 December 2026  
 **Canonical repository:** AshenAI-Project/AshenAI  
 **Production host:** Wispbyte only  
-**Latest `main` commit:** `713a7c2020ae466117f529cbb9ae4be5df907645` (PR #196). PR-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed.
-**Latest confirmed Wispbyte deployment:** commit `713a7c2` (PR #196). Pull/install/restart completed successfully; server is running. Post-deploy console confirms 71 top-level global slash commands synced, Discord connected as AshenAI#1467, website/API listening on port 9002 and 114 application emojis available.
+**Latest `main` commit:** `8b05a80ab1b85555663f25af373537a4e75f571b` (PR #198). PR-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed.
+**Latest confirmed production:** PR #198 commit `8b05a80` is reflected by the public command API. `/healthz` and `/readyz` report ready; `/api/v1/commands` reports 84 flattened actions and 54 unique top-level application-command entries: 52 slash-command roots plus 2 message context-menu actions.
 
 This is the current source of truth. Dated audit reports and old roadmap snapshots are historical, not current acceptance evidence.
 
@@ -41,15 +41,17 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 ## CI and repository state
 
 - [x] PRs #156 through #166 were merged; main application release 3142051 passed Python/TypeScript tests, Docker image build and CodeQL.
-- [x] PR #179 removed model search from Discord setup; PR #180 unified settings entry; follow-up command UX fix makes `/settings` the single provider setup and connection-management hub; the standalone `/media` center and `/setup` entry point were retired; PR #182 added moderation/server centers; PR #183 added personalization center and persisted response preferences; PR #184 added media center; PR #185 added the live command registry; PR #186 added visible provider-failover notices.
+- [x] PR #179 removed model search from Discord setup; PR #180 unified settings entry; follow-up command UX fix makes `/settings panel` the single provider setup and connection-management hub; the standalone `/media` center and `/setup` entry point were retired; PR #182 added moderation/server centers; PR #183 added personalization center and persisted response preferences; PR #184 added media center; PR #185 added the live command registry; PR #186 added visible provider-failover notices.
 - [x] PR #187 added private Great Sage speed controls, optional Imagine art direction and repaired chat system-prompt composition; exact-head Tests, Docker build and CodeQL passed. Merge: `be0c593`.
 - [x] PR #188 refreshed the authoritative delivery checklist and roadmap with verified deployment, health and command-registry evidence. Merge: `acc13b6`.
 - [x] PR #190 made `/voice` preference reads/writes resilient, validates saved speed choices and returns private errors on failed writes; exact-head Tests, Docker build and CodeQL passed. Merge: `aaaf245`.
-- [x] PR #192 unified provider and media connection management under `/settings`, retired the standalone `/setup` and `/media` entry points, and made saved-connection model changes reuse existing credentials. Merge: `162e10c`.
+- [x] PR #192 unified provider and media connection management under `/settings panel`, retired the standalone `/setup` and `/media` entry points, and made saved-connection model changes reuse existing credentials. Merge: `162e10c`.
 - [x] PR #193 — removed the duplicate `/trivia` command; `/quiz` remains the canonical quiz entry point. Merge: `12007eb`.
 - [x] PR #194 — moved guided server setup into the private `/server` center, retired `/serversetup`, expanded wiring tests to load every production cog, and corrected help/website/README references. Exact-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed. Merge: `ee34234`.
 - [x] PR #195 — refreshed the authoritative roadmap, command-count documentation, credential lifecycle guide and dashboard privacy copy. Exact-head CI passed. Merge: `588223e`.
 - [x] PR #196 — consolidated personal notes and recurring reminders into `/memory`, preserved the reminder scheduler, added private modals and daily expired-note cleanup, and removed four standalone command entries. Exact-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed. Merge: `713a7c2`.
+- [x] PR #197 — grouped moderation actions under `/mod`, preserved the private panel and existing authorization/audit behavior. Exact-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed. Merge: `b4dcce7`.
+- [x] PR #198 — grouped server configuration under `/server`, nested lore/persona/QOTD, retained guided setup and permission checks. Exact-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed. Merge: `8b05a80`.
 - [x] Exact-head Python/TypeScript tests, Docker image build and CodeQL passed for PRs #157–#163 and #166.
 - [x] PR #173 merged as `c9978e7`; PR #174 merged as `40943d9`; PR #175 merged as `5557c00`.
 - [x] PR-head tests, Python/TypeScript analysis, Docker builds and CodeQL passed for PRs #173, #174 and #175.
@@ -60,6 +62,8 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 - [x] PR #194 exact-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed; merge `ee34234`.
 - [x] PR #195 exact-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed; merge `588223e`.
 - [x] PR #196 exact-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed; merge `713a7c2`.
+- [x] PR #197 exact-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed; merge `b4dcce7`.
+- [x] PR #198 exact-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed; merge `8b05a80`.
 - [x] Superseded the stale documentation-only PR #178 with a refreshed deployment-status PR.
 - [x] Saved and verified ACTIVE `Protect main branch` ruleset targeting the default branch. It requires PRs, conversation resolution, `unit-tests`, `typescript-tests`, `build-and-push`, and `Analyze Python and TypeScript`; blocks force pushes and deletion; has zero required approvals and an empty bypass list. Strict up-to-date required status checks are ON (`strict_required_status_checks_policy=true`); bypass list is empty and the current connection cannot bypass.
 - [ ] Verify CodeRabbit, SonarQube Cloud, GitGuardian, Snyk, Imgbot and All Contributors are enabled for this repository and actively running. Config files alone are not evidence of active scans.
@@ -70,11 +74,9 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 - [x] Wispbyte GitHub deployment follows AshenAI-Project/AshenAI, branch main, repository root, with pip install -r requirements.txt and restart.
 - [x] Last successful Wispbyte AI Pass check on 27 December 2026 reported active with expiry `2026-12-27T06:01:17Z`. A later status read was blocked by Wispbyte's free-server hourly AI-tool-call limit; recheck when the limit resets. The owner must renew through Wispbyte AI Connections before expiry.
 - [x] Verified Wispbyte deployment for `162e10c` completed successfully before PR #193 and #194.
-- [x] Wispbyte automatic deployment of `713a7c2` completed pull/install/restart successfully; server reports running.
-- [x] Post-deploy console confirms website/dashboard API on port 9002, Discord connected as AshenAI#1467, 71 top-level global slash commands synced and 114 application emojis available.
-- [x] Public `/healthz` returned `status=ok` with bot/gateway ready; `/readyz` returned `status=ready`.
-- [x] Public `/api/v1/commands` reports 84 flattened application-command actions across 8 categories. The 71 top-level startup count and 84 flattened action count are different counting layers.
-- [x] Reconciled post-PR #193/#194/#196 counts: 71 top-level entries and 84 flattened actions; the pre-consolidation baseline was 76 and 89 respectively.
+- [x] Public production API/health after PR #198: `/healthz` and `/readyz` report ready; `/api/v1/commands` reflects nested `/server` actions and reports 84 flattened actions across 8 categories.
+- [x] Counted 54 unique top-level command roots from the live flattened command catalog; the root count is distinct from the 84 leaf actions.
+- [ ] Recheck Wispbyte deployment details and startup console for the 114 application emoji count when the hourly AI-tool-call limit resets.
 - [x] After deployment a60b05dc (3142051), the homepage rendered, /healthz returned status=ok, /readyz returned status=ready, and both reported bot_ready=true and gateway_ready=true.
 - [x] Public smoke check on 26 December 2026: homepage and dashboard shell loaded; `/healthz` reported `status=ok`, bot/gateway ready, and `tracked_credentials=0`; `/readyz` reported `status=ready`. This verifies public availability, not current deployed SHA, saved provider keys or successful inference.
 - [x] Post-deploy public smoke test confirmed the Gemini guide no longer contains /aimode and explains exact provider/model billing labels and per-model consent.
@@ -107,9 +109,9 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 
 ## Priority 2 — Discord and media quality
 
-Command-count convention: Wispbyte startup reports top-level global slash-command entries. The public live registry flattens nested subcommands and includes message context-menu actions; these are different counting layers. The pre-consolidation baseline was 76 top-level entries and 89 flattened actions. After PRs #193, #194 and #196, the live deployed counts are 71 top-level entries and 84 flattened actions. The design target remains approximately 35 top-level entries while retaining useful nested actions.
+Command-count convention: Wispbyte startup reports top-level global slash-command entries. The public live registry flattens nested subcommands and includes message context-menu actions; these are different counting layers. The pre-consolidation baseline was 76 top-level entries and 89 flattened actions. After PRs #193–#198, the live catalog reports 54 unique top-level application-command entries (52 slash roots plus 2 message context menus) and 84 flattened application actions. The root count is derived from the first segment of each flattened command name; startup logs count root entries separately. The design target remains approximately 35 top-level entries while retaining useful nested actions.
 
-- [ ] Owner-controlled acceptance for the current post-PR #193/#194/#196 top-level slash-command catalog (71 roots, 84 flattened actions) and its nested actions, permission checks, ephemeral/private responses, rate limits and mobile layouts.
+- [ ] Owner-controlled acceptance for the current post-PR #193–#198 top-level slash-command catalog (52 slash roots plus 2 context menus, 84 flattened actions) and its nested actions, permission checks, ephemeral/private responses, rate limits and mobile layouts.
 - [ ] Confirm Regenerate and Shorter edit the existing response instead of posting duplicate messages.
 - [ ] Confirm Thinking indicators clear on success, failure, cancellation and timeout.
 - [ ] Confirm Stop halts generation and cleans up the status message.

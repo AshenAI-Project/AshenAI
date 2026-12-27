@@ -296,8 +296,8 @@ class NamedPrivateCommandTests(unittest.TestCase):
         from bot.media_center import media_embed
 
         description = media_embed("setup").description
-        self.assertIn("`/settings` → **Image Generation**", description)
-        self.assertIn("`/settings` → **Great Sage Voice**", description)
+        self.assertIn("`/settings panel` → **Image Generation**", description)
+        self.assertIn("`/settings panel` → **Great Sage Voice**", description)
         self.assertNotIn("`/media`", description)
 
 

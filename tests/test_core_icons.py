@@ -303,8 +303,8 @@ class StarterWebsiteTests(unittest.TestCase):
 
     def test_commands_page_lists_starter_mode_and_ash(self):
         src = (ROOT / "website" / "commands.html").read_text(encoding="utf8")
-        self.assertIn('command-name">/starter<', src)
-        self.assertIn('command-name">/mode<', src)
+        self.assertIn('command-name">/settings starter<', src)
+        self.assertIn('command-name">/settings mode<', src)
         self.assertIn("ash &lt;action&gt;", src)
         self.assertIn("ash help", src)
 

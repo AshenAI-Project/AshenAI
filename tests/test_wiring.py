@@ -54,9 +54,6 @@ REQUIRED_COMMANDS = {
     "chat",
     "ask",
     "compare",
-    "model",
-    "provider",
-    "personality",
     "insights",
     "usage",
     "privacy",
@@ -113,6 +110,15 @@ class ExtensionTests(unittest.TestCase):
         )
         self.assertGreaterEqual(len(bot.tree.get_commands()), 40)
 
+    def test_settings_group_replaces_connection_and_account_shortcuts(self):
+        from bot.commands import AshenCog
+
+        names = {command.name for command in AshenCog.settings.commands}
+        self.assertTrue({
+            "panel", "consent", "keys", "provider", "model", "revoke",
+            "personality", "retention", "budget", "starter", "mode",
+        }.issubset(names))
+
     def test_memory_center_replaces_standalone_note_and_reminder_commands(self):
         async def run():
             bot = commands.Bot(command_prefix="!", intents=discord.Intents.default())
@@ -156,6 +162,16 @@ class ExtensionTests(unittest.TestCase):
         names = asyncio.run(run())
         self.assertIn("server", names)
         self.assertNotIn("serversetup", names)
+        self.assertNotIn("consent", names)
+        self.assertNotIn("keys", names)
+        self.assertNotIn("provider", names)
+        self.assertNotIn("model", names)
+        self.assertNotIn("revoke", names)
+        self.assertNotIn("personality", names)
+        self.assertNotIn("retention", names)
+        self.assertNotIn("budget", names)
+        self.assertNotIn("starter", names)
+        self.assertNotIn("mode", names)
         self.assertNotIn("allowhere", names)
         self.assertNotIn("allowanywhere", names)
         self.assertNotIn("autothread", names)

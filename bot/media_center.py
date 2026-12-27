@@ -21,9 +21,9 @@ SECTIONS = {
         "label": "Setup providers",
         "description": (
             "**Connect or change a provider**\n"
-            "`/settings` → **Image Generation** — choose an image provider/model, connect a key, "
+            "`/settings panel` → **Image Generation** — choose an image provider/model, connect a key, "
             "review its billing label, test it, and save it\n"
-            "`/settings` → **Great Sage Voice** — configure the supported voice provider\n\n"
+            "`/settings panel` → **Great Sage Voice** — configure the supported voice provider\n\n"
             "Provider availability, billing labels, and any required paid-use consent "
             "are shown during setup. Never paste an API key into a public channel."
         ),
@@ -43,7 +43,7 @@ SECTIONS = {
         "label": "Manage connections",
         "description": (
             "**Remove a saved media connection**\n"
-            "`/settings` → select the connected Image Generation or Great Sage Voice provider, "
+            "`/settings panel` → select the connected Image Generation or Great Sage Voice provider, "
             "then choose **Remove connection**. Shared defaults may then be used if available.\n\n"
             "Only the configured bot owner can use the owner-only choices to revoke "
             "shared media credentials. Resetting a key does not cancel billing with "
@@ -60,6 +60,6 @@ def media_embed(section: str = "generate") -> discord.Embed:
         description=selected["description"],
         color=BRAND_ORANGE,
     )
-    embed.set_footer(text="Private media guide · Provider setup and credential checks remain in /settings")
+    embed.set_footer(text="Private media guide · Provider setup and credential checks remain in /settings panel")
     return embed
 

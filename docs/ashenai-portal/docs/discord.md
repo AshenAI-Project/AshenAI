@@ -13,28 +13,28 @@ The repository loads extensions from `main.py`; the authoritative command regist
 | Domain | Commands / examples | Purpose |
 |---|---|---|
 | Core chat | `/ask`, `/chat`, mention/reply/DM | Ask AshenAI, continue channel-scoped conversations and stream responses. |
-| Provider setup | `/settings`, `/provider`, `/model` | `/settings` is the private hub for AI, image, and Great Sage voice connections; `/provider` and `/model` remain quick shortcuts. |
+| Provider setup | `/settings panel`, `/settings provider`, `/settings model`, `/settings keys` | `/settings panel` opens the private AI, image and Great Sage voice hub; provider, model and key actions are nested under the same settings group. |
 | Chat controls | `/reset`, `/compare`, `/personality`, `/style`, `/language` | Clear context, compare models and personalize output. |
 | Community | `/character`, `/lore`, `/channelpersona`, `/qotd`, `/charmod` | Character creation/sharing, server context and moderation of shared content. |
 | Server controls | `/server`, `/allowhere`, `/autothread` | Server configuration center, guided setup, and channel policy. |
 | Games | `/quiz`, `/arena`, `/leaderboard`, `/toolbox` | Quizzes, model battles, scoring and prompts. |
 | Reactions | `ash <action> [@target / text]` | GIF reaction action; use `ash help` in Discord for the current action list. |
-| Media | `/imagine`, `/speak`, `/voice` | Image generation with optional art direction, Great Sage speech and private speed settings; configure or remove provider connections in `/settings`. |
+| Media | `/imagine`, `/speak`, `/voice` | Image generation with optional art direction, Great Sage speech and private speed settings; configure or remove provider connections in `/settings panel`. |
 | Memory & productivity | `/memory` | Save and review personal notes and recurring reminders in one private command center. |
 | Code assistance | `/explain-error`, `/review`, `/regex`, `/sql` | Coder-focused help workflows. |
-| Usage/privacy | `/usage`, `/insights`, `/budget`, `/retention`, `/privacy`, `/revoke`, `/deletedata`, `/export`, `/keyguard` | Limits, metrics, retention, credential and personal-data controls. |
+| Usage/privacy | `/usage`, `/insights`, `/settings budget`, `/settings retention`, `/settings consent`, `/privacy`, `/settings revoke`, `/deletedata`, `/export`, `/keyguard` | Limits, metrics, retention, credential and personal-data controls. |
 
 Run the bot's help command and inspect the deployed command tree for the exact live registration. Command descriptions, options and choices can change between releases.
 
 ## 3. Personal provider setup
 
-1. Run `/settings` in Discord to open AI chat provider setup directly. Use `/settings` for the broader AI, image, and Great Sage voice connection hub.
+1. Run `/settings panel` in Discord to open the category-driven hub for AI chat, image, and Great Sage voice connections.
 2. Choose an AI provider and model.
 3. Obtain an API key from the provider's official console.
 4. Paste it only into the private modal/ephemeral flow. Never post a key in a public channel or DM to another person.
 5. AshenAI tests the connection before saving. A failed test should not save the new credential.
 6. The credential is encrypted with AES-256-GCM and associated with the user's identity/provider.
-7. Use `/provider` and `/model` to inspect/change the selected route.
+7. Use `/settings provider` and `/settings model` to inspect/change the selected route.
 
 The owner may have a Set Shared Default workflow for selected media services. Shared credentials must remain encrypted and have explicit usage caps. A shared default is not a license to silently substitute the operator's key when a user's personal key fails.
 
