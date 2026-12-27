@@ -13,7 +13,8 @@ SECTIONS = {
         "description": (
             "**Create media**\n"
             "`/imagine` — generate an image from a text prompt using your configured image provider\n"
-            "`/speak` — turn text into audio using the fixed Great Sage voice profile\n\n"
+            "`/speak` — turn text into audio using the fixed Great Sage voice profile\n"
+            "`/voice` — customize your private Great Sage speaking speed\n\n"
             "AshenAI currently supports image generation and Great Sage speech here; "
             "video generation is not offered."
         ),
