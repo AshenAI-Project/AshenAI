@@ -6,8 +6,6 @@ and retain their original Manage Server checks and confirmation flows.
 from __future__ import annotations
 
 import discord
-from discord import app_commands
-from discord.ext import commands
 
 from core import db
 
@@ -140,31 +138,3 @@ class ServerCenterView(discord.ui.View):
     async def on_timeout(self) -> None:
         for item in self.children:
             item.disabled = True
-
-
-class ServerCenterCog(commands.Cog):
-    def __init__(self, bot: commands.Bot) -> None:
-        self.bot = bot
-
-    @app_commands.command(
-        name="server", description="Open the private server configuration center"
-    )
-    @app_commands.guild_only()
-    @app_commands.default_permissions(manage_guild=True)
-    async def server(self, interaction: discord.Interaction) -> None:
-        permissions = getattr(interaction.user, "guild_permissions", None)
-        if not getattr(permissions, "manage_guild", False):
-            await interaction.response.send_message(
-                "You need the Manage Server permission to open this center.",
-                ephemeral=True,
-            )
-            return
-        await interaction.response.send_message(
-            embed=server_embed(),
-            view=ServerCenterView(),
-            ephemeral=True,
-        )
-
-
-async def setup(bot: commands.Bot) -> None:
-    await bot.add_cog(ServerCenterCog(bot))
