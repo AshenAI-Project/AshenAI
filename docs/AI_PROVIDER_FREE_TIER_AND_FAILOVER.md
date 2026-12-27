@@ -4,10 +4,10 @@ Updated: 2026-12-26
 
 ## Product rules
 
-1. **Every provider/settings model has its own billing label.** AshenAI uses FREE, CONDITIONAL FREE, PAID and UNVERIFIED; providers with mixed model billing are shown as MIXED.
+1. **Every provider/model has its own billing label.** AshenAI uses FREE, CONDITIONAL FREE, PAID and UNVERIFIED; providers with mixed model billing are shown as MIXED.
 2. **FREE is evidence-based.** Only reviewed no-charge model routes are eligible automatically, subject to provider limits and account conditions.
 3. **CONDITIONAL FREE requires account-tier attestation.** Groq and SambaNova require users to confirm that their account is still on the eligible Free tier. A user on a billable tier may instead authorize that exact model as paid.
-4. **PAID and UNVERIFIED require exact consent.** A user must approve the exact provider/settings model before its key is tested, saved or used. Image and Voice provider consent are separate and scoped by service.
+4. **PAID and UNVERIFIED require exact consent.** A user must approve the exact provider/model before its key is tested, saved or used. Image and Voice provider consent are separate and scoped by service.
 5. **No silent paid fallback.** When an authorized route is exhausted, failover may use another connected model only if that exact model is also eligible or already consented. Unknown or unapproved models are skipped.
 6. **Fail over only to the user's configured providers.** The gateway tries eligible credentials and models in the user's provider priority order. Same-provider key rotation and cross-provider fallback happen only before the first output token.
 7. **No mid-stream provider switching.** If a response has already emitted a token, AshenAI stops rather than mixing two partial answers.
@@ -33,8 +33,8 @@ The `/settings starter` command reports whether the optional starter backend is 
 - Provider/settings model discovery is automatic and does not require a Search providers or View discovered providers action in Discord setup. `/settings panel` lists only connectable AI chat integrations; `/settings panel` lists connectable AI, image, and voice integrations; the Dashboard remains the place to browse the full discovery catalog and model metadata.
 - `/settings panel` → AI Chat Providers: connect a chat provider and choose a model. Every model option displays its billing label.
 - FREE models are eligible under their reviewed conditions. CONDITIONAL FREE requires typing `FREE` only when the provider dashboard confirms the eligible tier.
-- PAID and UNVERIFIED models require typing `I AGREE` to authorize charges for that exact provider/settings model before the connection test. A newly supplied consent grant is persisted only after the provider test and encrypted credential save succeed; failed setup does not leave a new authorization behind.
-- `/consent` privately lists paid-model, paid-media and conditional-Free authorizations. Users can revoke an individual record; revocation affects future AshenAI requests and does not reverse charges already incurred with the provider.
+- PAID and UNVERIFIED models require typing `I AGREE` to authorize charges for that exact provider/model before the connection test. A newly supplied consent grant is persisted only after the provider test and encrypted credential save succeed; failed setup does not leave a new authorization behind.
+- `/settings consent` privately lists paid-model, paid-media and conditional-Free authorizations. Users can revoke an individual record; revocation affects future AshenAI requests and does not reverse charges already incurred with the provider.
 - A CONDITIONAL FREE model can be used as paid when the user types `I AGREE` instead of attesting to the Free tier.
 - `/settings model` can select only a model already eligible or explicitly authorized. To grant consent for another chat model, use `/settings panel`.
 - Provider-priority selection and automatic failover include only providers with at least one model already authorized for the user. Within each provider, fallback models are ranked for coding, reasoning or long-context prompts without changing billing eligibility.
@@ -56,11 +56,11 @@ The `/settings starter` command reports whether the optional starter backend is 
 
 ## Provider support in the current native gateway
 
-Provider IDs are grounded in `core/gateway.py` and `core/settings models.py`. The native gateway currently supports 21 provider IDs: OpenAI, Anthropic, OpenRouter, Groq, Google Gemini, DeepSeek, Mistral, Together AI, Cerebras, Cohere, Cloudflare Workers AI, xAI, Fireworks AI, DeepInfra, SambaNova, NVIDIA NIM, Hugging Face Inference Providers, Chutes, SiliconFlow, Z.ai, and LLM7. Availability, model IDs, quota, and pricing can change; a valid API key does not guarantee a free allowance.
+Provider IDs are grounded in `core/gateway.py` and `core/models.py`. The native gateway currently supports 21 provider IDs: OpenAI, Anthropic, OpenRouter, Groq, Google Gemini, DeepSeek, Mistral, Together AI, Cerebras, Cohere, Cloudflare Workers AI, xAI, Fireworks AI, DeepInfra, SambaNova, NVIDIA NIM, Hugging Face Inference Providers, Chutes, SiliconFlow, Z.ai, and LLM7. Availability, model IDs, quota, and pricing can change; a valid API key does not guarantee a free allowance.
 
 | Provider | Native adapter | Billing labels / eligible models | Notes |
 |---|---:|---:|---|
-| OpenRouter | Yes | `openrouter/free` and explicit `:free` variants only | Dynamic free router preferred. Explicit `:free` model variants have $0 inference pricing; request caps depend on provider/settings model and credits purchased. A negative account credit balance can still return HTTP 402. Do not hard-code one daily limit. |
+| OpenRouter | Yes | `openrouter/free` and explicit `:free` variants only | Dynamic free router preferred. Explicit `:free` model variants have $0 inference pricing; request caps depend on provider/model and credits purchased. A negative account credit balance can still return HTTP 402. Do not hard-code one daily limit. |
 | Groq | Yes | Conditional Free: `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b` | User must confirm the Groq Free plan is active and Developer tier is not enabled. AshenAI stores a per-user attestation and blocks the route until confirmed. Developer tier requires a valid payment method and bills token usage. |
 | Google Gemini | Yes | PAID / UNVERIFIED; exact-model consent required | Free eligibility and billing tier are project/account-specific; API keys inherit the project's billing status. AshenAI cannot inspect it. |
 | Cloudflare Workers AI | Yes | None — PAID / UNVERIFIED; exact consent required | Cloudflare provides 10,000 Neurons/day at no charge. Workers Free fails requests after the allocation; Workers Paid bills overage at $0.011/1,000 Neurons. AshenAI cannot detect account plan from the API key, so Cloudflare chat is not in the verified FREE catalogue. Credential format is `ACCOUNT_ID|API_TOKEN`. |
@@ -86,8 +86,8 @@ SambaNova uses the existing direct OpenAI-compatible adapter at `https://api.sam
 
 ## Billing labels and policy enforcement
 
-- `core/settings models.py` is the source of the current model list, explicit `FREE_MODELS` allow-list and billing-label classification.
-- `core/ai_policy.py` owns per-user account-tier attestations, exact provider/settings model paid consent, and separate image/voice provider consent.
+- `core/models.py` is the source of the current model list, explicit `FREE_MODELS` allow-list and billing-label classification.
+- `core/ai_policy.py` owns per-user account-tier attestations, exact provider/model paid consent, and separate image/voice provider consent.
 - `core/ai_policy.model_allowed_for_user` is the final authorization check used before routing. A model is eligible only when it is FREE, CONDITIONAL FREE with attestation (or exact paid consent), or explicitly consented as PAID / UNVERIFIED.
 - OpenRouter's current Free collection is refreshed at https://openrouter.ai/collections/free-models. AshenAI's hand-curated model choices are snapshots; the `openrouter/free` dynamic route is the safer default when exact model IDs or provider availability change.
 - Gemini models remain UNVERIFIED because the API key inherits project billing status and AshenAI cannot inspect whether that project is on a no-billing Free tier or a chargeable paid tier. Users must explicitly consent before use.
@@ -96,7 +96,7 @@ SambaNova uses the existing direct OpenAI-compatible adapter at `https://api.sam
 - Groq and SambaNova are CONDITIONAL FREE routes: setup requires an explicit account-tier confirmation, stored per user. Users on a billable tier can instead authorize the exact model as paid. AshenAI cannot inspect the provider's billing dashboard; attestations are user assertions, not live account verification.
 - Cloudflare Workers AI chat is not enrolled in the verified Free catalogue because AshenAI cannot verify whether a credential belongs to Workers Free or Workers Paid. It is labelled PAID / UNVERIFIED and requires exact-model consent. The separate Cloudflare image adapter has its own provider/account billing caveats and consent.
 - Mistral's official usage-limits documentation says API calls in its Free mode return HTTP 402; its free Vibe/Studio allowance is not free API inference. Mistral API models remain PAID / UNVERIFIED.
-- A quota/billing error may advance to another configured provider only when that provider/settings model is already authorized. If no authorized route remains, the request stops with a safe error.
+- A quota/billing error may advance to another configured provider only when that provider/model is already authorized. If no authorized route remains, the request stops with a safe error.
 - Paid-model consent does not impose a universal per-user USD budget or provider-side spending cap. Provider charges remain the user's responsibility.
 
 ## Error and retry policy
@@ -104,16 +104,16 @@ SambaNova uses the existing direct OpenAI-compatible adapter at `https://api.sam
 - 401: credential rejected; try another eligible saved credential for the same provider, then another authorized provider where safe.
 - 402: account billing/credit exhausted; skip that credential and try another route only if that exact model is eligible or consented. Never upgrade an unapproved Free route to paid.
 - 403: permission denied; do not retry another key for the same provider, but a separately authorized provider may be tried.
-- 404 / 400 model errors: retry another already-authorized model only when the response explicitly identifies a missing/unavailable model; otherwise report a model/settings panel issue.
-- 408 / 429 / 5xx: retry the next eligible key/settings model/provider before output begins; honor numeric or HTTP-date Retry-After headers (bounded to 24 hours) when supplied, otherwise use provider-specific cooldowns. Same-provider alternate models are capped to a small shortlist and are checked against exact consent.
-- After the first streamed delta, do not switch provider/settings model. Return an interruption error rather than combining answers.
+- 404 / 400 model errors: retry another already-authorized model only when the response explicitly identifies a missing/unavailable model; otherwise report a model issue.
+- 408 / 429 / 5xx: retry the next eligible key/model/provider before output begins; honor numeric or HTTP-date Retry-After headers (bounded to 24 hours) when supplied, otherwise use provider-specific cooldowns. Same-provider alternate models are capped to a small shortlist and are checked against exact consent.
+- After the first streamed delta, do not switch provider/model. Return an interruption error rather than combining answers.
 - Logs must redact API keys and Cloudflare account/token components. Health telemetry stores only purpose-separated HMAC fingerprints derived from MASTER_KEY, counts, status, cooldown, and latency; records are retained for at most 30 days and never contain raw API keys. Rotating MASTER_KEY intentionally makes older fingerprints stop matching; stale rows age out through the retention cleanup.
 
 ## Current code paths
 
 - Native gateway: `core/gateway.py`
 - Per-model billing labels and consent: `core/ai_policy.py`
-- Model/free catalogue: `core/settings models.py`
+- Model/free catalogue: `core/models.py`
 - Discord setup and model selection: `bot/commands.py`
 - Discord provider resolution and fallback routes: `bot/chat.py`
 - Encrypted multi-key storage: `core/credentials.py`
@@ -152,7 +152,7 @@ The latest official source findings are maintained in [PROVIDER_BILLING_VERIFICA
 - Cloudflare Workers AI provides 10,000 Neurons/day at no charge; Workers Free fails beyond the allocation, while Workers Paid bills overage. AshenAI cannot inspect account plan or aggregate account-wide usage.
 - Z.AI GLM-Image is priced at $0.015/image and requires a per-end-user user_id. Personal keys are PAID / UNVERIFIED and require exact provider consent; shared operator keys remain quota-capped and may incur charges.
 - Deepgram Flux TTS has promotional starting credits but is priced per 1,000 characters for ongoing use. The fixed voice remains flux-cliff-en (Cliff, American, male).
-- OpenRouter's explicit `:free` model variants have $0 inference pricing. Request caps depend on provider/settings model and account credit state; use `openrouter/free` or `:free` routes as reviewed FREE routes.
+- OpenRouter's explicit `:free` model variants have $0 inference pricing. Request caps depend on provider/model and account credit state; use `openrouter/free` or `:free` routes as reviewed FREE routes.
 - Groq, Gemini and SambaNova advertise free tiers, but their account/project billing tier is not visible from the API key. Groq and SambaNova are CONDITIONAL FREE with account-tier attestation; Gemini remains UNVERIFIED until reliable tier verification is available.
 
 ## Conditional Free-tier provider enrollment (26 December 2026)
@@ -179,6 +179,6 @@ Official evidence:
 
 ## Runtime failover visibility
 
-When a chat request succeeds on a later authorized provider/settings model route, the Discord response footer identifies the route that actually answered and now adds a concise automatic-fallback notice for the previous failed route. The notice maps common provider failures (invalid credential, billing/quota, permission, unavailable model, rate limit, and upstream outage) to a plain-language reason and points the user to `/settings panel → AI Chat Providers` for review.
+When a chat request succeeds on a later authorized provider/model route, the Discord response footer identifies the route that actually answered and now adds a concise automatic-fallback notice for the previous failed route. The notice maps common provider failures (invalid credential, billing/quota, permission, unavailable model, rate limit, and upstream outage) to a plain-language reason and points the user to `/settings panel → AI Chat Providers` for review.
 
 This is informational only: it does not expose credentials, automatically authorize a model, or change the routing policy. The gateway still switches routes only before the first response token is emitted. Paid or unverified fallback remains disabled unless the user separately enables paid auto-failover and has authorized the exact fallback model. Free-tier attestations and exact model consent are checked again at execution time.
