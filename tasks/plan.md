@@ -81,7 +81,7 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 - [ ] Run live image generation using each configured provider (Cloudflare Workers AI, AI Horde, Z.AI and any configured fal route), including invalid-key and quota-exhaustion cases.
 - [ ] Run live Great Sage TTS with the configured Deepgram key; listen to the sample for clarity, pacing and voice identity. Current fixed identity is Deepgram Flux Cliff at default speed 1.00x with per-user `/voice` speed controls. PR #190 adds safe fallback when preference storage is unavailable. Live audio quality still requires owner listening acceptance.
 - [ ] Verify shared image/voice daily limits, personal-key quota isolation, UTC reset behavior and restart persistence.
-- [ ] Exercise all 79 synced global slash commands (92 live application-command entries including nested subcommands/context-menu commands) in an owner-controlled test guild, including /settings provider indicators, Regenerate/Shorter replacement behavior, Stop cleanup and all 78 Ash actions.
+- [ ] Exercise the current synced global slash-command catalog in an owner-controlled test guild, including /settings provider indicators, Regenerate/Shorter replacement behavior, Stop cleanup and all 78 Ash actions.
 
 ## Priority 1 — AI routing, quotas and spend protection
 
