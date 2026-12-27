@@ -156,6 +156,13 @@ class ExtensionTests(unittest.TestCase):
         names = asyncio.run(run())
         self.assertIn("server", names)
         self.assertNotIn("serversetup", names)
+        self.assertNotIn("allowhere", names)
+        self.assertNotIn("allowanywhere", names)
+        self.assertNotIn("autothread", names)
+        self.assertNotIn("keyguard", names)
+        self.assertNotIn("lore", names)
+        self.assertNotIn("channelpersona", names)
+        self.assertNotIn("qotd", names)
 
     def test_server_center_has_guided_setup_button(self):
         from bot.server_center import GuidedSetupButton, ServerCenterView
