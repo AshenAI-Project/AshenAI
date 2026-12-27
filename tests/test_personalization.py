@@ -58,6 +58,37 @@ class PreferenceCommandTests(unittest.IsolatedAsyncioTestCase):
         execute.assert_not_awaited()
         self.assertTrue(interaction.response.send_message.await_args.kwargs["ephemeral"])
 
+    async def test_server_custom_prompt_is_appended_without_breaking_preferences(self):
+        async def fetchone(sql, params):
+            if "channel_personas" in sql:
+                return None
+            if "personality_custom" in sql:
+                return {"personality_custom": None}
+            if "default_personality" in sql:
+                return {"default_personality": "friendly"}
+            if "SELECT system_prompt" in sql:
+                return {"system_prompt": "Follow this server's formatting rules."}
+            if "guild_lore" in sql:
+                return {"text": "The server is about astronomy."}
+            if "reply_length" in sql:
+                return {"reply_length": "short", "reply_language": "Filipino"}
+            return None
+
+        bot = SimpleNamespace(
+            get_channel=lambda _channel: SimpleNamespace(guild_id=987)
+        )
+        with patch.object(chat.db, "fetchone", new=AsyncMock(side_effect=fetchone)):
+            prompt, has_lore = await chat.build_system(
+                bot, 123, "ch:456", {"system": "base personality"}
+            )
+        self.assertTrue(has_lore)
+        self.assertIn("Follow this server's formatting rules.", prompt)
+        self.assertIn("The server is about astronomy.", prompt)
+        self.assertIn("concise", prompt)
+        self.assertIn("Filipino", prompt)
+        self.assertIn("\\n\\nServer instructions", prompt)
+        self.assertNotIn("\\\\n", prompt)
+
     async def test_preferences_are_applied_to_direct_message_prompt(self):
         async def fetchone(sql, params):
             if "reply_length" in sql:
