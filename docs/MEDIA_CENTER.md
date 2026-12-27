@@ -9,7 +9,7 @@ Use `/media` to open a private guide for image generation, Great Sage voice, pro
 - Video generation is not offered.
 
 ## Provider setup
-Use `/setup` and choose **Imagine** or **Great Sage Voice**. Setup displays provider availability and billing labels, handles any required paid-use consent, tests credentials, and saves keys through the existing encrypted credential flow. Never share API keys in public channels.
+Use `/settings` and choose **Image Generation** or **Great Sage Voice**. Setup displays provider availability and billing labels, handles any required paid-use consent, tests credentials, and saves keys through the existing encrypted credential flow. Never share API keys in public channels.
 
 ## Shared-key usage
 The shared image and voice credentials are limited to 10 generations per user, per service, per UTC day. A separate operator-wide ceiling also protects shared credentials. Personal credentials use the external provider account's quota and do not consume the shared-key user allowance.
