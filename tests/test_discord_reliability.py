@@ -305,7 +305,7 @@ class NamedPrivateCommandTests(unittest.TestCase):
         from bot.commands import UnifiedSetupView
 
         async def run(category, provider, model):
-            response = SimpleNamespace(edit_message=AsyncMock(), send_modal=AsyncMock())
+            response = SimpleNamespace(edit_message=AsyncMock(), send_modal=AsyncMock(), is_done=lambda: False)
             interaction = SimpleNamespace(
                 user=SimpleNamespace(id=42),
                 data={"values": [model]},
