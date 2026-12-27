@@ -33,7 +33,7 @@ Thanks to everyone who contributes to AshenAI.
 
 **Study, games and fun (no AI cost unless noted)**
 
-- **`/quiz` `/trivia`** — unified five-minute multiple-choice quizzes with A–D buttons, scoring, auto-advance and auto-delete; `/trivia` can omit the topic, and `count` selects **1–5** questions.
+- **`/quiz`** — five-minute multiple-choice quizzes with A–D buttons, scoring, auto-advance and auto-delete; `count` selects **1–5** questions.
 - **`ash <action> [@target / text]`** — reaction GIFs from `nekos.best`, case-insensitive; `ash help` lists all **78** actions: every nekos.best GIF category (`hug`, `pat`, `kiss`, `cuddle`, `dance`, `smug`, `cry`, `slap`, `bonk`, `poke`, `happy`, `laugh`, …) plus friendly aliases (`snuggle`, `pats`, `boop`, `greet`, `kill`, `bully`, `insult`, `lewd`, `grin`, `thinking`, …). Example: `ash hug @friend / hi`. Ember replies with a minimal GIF card; webhook persona delivery reuses one webhook per channel with normal reply fallback.
 - **`/remind` `/reminders`** — reminders that survive a restart.
 - **Moderation** — `/warn`, `/timeout`, `/untimeout`, `/kick`, `/ban`, `/unban`, `/purge`, `/slowmode`, `/modhistory` and `/modlogs`. Each action checks the relevant Discord permissions; member actions also enforce moderator and bot role hierarchy. Moderation cases are stored per server.
