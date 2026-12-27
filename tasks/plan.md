@@ -107,7 +107,7 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 
 ## Priority 2 — Discord and media quality
 
-Command-count convention: Wispbyte startup reports top-level global slash-command entries. The public live registry flattens nested subcommands and includes message context-menu actions; these are different counting layers. The last confirmed pre-PR #193/#194 baseline was 76 top-level entries and 89 flattened actions. PR #193 and PR #194 each retire one top-level entry. Re-fetch the live catalog after the `ee34234` deployment before publishing a new count. The design target remains approximately 35 top-level entries while retaining useful nested actions.
+Command-count convention: Wispbyte startup reports top-level global slash-command entries. The public live registry flattens nested subcommands and includes message context-menu actions; these are different counting layers. The pre-consolidation baseline was 76 top-level entries and 89 flattened actions. After PRs #193, #194 and #196, the live deployed counts are 71 top-level entries and 84 flattened actions. The design target remains approximately 35 top-level entries while retaining useful nested actions.
 
 - [ ] Owner-controlled acceptance for the current post-PR #193/#194/#196 top-level slash-command catalog (71 roots, 84 flattened actions) and its nested actions, permission checks, ephemeral/private responses, rate limits and mobile layouts.
 - [ ] Confirm Regenerate and Shorter edit the existing response instead of posting duplicate messages.
