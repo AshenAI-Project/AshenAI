@@ -78,9 +78,10 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 - [x] PR #199 auto-deploy is confirmed indirectly by the live public API reflecting its command tree; the Wispbyte AI Pass is expired, so direct deployment-console/log verification is unavailable.
 - [ ] Renew Wispbyte AI Pass to inspect Wispbyte deployment history, startup logs, Discord sync and server resource state.
 - [x] Verified Wispbyte deployment for `162e10c` completed successfully before PR #193 and #194.
-- [x] Public production API/health after PR #198: `/healthz` and `/readyz` report ready; `/api/v1/commands` reflects nested `/server` actions and reports 84 flattened actions across 8 categories.
-- [x] Counted 54 unique top-level command roots from the live flattened command catalog; the root count is distinct from the 84 leaf actions.
-- [ ] Recheck Wispbyte deployment details and startup console for the 114 application emoji count when the hourly AI-tool-call limit resets.
+- [x] Public production after PR #199: `/healthz` returns `ok`, `/readyz` returns `ready`, and `/api/v1/commands` reports 84 flattened actions across 8 categories.
+- [x] Counted 38 top-level application-command entries in production (36 slash roots plus the `Summarize` and `Translate` message context menus).
+- [ ] After PR #203, verify `/charmod` is absent and `/character moderation` is live; expected count is 37 top-level entries (35 slash roots plus 2 message context menus).
+- [ ] Recheck Wispbyte deployment details and startup console for the 114 application emoji count after AI Pass renewal.
 - [x] After deployment a60b05dc (3142051), the homepage rendered, /healthz returned status=ok, /readyz returned status=ready, and both reported bot_ready=true and gateway_ready=true.
 - [x] Public smoke check on 26 December 2026: homepage and dashboard shell loaded; `/healthz` reported `status=ok`, bot/gateway ready, and `tracked_credentials=0`; `/readyz` reported `status=ready`. This verifies public availability, not current deployed SHA, saved provider keys or successful inference.
 - [x] Post-deploy public smoke test confirmed the Gemini guide no longer contains /aimode and explains exact provider/model billing labels and per-model consent.
