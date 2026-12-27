@@ -1,12 +1,15 @@
 """Private per-user Great Sage delivery settings."""
 from __future__ import annotations
 
+import logging
+
 import discord
 from discord import app_commands
 from discord.ext import commands
 
 from core import db
 
+log = logging.getLogger("ashen.voice")
 BRAND_ORANGE = 0xF59E0B
 DEFAULT_SPEED = 1.0
 SPEED_CHOICES = (0.75, 0.85, 1.0, 1.15, 1.25)
@@ -37,10 +40,18 @@ def voice_settings_embed(speed: float = DEFAULT_SPEED) -> discord.Embed:
 
 
 async def get_voice_speed(user_id: int) -> float:
-    row = await db.fetchone(
-        "SELECT value FROM meta WHERE key=?",
-        (f"great_sage_speed:{user_id}",),
-    )
+    try:
+        row = await db.fetchone(
+            "SELECT value FROM meta WHERE key=?",
+            (f"great_sage_speed:{user_id}",),
+        )
+    except Exception as exc:  # noqa: BLE001 - settings must never prevent default speech
+        log.warning(
+            "Great Sage settings lookup failed user=%s error=%s; using default speed",
+            user_id,
+            type(exc).__name__,
+        )
+        return DEFAULT_SPEED
     try:
         value = float(row["value"]) if row and row["value"] is not None else DEFAULT_SPEED
     except (TypeError, ValueError):
@@ -68,12 +79,30 @@ class VoiceSpeedSelect(discord.ui.Select):
         )
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        speed = float(self.values[0])
-        await db.execute(
-            "INSERT INTO meta(key, value) VALUES(?, ?) "
-            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-            (f"great_sage_speed:{self.user_id}", f"{speed:.2f}"),
-        )
+        try:
+            speed = float(self.values[0])
+            if speed not in SPEED_CHOICES:
+                await interaction.response.send_message(
+                    "That speaking speed is not supported. Choose one of the listed options.",
+                    ephemeral=True,
+                )
+                return
+            await db.execute(
+                "INSERT INTO meta(key, value) VALUES(?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (f"great_sage_speed:{self.user_id}", f"{speed:.2f}"),
+            )
+        except Exception as exc:  # noqa: BLE001 - fail privately without breaking the command
+            log.warning(
+                "Great Sage speed save failed user=%s error=%s",
+                self.user_id,
+                type(exc).__name__,
+            )
+            await interaction.response.send_message(
+                "I couldn't save that setting just now. Your previous setting is unchanged; please try again.",
+                ephemeral=True,
+            )
+            return
         await interaction.response.edit_message(
             embed=voice_settings_embed(speed),
             view=VoiceSettingsView(self.user_id, speed),
@@ -90,10 +119,22 @@ class VoiceResetButton(discord.ui.Button):
         )
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        await db.execute(
-            "DELETE FROM meta WHERE key=?",
-            (f"great_sage_speed:{self.user_id}",),
-        )
+        try:
+            await db.execute(
+                "DELETE FROM meta WHERE key=?",
+                (f"great_sage_speed:{self.user_id}",),
+            )
+        except Exception as exc:  # noqa: BLE001 - fail privately without breaking the command
+            log.warning(
+                "Great Sage speed reset failed user=%s error=%s",
+                self.user_id,
+                type(exc).__name__,
+            )
+            await interaction.response.send_message(
+                "I couldn't reset that setting just now. Your saved setting is unchanged; please try again.",
+                ephemeral=True,
+            )
+            return
         await interaction.response.edit_message(
             embed=voice_settings_embed(DEFAULT_SPEED),
             view=VoiceSettingsView(self.user_id, DEFAULT_SPEED),
