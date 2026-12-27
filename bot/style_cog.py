@@ -1,6 +1,7 @@
 """Persisted per-user reply length and language preferences."""
 import logging
 import re
+import time
 
 import discord
 from discord import app_commands
@@ -39,7 +40,7 @@ class StyleCog(commands.Cog):
         await db.execute(
             "INSERT INTO users(user_id, reply_length, created_at) VALUES(?,?,?) "
             "ON CONFLICT(user_id) DO UPDATE SET reply_length=excluded.reply_length",
-            (interaction.user.id, value, int(__import__("time").time())),
+            (interaction.user.id, value, int(time.time())),
         )
         await interaction.response.send_message(
             f"Reply style saved as **{value}** and will apply to future chats.",
