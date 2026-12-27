@@ -6,7 +6,7 @@ AshenAI's command catalog is generated from the commands registered by the runni
 
 - `bot.command_registry.build_command_registry(bot)` reads the active Discord application-command tree, including nested groups and subcommands.
 - It also discovers visible, enabled prefix commands from the bot's command walker.
-- Discord `/help` uses the same registry for category command pages. Personal notes and recurring reminders are exposed through the single `/memory` center rather than four separate root commands. Moderation actions and the private panel are nested under the `/mod` group, with the panel available at `/mod panel`. Server configuration is grouped under `/server`, with the private center at `/server panel` and guided setup available from that panel.
+- Discord `/help` uses the same registry for category command pages. Personal notes and recurring reminders are exposed through the single `/memory` center rather than four separate root commands. Moderation actions and the private panel are nested under the `/mod` group, with the panel available at `/mod panel`. Connection, model, billing-consent, budget, retention and key-management shortcuts are being grouped under `/settings`; the hub is available at `/settings panel`. Server configuration is grouped under `/server`, with the private center at `/server panel` and guided setup available from that panel.
 - The public website loads `GET /api/v1/commands` and builds its command reference from the same payload.
 - If the website API is unavailable, the existing static command reference remains as a fallback.
 
@@ -35,4 +35,4 @@ When adding a command:
 - The `ash <action>` reaction system is a message/prefix listener, not a Discord application command tree entry. Its 78 actions are not included in the API command total today. Do not add them to slash-command counts or imply they are slash commands.
 - Retired commands must be removed from the active registry mapping and from README, help, website and operational documentation in the same change.
 
-The API and registry tests protect discovery and serialization. Production still requires Discord command sync and a live endpoint check after deployment. The pre-consolidation baseline was 76 top-level entries and 89 flattened application actions. After PRs #193, #194 and #196, the deployed runtime reports 71 top-level entries and 84 flattened application actions.
+The API and registry tests protect discovery and serialization. Production still requires Discord command sync and a live endpoint check after deployment. The pre-consolidation baseline was 76 top-level entries and 89 flattened application actions. After PR #196, Wispbyte logged 71 top-level entries; after PR #197, the live registry reports 84 flattened application actions. PR #198 moves server configuration into nested actions and is expected to reduce the root count to 54 while retaining 84 flattened actions; confirm after deployment.
