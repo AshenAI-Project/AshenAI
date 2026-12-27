@@ -8,7 +8,7 @@ from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from bot import moderation
+from bot import moderation, mod_center
 from core import db
 
 
@@ -307,6 +307,18 @@ class ModerationCasePersistenceTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn(command, moderation_guide)
         self.assertIn("retention", moderation_guide.lower())
 
+
+
+    def test_moderation_center_registers_private_navigation_command(self):
+        names = {command.name for command in mod_center.ModerationCenterCog.__cog_app_commands__}
+        self.assertIn("mod", names)
+        self.assertEqual(
+            {command.value for command in mod_center.ModerationSectionSelect().options},
+            {"actions", "channel", "history", "permissions"},
+        )
+        embed = mod_center.moderation_embed("history")
+        self.assertIn("/modhistory", embed.description)
+        self.assertIn("/modlogs", embed.description)
 
     def test_moderation_cog_registers_all_public_commands(self):
         names = {command.name for command in moderation.ModerationCog.__cog_app_commands__}
