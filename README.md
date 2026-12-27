@@ -17,7 +17,7 @@ Thanks to everyone who contributes to AshenAI.
 
 **Chat**
 
-- **`/settings panel`** — one private hub for AI chat, image generation, and Great Sage voice connections; choose models, connect/test keys, reuse saved credentials for model changes, and explicitly replace or remove keys. Use `/settings keys` for primary/backup credential management.
+- **`/settings panel`** — one private hub for AI identity, chat providers/models, image generation, and Great Sage voice settings; choose models, connect/test keys, reuse saved credentials for model changes, and explicitly replace or remove keys. Use `/settings keys` for primary/backup credential management.
 - **`/chat`, `/ask`, @mention, reply, DMs** — streaming replies that grow live, remembered per channel, split cleanly across messages (code blocks stay intact).
 - **Buttons** — Regenerate, Shorter, Continue, Delete under every answer.
 - **`/ask`** — ask a one-shot question; invoke without a question to open private controls for resetting the current channel conversation or comparing two models side by side.
