@@ -1,10 +1,10 @@
 # AshenAI — complete end-to-end delivery checklist
 
-**Updated:** 26 December 2026  
+**Updated:** 27 December 2026  
 **Canonical repository:** AshenAI-Project/AshenAI  
 **Production host:** Wispbyte only  
-**Latest `main` commit:** `fde2b2fb82344928c33f1e57b255d612c32b1b7e` (PR #176). PRs #173–#176 have been merged. On the PR #176 merge commit, Tests and the Docker build passed; CodeQL was still in progress at the latest check.
-**Latest confirmed Wispbyte deployment:** commit `3142051`; the renewed AI Pass is active, but Wispbyte reports its daily limit of 300 AI tool calls has been reached (reset in approximately 11 hours). Therefore the live deployed SHA and health cannot yet be rechecked.
+**Latest `main` commit:** `f31b1d1d4e543be83ae66f30f19f6e924632e40f` (26 December 2026). Exact-SHA Tests, Docker image build and CodeQL push runs all completed successfully; provider-intelligence refresh also succeeded. GitHub reports zero open pull requests.
+**Latest confirmed Wispbyte deployment:** historical record `3142051` only. On 27 December 2026 the connected Wispbyte listing reports the AI Pass inactive, so current deployed SHA and server status cannot be verified. Public homepage, `/healthz` and `/readyz` checks succeeded; these do not establish the deployed commit.
 
 This is the current source of truth. Dated audit reports and old roadmap snapshots are historical, not current acceptance evidence.
 
@@ -45,7 +45,7 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 - [x] PR #173 merged as `c9978e7`; PR #174 merged as `40943d9`; PR #175 merged as `5557c00`.
 - [x] PR-head tests, Python/TypeScript analysis, Docker builds and CodeQL passed for PRs #173, #174 and #175.
 - [x] Main-branch Tests and Docker build passed for merge commit `fde2b2f`; CodeQL remained in progress at last inspection.
-- [x] GitHub inspection after PR #176 returned zero open pull requests and zero open issues.
+- [x] GitHub inspection on 27 December 2026 returned zero open pull requests.
 - [x] Saved and verified ACTIVE `Protect main branch` ruleset targeting the default branch. It requires PRs, conversation resolution, `unit-tests`, `typescript-tests`, `build-and-push`, and `Analyze Python and TypeScript`; blocks force pushes and deletion; has zero required approvals and an empty bypass list. Follow-up refinement remains: strict up-to-date status checks are currently OFF (`strict_required_status_checks_policy=false`).
 - [ ] Verify CodeRabbit, SonarQube Cloud, GitGuardian, Snyk, Imgbot and All Contributors are enabled for this repository and actively running. Config files alone are not evidence of active scans.
 - [ ] CodeRabbit automatic review is disabled for this repository because it has fewer than 10 stars. Manual review is possible but currently rate-limited; CodeRabbit Verify also reports that a billing admin must review Agent access. Do not claim automatic review is operational.
@@ -54,9 +54,9 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 
 - [x] Wispbyte GitHub deployment follows AshenAI-Project/AshenAI, branch main, repository root, with pip install -r requirements.txt and restart.
 - [x] Wispbyte AI Pass renewal confirmed active on 26 December 2026.  
-- [ ] Recheck the live deployment after Wispbyte's daily AI-tool-call limit resets; the latest attempt returned the 300-calls-per-day limit message. Do not claim the latest `main` commit is live until the deployed SHA is checked.
+- [ ] Restore Wispbyte AI Pass access, then recheck the live deployment SHA and server status. The connector currently reports the pass inactive. Do not claim the latest `main` commit is live until the deployed SHA is checked.
 - [x] Last confirmed Wispbyte deployment record for commit 3142051 reports success; its console confirmed the website/dashboard API started, Discord connected as AshenAI#1467, 73 slash commands synced and 114 application emojis available.  
-- [ ] Verify the deployed SHA after the newer `main` commit `5557c00`; the AI Pass is active, but Wispbyte's 300-call daily tool limit blocked further inspection (approximately 11 hours until reset at the time of the response).
+- [ ] Verify the deployed SHA after the newer `main` commit `f31b1d1`; Wispbyte AI Pass is currently inactive, preventing a fresh read-only deployment check.
 - [x] After deployment a60b05dc (3142051), the homepage rendered, /healthz returned status=ok, /readyz returned status=ready, and both reported bot_ready=true and gateway_ready=true.
 - [x] Public smoke check on 26 December 2026: homepage and dashboard shell loaded; `/healthz` reported `status=ok`, bot/gateway ready, and `tracked_credentials=0`; `/readyz` reported `status=ready`. This verifies public availability, not current deployed SHA, saved provider keys or successful inference.
 - [x] Post-deploy public smoke test confirmed the Gemini guide no longer contains /aimode and explains exact provider/model billing labels and per-model consent.
