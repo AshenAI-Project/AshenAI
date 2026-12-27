@@ -2346,7 +2346,8 @@ class UnifiedSetupView(discord.ui.LayoutView):
         if not await self._owner(interaction):
             return
         choices = self._model_choices()
-        await self._open_credential_modal(interaction, choices[0][0] if choices else "")
+        model = self.selected_model or (choices[0][0] if choices else "")
+        await self._open_credential_modal(interaction, model)
 
     async def _open_credential_modal(self, interaction, model):
         context = {
