@@ -38,6 +38,23 @@ class MediaError(RuntimeError):
         self.status = status if status is not None else inferred
 
 
+IMAGE_STYLE_HINTS = {
+    "photorealistic": "Render as a photorealistic image with natural materials, believable lighting, and realistic detail.",
+    "anime": "Render in a polished anime illustration style with expressive character design and clean linework.",
+    "cinematic": "Use cinematic composition, deliberate framing, atmospheric lighting, and rich visual depth.",
+    "illustration": "Render as a refined digital illustration with intentional shapes, texture, and a cohesive palette.",
+}
+
+
+def compose_image_prompt(prompt: str, style: str | None = None) -> str:
+    """Apply optional art direction without rewriting the user's scene."""
+    cleaned = " ".join(str(prompt).split())
+    if not cleaned:
+        raise MediaError("Describe the image you want AshenAI to create.")
+    hint = IMAGE_STYLE_HINTS.get(str(style or "").strip().lower())
+    return f"{hint} Scene requested by the user: {cleaned}" if hint else cleaned
+
+
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 MAX_AUDIO_BYTES = 8 * 1024 * 1024
 MIN_AUDIO_BYTES = 512
