@@ -74,6 +74,18 @@ def _category(name: str) -> str:
     return _COMMAND_CATEGORY.get(root, "support")
 
 
+def _permission_names(command: Any) -> list[str]:
+    permissions = getattr(command, "default_permissions", None)
+    to_dict = getattr(permissions, "to_dict", None)
+    if not callable(to_dict):
+        return []
+    try:
+        values = to_dict()
+    except Exception:
+        return []
+    return [name.replace("_", " ").title() for name, enabled in values.items() if enabled]
+
+
 def _application_commands(tree: Any) -> list[dict[str, Any]]:
     if tree is None or not callable(getattr(tree, "get_commands", None)):
         return []
@@ -98,6 +110,7 @@ def _application_commands(tree: Any) -> list[dict[str, Any]]:
             "category": _category(qualified or name),
             "guild_only": bool(getattr(command, "guild_only", False)),
             "default_permissions": _default_permissions(command),
+            "default_permission_names": _permission_names(command),
             "checks": len(getattr(command, "checks", ()) or ()),
             "owner_only": (qualified or name).split()[0] in _OWNER_ONLY,
             "aliases": [],
@@ -128,6 +141,7 @@ def _prefix_commands(bot: Any) -> list[dict[str, Any]]:
             "category": _category(qualified),
             "guild_only": bool(getattr(command, "guild_only", False)),
             "default_permissions": None,
+            "default_permission_names": [],
             "checks": len(getattr(command, "checks", ()) or ()),
             "owner_only": qualified.split()[0].lower() in _OWNER_ONLY,
             "aliases": sorted(str(alias) for alias in (getattr(command, "aliases", ()) or ())),
