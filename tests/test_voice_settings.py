@@ -12,6 +12,12 @@ class GreatSageSettingsTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(voice.db, "fetchone", new=AsyncMock(return_value=None)):
             self.assertEqual(await voice.get_voice_speed(123), 1.0)
 
+    async def test_unavailable_preference_store_uses_default_speed(self):
+        with patch.object(
+            voice.db, "fetchone", new=AsyncMock(side_effect=RuntimeError("database unavailable"))
+        ):
+            self.assertEqual(await voice.get_voice_speed(123), 1.0)
+
     async def test_saved_speed_is_scoped_to_the_user_and_validated(self):
         async def fetchone(_sql, params):
             self.assertEqual(params, ("great_sage_speed:123",))
