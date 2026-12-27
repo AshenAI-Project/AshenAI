@@ -17,12 +17,12 @@ Thanks to everyone who contributes to AshenAI.
 
 **Chat**
 
-- **`/settings`** — one private hub for AI chat, image generation, and Great Sage voice connections; choose models, connect/test keys, reuse saved credentials for model changes, and explicitly replace or remove keys. Use `/keys` for primary/backup credential management.
+- **`/settings panel`** — one private hub for AI chat, image generation, and Great Sage voice connections; choose models, connect/test keys, reuse saved credentials for model changes, and explicitly replace or remove keys. Use `/settings keys` for primary/backup credential management.
 - **`/chat`, `/ask`, @mention, reply, DMs** — streaming replies that grow live, remembered per channel, split cleanly across messages (code blocks stay intact).
 - **Buttons** — Regenerate, Shorter, Continue, Delete under every answer.
 - **`/compare`** — ask two models the same question side by side.
-- **`/model` `/provider` `/keys` `/personality` `/style` `/language` `/reset`** — switch model/provider, privately manage and rotate saved keys, four personality presets plus your own custom prompt, reply length and reply language.
-- **Automatic billing-safe routing** — FREE, CONDITIONAL FREE, PAID and UNVERIFIED labels with exact per-model consent. Automatic fallback to paid/unverified models is off by default and requires a separate `/budget paid_auto_failover:true` opt-in plus approval of the exact model.
+- **`/settings model` `/settings provider` `/settings keys` `/settings personality` `/settings style` `/settings language` `/reset`** — switch model/settings provider, privately manage and rotate saved keys, four personality presets plus your own custom prompt, reply length and reply language.
+- **Automatic billing-safe routing** — FREE, CONDITIONAL FREE, PAID and UNVERIFIED labels with exact per-model consent. Automatic fallback to paid/unverified models is off by default and requires a separate `/settings budget paid_auto_failover:true` opt-in plus approval of the exact model.
 
 **People and servers**
 
@@ -38,13 +38,13 @@ Thanks to everyone who contributes to AshenAI.
 
 - **`/arena` `/leaderboard` `/toolbox` `/server qotd`** — side-by-side model battles the server votes on, points, one-shot fun prompts and a daily question.
 
-**Media** — `/imagine` generates images through fal.ai FLUX Schnell, Cloudflare Workers AI, Zhipu CogView, or the AI Horde community queue. `/speak` uses one fixed masculine Great Sage identity: Deepgram Flux Cliff (`flux-cliff-en`) only. The voice engine and model remain pinned so users never hear a different identity after changing delivery speed; speech uses normalized loudness and speech-text pause normalization. The default speed is 1.00x; users can privately choose a supported speed with `/voice` without changing the Great Sage identity. Use `/settings` → **Image Generation** for image keys and `/settings` → **Great Sage Voice** to test and save your own encrypted Deepgram API key, or use the owner-only shared-default option. Personal keys take priority and shared use remains capped per user/day. Environment-configured Deepgram keys remain supported as a fallback. Video generation is intentionally out of scope.
+**Media** — `/imagine` generates images through fal.ai FLUX Schnell, Cloudflare Workers AI, Zhipu CogView, or the AI Horde community queue. `/speak` uses one fixed masculine Great Sage identity: Deepgram Flux Cliff (`flux-cliff-en`) only. The voice engine and model remain pinned so users never hear a different identity after changing delivery speed; speech uses normalized loudness and speech-text pause normalization. The default speed is 1.00x; users can privately choose a supported speed with `/voice` without changing the Great Sage identity. Use `/settings panel` → **Image Generation** for image keys and `/settings panel` → **Great Sage Voice** to test and save your own encrypted Deepgram API key, or use the owner-only shared-default option. Personal keys take priority and shared use remains capped per user/day. Environment-configured Deepgram keys remain supported as a fallback. Video generation is intentionally out of scope.
 
 **Code help** — `/explain-error`, `/review`, `/regex`, `/sql` open a modal and answer with the coder personality.
 
 **Usage and money**
 
-- **`/usage` `/insights` `/ownerstats` `/topmodels` `/budget` `/retention`** — daily limits, per-model stats, streaks and tips (counts only, never message text), a monthly token budget, per-request output-token cap, and data-retention controls. Missing provider token reports are estimated conservatively; this is not a currency-denominated spending guarantee.
+- **`/usage` `/insights` `/ownerstats` `/topmodels` `/settings budget` `/settings retention`** — daily limits, per-model stats, streaks and tips (counts only, never message text), a monthly token budget, per-request output-token cap, and data-retention controls. Missing provider token reports are estimated conservatively; this is not a currency-denominated spending guarantee.
 
 **Web dashboard**
 
@@ -52,7 +52,7 @@ Thanks to everyone who contributes to AshenAI.
 - **Usage Insights** — private dashboard Playground and Template Studio request analytics, daily breakdowns and provider-reported token totals. It excludes Discord inference and does not estimate provider charges.
 - **Template Marketplace / Studio and My Servers** — server setup and template workflows are authenticated to the signed-in Discord account. Dashboard AI inference uses the user's own saved credentials; the operator's global OpenRouter route is Discord-only.
 
-**Privacy controls** — `/privacy` (see and export what is stored, delete it), `/revoke`, `/deletedata`, `/export`, `/server keyguard` (removes messages that look like pasted API keys).
+**Privacy controls** — `/privacy` (see and export what is stored, delete it), `/settings revoke`, `/deletedata`, `/export`, `/server keyguard` (removes messages that look like pasted API keys).
 
 **Right-click actions** — Summarize / Translate any message (only you see the answer).
 
@@ -111,7 +111,7 @@ ashenai/
 │   ├── insights.py         usage insights (counts only)
 │   ├── charts.py           tiny SVG charts
 │   ├── keyguard.py         spots pasted API keys
-│   ├── models.py           model catalog behind /model autocomplete
+│   ├── models.py           model catalog behind /settings model autocomplete
 │   └── qotd.py trivia.py toolbox.py
 ├── scripts/                gen_master_key.py, backup.py
 ├── tests/                  test_core.py, test_release03.py, test_wiring.py
@@ -134,7 +134,7 @@ The `website/` directory contains the authoritative public pages and assets. It 
 
 ### Authenticated dashboard
 
-The dashboard is served by the same AshenAI application as the Discord bot when `SINGLE_HOST_MODE=1`. It exposes Discord OAuth/PKCE login, opaque server-side sessions, CSRF-protected mutations, account overview, personal provider-key management (up to five encrypted keys per provider), a personal-key-only Playground, manageable-server discovery, persisted server settings, template workflows, marketplace engagement, and installation rollback. The dashboard AI runtime uses only the signed-in user's saved provider credentials; it never falls back to the Discord bot's global free key. Set `PUBLIC_BASE_URL`, `DASHBOARD_API_BASE_URL`, and `DASHBOARD_WEB_ORIGIN` to the same Wispbyte HTTPS origin. No Cloudflare relay Worker or external OAuth gateway is required. Live Discord/provider checks are still required after deployment. See `DASHBOARD_OAUTH.md` and `DEPLOYMENT_INSTRUCTIONS.md`.
+The dashboard is served by the same AshenAI application as the Discord bot when `SINGLE_HOST_MODE=1`. It exposes Discord OAuth/PKCE login, opaque server-side sessions, CSRF-protected mutations, account overview, personal provider-key management (up to five encrypted keys per provider), a personal-key-only Playground, manageable-server discovery, persisted server settings, template workflows, marketplace engagement, and installation rollback. The dashboard AI runtime uses only the signed-in user's saved provider credentials; it never falls back to the Discord bot's global free key. Set `PUBLIC_BASE_URL`, `DASHBOARD_API_BASE_URL`, and `DASHBOARD_WEB_ORIGIN` to the same Wispbyte HTTPS origin. No Cloudflare relay Worker or external OAuth gateway is required. Live Discord/settings provider checks are still required after deployment. See `DASHBOARD_OAUTH.md` and `DEPLOYMENT_INSTRUCTIONS.md`.
 
 ## Tests
 
@@ -187,7 +187,7 @@ Automated CI runs the Python unit suite and TypeScript checks. A green CI run do
 
 ## Provider guides
 
-AshenAI works with personal provider API keys and a limited operator-managed OpenRouter free-only fallback for eligible Discord requests. The separate shared starter backend is disabled by default and is not currently offered. These selected guides explain how to create a key and connect it with `/settings` for AI chat or `/settings` for media providers. Provider and model discovery refreshes automatically in the background; Discord `/settings` shows supported AI chat integrations and marks saved connections as **Already set up**; `/settings` provides the broader AI, image, and voice connection hub. The Dashboard is the full discovery catalog. Models are labelled individually as FREE, CONDITIONAL FREE, PAID or UNVERIFIED. Conditional Free routes require account-tier confirmation; paid and unverified routes require consent for the exact model. AshenAI never silently falls back to a paid model. Personal free routing uses OpenRouter's explicit `openrouter/free` route and `:free` variants. Provider prices and limits change; verify current terms with each provider.
+AshenAI works with personal provider API keys and a limited operator-managed OpenRouter free-only fallback for eligible Discord requests. The separate shared starter backend is disabled by default and is not currently offered. These selected guides explain how to create a key and connect it with `/settings panel` for AI chat or `/settings panel` for media providers. Provider and model discovery refreshes automatically in the background; Discord `/settings panel` shows supported AI chat integrations and marks saved connections as **Already set up**; `/settings panel` provides the broader AI, image, and voice connection hub. The Dashboard is the full discovery catalog. Models are labelled individually as FREE, CONDITIONAL FREE, PAID or UNVERIFIED. Conditional Free routes require account-tier confirmation; paid and unverified routes require consent for the exact model. AshenAI never silently falls back to a paid model. Personal free routing uses OpenRouter's explicit `openrouter/free` route and `:free` variants. Provider prices and limits change; verify current terms with each provider.
 
 | Provider                                     | Quick start                               |
 | -------------------------------------------- | ----------------------------------------- |
@@ -201,7 +201,7 @@ See the [Provider guides](website/guides/index.html) hub page for the full set.
 
 ## Discord visual assets
 
-AshenAI uses the official ember logo from `website/brand/` (mirrored to `assets/ashenai-logo.png` for bot embeds, `/settings`, and `/settings`), nine bundled provider logos, 83 static interface emoji, and 31 animated expression emoji. Provider logos are synced as application emoji using a versioned cache; only logos actually bundled in `bot/assets/provider_logos` are considered, so missing optional providers do not trigger repeated uploads. The original `website/ashenai-assets.zip` remains the source pack for the static `ai_*` interface emoji. During Docker builds and on non-Docker startup, the bot prepares those assets, stages the animated expression GIFs under distinct `ai_animated_*` names, and syncs the combined pack in the background. `core.icons.expression("happy", "🙂")` returns the uploaded animated expression when available and otherwise uses the supplied fallback. If Discord credentials, permissions, or assets are unavailable, Unicode fallbacks remain active. To prepare assets locally, run `python scripts/extract_discord_assets.py website/ashenai-assets.zip` and then `python scripts/upload_emojis.py bot/assets/discord-emoji --essentials` (or omit `--essentials` to upload all recognized emoji).
+AshenAI uses the official ember logo from `website/brand/` (mirrored to `assets/ashenai-logo.png` for bot embeds, `/settings panel`, and `/settings panel`), nine bundled provider logos, 83 static interface emoji, and 31 animated expression emoji. Provider logos are synced as application emoji using a versioned cache; only logos actually bundled in `bot/assets/settings provider_logos` are considered, so missing optional providers do not trigger repeated uploads. The original `website/ashenai-assets.zip` remains the source pack for the static `ai_*` interface emoji. During Docker builds and on non-Docker startup, the bot prepares those assets, stages the animated expression GIFs under distinct `ai_animated_*` names, and syncs the combined pack in the background. `core.icons.expression("happy", "🙂")` returns the uploaded animated expression when available and otherwise uses the supplied fallback. If Discord credentials, permissions, or assets are unavailable, Unicode fallbacks remain active. To prepare assets locally, run `python scripts/extract_discord_assets.py website/ashenai-assets.zip` and then `python scripts/upload_emojis.py bot/assets/discord-emoji --essentials` (or omit `--essentials` to upload all recognized emoji).
 
 ## Emoji / icon cleanup
 
@@ -212,7 +212,7 @@ AshenAI uses the official ember logo from `website/brand/` (mirrored to `assets/
 ## Known gaps, tracked rather than hidden:
 
 - The built-in gateway requires provider API credentials but no separate gateway host or service. Set `GATEWAY_AUTH_SECRET` only if enabling the local OpenRouter OAuth route.
-- Image generation and text-to-speech are implemented as optional commands. Users can connect their own image/voice credentials in `/settings`; the operator can configure shared Cloudflare image and Deepgram voice defaults. Live provider generation still requires a production smoke test, and provider free quotas/prices can change. Video generation is intentionally out of scope.
+- Image generation and text-to-speech are implemented as optional commands. Users can connect their own image/voice credentials in `/settings panel`; the operator can configure shared Cloudflare image and Deepgram voice defaults. Live provider generation still requires a production smoke test, and provider free quotas/prices can change. Video generation is intentionally out of scope.
 - The Docker image is immutable and starts `python main.py` directly. Rebuild and redeploy the image to update code; mount `/data` persistently for SQLite.
 - Hosting/domain for og:image absolutization, `#welcome`/#`faq` lines, legal second-person review remain with the user.
 
