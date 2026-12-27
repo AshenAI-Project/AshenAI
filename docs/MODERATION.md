@@ -4,18 +4,20 @@ AshenAI's manual moderation commands are permission-gated and record a case in t
 
 ## Commands and permissions
 
+Open the private moderation center with `/mod panel`. All moderation actions are grouped under `/mod`; each nested action retains its original Discord permission, runtime authorization, role hierarchy and case-recording behavior.
+
 | Command | Moderator permission | AshenAI permission | Purpose |
 |---|---|---|---|
-| `/warn` | Moderate Members | None beyond sending responses/DMs | Record a warning and best-effort DM the member. |
-| `/timeout` | Moderate Members | Moderate Members | Timeout for 1–40,320 minutes (up to 28 days). |
-| `/untimeout` | Moderate Members | Moderate Members | Remove an active timeout. |
-| `/kick` | Kick Members | Kick Members | Remove a member from the server. |
-| `/ban` | Ban Members | Ban Members | Ban a member. |
-| `/unban` | Ban Members | Ban Members | Remove a ban by Discord user ID. |
-| `/purge` | Manage Messages | Manage Messages | Delete up to 100 recent messages in a text channel or thread. |
-| `/slowmode` | Manage Channels | Manage Channels | Set text-channel slowmode from 0–21,600 seconds. |
-| `/modhistory` | Moderate Members | None beyond reading server data | View the latest 10 cases for a member. |
-| `/modlogs` | Moderate Members | None beyond reading server data | View the latest 15 cases in the server. |
+| `/mod warn` | Moderate Members | None beyond sending responses/DMs | Record a warning and best-effort DM the member. |
+| `/mod timeout` | Moderate Members | Moderate Members | Timeout for 1–40,320 minutes (up to 28 days). |
+| `/mod untimeout` | Moderate Members | Moderate Members | Remove an active timeout. |
+| `/mod kick` | Kick Members | Kick Members | Remove a member from the server. |
+| `/mod ban` | Ban Members | Ban Members | Ban a member. |
+| `/mod unban` | Ban Members | Ban Members | Remove a ban by Discord user ID. |
+| `/mod purge` | Manage Messages | Manage Messages | Delete up to 100 recent messages in a text channel or thread. |
+| `/mod slowmode` | Manage Channels | Manage Channels | Set text-channel slowmode from 0–21,600 seconds. |
+| `/mod history` | Moderate Members | None beyond reading server data | View the latest 10 cases for a member. |
+| `/mod logs` | Moderate Members | None beyond reading server data | View the latest 15 cases in the server. |
 
 Discord's command-level default permissions hide commands from users who lack the relevant permission. The bot also checks permissions at runtime; command visibility is not treated as authorization.
 
@@ -36,7 +38,7 @@ The bot must have the corresponding Discord permission. A permission failure or 
 - A case is inserted as `pending` before a Discord moderation action is attempted. If the action succeeds, the case becomes `completed`; if Discord rejects it, the case becomes `failed`.
 - Each case records the guild, target (when applicable), moderator, action, normalized reason, creation time, optional duration/expiry, status and safe action metadata.
 - Discord audit-log reasons include the AshenAI case ID.
-- `/modhistory` and `/modlogs` only query the current guild. They do not expose another server's records.
+- `/mod history` and `/mod logs` only query the current guild. They do not expose another server's records.
 - Warnings, timeouts, kicks and bans attempt to DM the affected member. DM delivery is best-effort and does not determine whether the moderation action succeeded.
 - Purge and slowmode records include the affected channel and action details.
 

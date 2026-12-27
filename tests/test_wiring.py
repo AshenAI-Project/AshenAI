@@ -33,7 +33,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXTENSIONS = [
     "bot.commands",
     "bot.moderation",
-    "bot.mod_center",
     "bot.server_center",
     "bot.community",
     "bot.games",
@@ -63,6 +62,7 @@ REQUIRED_COMMANDS = {
     "usage",
     "privacy",
     "server",
+    "mod",
     "memory",
     "quiz",
     "build-personality",

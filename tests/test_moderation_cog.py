@@ -300,7 +300,7 @@ class ModerationCasePersistenceTests(unittest.IsolatedAsyncioTestCase):
         readme = (root / "README.md").read_text(encoding="utf-8")
         command_source = (root / "bot" / "commands.py").read_text(encoding="utf-8")
         moderation_guide = (root / "docs" / "MODERATION.md").read_text(encoding="utf-8")
-        for command in ("/warn", "/timeout", "/untimeout", "/kick", "/ban", "/unban", "/purge", "/slowmode", "/modhistory", "/modlogs"):
+        for command in ("/mod panel", "/mod warn", "/mod timeout", "/mod untimeout", "/mod kick", "/mod ban", "/mod unban", "/mod purge", "/mod slowmode", "/mod history", "/mod logs"):
             self.assertIn(command, website)
             self.assertIn(command, readme)
             self.assertIn(command, command_source)
@@ -309,15 +309,15 @@ class ModerationCasePersistenceTests(unittest.IsolatedAsyncioTestCase):
 
 
     def test_moderation_center_registers_private_navigation_command(self):
-        names = {command.name for command in mod_center.ModerationCenterCog.__cog_app_commands__}
-        self.assertIn("mod", names)
+        names = {command.name for command in moderation.ModerationCog.mod.commands}
+        self.assertIn("panel", names)
         self.assertEqual(
             {command.value for command in mod_center.ModerationSectionSelect().options},
             {"actions", "channel", "history", "permissions"},
         )
         embed = mod_center.moderation_embed("history")
-        self.assertIn("/modhistory", embed.description)
-        self.assertIn("/modlogs", embed.description)
+        self.assertIn("/mod history", embed.description)
+        self.assertIn("/mod logs", embed.description)
 
     def test_server_center_registers_private_admin_navigation(self):
         names = {command.name for command in server_center.ServerCenterCog.__cog_app_commands__}
@@ -331,10 +331,12 @@ class ModerationCasePersistenceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("/qotd set", embed.description)
 
     def test_moderation_cog_registers_all_public_commands(self):
-        names = {command.name for command in moderation.ModerationCog.__cog_app_commands__}
+        root_names = {command.name for command in moderation.ModerationCog.__cog_app_commands__}
+        self.assertEqual(root_names, {"mod"})
+        names = {command.name for command in moderation.ModerationCog.mod.commands}
         self.assertTrue({
-            "warn", "timeout", "untimeout", "kick", "ban", "unban",
-            "purge", "slowmode", "modhistory", "modlogs",
+            "panel", "warn", "timeout", "untimeout", "kick", "ban", "unban",
+            "purge", "slowmode", "history", "logs",
         }.issubset(names))
 
     async def test_expired_cases_are_deleted_using_configured_retention(self):

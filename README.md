@@ -34,7 +34,7 @@ Thanks to everyone who contributes to AshenAI.
 - **`/quiz`** — five-minute multiple-choice quizzes with A–D buttons, scoring, auto-advance and auto-delete; `count` selects **1–5** questions.
 - **`ash <action> [@target / text]`** — reaction GIFs from `nekos.best`, case-insensitive; `ash help` lists all **78** actions: every nekos.best GIF category (`hug`, `pat`, `kiss`, `cuddle`, `dance`, `smug`, `cry`, `slap`, `bonk`, `poke`, `happy`, `laugh`, …) plus friendly aliases (`snuggle`, `pats`, `boop`, `greet`, `kill`, `bully`, `insult`, `lewd`, `grin`, `thinking`, …). Example: `ash hug @friend / hi`. Ember replies with a minimal GIF card; webhook persona delivery reuses one webhook per channel with normal reply fallback.
 - **`/memory`** — one private center to save and review personal notes and recurring reminders that survive a restart.
-- **Moderation** — `/warn`, `/timeout`, `/untimeout`, `/kick`, `/ban`, `/unban`, `/purge`, `/slowmode`, `/modhistory` and `/modlogs`. Each action checks the relevant Discord permissions; member actions also enforce moderator and bot role hierarchy. Moderation cases are stored per server.
+- **Moderation** — `/mod panel` opens the private command center; `/mod warn`, `/mod timeout`, `/mod untimeout`, `/mod kick`, `/mod ban`, `/mod unban`, `/mod purge`, `/mod slowmode`, `/mod history` and `/mod logs` cover actions and case history. Each subcommand keeps its Discord permission checks and member-role hierarchy safeguards.
 
 - **`/arena` `/leaderboard` `/toolbox` `/qotd`** — side-by-side model battles the server votes on, points, one-shot fun prompts and a daily question.
 
