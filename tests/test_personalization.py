@@ -86,8 +86,8 @@ class PreferenceCommandTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("The server is about astronomy.", prompt)
         self.assertIn("concise", prompt)
         self.assertIn("Filipino", prompt)
-        self.assertIn("\\n\\nServer instructions", prompt)
-        self.assertNotIn("\\\\n", prompt)
+        self.assertIn("\n\nServer instructions", prompt)
+        self.assertNotIn("\\n", prompt)
 
     async def test_preferences_are_applied_to_direct_message_prompt(self):
         async def fetchone(sql, params):
