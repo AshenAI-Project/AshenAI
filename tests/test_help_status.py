@@ -129,7 +129,7 @@ class HelpStatusTests(unittest.TestCase):
         self.assertNotIn("/aimode", settings)
         self.assertIn("/settings panel", settings)
         self.assertNotIn("/setup", settings)
-        self.assertIn("/keys", settings)
+        self.assertIn("/settings keys", settings)
         self.assertIn("optional starter availability", settings)
 
 class AboutFeaturePageTests(unittest.TestCase):
