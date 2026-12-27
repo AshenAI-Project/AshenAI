@@ -308,6 +308,7 @@ class AshenBot(commands.Bot):
         await self.load_extension("bot.style")
         await self.load_extension("bot.personality")
         await self.load_extension("bot.profiles")
+        await self.load_extension("bot.profile_center")
         await self.load_extension("bot.privacy")
         await self.load_extension("bot.nekos")
         await self.load_extension("bot.media")

@@ -772,7 +772,7 @@ async def build_system(bot, user_id: int, scope: str, setup: dict) -> tuple[str,
             "SELECT system_prompt FROM guild_settings WHERE guild_id=?", (guild_id,)
         )
         if prompt_row and prompt_row["system_prompt"] and prompt_row["system_prompt"].strip():
-            system = (system + "\n\nServer instructions (set by the server admins):\n" + prompt_row["system_prompt"].strip()).strip()
+            system = (system + "\n\nUser response preferences:\n" + "\n".join(preference_parts)).strip()
 
     has_lore = False
     if guild_id:
@@ -785,6 +785,29 @@ async def build_system(bot, user_id: int, scope: str, setup: dict) -> tuple[str,
                 f"{lrow['text'].strip()}"
             )
             has_lore = True
+    # User response preferences are stored independently of personality and
+    # server context, then applied consistently to both DM and server chats.
+    preference = await db.fetchone(
+        "SELECT reply_length, reply_language FROM users WHERE user_id=?",
+        (user_id,),
+    )
+    if preference:
+        reply_length = preference["reply_length"]
+        reply_language = preference["reply_language"]
+        preference_parts = []
+        if reply_length == "short":
+            preference_parts.append("Keep replies concise and focused; prefer a few sentences unless detail is necessary.")
+        elif reply_length == "detailed":
+            preference_parts.append("Give thorough, well-structured explanations with useful steps and examples when appropriate.")
+        elif reply_length == "normal":
+            preference_parts.append("Use a balanced level of detail appropriate to the question.")
+        if reply_language and reply_language.strip():
+            preference_parts.append(
+                f"Respond in {reply_language.strip()} unless the user explicitly requests another language."
+            )
+        if preference_parts:
+            system = (system + "\\n\\nUser response preferences:\\n" + "\\n".join(preference_parts)).strip()
+
     return system, has_lore
 
 
