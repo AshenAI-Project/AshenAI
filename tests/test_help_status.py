@@ -26,14 +26,16 @@ class CompareProviderLabelTests(unittest.TestCase):
         cog.bot = SimpleNamespace(sem=asyncio.Semaphore(1), http_session=object())
         cog.allowed_here = AsyncMock(return_value=True)
         setup = {"provider": "openai", "model": "gpt-4o", "key": "k", "system": ""}
+        complete_route = AsyncMock(side_effect=fake_complete_route)
         with (
             patch("core.ai_policy.model_allowed_for_user", AsyncMock(return_value=True)),
             patch("bot.commands.chat.load_setup", AsyncMock(return_value=setup)),
             patch("bot.commands.chat.load_key", AsyncMock(return_value="k")),
             patch("bot.commands.limits.check", AsyncMock(return_value=None)),
             patch("bot.commands.limits.reserve_personal_budget", AsyncMock(return_value=(1024, "compare-reservation"))),
+            patch("bot.commands.chat.build_system", AsyncMock(return_value=("SYSTEM PROMPT", False))),
             patch("bot.commands.limits.complete_usage", side_effect=lambda usage, messages, text: usage),
-            patch("bot.commands.gateway.complete_route", AsyncMock(side_effect=fake_complete_route)),
+            patch("bot.commands.gateway.complete_route", complete_route),
             patch("bot.commands.chat.record_usage_batch", AsyncMock()),
             patch(
                 "bot.commands.provider_branding.provider_label",
@@ -46,6 +48,11 @@ class CompareProviderLabelTests(unittest.TestCase):
             asyncio.run(awaitable)
 
         kw = send.await_args.kwargs
+        self.assertEqual(len(complete_route.await_args_list), 2)
+        self.assertTrue(all(
+            call.args[2][0]["content"] == "SYSTEM PROMPT"
+            for call in complete_route.await_args_list
+        ))
         titles = [e.title for e in kw["embeds"]]
         self.assertIn("LOGO openai", titles[0])
         self.assertIn("LOGO anthropic", titles[1])
