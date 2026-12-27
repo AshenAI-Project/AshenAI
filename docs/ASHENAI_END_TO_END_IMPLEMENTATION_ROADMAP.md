@@ -1,10 +1,10 @@
 # AshenAI — end-to-end implementation roadmap
 
-**Updated:** 26 December 2026  
+**Updated:** 27 December 2026  
 **Canonical repository:** AshenAI-Project/AshenAI  
 **Production host:** Wispbyte single-host deployment only  
-**Latest `main` commit:** `5557c00f77b447c1c61116d80ed4e3e4728fb104` (PR #175). PRs #173, #174 and #175 all passed their PR-head test, analysis, Docker and CodeQL checks. Main-branch CI for `5557c00` was queued at the last check.
-**Latest confirmed Wispbyte deployment:** commit `3142051`; the AI Pass is confirmed active, but Wispbyte reports its daily limit of 300 AI tool calls has been reached (reset in approximately 11 hours). The live deployed SHA and health therefore cannot yet be rechecked.
+**Latest `main` commit:** `be0c593fafa85067d5284504c9a187b758fcb7b0` (PR #187). Main-branch Tests, Docker build and CodeQL are running; PR #187's exact-head checks passed.
+**Latest confirmed Wispbyte deployment:** historical record `3142051` only. Wispbyte reports AI Pass inactive on 27 December 2026, so the current deployed SHA and server status cannot be verified.
 
 The authoritative checklist is [tasks/plan.md](../tasks/plan.md). This roadmap summarizes the current architecture, verified releases and the remaining release gates. Older dated audits are historical snapshots and must not be treated as current status.
 
@@ -34,11 +34,11 @@ The authoritative checklist is [tasks/plan.md](../tasks/plan.md). This roadmap s
 | #164 | Refresh the current roadmap, historical review labels and Wispbyte recovery guidance | Merged; main tests, Docker and CodeQL passed |
 | #166 | Remove retired global `/aimode` instructions from the Gemini guide and align consent copy/tests | Merged; exact-head tests, Docker and CodeQL passed |
 
-PR #173 head `a31bfab` passed Python/TypeScript analysis, unit tests, TypeScript tests and Docker build, then merged as `c9978e7`. Main-branch tests, Docker build and CodeQL for the merge commit were queued at the last inspection. PR #166's exact-head tests, Docker and CodeQL also passed.
+PR #173 head `a31bfab` passed Python/TypeScript analysis, unit tests, TypeScript tests and Docker build, then merged as `c9978e7`. Subsequent UX releases #179, #180, #182, #183, #184, #185 and #186 were merged. PR #187 added private Great Sage speed controls, optional Imagine art direction and chat prompt assembly fixes; exact-head Tests, Docker build and CodeQL passed, and it merged as `be0c593`. Main-branch CI for `be0c593` is still running.
 
 ## Production status
 
-The latest successful Wispbyte deployment record that has been independently confirmed is commit 3142051. The repository has since advanced to `5557c00`; the current Wispbyte connector reports the AI Pass inactive and blocks a fresh deployed-SHA check. Renew access before claiming the latest `main` commit is live. Its console confirmed:
+The latest successful Wispbyte deployment record that has been independently confirmed is historical commit 3142051. The repository has since advanced to `be0c593`; the current Wispbyte connector reports the AI Pass inactive and blocks a fresh deployed-SHA check. Renew access before claiming the latest `main` commit is live. Its console confirmed:
 - Single-host website/dashboard API startup.
 - Discord connected as AshenAI#1467.
 - 73 global slash commands synced.
