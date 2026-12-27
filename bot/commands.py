@@ -4510,7 +4510,7 @@ class HelpLayoutView(discord.ui.LayoutView):
                 "Hi! I'm **AshenAI**, your AI companion, creative studio, games, and server toolkit.",
                 "Quick start: `/settings` to get connected, `/chat` to start talking, or `/help` to browse.", "",
                 f"{icons.custom('chat', '')} **AI & Conversation**, Chat, ask questions, compare models, and run model battles.",
-                f"{icons.custom('image', '')} **Media & Creativity**, `/media` for images, Great Sage voice, setup, and usage limits.",
+                f"{icons.custom('image', '')} **Media & Creativity**, the Media & Creativity category for images, Great Sage voice, setup, and usage limits.",
                 f"{icons.custom('gear', '')} **Settings & Profiles**, `/settings` for providers and keys, `/personalize` for profiles and reply preferences.",
                 f"{icons.custom('star', '')} **Games & Challenges**, Quizzes, trivia, arena battles, and prefix minigames.",
                 f"{icons.custom('heart', '')} **Ash Actions**, 78 animated reaction GIFs (`ash hug`, `ash dance`, `ash wave`).",
