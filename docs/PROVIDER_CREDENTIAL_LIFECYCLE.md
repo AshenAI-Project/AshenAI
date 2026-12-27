@@ -11,7 +11,7 @@
 
 ## Image and Great Sage voice credentials
 
-- Manage image and voice connections from `/settings` → **Image Generation** or **Great Sage Voice**.
+- Manage image and voice connections from `/settings panel` → **Image Generation** or **Great Sage Voice**.
 - If a provider connection already exists, changing its model or preferences reuses the saved credential. The UI should not ask for the same key again unless the user explicitly chooses **Replace key** or **Add backup key**.
 - Connection removal is a separate, explicit action with confirmation. Removing a saved AshenAI credential prevents future AshenAI use; it does not revoke the key at the upstream provider.
 - Great Sage remains pinned to Deepgram Flux Cliff (`flux-cliff-en`). Users may change supported delivery speed, but there is no voice identity picker and no cross-provider voice failover.
@@ -20,7 +20,7 @@
 
 ## Shared media credential ownership
 
-- Shared image/voice credentials and shared provider/model selection are operator-controlled. Only the configured AshenAI owner may change or revoke them.
+- Shared image/voice credentials and shared provider/settings model selection are operator-controlled. Only the configured AshenAI owner may change or revoke them.
 - Shared media requests must reserve quota atomically and refund reservations when generation fails before delivery. The quota day is UTC.
 - User-facing setup/status must never render plaintext keys, ciphertext, or secret-bearing environment values.
 
