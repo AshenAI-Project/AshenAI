@@ -107,7 +107,7 @@ def _normalize_model_id(model_name: str) -> str:
 
 
 def _provider_model_label(provider: str, model_name: str) -> str:
-    """Format a provider/model pair without duplicate provider text."""
+    """Format a provider/settings model pair without duplicate provider text."""
     provider_key = str(provider).strip().lower()
     normalized = _normalize_model_id(model_name)
     if normalized.lower().startswith(f"{provider_key}/"):
@@ -154,12 +154,12 @@ def scope_for(channel_id: int) -> str:
 
 # Official key-creation pages. Only the currently selected provider is shown.
 _PROVIDER_KEY_URLS = {
-    "openrouter": "https://openrouter.ai/keys",
+    "openrouter": "https://openrouter.ai/settings keys",
     "google": "https://aistudio.google.com/apikey",
     "gemini": "https://aistudio.google.com/apikey",
-    "groq": "https://console.groq.com/keys",
+    "groq": "https://console.groq.com/settings keys",
     "openai": "https://platform.openai.com/api-keys",
-    "anthropic": "https://console.anthropic.com/settings/keys",
+    "anthropic": "https://console.anthropic.com/settings/settings keys",
     "deepseek": "https://platform.deepseek.com/api_keys",
     "mistral": "https://console.mistral.ai/api-keys/",
     "cohere": "https://dashboard.cohere.com/api-keys",
@@ -299,7 +299,7 @@ class SetupModal(discord.ui.Modal):
             await _replace_setup_card(interaction, UnifiedSetupView(
                 self.bot, uid, mode="model", category="ai", provider=provider,
                 selected_model=model,
-                notice="This exact provider/model is not authorized. Choose a verified Free model or provide explicit consent."
+                notice="This exact provider/settings model is not authorized. Choose a verified Free model or provide explicit consent."
             ))
             return
         billing_mode = "free" if is_verified_free or conditional_free_attested else "paid"
@@ -315,14 +315,14 @@ class SetupModal(discord.ui.Modal):
             await _replace_setup_card(interaction, UnifiedSetupView(
                 self.bot, uid, mode="model", category="ai", provider=provider,
                 selected_model=model,
-                notice="That exact key is already saved. Use /keys to manage existing credentials.",
+                notice="That exact key is already saved. Use /settings keys to manage existing credentials.",
             ))
             return
         if len(existing_keys) >= credentials.MAX_KEYS_PER_PROVIDER:
             await _replace_setup_card(interaction, UnifiedSetupView(
                 self.bot, uid, mode="model", category="ai", provider=provider,
                 selected_model=model,
-                notice=f"You already have the maximum of {credentials.MAX_KEYS_PER_PROVIDER} keys for this provider. Remove a retired key with /keys first.",
+                notice=f"You already have the maximum of {credentials.MAX_KEYS_PER_PROVIDER} keys for this provider. Remove a retired key with /settings keys first.",
             ))
             return
         try:
@@ -565,7 +565,7 @@ class ManageKeysView(discord.ui.View):
         )
         if not changed:
             await interaction.response.send_message(
-                "That credential is no longer available. Refresh /keys and try again.",
+                "That credential is no longer available. Refresh /settings keys and try again.",
                 ephemeral=True,
             )
             return
@@ -582,7 +582,7 @@ class ManageKeysView(discord.ui.View):
         )
         if not removed:
             await interaction.response.send_message(
-                "That credential could not be removed. Refresh /keys and try again.",
+                "That credential could not be removed. Refresh /settings keys and try again.",
                 ephemeral=True,
             )
             return
@@ -745,7 +745,7 @@ def _media_provider_gallery(service: str) -> list[discord.Embed]:
 
 
 class MediaCredentialModal(discord.ui.Modal):
-    """Test a selected media provider/model before saving credentials."""
+    """Test a selected media provider/settings model before saving credentials."""
 
     def __init__(self, service: str, provider: str, model: str, bot, *, global_default: bool = False, setup_context: dict | None = None):
         self.service, self.provider, self.model, self.bot = service, provider, model, bot
@@ -1571,7 +1571,7 @@ class PersonalMediaRevokeConfirmView(discord.ui.View):
     async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button):
         await _remove_personal_media_connection(self.owner_id, self.service, self.provider)
         await interaction.response.edit_message(
-            content="Your saved media connection and its provider/model selection were removed. Shared defaults may be used if available.",
+            content="Your saved media connection and its provider/settings model selection were removed. Shared defaults may be used if available.",
             view=None,
         )
 
@@ -1917,7 +1917,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
             body += (
                 "\n\nModels are labelled FREE, CONDITIONAL FREE, PAID, or UNVERIFIED. "
                 "Conditional Free requires account-tier confirmation; paid and unverified "
-                "models require consent for this exact provider/model."
+                "models require consent for this exact provider/settings model."
             )
         children = [discord.ui.TextDisplay(content=body)]
         if notice:
@@ -2588,7 +2588,7 @@ class OpenRouterPicker(discord.ui.View):
         await interaction.response.send_message(
             icons.custom_prefix("lock", "🔓")
             + " Your OpenRouter OAuth credential and local connection state were removed. "
-            "A separately pasted API key is untouched; use /revoke to remove that key.",
+            "A separately pasted API key is untouched; use /settings revoke to remove that key.",
             ephemeral=True,
         )
 
@@ -3327,7 +3327,7 @@ class AshenCog(commands.Cog):
         favs = await models.favorites(uid, provider)
         names = models.search(provider, current, favs)
         # An empty list lets the user type any name -- new models appear before
-        # the catalog does, and typed names are always accepted by /model.
+        # the catalog does, and typed names are always accepted by /settings model.
         return [app_commands.Choice(name=n[:100], value=n[:100]) for n in names[:25]]
 
     @settings.command(name="revoke", description="Delete a saved API key")
@@ -3501,9 +3501,9 @@ class AshenCog(commands.Cog):
             f"**This month so far:** `{used_tokens:,}` reported/estimated tokens\n"
             f"**Max output per request:** `{output_cap:,}` tokens\n"
             f"**Paid auto-failover:** {'Enabled' if auto_failover_enabled else 'Off (default)'}\n\n"
-            "*Use `/budget tokens=500000` to set your monthly token limit, or "
-            "`/budget max_output_tokens=1024` to cap each response. "
-            "Use `/budget paid_auto_failover:true` only if you want automatic fallback "
+            "*Use `/settings budget tokens=500000` to set your monthly token limit, or "
+            "`/settings budget max_output_tokens=1024` to cap each response. "
+            "Use `/settings budget paid_auto_failover:true` only if you want automatic fallback "
             "to paid or unverified models that you have separately approved.*\n"
             "*Missing provider usage is conservatively estimated from text. This is not a currency-denominated bill cap.*"
         )
@@ -3647,7 +3647,7 @@ class AshenCog(commands.Cog):
             await interaction.followup.send(
                 icons.custom("warn", "⚠️")
                 + " Your remaining daily or monthly token budget cannot cover both comparison requests. "
-                "Review /budget or try again after it resets.",
+                "Review /settings budget or try again after it resets.",
                 ephemeral=True,
             )
             return
