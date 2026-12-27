@@ -41,7 +41,6 @@ EXTENSIONS = [
     "bot.privacy",
     "bot.nekos",
     "bot.media",
-    "bot.voice",
 ]
 
 # Commands that must be reachable for the README's feature list to be true.
@@ -49,7 +48,6 @@ REQUIRED_COMMANDS = {
     "settings",
     "chat",
     "ask",
-    "compare",
     "insights",
     "usage",
     "privacy",
@@ -102,7 +100,34 @@ class ExtensionTests(unittest.TestCase):
         self.assertEqual(
             problems, [], "extensions that failed to load:\n" + "\n".join(problems)
         )
-        self.assertGreaterEqual(len(bot.tree.get_commands()), 35)
+        self.assertGreaterEqual(len(bot.tree.get_commands()), 34)
+
+    def test_ask_controls_and_settings_own_voice_and_identity(self):
+        async def run():
+            bot = commands.Bot(command_prefix="!", intents=discord.Intents.default())
+            for ext in EXTENSIONS:
+                await bot.load_extension(ext)
+            return bot.tree.get_commands()
+
+        roots = asyncio.run(run())
+        root_names = {command.name for command in roots}
+        self.assertIn("ask", root_names)
+        self.assertIn("chat", root_names)
+        self.assertNotIn("reset", root_names)
+        self.assertNotIn("compare", root_names)
+        self.assertNotIn("voice", root_names)
+        settings = next(command for command in roots if command.name == "settings")
+        settings_names = {command.name for command in settings.commands}
+        self.assertIn("voice", settings_names)
+        self.assertIn("identity", settings_names)
+
+        from bot.commands import AskControlsView, AskCompareModal
+        controls = AskControlsView(None, 12345)
+        self.assertEqual(
+            {item.custom_id for item in controls.children},
+            {"ashen:ask:reset", "ashen:ask:compare"},
+        )
+        self.assertEqual(len(AskCompareModal(None, 12345).children), 3)
 
     def test_settings_group_replaces_connection_and_account_shortcuts(self):
         from bot.commands import AshenCog
