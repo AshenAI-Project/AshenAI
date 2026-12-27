@@ -5,7 +5,7 @@ Use `/help` → **Media & Creativity** for image generation, Great Sage voice, p
 ## Generate
 - `/imagine` generates an image with the configured image provider.
 - `/speak` generates speech using AshenAI's fixed Great Sage voice profile.
-- `/voice` privately changes your Great Sage speaking speed; the default is 1.00x and the voice identity remains fixed.
+- `/settings voice` privately changes your Great Sage speaking speed; the default is 1.00x. Voice configuration is part of the unified settings center.
 - Video generation is not offered.
 
 ## Provider setup
