@@ -17,6 +17,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from bot import chat, dashboard_auth
+from bot.command_registry import build_command_registry
 from core.discord_invite import DISCORD_INVITE_PERMISSIONS, discord_invite_url
 from core import (
     ai_policy,
@@ -3968,7 +3969,7 @@ class AshenCog(commands.Cog):
     async def help_cmd(self, interaction: discord.Interaction):
         """Show the interactive Components V2 command center."""
         await interaction.response.send_message(
-            view=HelpLayoutView(interaction.user.id), ephemeral=True
+            view=HelpLayoutView(interaction.user.id, bot=self.bot), ephemeral=True
         )
 
     # ----- starter allowance (disabled by default) -----
@@ -4160,11 +4161,32 @@ class HelpLayoutView(discord.ui.LayoutView):
         "support": ("Support & Feedback", "help", "Bug reports, suggestions, and community support.",
             "`/feedback` send a suggestion or bug report\nUse the Support button below to visit the AshenAI support server."),
     }
-    def __init__(self, owner_id: int, page: str = "overview"):
+    def __init__(self, owner_id: int, page: str = "overview", *, bot=None):
         super().__init__(timeout=300)
         self.owner_id = int(owner_id)
+        self.bot = bot
+        self.registry = build_command_registry(bot) if bot is not None else None
         self.page = page if page in self.CATEGORIES or page == "overview" else "overview"
         self._build()
+
+    def _category_body(self, category: str, fallback: str) -> str:
+        if self.registry is None:
+            return fallback
+        entries = [item for item in self.registry["commands"] if item["category"] == category]
+        if not entries:
+            return "No commands are currently registered in this category."
+        lines = []
+        for item in entries[:24]:
+            label = "/" + item["name"] if item["kind"] == "application" else "ash " + item["name"].removeprefix("ash ")
+            description = item["description"]
+            if item["owner_only"]:
+                description += " · Bot owner only"
+            elif item["guild_only"]:
+                description += " · Server only"
+            lines.append(label + " — " + description)
+        if len(entries) > 24:
+            lines.append("…and " + str(len(entries) - 24) + " more. See the Commands page for the full list.")
+        return "\n".join(lines)[:3600]
 
     def _build(self):
         self.clear_items()
@@ -4189,7 +4211,8 @@ class HelpLayoutView(discord.ui.LayoutView):
                 media=discord.UnfurledMediaItem(url=self.BANNER_URL),
                 description="AshenAI official hero artwork"))
         else:
-            label, asset, _, body = self.CATEGORIES[self.page]
+            label, asset, _, fallback = self.CATEGORIES[self.page]
+            body = self._category_body(self.page, fallback)
             text = f"### {icons.custom(asset, '')} {label}\n{body}"
             gallery = None
 
@@ -4221,7 +4244,7 @@ class HelpLayoutView(discord.ui.LayoutView):
                 ephemeral=True)
             return
         await interaction.response.edit_message(
-            view=HelpLayoutView(self.owner_id, interaction.data["values"][0]))
+            view=HelpLayoutView(self.owner_id, interaction.data["values"][0], bot=self.bot))
 
     async def on_error(self, interaction: discord.Interaction, error: Exception, item):
         log.exception("help layout failed error=%s", type(error).__name__)
