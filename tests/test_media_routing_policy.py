@@ -298,17 +298,11 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(run.await_args.args[1], ["shared-voice-key"])
         interaction.followup.send.assert_awaited_once()
 
-    async def test_mediareset_removes_personal_key_and_selection(self):
-        from discord import app_commands
+    async def test_settings_removal_clears_personal_key_and_selection(self):
+        from bot.commands import _remove_personal_media_connection
 
-        cog = self.make_cog()
-        interaction = self.make_interaction()
-        with patch("bot.media_cog.db.execute", new=AsyncMock(side_effect=[1, 1, 1])) as execute:
-            await MediaCog.mediareset_cmd.callback(
-                cog,
-                interaction,
-                app_commands.Choice(name="Image · Z.AI GLM-Image", value="media_image_zhipu"),
-            )
+        with patch("bot.commands.db.execute", new=AsyncMock()) as execute:
+            await _remove_personal_media_connection(42, "image", "zhipu")
         self.assertEqual(execute.await_count, 3)
         self.assertEqual(execute.await_args_list[0].args[1], (42, "media_image_zhipu"))
         self.assertEqual(execute.await_args_list[1].args[1], (42, "media_image_zhipu"))
@@ -316,8 +310,6 @@ class MediaRoutingPolicyTests(unittest.IsolatedAsyncioTestCase):
             execute.await_args_list[2].args[1],
             ("media_provider:image:42", "media_model:image:42"),
         )
-        interaction.response.send_message.assert_awaited_once()
-        self.assertTrue(interaction.response.send_message.await_args.kwargs["ephemeral"])
 
     async def test_shared_quota_exhaustion_stops_generation(self):
         cog = self.make_cog()

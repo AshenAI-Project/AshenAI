@@ -74,6 +74,7 @@ class SetupProviderModelSelectionTests(unittest.IsolatedAsyncioTestCase):
             patch("bot.commands._setup_connected_providers", new=AsyncMock(
                 return_value={"groq"}
             )),
+            patch("bot.commands.db.fetchone", new=AsyncMock(return_value=None)),
         ):
             await view.on_provider(interaction)
         setup = interaction.response.edit_message.await_args.kwargs["view"]

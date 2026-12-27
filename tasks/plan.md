@@ -41,7 +41,7 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 ## CI and repository state
 
 - [x] PRs #156 through #166 were merged; main application release 3142051 passed Python/TypeScript tests, Docker image build and CodeQL.
-- [x] PR #179 removed model search from Discord setup; PR #180 unified settings entry; PR #182 added moderation/server centers; PR #183 added personalization center and persisted response preferences; PR #184 added media center; PR #185 added the live command registry; PR #186 added visible provider-failover notices.
+- [x] PR #179 removed model search from Discord setup; PR #180 unified settings entry; follow-up command UX fix makes `/settings` the single provider setup and connection-management hub; the standalone `/media` center and `/setup` entry point were retired; PR #182 added moderation/server centers; PR #183 added personalization center and persisted response preferences; PR #184 added media center; PR #185 added the live command registry; PR #186 added visible provider-failover notices.
 - [x] PR #187 added private Great Sage speed controls, optional Imagine art direction and repaired chat system-prompt composition; exact-head Tests, Docker build and CodeQL passed. Merge: `be0c593`.
 - [x] PR #188 refreshed the authoritative delivery checklist and roadmap with verified deployment, health and command-registry evidence. Merge: `acc13b6`.
 - [x] PR #190 made `/voice` preference reads/writes resilient, validates saved speed choices and returns private errors on failed writes; exact-head Tests, Docker build and CodeQL passed. Merge: `aaaf245`.
@@ -81,7 +81,7 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 - [ ] Run live image generation using each configured provider (Cloudflare Workers AI, AI Horde, Z.AI and any configured fal route), including invalid-key and quota-exhaustion cases.
 - [ ] Run live Great Sage TTS with the configured Deepgram key; listen to the sample for clarity, pacing and voice identity. Current fixed identity is Deepgram Flux Cliff at default speed 1.00x with per-user `/voice` speed controls. PR #190 adds safe fallback when preference storage is unavailable. Live audio quality still requires owner listening acceptance.
 - [ ] Verify shared image/voice daily limits, personal-key quota isolation, UTC reset behavior and restart persistence.
-- [ ] Exercise all 79 synced global slash commands (92 live application-command entries including nested subcommands/context-menu commands) in an owner-controlled test guild, including /setup connection indicators, Regenerate/Shorter replacement behavior, Stop cleanup and all 78 Ash actions.
+- [ ] Exercise the current synced global slash-command catalog in an owner-controlled test guild, including /settings provider indicators, Regenerate/Shorter replacement behavior, Stop cleanup and all 78 Ash actions.
 
 ## Priority 1 — AI routing, quotas and spend protection
 

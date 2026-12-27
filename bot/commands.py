@@ -126,12 +126,12 @@ def _failure_hint(status: int | None, provider: str | None) -> str:
     if status == 402:
         return f"{who} has no credit (402). Switch to a free model with `/model`."
     if status in (401, 403):
-        return "Your API key was rejected. Run `/setup` to reconnect it."
+        return "Your API key was rejected. Run `/settings` to reconnect it."
     if status == 404:
         return "That model was not found. Pick another with `/model`."
     if status in (502, 504):
         return f"The {who} gateway is unavailable ({status}). Try again shortly."
-    return "Check your key with `/setup` and your model with `/model`."
+    return "Check your key with `/settings` and your model with `/model`."
 
 
 PERSONA_CHOICES = [
@@ -149,7 +149,7 @@ def scope_for(channel_id: int) -> str:
     return f"ch:{channel_id}"
 
 
-# ---------------- /setup ----------------
+# ---------------- /settings ----------------
 
 
 # Official key-creation pages. Only the currently selected provider is shown.
@@ -397,6 +397,73 @@ class SetupModal(discord.ui.Modal):
 
 
 
+class ExistingProviderAuthorizationModal(discord.ui.Modal):
+    """Grant billing consent for a model/provider without replacing saved keys."""
+
+    def __init__(self, setup_view, model: str):
+        self.setup_view = setup_view
+        self.model = model
+        super().__init__(title="Authorize model change")
+        self.confirmation = discord.ui.TextInput(
+            label="Billing authorization",
+            placeholder="Type FREE (eligible conditional tier) or I AGREE",
+            min_length=4,
+            max_length=7,
+        )
+        self.add_item(self.confirmation)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        view = self.setup_view
+        uid, provider, category = view.owner_id, view.provider, view.category
+        answer = self.confirmation.value.strip().upper()
+        try:
+            if category == "ai":
+                label = models.billing_label(provider, self.model)
+                if label == "CONDITIONAL FREE" and answer == "FREE":
+                    await ai_policy.set_free_tier_attestation(uid, provider, True)
+                elif answer == "I AGREE":
+                    await ai_policy.set_paid_model_consent(uid, provider, self.model, True)
+                else:
+                    await interaction.response.send_message(
+                        "No authorization was saved. Type FREE only if your provider dashboard confirms an eligible Free tier, or type I AGREE to authorize charges for this exact model.",
+                        ephemeral=True,
+                    )
+                    return
+                allowed = await ai_policy.model_allowed_for_user(uid, provider, self.model)
+            else:
+                if answer != "I AGREE":
+                    await interaction.response.send_message(
+                        "No authorization was saved. Type I AGREE only if you authorize possible charges for this media provider.",
+                        ephemeral=True,
+                    )
+                    return
+                await ai_policy.set_paid_media_consent(uid, category, provider, True)
+                allowed = await ai_policy.media_provider_allowed_for_user(uid, category, provider)
+            if not allowed:
+                await interaction.response.send_message(
+                    "The provider policy still does not allow this selection. Your saved credential was not changed.",
+                    ephemeral=True,
+                )
+                return
+            await interaction.response.defer(ephemeral=True, thinking=True)
+            await view._save_existing_model(
+                interaction, self.model, authorization_confirmed=True
+            )
+        except Exception as exc:
+            log.warning("existing provider model authorization failed category=%s provider=%s type=%s", category, provider, type(exc).__name__)
+            if interaction.response.is_done():
+                await interaction.followup.send(
+                    "Authorization could not be saved. Your existing provider key and model selection were left unchanged.",
+                    ephemeral=True,
+                )
+            else:
+                await interaction.response.send_message(
+                    "Authorization could not be saved. Your existing provider key and model selection were left unchanged.",
+                    ephemeral=True,
+                )
+
+
+
 class CredentialSelect(discord.ui.Select):
     def __init__(self, parent):
         self.parent_view = parent
@@ -604,7 +671,7 @@ class SetupModelSelectView(discord.ui.View):
 
     async def on_select(self, interaction: discord.Interaction):
         if interaction.user.id != self.owner_id:
-            await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
+            await interaction.response.send_message("Please use your own /settings menu.", ephemeral=True)
             return
         selected = self.select.values[0] if self.select.values else self.selected_model
         await interaction.response.send_modal(SetupModal(self.bot, self.provider, model=selected))
@@ -873,7 +940,7 @@ class MediaModelSelectView(discord.ui.View):
 
     async def on_select(self, interaction: discord.Interaction):
         if interaction.user.id != self.owner_id:
-            await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
+            await interaction.response.send_message("Please use your own /settings menu.", ephemeral=True)
             return
         model = self.select.values[0]
         await interaction.response.send_modal(MediaCredentialModal(
@@ -941,13 +1008,13 @@ class MediaProviderPicker(discord.ui.View):
 
     async def _open_provider(self, interaction: discord.Interaction, provider: str):
         if interaction.user.id != self.owner_id:
-            await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
+            await interaction.response.send_message("Please use your own /settings menu.", ephemeral=True)
             return
         service_label = "Image Generation" if self.service == "image" else "Great Sage Voice"
         registry = providers.catalog.IMAGE_PROVIDERS if self.service == "image" else providers.catalog.VOICE_PROVIDERS
         spec = registry.get(provider)
         if spec is None:
-            await interaction.response.send_message("That provider is no longer available. Reopen /setup and try again.", ephemeral=True)
+            await interaction.response.send_message("That provider is no longer available. Reopen /settings and try again.", ephemeral=True)
             return
         embed = _brand_embed(
             f"AshenAI • {service_label}",
@@ -1036,7 +1103,7 @@ class ProviderPicker(discord.ui.View):
 
     async def on_select(self, interaction: discord.Interaction):
         if self.owner_id is not None and interaction.user.id != self.owner_id:
-            await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
+            await interaction.response.send_message("Please use your own /settings menu.", ephemeral=True)
             return
         provider = self.select.values[0]
         if provider == "openrouter":
@@ -1049,7 +1116,7 @@ class ProviderPicker(discord.ui.View):
                 (f"openrouter_oauth:{interaction.user.id}",),
             )
             # OAuth completion happens in the browser. Verify the remote
-            # credential on the next /setup visit before showing Connected.
+            # credential on the next /settings visit before showing Connected.
             try:
                 oauth_key = await chat.load_oauth_key(interaction.user.id)
                 if not oauth_key:
@@ -1116,7 +1183,7 @@ class AIProviderPriorityView(discord.ui.View):
 
     async def on_select(self, interaction: discord.Interaction):
         if interaction.user.id != self.owner_id:
-            await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
+            await interaction.response.send_message("Please use your own /settings menu.", ephemeral=True)
             return
         provider = self.select.values[0]
         from core import ai_policy
@@ -1128,7 +1195,7 @@ class AIProviderPriorityView(discord.ui.View):
                     break
         if not model:
             await interaction.response.send_message(
-                "That provider no longer has a model authorized for this account. Reopen /setup to review its billing label and consent.",
+                "That provider no longer has a model authorized for this account. Reopen /settings to review its billing label and consent.",
                 ephemeral=True,
             )
             return
@@ -1450,7 +1517,72 @@ class ConsentManagementView(discord.ui.View):
         )
 
 
-# ---------------- /setup: unified category-driven setup ----------------
+async def _remove_personal_media_connection(owner_id: int, service: str, provider: str):
+    uid = int(owner_id)
+    storage_provider = f"media_{service}_{provider}"
+    await db.execute(
+        "DELETE FROM user_keys WHERE user_id=? AND provider=?",
+        (uid, storage_provider),
+    )
+    await db.execute(
+        "DELETE FROM provider_credentials WHERE user_id=? AND provider=?",
+        (uid, storage_provider),
+    )
+    await db.execute(
+        "DELETE FROM meta WHERE key IN (?, ?)",
+        (f"media_provider:{service}:{uid}", f"media_model:{service}:{uid}"),
+    )
+
+
+async def _revoke_shared_media_connection(owner_id: int, service: str):
+    uid = int(owner_id)
+    await db.execute(
+        "DELETE FROM user_keys WHERE user_id=? AND provider GLOB ?",
+        (uid, f"global_media_{service}_*"),
+    )
+    await db.execute(
+        "DELETE FROM provider_credentials WHERE user_id=? AND provider GLOB ?",
+        (uid, f"global_media_{service}_*"),
+    )
+    await db.execute(
+        "DELETE FROM meta WHERE key IN (?, ?)",
+        (f"media_global_provider:{service}", f"media_global_model:{service}"),
+    )
+
+
+class PersonalMediaRevokeConfirmView(discord.ui.View):
+    """Confirm removal of the current user's saved image or voice connection."""
+
+    def __init__(self, owner_id: int, service: str, provider: str):
+        super().__init__(timeout=60)
+        self.owner_id = int(owner_id)
+        self.service = service
+        self.provider = provider
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id == self.owner_id:
+            return True
+        await interaction.response.send_message(
+            "These connection controls belong to another user.", ephemeral=True
+        )
+        return False
+
+    @discord.ui.button(label="Remove connection", style=discord.ButtonStyle.danger)
+    async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await _remove_personal_media_connection(self.owner_id, self.service, self.provider)
+        await interaction.response.edit_message(
+            content="Your saved media connection and its provider/model selection were removed. Shared defaults may be used if available.",
+            view=None,
+        )
+
+    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
+    async def cancel(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.edit_message(
+            content="Connection removal cancelled.", view=None
+        )
+
+
+# ---------------- /settings: unified category-driven setup ----------------
 
 
 class UnifiedSetupView(discord.ui.LayoutView):
@@ -1602,16 +1734,24 @@ class UnifiedSetupView(discord.ui.LayoutView):
             else:
                 registry = providers.catalog.IMAGE_PROVIDERS if self.category == "image" else providers.catalog.VOICE_PROVIDERS
                 name = registry[self.provider].name
-            body = (
-                f"### ✅ {name} Connected\n"
-                f"**Model:** {self.selected_model or 'Default'}\n"
-                + (
-                    "Your API key was tested and saved encrypted at rest.\n\n"
-                    if self.credential_saved
-                    else "The provider was tested using its anonymous/free access mode; no API key was stored.\n\n"
+            if self.notice and self.notice.startswith("Model updated."):
+                body = (
+                    f"### {name} · Model updated\n"
+                    f"**Model:** {self.selected_model or 'Default'}\n"
+                    f"{self.notice}\n"
+                    "Your existing provider connection remains selected."
                 )
-                + "AshenAI is ready to use your connected provider."
-            )
+            else:
+                body = (
+                    f"### ✅ {name} Connected\n"
+                    f"**Model:** {self.selected_model or 'Default'}\n"
+                    + (
+                        "Your API key was tested and saved encrypted at rest.\n\n"
+                        if self.credential_saved
+                        else "The provider was tested using its anonymous/free access mode; no API key was stored.\n\n"
+                    )
+                    + "AshenAI is ready to use your connected provider."
+                )
             self.add_item(discord.ui.Container(discord.ui.TextDisplay(content=body)))
             return
 
@@ -1621,9 +1761,9 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 "This menu shows supported integrations you can connect; unavailable research entries stay out of setup."
             )
             body = (
-                f"### {icons.custom('spark', '')} AshenAI, Setup\n"
-                "Hi! Connect your own provider API keys privately.\n"
-                "Pick a category from the menu below to get started.\n\n"
+                f"### {icons.custom('spark', '')} AshenAI · Settings & Connections\n"
+                "Review and manage your AI, image, and Great Sage voice connections.\n"
+                "Choose a category below to configure or update a provider.\n\n"
                 f"{icons.custom('chat', '')} **AI Chat Providers**, Connect OpenRouter, Gemini, Groq, DeepSeek, OpenAI, and more.\n"
                 f"{icons.custom('image', '')} **Image Generation**, Create images with Cloudflare Workers AI, Zhipu, or AI Horde.\n"
                 f"{icons.custom('spark', '')} **Great Sage Voice**, Set up Deepgram Flux Cliff for /speak.\n"
@@ -1766,8 +1906,12 @@ class UnifiedSetupView(discord.ui.LayoutView):
         emoji = _provider_emoji(self.provider)
         emoji_text = f"{emoji} " if emoji else ""
         body = (
-            f"### {emoji_text}{provider_name} Setup\n"
-            "Choose a model below or search for a custom model ID, then enter your API key."
+            f"### {emoji_text}{provider_name} {'Manage connection' if self.credential_saved else 'Setup'}\n"
+            + (
+                "Already connected. Select a model to update it without re-entering your key; the saved credential stays encrypted and unchanged."
+                if self.credential_saved else
+                "Choose a model below, then connect your API key in the private form."
+            )
         )
         if self.category == "ai":
             body += (
@@ -1812,6 +1956,33 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 emoji=icons.emoji("key"),
             )
             children.append(discord.ui.ActionRow(enter))
+        if self.credential_saved:
+            credential_actions = [
+                self._button(
+                    "Test connection", discord.ButtonStyle.success,
+                    "test-connection", self.on_test_connection, emoji=icons.emoji("check"),
+                ),
+                self._button(
+                    "Replace API key", discord.ButtonStyle.primary,
+                    "enter-api-key", self.on_enter_api_key, emoji=icons.emoji("key"),
+                ),
+            ]
+            if self.category == "ai":
+                credential_actions.append(self._button(
+                    "Manage saved keys", discord.ButtonStyle.secondary,
+                    "manage-keys", self.on_manage_keys, emoji=icons.emoji("lock"),
+                ))
+            else:
+                credential_actions.append(self._button(
+                    "Remove connection", discord.ButtonStyle.danger,
+                    "remove-media-connection", self.on_remove_media_connection,
+                    emoji=icons.emoji("trash"),
+                ))
+            children.append(discord.ui.ActionRow(*credential_actions))
+            if self.category == "ai":
+                children.append(discord.ui.TextDisplay(
+                    content="Manage, promote, or remove saved keys here. Model changes never replace your credentials."
+                ))
         self.add_item(discord.ui.Container(*children))
 
         back = self._button("← Back", discord.ButtonStyle.secondary, "back-provider", self.on_back_provider)
@@ -1835,7 +2006,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
     async def _owner(self, interaction):
         if interaction.user.id == self.owner_id:
             return True
-        await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
+        await interaction.response.send_message("Please use your own /settings menu.", ephemeral=True)
         return False
 
     async def on_manage_priority(self, interaction):
@@ -1860,7 +2031,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
                     break
         if not available:
             await interaction.response.send_message(
-                "Connect a provider and authorize at least one model first. Open /setup → AI Chat Providers to configure models.",
+                "Connect a provider and authorize at least one model first. Open /settings → AI Chat Providers to configure models.",
                 ephemeral=True,
             )
             return
@@ -1975,10 +2146,19 @@ class UnifiedSetupView(discord.ui.LayoutView):
             if self.category == "ai" else (None, None)
         )
         connected = await _setup_connected_providers(self.owner_id, self.category)
+        saved_model = None
+        if provider in connected:
+            if self.category == "ai":
+                row = await db.fetchone("SELECT model FROM users WHERE user_id=? AND provider=?", (self.owner_id, provider))
+                saved_model = str(row["model"]) if row and row["model"] else None
+            else:
+                row = await db.fetchone("SELECT value FROM meta WHERE key=?", (f"media_model:{self.category}:{self.owner_id}",))
+                saved_model = str(row["value"]) if row and row["value"] else None
         await interaction.response.edit_message(view=UnifiedSetupView(
             self.bot, self.owner_id, mode="model", category=self.category,
             provider=provider, global_default=self.global_default,
             model_names=model_names, notice=notice, connected_providers=connected,
+            credential_saved=provider in connected, selected_model=saved_model,
         ))
 
 
@@ -1996,13 +2176,178 @@ class UnifiedSetupView(discord.ui.LayoutView):
         if not await self._owner(interaction):
             return
         model = interaction.data["values"][0]
-        await self._open_credential_modal(interaction, None if model == "__custom__" else model)
+        model = None if model == "__custom__" else model
+        if self.credential_saved and model:
+            await self._save_existing_model(interaction, model)
+            return
+        await self._open_credential_modal(interaction, model)
+
+    async def _save_existing_model(
+        self, interaction, model: str, *, authorization_confirmed: bool = False
+    ):
+        """Update an existing provider selection without prompting for a secret."""
+        if self.category == "ai":
+            if not authorization_confirmed and not await ai_policy.model_allowed_for_user(self.owner_id, self.provider, model):
+                await interaction.response.send_modal(
+                    ExistingProviderAuthorizationModal(self, model)
+                )
+                return
+            await db.execute(
+                "INSERT INTO users(user_id, provider, model, created_at) VALUES(?,?,?,?) "
+                "ON CONFLICT(user_id) DO UPDATE SET provider=excluded.provider, model=excluded.model",
+                (self.owner_id, self.provider, model, int(time.time())),
+            )
+        else:
+            if not authorization_confirmed and not await ai_policy.media_provider_allowed_for_user(self.owner_id, self.category, self.provider):
+                await interaction.response.send_modal(
+                    ExistingProviderAuthorizationModal(self, model)
+                )
+                return
+            await db.execute(
+                "INSERT INTO meta(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (f"media_provider:{self.category}:{self.owner_id}", self.provider),
+            )
+            await db.execute(
+                "INSERT INTO meta(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (f"media_model:{self.category}:{self.owner_id}", model),
+            )
+        completed = UnifiedSetupView(
+            self.bot, self.owner_id, mode="done", category=self.category,
+            provider=self.provider, selected_model=model, credential_saved=False,
+            notice="Model updated. Your existing encrypted credential was kept unchanged.",
+        )
+        if interaction.response.is_done():
+            await interaction.followup.send(view=completed, ephemeral=True)
+        else:
+            await interaction.response.edit_message(view=completed)
+
+    async def on_test_connection(self, interaction):
+        if not await self._owner(interaction):
+            return
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            if self.category == "ai":
+                if not self.selected_model or not await ai_policy.model_allowed_for_user(
+                    self.owner_id, self.provider, self.selected_model
+                ):
+                    await interaction.followup.send(
+                        "Select an already-authorized model before testing this connection.",
+                        ephemeral=True,
+                    )
+                    return
+                saved = await credentials.list_keys(self.owner_id, self.provider)
+                if not saved:
+                    await interaction.followup.send(
+                        "No managed API key is saved for this provider. OAuth-only connections must be reconnected through their OAuth control.",
+                        ephemeral=True,
+                    )
+                    return
+                label = models.billing_label(self.provider, self.selected_model)
+                conditional_free_attested = (
+                    label == "CONDITIONAL FREE"
+                    and await ai_policy.has_free_tier_attestation(self.owner_id, self.provider)
+                )
+                billing_mode = "free" if label == "FREE" or conditional_free_attested else "paid"
+                last_error = None
+                for item in saved:
+                    try:
+                        await providers.chat.test_connection(
+                            self.bot.http_session, self.provider, self.selected_model,
+                            item["key"], billing_mode=billing_mode,
+                            free_tier_attested=conditional_free_attested,
+                        )
+                        await interaction.followup.send(
+                            f"Connection test passed for **{self.provider} / {self.selected_model}**. Your saved key was not changed.",
+                            ephemeral=True,
+                        )
+                        return
+                    except Exception as exc:
+                        last_error = exc
+                raise last_error or RuntimeError("No usable credential was found.")
+            storage_provider = f"media_{self.category}_{self.provider}"
+            row = await db.fetchone(
+                "SELECT ciphertext, nonce FROM user_keys WHERE user_id=? AND provider=?",
+                (self.owner_id, storage_provider),
+            )
+            secret = ""
+            if row:
+                secret = vault.decrypt(
+                    row["ciphertext"], row["nonce"], self.owner_id, storage_provider
+                )
+            elif self.provider != "aihorde":
+                await interaction.followup.send(
+                    "No personal credential is saved for this provider. Connect or replace its key first.",
+                    ephemeral=True,
+                )
+                return
+            if self.category == "image":
+                await providers.image.test_connection(
+                    self.bot.http_session, self.provider, self.selected_model or "",
+                    secret,
+                    user_id=vault.keyed_fingerprint(str(self.owner_id), "zai-image-user-v1"),
+                )
+            else:
+                await providers.voice.test_connection(
+                    self.bot.http_session, self.provider, self.selected_model or "", secret
+                )
+            await interaction.followup.send(
+                f"Connection test passed for **{self.provider} / {self.selected_model or 'Default'}**. Your saved credential was not changed.",
+                ephemeral=True,
+            )
+        except Exception as exc:
+            log.warning(
+                "provider connection test failed category=%s provider=%s error=%s",
+                self.category, self.provider, type(exc).__name__,
+            )
+            await interaction.followup.send(
+                "Connection test failed. Your saved credential and model selection were left unchanged. Check the provider key, permissions, quota, and billing status.",
+                ephemeral=True,
+            )
+
+    async def on_remove_media_connection(self, interaction):
+        if not await self._owner(interaction):
+            return
+        await interaction.response.send_message(
+            f"Remove your saved {self.category} connection for **{self.provider}**? This clears its stored credential and selected model.",
+            view=PersonalMediaRevokeConfirmView(
+                self.owner_id, self.category, self.provider
+            ),
+            ephemeral=True,
+        )
+
+    async def on_manage_keys(self, interaction):
+        if not await self._owner(interaction):
+            return
+        if self.category != "ai":
+            await interaction.response.send_message(
+                "Use /settings to remove a saved image or voice credential.",
+                ephemeral=True,
+            )
+            return
+        try:
+            saved = await credentials.list_keys(self.owner_id, self.provider)
+        except credentials.CredentialDecryptionError as exc:
+            await interaction.response.send_message(str(exc), ephemeral=True)
+            return
+        if not saved:
+            await interaction.response.send_message(
+                "No managed API keys are saved for this provider. An OAuth connection, if present, is managed with its provider controls.",
+                ephemeral=True,
+            )
+            return
+        manager = ManageKeysView(
+            self.bot, self.owner_id, self.provider, saved, self.selected_model
+        )
+        await interaction.response.send_message(
+            embed=manager.build_embed(), view=manager, ephemeral=True
+        )
 
     async def on_enter_api_key(self, interaction):
         if not await self._owner(interaction):
             return
         choices = self._model_choices()
-        await self._open_credential_modal(interaction, choices[0][0] if choices else "")
+        model = self.selected_model or (choices[0][0] if choices else "")
+        await self._open_credential_modal(interaction, model)
 
     async def _open_credential_modal(self, interaction, model):
         context = {
@@ -2053,18 +2398,7 @@ class SharedMediaRevokeConfirmView(discord.ui.View):
     @discord.ui.button(label="Confirm revoke", style=discord.ButtonStyle.danger)
     async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button):
         owner_id = int(config.OWNER_ID)
-        await db.execute(
-            "DELETE FROM user_keys WHERE user_id=? AND provider GLOB ?",
-            (owner_id, f"global_media_{self.service}_*"),
-        )
-        await db.execute(
-            "DELETE FROM provider_credentials WHERE user_id=? AND provider GLOB ?",
-            (owner_id, f"global_media_{self.service}_*"),
-        )
-        await db.execute(
-            "DELETE FROM meta WHERE key IN (?, ?)",
-            (f"media_global_provider:{self.service}", f"media_global_model:{self.service}"),
-        )
+        await _revoke_shared_media_connection(owner_id, self.service)
         await interaction.response.edit_message(
             content=(
                 f"Stored shared {self.service} credentials and the shared default selection have been revoked. "
@@ -2080,11 +2414,11 @@ class SharedMediaRevokeConfirmView(discord.ui.View):
         )
 
 
-# ---------------- /setup: OpenRouter connection options ----------------
+# ---------------- /settings: OpenRouter connection options ----------------
 
 
 class OpenRouterPicker(discord.ui.View):
-    """Second step of /setup once OpenRouter is picked.
+    """Second step of /settings once OpenRouter is picked.
 
     OpenRouter is the one provider that can be connected two ways: by pasting
     an API key, or by connecting OpenRouter OAuth directly through AshenAI. The
@@ -2196,7 +2530,7 @@ class OpenRouterPicker(discord.ui.View):
             return
 
         # Do not mark the account connected until the callback has persisted
-        # a credential. The /setup provider picker verifies it on return.
+        # a credential. The /settings provider picker verifies it on return.
 
         embed = _brand_embed(
             "AshenAI • Connect OpenRouter",
@@ -2286,7 +2620,7 @@ class StarterView(discord.ui.View):
         if not starter.enabled():
             await interaction.response.send_message(
                 "The optional starter service is currently off. No starter access was enabled. "
-                "Connect your own provider with `/setup`, or use the limited Discord-only "
+                "Connect your own provider with `/settings`, or use the limited Discord-only "
                 "OpenRouter free route when it is available.",
                 ephemeral=True,
             )
@@ -2746,29 +3080,10 @@ class AshenCog(commands.Cog):
         )
 
     @app_commands.command(
-        name="setup", description="Choose a provider, add your API key and pick a model"
-    )
-    async def setup_cmd(self, interaction: discord.Interaction):
-        try:
-            await insights.record_event(interaction.user.id, "setup_started")
-        except Exception as exc:  # noqa: BLE001 - analytics must not block setup
-            log.warning("setup event record failed: %s", type(exc).__name__)
-        await interaction.response.defer(ephemeral=True, thinking=True)
-        try:
-            status = await _setup_connection_status(interaction.user.id)
-        except Exception as exc:  # noqa: BLE001 - setup must remain available
-            log.warning("setup status lookup failed: %s", type(exc).__name__)
-            status = {}
-        view = UnifiedSetupView(
-            self.bot, interaction.user.id, mode="overview", setup_status=status
-        )
-        await interaction.followup.send(view=view, ephemeral=True)
-
-    @app_commands.command(
-        name="settings", description="Open your private AshenAI settings and setup hub"
+        name="settings", description="Open your private AshenAI settings and connections hub"
     )
     async def settings_cmd(self, interaction: discord.Interaction):
-        """Friendly entry point for account setup; existing focused commands remain available."""
+        """Open the broader private hub for AI, image, and Great Sage connections."""
         try:
             await insights.record_event(interaction.user.id, "settings_opened")
         except Exception as exc:  # noqa: BLE001 - analytics must not block settings
@@ -2800,7 +3115,7 @@ class AshenCog(commands.Cog):
             return
         if not saved:
             await interaction.followup.send(
-                "No saved keys for **{}**. Run /setup to connect one.".format(
+                "No saved keys for **{}**. Run /settings to connect one.".format(
                     provider_branding.provider_label(provider.value)
                 ),
                 ephemeral=True,
@@ -2857,7 +3172,7 @@ class AshenCog(commands.Cog):
                 )
             else:
                 extra = (
-                    "No model is currently authorized for this provider. Use /setup to confirm a conditional Free tier or explicitly approve a paid/unverified model."
+                    "No model is currently authorized for this provider. Use /settings to confirm a conditional Free tier or explicitly approve a paid/unverified model."
                 )
         elif chosen == "openrouter":
             effective_provider = "openrouter"
@@ -2870,12 +3185,12 @@ class AshenCog(commands.Cog):
                     "Model set to **openrouter/free**."
                 )
             else:
-                extra = "You have no key for it yet: run `/setup`."
+                extra = "You have no key for it yet: run `/settings`."
         elif selected_default:
             effective_provider = chosen
             effective_model = selected_default
             extra = (
-                "You have no key for it yet: run `/setup`. "
+                "You have no key for it yet: run `/settings`. "
                 f"Model default: **{selected_default}** ({models.billing_label(chosen, selected_default)}). "
             )
         else:
@@ -2884,7 +3199,7 @@ class AshenCog(commands.Cog):
             extra = (
                 "No currently authorized model is available on "
                 f"**{provider_branding.provider_label(chosen)}**, so "
-                "**openrouter/free** is the safe fallback. Run `/setup` to add a key "
+                "**openrouter/free** is the safe fallback. Run `/settings` to add a key "
                 "for that provider or connect OpenRouter OAuth."
             )
 
@@ -2917,7 +3232,7 @@ class AshenCog(commands.Cog):
                 provider, model = await gateway.resolve_provider(interaction.user.id, billing_mode="paid")
                 if provider and model and not await ai_policy.model_allowed_for_user(interaction.user.id, provider, model):
                     await interaction.followup.send(
-                        f"Your saved model {provider}/{model} needs explicit consent. Use /setup to approve it or select a verified Free model.",
+                        f"Your saved model {provider}/{model} needs explicit consent. Use /settings to approve it or select a verified Free model.",
                         ephemeral=True,
                     )
                     return
@@ -2934,7 +3249,7 @@ class AshenCog(commands.Cog):
                     "### 🤖 Active AI Configuration\n"
                     f"**Provider:** {provider_mark}`{provider_branding.provider_label(provider)}`\n"
                     f"**Model:** `{_normalize_model_id(model)}`\n\n"
-                    "*Use `/setup` to change providers or `/model <name>` to switch models.*"
+                    "*Use `/settings` to change providers or `/model <name>` to switch models.*"
                 ))))
                 await interaction.followup.send(view=view, ephemeral=True)
                 return
@@ -2958,7 +3273,7 @@ class AshenCog(commands.Cog):
             ):
                 await interaction.followup.send(
                     f"{provider}/{clean} is labelled {models.billing_label(provider, clean)} and is not authorized. "
-                    "Use /setup to provide explicit consent for this exact model, or choose a verified Free model.",
+                    "Use /settings to provide explicit consent for this exact model, or choose a verified Free model.",
                     ephemeral=True,
                 )
                 return
@@ -2976,7 +3291,7 @@ class AshenCog(commands.Cog):
                 "### 🤖 Active AI Configuration\n"
                 f"**Provider:** {provider_mark}`{provider_label}`\n"
                 f"**Model:** `{_normalize_model_id(clean)}`\n\n"
-                "*Use `/setup` to change providers or `/model <name>` to switch models.*"
+                "*Use `/settings` to change providers or `/model <name>` to switch models.*"
             ))))
             await interaction.followup.send(view=view, ephemeral=True)
         except Exception as exc:  # noqa: BLE001 - user-facing lookup failure
@@ -2997,10 +3312,10 @@ class AshenCog(commands.Cog):
         row = await db.fetchone("SELECT provider FROM users WHERE user_id=?", (uid,))
         provider = row["provider"] if row and row["provider"] else None
         if not provider:
-            # Informational only: chat still requires /setup before anything works.
+            # Informational only: chat still requires /settings before anything works.
             return [
                 app_commands.Choice(
-                    name="Run /setup first to pick a provider",
+                    name="Run /settings first to pick a provider",
                     value=(current or "gpt-4o-mini")[:100],
                 )
             ]
@@ -3053,7 +3368,7 @@ class AshenCog(commands.Cog):
         elif oauth_deleted is False:
             detail = (
                 " Local data was deleted, but OpenRouter OAuth removal could not be confirmed. "
-                "Reconnect OpenRouter through /setup → OpenRouter → Connect with OAuth."
+                "Reconnect OpenRouter through /settings → OpenRouter → Connect with OAuth."
             )
         else:
             detail = " Local data was deleted; no OpenRouter OAuth credential was present."
@@ -3338,7 +3653,7 @@ class AshenCog(commands.Cog):
             if not await ai_policy.model_allowed_for_user(uid, prov_b, other_model.strip()):
                 raise chat.UserError(
                     f"{prov_b} / {other_model.strip()} is not authorized for this account. "
-                    "Approve this exact model in /setup before using /compare."
+                    "Approve this exact model in /settings before using /compare."
                 )
             key_b = (
                 a["key"]
@@ -3632,7 +3947,7 @@ class AshenCog(commands.Cog):
                 f"{row['n']:,} request{'s' if row['n'] != 1 else ''} • {success_pct}% • "
                 f"{(row['t'] or 0):,} tokens"
             )
-        body = "\n".join(model_lines) if model_lines else "No successful requests yet. Use the /setup command to get started."
+        body = "\n".join(model_lines) if model_lines else "No successful requests yet. Use the /settings command to get started."
         content = f"### 🏆 Top {count} Models\n{body}"
         view = discord.ui.LayoutView(timeout=300)
         view.add_item(discord.ui.Container(discord.ui.TextDisplay(content=content)))
@@ -3684,7 +3999,7 @@ class AshenCog(commands.Cog):
         if failure_rate > 0.20:
             breakdown += (
                 "\n\nMore than 1 in 5 requests failed. Check your key and model "
-                "name with `/setup` and `/model`."
+                "name with `/settings` and `/model`."
             )
 
         gallery = discord.ui.MediaGallery(
@@ -3982,7 +4297,7 @@ class AshenCog(commands.Cog):
         embed = discord.Embed(title="Optional starter service", color=EMBER)
         if not s["enabled"]:
             embed.description = (
-                "The optional starter service is currently **off**. Connect any provider with `/setup`; "
+                "The optional starter service is currently **off**. Connect any provider with `/settings`; "
                 "the operator-managed OpenRouter free-only Discord fallback may be available "
                 "when configured and within its limits."
             )
@@ -4022,7 +4337,7 @@ class AshenCog(commands.Cog):
                 "eligible Discord requests may use the operator-managed OpenRouter free-only fallback "
                 "when available and within its caps. The starter backend is separate and only used "
                 "when enabled and accepted.\n\n"
-                "Use /setup to connect providers. Billing labels and exact consent are per model; `/consent` reviews or revokes approvals."
+                "Use /settings to connect providers. Billing labels and exact consent are per model; `/consent` reviews or revokes approvals."
             ),
         )
         await interaction.response.send_message(
@@ -4094,7 +4409,7 @@ class AshenCog(commands.Cog):
                 await message.channel.send(
                     icons.custom("lock", "🔒")
                     + f" {message.author.mention}, that looked like a secret key{removed}. If it was real, "
-                    "**delete it at your provider now** and make a new one. Use `/setup` to give me a key privately.",
+                    "**delete it at your provider now** and make a new one. Use `/settings` to give me a key privately.",
                     allowed_mentions=discord.AllowedMentions(users=[message.author]),
                 )
             except discord.HTTPException:
@@ -4144,10 +4459,10 @@ class HelpLayoutView(discord.ui.LayoutView):
     CATEGORIES = {
         "ai": ("AI & Conversation", "chat", "Chat, questions, model comparisons, and battles.",
             "`/chat` remembered channel chat\n`/ask` one-shot question\n`/compare` compare two models\n`/arena` anonymous model face-off\nMention AshenAI or message it directly in DMs."),
-        "media": ("Media & Creativity", "image", "Image generation, Great Sage voice, and developer tools.",
-            "`/media` private media center\n`/imagine` generate an image\n`/speak` Great Sage voice\n`/toolbox` rewrites, explanations, ideas, and more\n`/explain-error`, `/review`, `/regex`, `/sql` developer tools."),
+        "media": ("Media & Creativity", "image", "Image generation, Great Sage voice, and creative tools.",
+            "`/imagine` generate an image\n`/speak` Great Sage voice\n`/voice` change speaking speed\nShared image and voice keys allow 10 generations per user, per service, per UTC day; personal keys use the provider account quota. Configure or manage connections in `/settings`. Video generation is not offered.\n`/toolbox`, `/explain-error`, `/review`, `/regex`, and `/sql` developer tools."),
         "settings": ("Settings & Profiles", "gear", "Providers, per-model billing labels and consent, models, personalities, and budgets.",
-            "`/settings` private settings hub  |  `/setup` guided provider setup\n`/keys` manage up to five keys per provider\n`/provider` switch provider  |  `/model` choose model\nBilling labels and consent are handled per model and media provider\n`/personalize` private profile and preferences center\n`/personality`, `/build-personality`, `/list-personalities`\n`/style` reply length  |  `/language` reply language\n`/budget` monthly token budget  |  `/retention` history retention\n`/profile create`, `/profile list`, `/profile use` saved presets\n`/starter` and `/mode` show optional starter availability and setup options."),
+            "`/settings` configure and manage AI, image, and voice connections\n`/keys` manage up to five keys per provider\n`/provider` switch provider  |  `/model` choose model\nBilling labels and consent are handled per model and media provider\n`/personalize` private profile and preferences center\n`/personality`, `/build-personality`, `/list-personalities`\n`/style` reply length  |  `/language` reply language\n`/budget` monthly token budget  |  `/retention` history retention\n`/profile create`, `/profile list`, `/profile use` saved presets\n`/starter` and `/mode` show optional starter availability and setup options."),
         "games": ("Games & Challenges", "star", "Quizzes, trivia, arena battles, and prefix games.",
             "`/quiz` and `/trivia` timed quizzes\n`/arena` model battle  |  `/leaderboard` server scores\nPrefix games: `ash mine`, `ash battle`, `ash lottery`, `ash hunt`, `ash slots`."),
         "actions": ("Ash Actions", "heart", "78 animated reactions, including hug, dance, and wave.",
@@ -4196,7 +4511,7 @@ class HelpLayoutView(discord.ui.LayoutView):
                 "Hi! I'm **AshenAI**, your AI companion, creative studio, games, and server toolkit.",
                 "Quick start: `/settings` to get connected, `/chat` to start talking, or `/help` to browse.", "",
                 f"{icons.custom('chat', '')} **AI & Conversation**, Chat, ask questions, compare models, and run model battles.",
-                f"{icons.custom('image', '')} **Media & Creativity**, `/media` for images, Great Sage voice, setup, and usage limits.",
+                f"{icons.custom('image', '')} **Media & Creativity**, the Media & Creativity category for images, Great Sage voice, setup, and usage limits.",
                 f"{icons.custom('gear', '')} **Settings & Profiles**, `/settings` for providers and keys, `/personalize` for profiles and reply preferences.",
                 f"{icons.custom('star', '')} **Games & Challenges**, Quizzes, trivia, arena battles, and prefix minigames.",
                 f"{icons.custom('heart', '')} **Ash Actions**, 78 animated reaction GIFs (`ash hug`, `ash dance`, `ash wave`).",

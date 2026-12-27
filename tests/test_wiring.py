@@ -47,7 +47,7 @@ EXTENSIONS = [
 
 # Commands that must be reachable for the README's feature list to be true.
 REQUIRED_COMMANDS = {
-    "setup",
+    "settings",
     "chat",
     "ask",
     "compare",

@@ -261,11 +261,72 @@ class ProviderLogoRenderingTests(unittest.TestCase):
 
 
 class NamedPrivateCommandTests(unittest.TestCase):
-    def test_setup_status_and_help_responses_are_supported(self):
-        # These names remain registered; response style is checked in their
-        # dedicated tests. This guards accidental command removal.
-        for name in ("setup", "status", "help", "usage", "provider"):
-            self.assertTrue(hasattr(AshenCog, name + "_cmd"))
+    def test_settings_is_the_single_provider_configuration_entrypoint(self):
+        from bot.commands import UnifiedSetupView
+
+        self.assertFalse(hasattr(AshenCog, "setup_cmd"))
+        self.assertTrue(hasattr(AshenCog, "settings_cmd"))
+
+        async def run_settings():
+            send = AsyncMock()
+            interaction = SimpleNamespace(
+                user=SimpleNamespace(id=42),
+                response=SimpleNamespace(defer=AsyncMock()),
+                followup=SimpleNamespace(send=send),
+            )
+            cog = object.__new__(AshenCog)
+            cog.bot = object()
+            with (
+                patch("bot.commands.insights.record_event", AsyncMock()),
+                patch(
+                    "bot.commands._setup_connection_status",
+                    AsyncMock(return_value={"ai": "Already set up", "image": "Not set up", "voice": "Not set up"}),
+                ),
+            ):
+                await AshenCog.settings_cmd.callback(cog, interaction)
+            view = send.await_args.kwargs["view"]
+            self.assertIsInstance(view, UnifiedSetupView)
+            self.assertEqual(view.mode, "overview")
+            self.assertEqual(view.setup_status["ai"], "Already set up")
+            self.assertTrue(send.await_args.kwargs["ephemeral"])
+
+        asyncio.run(run_settings())
+
+    def test_media_guidance_is_available_without_a_media_slash_command(self):
+        from bot.media_center import media_embed
+
+        description = media_embed("setup").description
+        self.assertIn("`/settings` → **Image Generation**", description)
+        self.assertIn("`/settings` → **Great Sage Voice**", description)
+        self.assertNotIn("`/media`", description)
+
+
+    def test_connected_provider_model_change_does_not_request_a_key(self):
+        from bot.commands import UnifiedSetupView
+
+        async def run(category, provider, model):
+            response = SimpleNamespace(edit_message=AsyncMock(), send_modal=AsyncMock(), is_done=lambda: False)
+            interaction = SimpleNamespace(
+                user=SimpleNamespace(id=42),
+                data={"values": [model]},
+                response=response,
+            )
+            view = UnifiedSetupView(
+                object(), 42, mode="model", category=category, provider=provider,
+                credential_saved=True, selected_model=model,
+            )
+            if category == "ai":
+                allowed = patch("bot.commands.ai_policy.model_allowed_for_user", AsyncMock(return_value=True))
+            else:
+                allowed = patch("bot.commands.ai_policy.media_provider_allowed_for_user", AsyncMock(return_value=True))
+            with allowed, patch("bot.commands.db.execute", AsyncMock()) as execute:
+                await view.on_model_select(interaction)
+                self.assertTrue(execute.await_count >= 1)
+            response.send_modal.assert_not_awaited()
+            response.edit_message.assert_awaited_once()
+
+        asyncio.run(run("ai", "groq", "openai/gpt-oss-20b"))
+        asyncio.run(run("image", "fal", "fal-ai/flux/schnell"))
 
 
 class SetupViewErrorTests(unittest.TestCase):

@@ -37,8 +37,9 @@ class OnboardingTests(unittest.TestCase):
         self.assertEqual(embed.thumbnail.url, ICON_URL)
         self.assertEqual(embed.image.url, SOCIAL_IMAGE_URL)
         self.assertIn("Test Server", embed.description)
-        for command in ("/help", "/setup", "/settings", "/about", "/server", "/mod"):
+        for command in ("/help", "/settings", "/about", "/server", "/mod"):
             self.assertIn(command, embed.description)
+        self.assertNotIn("/setup", embed.description)
         self.assertIsNone(embed.footer.icon_url)
 
     def test_welcome_view_has_working_external_links(self):
@@ -97,7 +98,8 @@ class OnboardingTests(unittest.TestCase):
         )
         self.assertTrue(asyncio.run(send_server_welcome(guild)))
         args, kwargs = channel.send.await_args
-        self.assertIn("/setup", args[0])
+        self.assertIn("/settings", args[0])
+        self.assertNotIn("/setup", args[0])
         self.assertIn(WEBSITE_URL, args[0])
         self.assertNotIn("embed", kwargs)
 
