@@ -1825,10 +1825,23 @@ class UnifiedSetupView(discord.ui.LayoutView):
             )
             children.append(discord.ui.ActionRow(enter))
         if self.credential_saved:
-            children.append(discord.ui.ActionRow(self._button(
-                "Replace API key", discord.ButtonStyle.primary,
-                "enter-api-key", self.on_enter_api_key, emoji=icons.emoji("key"),
-            )))
+            credential_actions = [
+                self._button(
+                    "Replace API key", discord.ButtonStyle.primary,
+                    "enter-api-key", self.on_enter_api_key, emoji=icons.emoji("key"),
+                )
+            ]
+            if self.category == "ai":
+                credential_actions.append(self._button(
+                    "Manage saved keys", discord.ButtonStyle.secondary,
+                    "manage-keys", self.on_manage_keys, emoji=icons.emoji("lock"),
+                ))
+            children.append(discord.ui.ActionRow(*credential_actions))
+            children.append(discord.ui.TextDisplay(
+                content=("Use `/mediareset` to remove this saved image or voice connection."
+                         if self.category in {"image", "voice"}
+                         else "Use the key manager to promote or remove saved keys. Model changes never replace your credentials.")
+            ))
         self.add_item(discord.ui.Container(*children))
 
         back = self._button("← Back", discord.ButtonStyle.secondary, "back-provider", self.on_back_provider)
@@ -2062,6 +2075,33 @@ class UnifiedSetupView(discord.ui.LayoutView):
             provider=self.provider, selected_model=model, credential_saved=False,
             notice="Model updated. Your existing encrypted credential was kept unchanged.",
         ))
+
+    async def on_manage_keys(self, interaction):
+        if not await self._owner(interaction):
+            return
+        if self.category != "ai":
+            await interaction.response.send_message(
+                "Use /mediareset to remove a saved image or voice credential.",
+                ephemeral=True,
+            )
+            return
+        try:
+            saved = await credentials.list_keys(self.owner_id, self.provider)
+        except credentials.CredentialDecryptionError as exc:
+            await interaction.response.send_message(str(exc), ephemeral=True)
+            return
+        if not saved:
+            await interaction.response.send_message(
+                "No managed API keys are saved for this provider. An OAuth connection, if present, is managed with its provider controls.",
+                ephemeral=True,
+            )
+            return
+        manager = ManageKeysView(
+            self.bot, self.owner_id, self.provider, saved, self.selected_model
+        )
+        await interaction.response.send_message(
+            embed=manager.build_embed(), view=manager, ephemeral=True
+        )
 
     async def on_enter_api_key(self, interaction):
         if not await self._owner(interaction):
