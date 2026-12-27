@@ -4,7 +4,7 @@
 **Canonical repository:** AshenAI-Project/AshenAI  
 **Production host:** Wispbyte single-host deployment only  
 **Latest `main` commit:** `8b05a80ab1b85555663f25af373537a4e75f571b` (PR #198). PR-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed.
-**Last live production snapshot:** PR #197 commit `b4dcce7` is reflected by the public command API; `/healthz` and `/readyz` report ready and the API reports 84 flattened actions. PR #198's automatic Wispbyte deployment was not yet reflected in the public catalog at this refresh.
+**Latest confirmed production:** PR #198 commit `8b05a80` is reflected by the public command API. `/healthz` and `/readyz` report ready; `/api/v1/commands` reports 84 flattened actions and 54 unique top-level command roots.
 
 The authoritative checklist is [tasks/plan.md](../tasks/plan.md). This roadmap summarizes the current architecture, verified releases and the remaining release gates. Older dated audits are historical snapshots and must not be treated as current status.
 
@@ -38,17 +38,17 @@ PR #173 head `a31bfab` passed Python/TypeScript analysis, unit tests, TypeScript
 
 ## Production status
 
-Wispbyte's last public production snapshot reflects PR #197 (`b4dcce7`): website/API ready, Discord gateway ready, and 84 flattened application-command actions across 8 categories. PR #198 (`8b05a80`) is merged to `main`; its Wispbyte deployment and post-deploy root-command count still require confirmation. These counts are different counting layers. The current verified runtime snapshot is:
+Public production now reflects PR #198 (`8b05a80`): website/API and gateway readiness checks are green, and the live command API reports 84 flattened actions across 8 categories with 54 unique top-level command roots. These counts are different counting layers. The current verified runtime snapshot is:
 - Single-host website/dashboard API startup.
 - Discord connected as AshenAI#1467.
-- After PR #196, Wispbyte logged 71 top-level global slash command entries; the live command registry after PR #197 reports 84 flattened application-command actions, including nested subcommands and two message context-menu actions. PR #198 is expected to reduce the root count further while retaining 84 leaf actions; confirm from the post-deploy startup log.
+- After PR #198, the live flattened command API reports 84 application actions, including nested subcommands and two message context-menu actions; the 54 unique first-segment names represent the top-level command roots.
 - 114 application emojis available.
 
 After deployment a60b05dc (3142051), the homepage rendered, /healthz returned status=ok, /readyz returned status=ready, and both reported bot_ready=true and gateway_ready=true. The Gemini guide also passed a live public check: no /aimode command remains and the per-model billing-consent instructions are present. Service health is not proof that a provider inference or authenticated OAuth journey has succeeded.
 
 ## Remaining delivery phases
 
-Command-count convention: the startup log counts top-level global slash-command entries; the live registry flattens nested subcommands and includes message context-menu actions. The pre-consolidation baseline was 76 top-level entries and 89 flattened actions. PR #196 brought the startup root count to 71; PR #197/#198 are expected to bring it to 54, with 84 flattened actions retained. Verify the 54-root count after PR #198 deployment. The command-consolidation design target remains approximately 35 top-level entries, with existing functionality retained as nested actions.
+Command-count convention: the startup log counts top-level global slash-command entries; the live registry flattens nested subcommands and includes message context-menu actions. The pre-consolidation baseline was 76 top-level entries and 89 flattened actions. After PRs #193–#198, the live deployed catalog reports 54 top-level roots and 84 flattened actions. The command-consolidation design target remains approximately 35 top-level entries, with existing functionality retained as nested actions.
 
 ### 1. Live provider and model acceptance
 - Test one user-owned provider key and one shared Discord route without exposing credentials.
