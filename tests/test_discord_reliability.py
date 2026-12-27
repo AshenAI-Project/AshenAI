@@ -301,6 +301,34 @@ class NamedPrivateCommandTests(unittest.TestCase):
         self.assertNotIn("`/media`", description)
 
 
+    def test_connected_provider_model_change_does_not_request_a_key(self):
+        from bot.commands import UnifiedSetupView
+
+        async def run(category, provider, model):
+            response = SimpleNamespace(edit_message=AsyncMock(), send_modal=AsyncMock())
+            interaction = SimpleNamespace(
+                user=SimpleNamespace(id=42),
+                data={"values": [model]},
+                response=response,
+            )
+            view = UnifiedSetupView(
+                object(), 42, mode="model", category=category, provider=provider,
+                credential_saved=True, selected_model=model,
+            )
+            if category == "ai":
+                allowed = patch("bot.commands.ai_policy.model_allowed_for_user", AsyncMock(return_value=True))
+            else:
+                allowed = patch("bot.commands.ai_policy.media_provider_allowed_for_user", AsyncMock(return_value=True))
+            with allowed, patch("bot.commands.db.execute", AsyncMock()) as execute:
+                await view.on_model_select(interaction)
+                self.assertTrue(execute.await_count >= 1)
+            response.send_modal.assert_not_awaited()
+            response.edit_message.assert_awaited_once()
+
+        asyncio.run(run("ai", "groq", "openai/gpt-oss-20b"))
+        asyncio.run(run("image", "fal", "fal-ai/flux/schnell"))
+
+
 class SetupViewErrorTests(unittest.TestCase):
     def test_starter_byok_uses_components_v2_view_without_legacy_content(self):
         from bot.commands import StarterView, UnifiedSetupView
