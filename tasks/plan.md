@@ -3,8 +3,8 @@
 **Updated:** 27 December 2026  
 **Canonical repository:** AshenAI-Project/AshenAI  
 **Production host:** Wispbyte only  
-**Latest `main` commit:** `be0c593fafa85067d5284504c9a187b758fcb7b0` (PR #187). Main-branch Tests, Docker build and CodeQL are running; PR #187's exact-head Tests, Docker build and CodeQL all passed.
-**Latest confirmed Wispbyte deployment:** historical record `3142051` only. On 27 December 2026 the Wispbyte connector reports the AI Pass inactive; live deployment SHA and server status cannot currently be verified.
+**Latest `main` commit:** `be0c593fafa85067d5284504c9a187b758fcb7b0` (PR #187). Main-branch Tests and Docker build passed; CodeQL is still running. PR #187's exact-head Tests, Docker build and CodeQL all passed.
+**Latest confirmed Wispbyte deployment:** commit `be0c593` (PR #187). Wispbyte's GitHub deployment reports success and live commit `be0c593`; the Ashenai server is running.
 
 This is the current source of truth. Dated audit reports and old roadmap snapshots are historical, not current acceptance evidence.
 
@@ -46,8 +46,8 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 - [x] Exact-head Python/TypeScript tests, Docker image build and CodeQL passed for PRs #157–#163 and #166.
 - [x] PR #173 merged as `c9978e7`; PR #174 merged as `40943d9`; PR #175 merged as `5557c00`.
 - [x] PR-head tests, Python/TypeScript analysis, Docker builds and CodeQL passed for PRs #173, #174 and #175.
-- [ ] Main-branch Tests, Docker build and CodeQL for merge commit `be0c593` are running; verify all three before treating the release as fully green.
-- [ ] Close or replace stale documentation PR #178; recheck open PRs after the refreshed status update.
+- [x] Main-branch Tests and Docker build passed for merge commit `be0c593`; CodeQL is still running and must finish before the main-branch security gate is fully green.
+- [x] Superseded the stale documentation-only PR #178 with a refreshed deployment-status PR.
 - [x] Saved and verified ACTIVE `Protect main branch` ruleset targeting the default branch. It requires PRs, conversation resolution, `unit-tests`, `typescript-tests`, `build-and-push`, and `Analyze Python and TypeScript`; blocks force pushes and deletion; has zero required approvals and an empty bypass list. Follow-up refinement remains: strict up-to-date status checks are currently OFF (`strict_required_status_checks_policy=false`).
 - [ ] Verify CodeRabbit, SonarQube Cloud, GitGuardian, Snyk, Imgbot and All Contributors are enabled for this repository and actively running. Config files alone are not evidence of active scans.
 - [ ] CodeRabbit automatic review is disabled for this repository because it has fewer than 10 stars. Manual review is possible but currently rate-limited; CodeRabbit Verify also reports that a billing admin must review Agent access. Do not claim automatic review is operational.
@@ -55,10 +55,10 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 ## Production deployment and runtime
 
 - [x] Wispbyte GitHub deployment follows AshenAI-Project/AshenAI, branch main, repository root, with pip install -r requirements.txt and restart.
-- [ ] Wispbyte AI Pass currently reports inactive on 27 December 2026; renew it before attempting deployment inspection.  
-- [ ] Recheck the live deployment after Wispbyte AI Pass access is restored. Do not claim the latest `main` commit is live until the deployed SHA is checked.
+- [x] Wispbyte AI Pass renewed and active on 27 December 2026; deployment inspection completed.  
+- [x] Rechecked Wispbyte deployment: automatic GitHub deploy from `main` succeeded for `be0c593`; Wispbyte reports `live_commit=be0c593`.
 - [x] Last confirmed Wispbyte deployment record for commit 3142051 reports success; its console confirmed the website/dashboard API started, Discord connected as AshenAI#1467, 73 slash commands synced and 114 application emojis available.  
-- [ ] Verify the deployed SHA after merge commit `be0c593`; Wispbyte currently reports AI Pass inactive.
+- [x] Verified deployed SHA after merge commit `be0c593`; Wispbyte reports `live_commit=be0c593`.
 - [x] After deployment a60b05dc (3142051), the homepage rendered, /healthz returned status=ok, /readyz returned status=ready, and both reported bot_ready=true and gateway_ready=true.
 - [x] Public smoke check on 26 December 2026: homepage and dashboard shell loaded; `/healthz` reported `status=ok`, bot/gateway ready, and `tracked_credentials=0`; `/readyz` reported `status=ready`. This verifies public availability, not current deployed SHA, saved provider keys or successful inference.
 - [x] Post-deploy public smoke test confirmed the Gemini guide no longer contains /aimode and explains exact provider/model billing labels and per-model consent.
@@ -73,7 +73,7 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 - [ ] Run one successful personal provider inference with a user-owned key and verify no cross-user or global-key fallback.
 - [ ] Run one successful operator/shared OpenRouter Discord inference without exposing or copying the key.
 - [ ] Run live image generation using each configured provider (Cloudflare Workers AI, AI Horde, Z.AI and any configured fal route), including invalid-key and quota-exhaustion cases.
-- [ ] Run live Great Sage TTS with the configured Deepgram key; listen to the sample for clarity, pacing and voice identity. Current fixed identity is Deepgram Flux Cliff at default speed 1.00x with per-user `/voice` speed controls; PR #187 exact-head CI passed, but live audio still requires owner listening acceptance.
+- [ ] Run live Great Sage TTS with the configured Deepgram key; listen to the sample for clarity, pacing and voice identity. Current fixed identity is Deepgram Flux Cliff at default speed 1.00x with per-user `/voice` speed controls; code is deployed. Live audio quality still requires owner listening acceptance.
 - [ ] Verify shared image/voice daily limits, personal-key quota isolation, UTC reset behavior and restart persistence.
 - [ ] Exercise all 73 slash commands in an owner-controlled test guild, including /setup connection indicators, Regenerate/Shorter replacement behavior, Stop cleanup and all 78 Ash actions.
 
