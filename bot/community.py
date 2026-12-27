@@ -390,7 +390,7 @@ class CommunityCog(commands.Cog):
         if existing:
             await interaction.response.send_message(
                 f"Already shared as `{existing['code']}` (pending review). "
-                "Ask the bot owner to approve it with `/charmod`.",
+                "Ask the bot owner to approve it with `/character moderation approve`.",
                 ephemeral=True,
             )
             return
@@ -526,8 +526,10 @@ class CommunityCog(commands.Cog):
             ephemeral=True,
         )
 
-    charmod = app_commands.Group(
-        name="charmod", description="Owner only: review shared characters"
+    character_moderation = app_commands.Group(
+        name="moderation",
+        description="Owner only: review shared characters and reports",
+        parent=character,
     )
 
     async def _owner(self, interaction: discord.Interaction) -> bool:
@@ -538,7 +540,7 @@ class CommunityCog(commands.Cog):
             return False
         return True
 
-    @charmod.command(
+    @character_moderation.command(
         name="list", description="List pending shared characters and reports"
     )
     async def charmod_list(self, interaction: discord.Interaction):
@@ -554,7 +556,7 @@ class CommunityCog(commands.Cog):
                 "No characters waiting for review.", ephemeral=True
             )
             return
-        lines = ["**Pending review** (`/charmod approve CODE` / `remove CODE`):"]
+        lines = ["**Pending review** (`/character moderation approve CODE` / `remove CODE`):"]
         for r in pending:
             flag = (
                 " "
@@ -568,7 +570,7 @@ class CommunityCog(commands.Cog):
             lines.append(f"`{r['code']}` **{r['name']}** by `{r['owner_id']}`{flag}")
         await interaction.response.send_message("\n".join(lines), ephemeral=True)
 
-    @charmod.command(name="approve", description="Make a shared character public")
+    @character_moderation.command(name="approve", description="Make a shared character public")
     async def charmod_approve(self, interaction: discord.Interaction, code: str):
         if not await self._owner(interaction):
             return
@@ -583,7 +585,7 @@ class CommunityCog(commands.Cog):
             ephemeral=True,
         )
 
-    @charmod.command(name="remove", description="Remove a shared character")
+    @character_moderation.command(name="remove", description="Remove a shared character")
     async def charmod_remove(self, interaction: discord.Interaction, code: str):
         if not await self._owner(interaction):
             return
