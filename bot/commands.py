@@ -1766,8 +1766,12 @@ class UnifiedSetupView(discord.ui.LayoutView):
         emoji = _provider_emoji(self.provider)
         emoji_text = f"{emoji} " if emoji else ""
         body = (
-            f"### {emoji_text}{provider_name} Setup\n"
-            "Choose a model below or search for a custom model ID, then enter your API key."
+            f"### {emoji_text}{provider_name} {'Manage connection' if self.credential_saved else 'Setup'}\n"
+            + (
+                "Already connected. Select a model to update it without re-entering your key; the saved credential stays encrypted and unchanged."
+                if self.credential_saved else
+                "Choose a model below, then connect your API key in the private form."
+            )
         )
         if self.category == "ai":
             body += (
@@ -1812,6 +1816,11 @@ class UnifiedSetupView(discord.ui.LayoutView):
                 emoji=icons.emoji("key"),
             )
             children.append(discord.ui.ActionRow(enter))
+        if self.credential_saved:
+            children.append(discord.ui.ActionRow(self._button(
+                "Replace API key", discord.ButtonStyle.primary,
+                "enter-api-key", self.on_enter_api_key, emoji=icons.emoji("key"),
+            )))
         self.add_item(discord.ui.Container(*children))
 
         back = self._button("← Back", discord.ButtonStyle.secondary, "back-provider", self.on_back_provider)
@@ -1975,10 +1984,19 @@ class UnifiedSetupView(discord.ui.LayoutView):
             if self.category == "ai" else (None, None)
         )
         connected = await _setup_connected_providers(self.owner_id, self.category)
+        saved_model = None
+        if provider in connected:
+            if self.category == "ai":
+                row = await db.fetchone("SELECT model FROM users WHERE user_id=? AND provider=?", (self.owner_id, provider))
+                saved_model = str(row["model"]) if row and row["model"] else None
+            else:
+                row = await db.fetchone("SELECT value FROM meta WHERE key=?", (f"media_model:{self.category}:{self.owner_id}",))
+                saved_model = str(row["value"]) if row and row["value"] else None
         await interaction.response.edit_message(view=UnifiedSetupView(
             self.bot, self.owner_id, mode="model", category=self.category,
             provider=provider, global_default=self.global_default,
             model_names=model_names, notice=notice, connected_providers=connected,
+            credential_saved=provider in connected, selected_model=saved_model,
         ))
 
 
@@ -1996,7 +2014,46 @@ class UnifiedSetupView(discord.ui.LayoutView):
         if not await self._owner(interaction):
             return
         model = interaction.data["values"][0]
-        await self._open_credential_modal(interaction, None if model == "__custom__" else model)
+        model = None if model == "__custom__" else model
+        if self.credential_saved and model:
+            await self._save_existing_model(interaction, model)
+            return
+        await self._open_credential_modal(interaction, model)
+
+    async def _save_existing_model(self, interaction, model: str):
+        """Update an existing provider selection without prompting for a secret."""
+        if self.category == "ai":
+            if not await ai_policy.model_allowed_for_user(self.owner_id, self.provider, model):
+                await interaction.response.send_message(
+                    "This model is not authorized for your account. Choose an eligible Free model or authorize this exact model before switching.",
+                    ephemeral=True,
+                )
+                return
+            await db.execute(
+                "INSERT INTO users(user_id, provider, model, created_at) VALUES(?,?,?,?) "
+                "ON CONFLICT(user_id) DO UPDATE SET provider=excluded.provider, model=excluded.model",
+                (self.owner_id, self.provider, model, int(time.time())),
+            )
+        else:
+            if not await ai_policy.media_provider_allowed_for_user(self.owner_id, self.category, self.provider):
+                await interaction.response.send_message(
+                    "This media provider is not authorized for your account. Review its billing label and consent in Settings before switching.",
+                    ephemeral=True,
+                )
+                return
+            await db.execute(
+                "INSERT INTO meta(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (f"media_provider:{self.category}:{self.owner_id}", self.provider),
+            )
+            await db.execute(
+                "INSERT INTO meta(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (f"media_model:{self.category}:{self.owner_id}", model),
+            )
+        await interaction.response.edit_message(view=UnifiedSetupView(
+            self.bot, self.owner_id, mode="done", category=self.category,
+            provider=self.provider, selected_model=model, credential_saved=False,
+            notice="Model updated. Your existing encrypted credential was kept unchanged.",
+        ))
 
     async def on_enter_api_key(self, interaction):
         if not await self._owner(interaction):
@@ -2744,26 +2801,6 @@ class AshenCog(commands.Cog):
         await interaction.followup.send(
             embed=view.build_embed(), view=view, ephemeral=True
         )
-
-    @app_commands.command(
-        name="setup", description="Open AI chat provider setup to choose a model and connect your key"
-    )
-    async def setup_cmd(self, interaction: discord.Interaction):
-        try:
-            await insights.record_event(interaction.user.id, "setup_started")
-        except Exception as exc:  # noqa: BLE001 - analytics must not block setup
-            log.warning("setup event record failed: %s", type(exc).__name__)
-        await interaction.response.defer(ephemeral=True, thinking=True)
-        try:
-            connected = await _setup_connected_providers(interaction.user.id, "ai")
-        except Exception as exc:  # noqa: BLE001 - provider setup must remain available
-            log.warning("setup provider status lookup failed: %s", type(exc).__name__)
-            connected = set()
-        view = UnifiedSetupView(
-            self.bot, interaction.user.id, mode="provider", category="ai",
-            connected_providers=connected,
-        )
-        await interaction.followup.send(view=view, ephemeral=True)
 
     @app_commands.command(
         name="settings", description="Open your private AshenAI settings and connections hub"
@@ -4145,10 +4182,10 @@ class HelpLayoutView(discord.ui.LayoutView):
     CATEGORIES = {
         "ai": ("AI & Conversation", "chat", "Chat, questions, model comparisons, and battles.",
             "`/chat` remembered channel chat\n`/ask` one-shot question\n`/compare` compare two models\n`/arena` anonymous model face-off\nMention AshenAI or message it directly in DMs."),
-        "media": ("Media & Creativity", "image", "Image generation, Great Sage voice, and developer tools.",
-            "`/media` private media center\n`/imagine` generate an image\n`/speak` Great Sage voice\n`/toolbox` rewrites, explanations, ideas, and more\n`/explain-error`, `/review`, `/regex`, `/sql` developer tools."),
+        "media": ("Media & Creativity", "image", "Image generation, Great Sage voice, and creative tools.",
+            "`/imagine` generate an image\n`/speak` Great Sage voice\n`/voice` change speaking speed\nShared image and voice keys allow 10 generations per user, per service, per UTC day; personal keys use the provider account quota. Configure or manage connections in `/settings`. Video generation is not offered.\n`/toolbox`, `/explain-error`, `/review`, `/regex`, and `/sql` developer tools."),
         "settings": ("Settings & Profiles", "gear", "Providers, per-model billing labels and consent, models, personalities, and budgets.",
-            "`/settings` AI, image, and voice connections hub  |  `/setup` direct AI chat provider setup\n`/keys` manage up to five keys per provider\n`/provider` switch provider  |  `/model` choose model\nBilling labels and consent are handled per model and media provider\n`/personalize` private profile and preferences center\n`/personality`, `/build-personality`, `/list-personalities`\n`/style` reply length  |  `/language` reply language\n`/budget` monthly token budget  |  `/retention` history retention\n`/profile create`, `/profile list`, `/profile use` saved presets\n`/starter` and `/mode` show optional starter availability and setup options."),
+            "`/settings` configure and manage AI, image, and voice connections\n`/keys` manage up to five keys per provider\n`/provider` switch provider  |  `/model` choose model\nBilling labels and consent are handled per model and media provider\n`/personalize` private profile and preferences center\n`/personality`, `/build-personality`, `/list-personalities`\n`/style` reply length  |  `/language` reply language\n`/budget` monthly token budget  |  `/retention` history retention\n`/profile create`, `/profile list`, `/profile use` saved presets\n`/starter` and `/mode` show optional starter availability and setup options."),
         "games": ("Games & Challenges", "star", "Quizzes, trivia, arena battles, and prefix games.",
             "`/quiz` and `/trivia` timed quizzes\n`/arena` model battle  |  `/leaderboard` server scores\nPrefix games: `ash mine`, `ash battle`, `ash lottery`, `ash hunt`, `ash slots`."),
         "actions": ("Ash Actions", "heart", "78 animated reactions, including hug, dance, and wave.",
