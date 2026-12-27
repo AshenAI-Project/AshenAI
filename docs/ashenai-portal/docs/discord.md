@@ -15,14 +15,15 @@ The repository loads extensions from `main.py`; the authoritative command regist
 | Core chat | `/ask`, `/chat`, mention/reply/DM | Ask AshenAI, continue channel-scoped conversations and stream responses. |
 | Provider setup | `/settings panel`, `/settings provider`, `/settings model`, `/settings keys` | `/settings panel` opens the private AI, image and Great Sage voice hub; provider, model and key actions are nested under the same settings group. |
 | Chat controls | `/reset`, `/compare`, `/settings personality set`, `/settings style`, `/settings language` | Clear context, compare models and personalize output. |
-| Community | `/character`, `/character moderation list|approve|remove` | Character creation/sharing and owner-only moderation of shared characters. |
+| Community | `/character`, `/character moderation list`, `/character moderation approve`, `/character moderation remove` | Character creation/sharing and owner-only moderation of shared characters. |
 | Server controls | `/server panel`, `/server allowhere`, `/server allowanywhere`, `/server autothread`, `/server lore`, `/server channelpersona`, `/server qotd`, `/server keyguard` | Private server configuration center, guided setup, channel policy, chat organization, shared context, daily prompts and credential protection. |
 | Games | `/quiz`, `/arena`, `/leaderboard`, `/toolbox` | Quizzes, model battles, scoring and prompts. |
 | Reactions | `ash <action> [@target / text]` | GIF reaction action; use `ash help` in Discord for the current action list. |
 | Media | `/imagine`, `/speak`, `/voice` | Image generation with optional art direction, Great Sage speech and private speed settings; configure or remove provider connections in `/settings panel`. |
 | Memory & productivity | `/memory` | Save and review personal notes and recurring reminders in one private command center. |
 | Code assistance | `/explain-error`, `/review`, `/regex`, `/sql` | Coder-focused help workflows. |
-| Moderation | `/mod panel`, `/mod warn`, `/mod timeout`, `/mod untimeout`, `/mod kick`, `/mod ban`, `/mod unban`, `/mod purge`, `/mod slowmode`, `/mod history`, `/mod logs` | Permission-gated moderation actions and server-scoped audit history. |\n| Usage/privacy | `/usage`, `/insights`, `/settings budget`, `/settings retention`, `/settings consent`, `/privacy`, `/settings revoke`, `/deletedata`, `/export` | Limits, metrics, retention, credential and personal-data controls. |
+| Moderation | `/mod panel`, `/mod warn`, `/mod timeout`, `/mod untimeout`, `/mod kick`, `/mod ban`, `/mod unban`, `/mod purge`, `/mod slowmode`, `/mod history`, `/mod logs` | Permission-gated moderation actions and server-scoped audit history. |
+| Usage/privacy | `/usage`, `/insights`, `/settings budget`, `/settings retention`, `/settings consent`, `/privacy`, `/settings revoke`, `/deletedata`, `/export` | Limits, metrics, retention, credential and personal-data controls. |
 
 Run the bot's help command and inspect the deployed command tree for the exact live registration. Command descriptions, options and choices can change between releases.
 
