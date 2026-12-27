@@ -197,7 +197,7 @@ for _handler in _logging.getLogger().handlers:
     _handler.addFilter(RedactFilter())
 
 
-from bot import api as backend_api, chat, dashboard_relay, games, reminders, webhooks
+from bot import api as backend_api, chat, dashboard_relay, games, memory_center, reminders, webhooks
 from bot import moderation
 from core import config, db, emoji_upload, history, icons, qotd, site_runtime, status_extras
 
@@ -471,6 +471,9 @@ async def maintenance_loop(bot):
             expired_cases = await moderation.purge_expired_cases(now_ts)
             if expired_cases:
                 log.info("moderation retention: removed %s expired case(s)", expired_cases)
+            expired_notes = await memory_center.purge_expired_notes(now_ts)
+            if expired_notes:
+                log.info("notes retention: removed %s expired note(s)", expired_notes)
             stale = await db.execute("DELETE FROM games WHERE expires_at<?", (now_ts,))
             stale += await db.execute(
                 "DELETE FROM arena_rounds WHERE revealed=0 AND created_at<?",
