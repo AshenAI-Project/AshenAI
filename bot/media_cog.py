@@ -382,7 +382,11 @@ class MediaCog(commands.Cog):
     ):
         await interaction.response.defer(thinking=True)
         uid = interaction.user.id
-        image_prompt = media.compose_image_prompt(prompt, style.value if style else None)
+        try:
+            image_prompt = media.compose_image_prompt(prompt, style.value if style else None)
+        except media.MediaError as exc:
+            await interaction.followup.send(str(exc), ephemeral=True)
+            return
         provider = await self._selected_provider(uid, "image")
         try:
             personal = await self._personal_secret(uid, f"media_image_{provider}")
