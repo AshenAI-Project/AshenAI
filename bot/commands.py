@@ -107,7 +107,7 @@ def _normalize_model_id(model_name: str) -> str:
 
 
 def _provider_model_label(provider: str, model_name: str) -> str:
-    """Format a provider/settings model pair without duplicate provider text."""
+    """Format a provider/model pair without duplicate provider text."""
     provider_key = str(provider).strip().lower()
     normalized = _normalize_model_id(model_name)
     if normalized.lower().startswith(f"{provider_key}/"):
@@ -299,7 +299,7 @@ class SetupModal(discord.ui.Modal):
             await _replace_setup_card(interaction, UnifiedSetupView(
                 self.bot, uid, mode="model", category="ai", provider=provider,
                 selected_model=model,
-                notice="This exact provider/settings model is not authorized. Choose a verified Free model or provide explicit consent."
+                notice="This exact provider/model is not authorized. Choose a verified Free model or provide explicit consent."
             ))
             return
         billing_mode = "free" if is_verified_free or conditional_free_attested else "paid"
@@ -745,7 +745,7 @@ def _media_provider_gallery(service: str) -> list[discord.Embed]:
 
 
 class MediaCredentialModal(discord.ui.Modal):
-    """Test a selected media provider/settings model before saving credentials."""
+    """Test a selected media provider/model before saving credentials."""
 
     def __init__(self, service: str, provider: str, model: str, bot, *, global_default: bool = False, setup_context: dict | None = None):
         self.service, self.provider, self.model, self.bot = service, provider, model, bot
@@ -1571,7 +1571,7 @@ class PersonalMediaRevokeConfirmView(discord.ui.View):
     async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button):
         await _remove_personal_media_connection(self.owner_id, self.service, self.provider)
         await interaction.response.edit_message(
-            content="Your saved media connection and its provider/settings model selection were removed. Shared defaults may be used if available.",
+            content="Your saved media connection and its provider/model selection were removed. Shared defaults may be used if available.",
             view=None,
         )
 
@@ -1917,7 +1917,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
             body += (
                 "\n\nModels are labelled FREE, CONDITIONAL FREE, PAID, or UNVERIFIED. "
                 "Conditional Free requires account-tier confirmation; paid and unverified "
-                "models require consent for this exact provider/settings model."
+                "models require consent for this exact provider/model."
             )
         children = [discord.ui.TextDisplay(content=body)]
         if notice:
