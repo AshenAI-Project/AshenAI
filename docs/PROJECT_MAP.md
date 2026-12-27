@@ -19,7 +19,7 @@ AshenAI is a Discord bot with an authenticated web dashboard and a native, in-pr
 | Area | Responsibility |
 |---|---|
 | `main.py` | Process entry point, dependency checks, bot startup and extension loading |
-| `bot/` | Discord commands, chat flow, setup UX, community features, privacy, reminders, media and dashboard HTTP handlers |
+| `bot/` | Discord commands, chat flow, setup UX, community features, memory center, privacy, reminder scheduler, media and dashboard HTTP handlers |
 | `core/` | Provider adapters and gateway, model policy/catalog, encrypted credentials, database, limits, templates, history and runtime services |
 | `website/` | Public website, guides, dashboard pages, styles, scripts, branding and static assets |
 | `worker_gateway.ts` | Retained legacy Cloudflare OAuth Worker source; not part of the Wispbyte runtime. Keep until the deployed Worker and its D1/KV data are formally retired. |
@@ -64,7 +64,7 @@ The shared provider registry lives in core/provider_branding.py. Dashboard AI pr
 
 ### Discord Components V2 UX
 
-Personal command flows use LayoutView cards built from Container, TextDisplay, and ActionRow components. Current V2 migrations include /status, /model, /leaderboard, /budget, /privacy, /notes, and /server guided setup.
+Personal command flows use LayoutView cards built from Container, TextDisplay, and ActionRow components. Current V2 migrations include /status, /model, /leaderboard, /budget, /privacy, /memory, and /server guided setup.
 
 The message remains Components V2 after it is first sent. Cancellation, timeout, and completion states must remain V2; do not attempt to edit a V2 message back to legacy content or embed fields. Personal settings and credential actions remain ephemeral, and interactive views must enforce their owner/permission checks on callbacks. Global Discord route details are owner-only. See [Discord Components V2 implementation guide](DISCORD_COMPONENTS_V2.md).
 

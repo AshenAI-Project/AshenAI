@@ -8,69 +8,12 @@ import asyncio
 import logging
 import time
 import discord
-from discord import app_commands
-from discord.ext import commands
 
-from core import db, icons
+from core import db
 
 log = logging.getLogger("ashen.reminders")
 
 REMINDER_TABLE = "reminders(user_id, front, back, next_due, interval_days)"
-
-
-class RemindersCog(commands.Cog):
-    """C5: Reminders cog for Discord slash commands."""
-
-    def __init__(self, bot: commands.Bot) -> None:
-        """__init__ command."""
-        self.bot = bot
-
-    @app_commands.command(name="remind", description="Set a personal reminder")
-    @app_commands.describe(
-        front="What the reminder says (prompt)",
-        back="Optional detailed note",
-        days="Days until due (default 7)",
-    )
-    async def remind_cmd(
-        self,
-        interaction: discord.Interaction,
-        front: app_commands.Range[str, 1, 100],
-        back: app_commands.Range[str, 0, 500] | None = None,
-        days: app_commands.Range[int, 1, 365] = 7,
-    ):
-        """Store a reminder card that will be checked by the scheduler."""
-        front = front.strip()
-        back = back.strip() if back else None
-        if not front:
-            await interaction.response.send_message("Please enter a reminder title.", ephemeral=True)
-            return
-        uid = interaction.user.id
-        due = int(time.time()) + days * 86400
-        await add_reminder(uid, front, back, due, days)
-        await interaction.response.send_message(
-            icons.custom("clock", "⏰")
-            + f" Reminder set: `{front}` {icons.custom('bullet', '—')} due in **{days}** day(s).",
-            ephemeral=True,
-        )
-
-    @app_commands.command(name="reminders", description="List your active reminders")
-    async def reminders_cmd(self, interaction: discord.Interaction):
-        """Show all active reminder cards for the user."""
-        uid = interaction.user.id
-        reminders = await list_reminders(uid)
-        if not reminders:
-            await interaction.response.send_message(
-                "You have no active reminders.", ephemeral=True
-            )
-            return
-        lines = [f"**Your reminders:**"]
-        bullet = icons.custom("bullet", "•")
-        separator = icons.custom("bullet", "—")
-        for r in reminders:
-            due = time.strftime("%Y-%m-%d", time.gmtime(r["next_due"]))
-            back_part = f" {separator} {r['back']}" if r["back"] else ""
-            lines.append(f"{bullet} **{r['front']}** (due {due}){back_part}")
-        await interaction.response.send_message("\n".join(lines), ephemeral=True)
 
 
 async def add_reminder(
@@ -180,7 +123,3 @@ async def reminder_loop(bot) -> None:
             log.exception("reminder scheduler failed")
         await asyncio.sleep(60)
 
-
-async def setup(bot):
-    """Add the RemindersCog to the bot."""
-    await bot.add_cog(RemindersCog(bot))

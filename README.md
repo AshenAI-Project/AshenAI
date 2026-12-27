@@ -33,9 +33,9 @@ Thanks to everyone who contributes to AshenAI.
 
 - **`/quiz`** — five-minute multiple-choice quizzes with A–D buttons, scoring, auto-advance and auto-delete; `count` selects **1–5** questions.
 - **`ash <action> [@target / text]`** — reaction GIFs from `nekos.best`, case-insensitive; `ash help` lists all **78** actions: every nekos.best GIF category (`hug`, `pat`, `kiss`, `cuddle`, `dance`, `smug`, `cry`, `slap`, `bonk`, `poke`, `happy`, `laugh`, …) plus friendly aliases (`snuggle`, `pats`, `boop`, `greet`, `kill`, `bully`, `insult`, `lewd`, `grin`, `thinking`, …). Example: `ash hug @friend / hi`. Ember replies with a minimal GIF card; webhook persona delivery reuses one webhook per channel with normal reply fallback.
-- **`/remind` `/reminders`** — reminders that survive a restart.
+- **`/memory`** — one private center to save and review personal notes and recurring reminders that survive a restart.
 - **Moderation** — `/warn`, `/timeout`, `/untimeout`, `/kick`, `/ban`, `/unban`, `/purge`, `/slowmode`, `/modhistory` and `/modlogs`. Each action checks the relevant Discord permissions; member actions also enforce moderator and bot role hierarchy. Moderation cases are stored per server.
-- **`/remember` `/notes`** — personal notes, optionally folded into your system prompt.
+
 - **`/arena` `/leaderboard` `/toolbox` `/qotd`** — side-by-side model battles the server votes on, points, one-shot fun prompts and a daily question.
 
 **Media** — `/imagine` generates images through fal.ai FLUX Schnell, Cloudflare Workers AI, Zhipu CogView, or the AI Horde community queue. `/speak` uses one fixed masculine Great Sage identity: Deepgram Flux Cliff (`flux-cliff-en`) only. The voice engine and model remain pinned so users never hear a different identity after changing delivery speed; speech uses normalized loudness and speech-text pause normalization. The default speed is 1.00x; users can privately choose a supported speed with `/voice` without changing the Great Sage identity. Use `/settings` → **Image Generation** for image keys and `/settings` → **Great Sage Voice** to test and save your own encrypted Deepgram API key, or use the owner-only shared-default option. Personal keys take priority and shared use remains capped per user/day. Environment-configured Deepgram keys remain supported as a fallback. Video generation is intentionally out of scope.
@@ -94,9 +94,10 @@ ashenai/
 │   ├── commands.py         core slash commands, menus, @mention, context menus
 │   ├── community.py        characters, lore, channel personas, daily question, setup wizard
 │   ├── games.py            legacy trivia, arena model battles, leaderboard
-│   ├── reminders.py        /remind and /reminders with a background scheduler
-│   └── <feature>.py        thin extension entry point that loads <feature>_cog.py
-│                           (quiz, code_helper, notes, style, personality, profiles, privacy)
+│   ├── reminders.py        persistent reminder storage and background scheduler
+│   ├── memory_center.py    /memory notes and reminders command center
+│   └── <feature>.py        thin extension entry points for feature cogs
+│                           (quiz, code_helper, style, personality, profiles, privacy)
 ├── core/
 │   ├── config.py           reads .env
 │   ├── vault.py            key encryption (AES-256-GCM)
