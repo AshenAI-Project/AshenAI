@@ -21,7 +21,8 @@ class FakeBot:
 
 class BackendApiTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        self.client = TestClient(TestServer(create_app(FakeBot())))
+        self.bot = FakeBot()
+        self.client = TestClient(TestServer(create_app(self.bot)))
         await self.client.start_server()
 
     async def asyncTearDown(self):
@@ -86,7 +87,7 @@ class BackendApiTests(unittest.IsolatedAsyncioTestCase):
             def get_commands(self):
                 return [FakeCommand("chat", "Chat with AshenAI")]
 
-        self.client.app["bot"].tree = FakeTree()
+        self.bot.tree = FakeTree()
         response = await self.client.get("/api/v1/commands")
         self.assertEqual(response.status, 200)
         payload = await response.json()
