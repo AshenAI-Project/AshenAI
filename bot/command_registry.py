@@ -27,7 +27,7 @@ _COMMAND_CATEGORY = {
     "language": "settings", "profile": "settings", "revoke": "settings",
     "quiz": "games", "leaderboard": "games", "character": "games",
     "charmod": "games", "ash": "actions",
-    "mod": "moderation", "server": "moderation", "serversetup": "moderation",
+    "mod": "moderation", "server": "moderation",
     "allowhere": "moderation", "allowanywhere": "moderation", "autothread": "moderation",
     "lore": "moderation", "channelpersona": "moderation", "qotd": "moderation",
     "warn": "moderation", "modhistory": "moderation", "timeout": "moderation",

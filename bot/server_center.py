@@ -9,6 +9,8 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from core import db
+
 BRAND_ORANGE = 0xE8590C
 
 SECTIONS = {
@@ -16,7 +18,7 @@ SECTIONS = {
         "label": "Server setup",
         "description": (
             "**Guided setup**\n"
-            "`/serversetup` — stage server defaults and save them with a read-back summary\n"
+            "Use the **Guided setup** button below to stage server defaults and save them with a read-back summary.\n"
             "`/allowhere` — restrict replies to the current channel\n"
             "`/allowanywhere` — remove the channel restriction"
         ),
@@ -94,10 +96,46 @@ class ServerSectionSelect(discord.ui.Select):
         )
 
 
+class GuidedSetupButton(discord.ui.Button):
+    def __init__(self) -> None:
+        super().__init__(
+            label="Guided setup",
+            style=discord.ButtonStyle.primary,
+            custom_id="ashen:server-center:guided-setup",
+        )
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        if interaction.guild_id is None:
+            await interaction.response.send_message(
+                "Guided server setup is only available inside a server.",
+                ephemeral=True,
+            )
+            return
+        permissions = getattr(interaction.user, "guild_permissions", None)
+        if not getattr(permissions, "manage_guild", False):
+            await interaction.response.send_message(
+                "You need the Manage Server permission to use guided setup.",
+                ephemeral=True,
+            )
+            return
+        row = await db.fetchone(
+            "SELECT allowed_channel_id, keyguard, auto_thread, default_personality "
+            "FROM guild_settings WHERE guild_id=?",
+            (interaction.guild_id,),
+        )
+        # Import locally to avoid coupling the two cogs during module loading.
+        from bot.community import SetupWizard
+
+        wizard = SetupWizard(interaction.guild_id, interaction.user.id, row)
+        await interaction.response.send_message(view=wizard, ephemeral=True)
+        wizard.message = await interaction.original_response()
+
+
 class ServerCenterView(discord.ui.View):
     def __init__(self) -> None:
         super().__init__(timeout=180)
         self.add_item(ServerSectionSelect())
+        self.add_item(GuidedSetupButton())
 
     async def on_timeout(self) -> None:
         for item in self.children:

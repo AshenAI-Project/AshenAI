@@ -64,7 +64,7 @@ The shared provider registry lives in core/provider_branding.py. Dashboard AI pr
 
 ### Discord Components V2 UX
 
-Personal command flows use LayoutView cards built from Container, TextDisplay, and ActionRow components. Current V2 migrations include /status, /model, /leaderboard, /budget, /privacy, /notes, and /serversetup.
+Personal command flows use LayoutView cards built from Container, TextDisplay, and ActionRow components. Current V2 migrations include /status, /model, /leaderboard, /budget, /privacy, /notes, and /server guided setup.
 
 The message remains Components V2 after it is first sent. Cancellation, timeout, and completion states must remain V2; do not attempt to edit a V2 message back to legacy content or embed fields. Personal settings and credential actions remain ephemeral, and interactive views must enforce their owner/permission checks on callbacks. Global Discord route details are owner-only. See [Discord Components V2 implementation guide](DISCORD_COMPONENTS_V2.md).
 

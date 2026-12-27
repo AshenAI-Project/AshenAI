@@ -671,24 +671,7 @@ class CommunityCog(commands.Cog):
 
     # ---------------- D1: server setup wizard ----------------
 
-    @app_commands.command(
-        name="serversetup",
-        description="Walk through this server's settings with buttons",
-    )
-    @app_commands.guild_only()
-    @app_commands.default_permissions(manage_guild=True)
-    async def serversetup_cmd(self, interaction: discord.Interaction):
-        if not await _admin(interaction):
-            return
-        row = await db.fetchone(
-            "SELECT allowed_channel_id, keyguard, auto_thread, default_personality "
-            "FROM guild_settings WHERE guild_id=?",
-            (interaction.guild_id,),
-        )
-        wizard = SetupWizard(interaction.guild_id, interaction.user.id, row)
-        await interaction.response.send_message(view=wizard, ephemeral=True)
-        wizard.message = await interaction.original_response()
-
+    # SetupWizard is launched from the private /server center.
 
 class SetupWizard(discord.ui.LayoutView):
     """D1: click-through server settings that end in a read-back summary."""
@@ -793,7 +776,7 @@ class SetupWizard(discord.ui.LayoutView):
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.owner_id:
             await interaction.response.send_message(
-                "Only the admin who ran /serversetup can use these controls.",
+                "Only the admin who opened this guided setup can use these controls.",
                 ephemeral=True,
             )
             return False

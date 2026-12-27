@@ -28,8 +28,7 @@ Thanks to everyone who contributes to AshenAI.
 **People and servers**
 
 - **Characters** — `/character create`, `/character say`, plus `/character publish` and `/character install` to share a character by code; replies appear through a webhook under the character's name and avatar.
-- **`/lore` `/channelpersona` `/allowhere` `/autothread` `/serversetup`** — server context the bot always knows, a style for one channel, a channel restriction, auto-created threads and the admin setup wizard.
-- **`/catchup`** — summarize recent channel messages, admin only, with an estimate and a Confirm button before anything leaves your key.
+- **`/server` `/lore` `/channelpersona` `/allowhere` `/autothread`** — server context the bot always knows, a style for one channel, a channel restriction, auto-created threads and guided admin setup from the private server center.
 
 **Study, games and fun (no AI cost unless noted)**
 

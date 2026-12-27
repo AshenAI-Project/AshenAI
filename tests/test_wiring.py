@@ -32,6 +32,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # from setup_hook without this test noticing.
 EXTENSIONS = [
     "bot.commands",
+    "bot.moderation",
+    "bot.mod_center",
+    "bot.server_center",
     "bot.community",
     "bot.games",
     "bot.reminders",
@@ -41,8 +44,11 @@ EXTENSIONS = [
     "bot.style",
     "bot.personality",
     "bot.profiles",
+    "bot.profile_center",
     "bot.privacy",
+    "bot.nekos",
     "bot.media",
+    "bot.voice",
 ]
 
 # Commands that must be reachable for the README's feature list to be true.
@@ -57,6 +63,7 @@ REQUIRED_COMMANDS = {
     "insights",
     "usage",
     "privacy",
+    "server",
     "reminders",
     "quiz",
     "remember",
@@ -108,6 +115,24 @@ class ExtensionTests(unittest.TestCase):
             problems, [], "extensions that failed to load:\n" + "\n".join(problems)
         )
         self.assertGreaterEqual(len(bot.tree.get_commands()), 40)
+
+    def test_retired_serversetup_is_replaced_by_server_center(self):
+        async def run():
+            bot = commands.Bot(command_prefix="!", intents=discord.Intents.default())
+            for ext in EXTENSIONS:
+                await bot.load_extension(ext)
+            return {command.name for command in bot.tree.get_commands()}
+
+        names = asyncio.run(run())
+        self.assertIn("server", names)
+        self.assertNotIn("serversetup", names)
+
+    def test_server_center_has_guided_setup_button(self):
+        from bot.server_center import GuidedSetupButton, ServerCenterView
+
+        view = ServerCenterView()
+        button = next(item for item in view.children if isinstance(item, GuidedSetupButton))
+        self.assertEqual(button.custom_id, "ashen:server-center:guided-setup")
 
     def test_profile_group_exposes_expected_subcommands(self):
         async def run():

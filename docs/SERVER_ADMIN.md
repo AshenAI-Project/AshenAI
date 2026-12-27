@@ -1,19 +1,19 @@
 # Server administration
 
-AshenAI provides a private `/server` navigation center for administrators. It groups the existing server configuration commands by task; it does not execute configuration changes itself.
+AshenAI provides a private `/server` center for administrators. The center includes a guided setup button and categorized navigation for server configuration.
 
 ## Access
 
 - `/server` is a server-only command and requires Discord's **Manage Server** permission.
-- The response is private to the administrator who invoked it.
-- The category selector re-checks Manage Server permission before displaying another section.
-- Existing commands remain the source of truth for validation, persistence, and their own permission checks.
+- The response and guided setup wizard are private to the administrator who opened them.
+- The guided setup button re-checks Manage Server permission before opening the wizard.
+- Existing configuration commands remain the source of truth for validation, persistence, and their own permission checks.
 
-## Existing configuration commands
+## Configuration areas
 
-| Area | Command | Purpose |
+| Area | Entry point | Purpose |
 |---|---|---|
-| Guided setup | `/serversetup` | Stage server defaults, then save and read back a summary. |
+| Guided setup | `/server` → **Guided setup** | Stage server defaults, then save and read back a summary. |
 | Channel policy | `/allowhere`, `/allowanywhere` | Restrict bot replies to the current channel or remove the restriction. |
 | Chat organization | `/autothread` | Configure automatic threads for `/chat`. |
 | Channel style | `/channelpersona set`, `/channelpersona clear` | Set or remove a channel-specific AI style. |
@@ -23,7 +23,7 @@ AshenAI provides a private `/server` navigation center for administrators. It gr
 
 ## Safety and behavior
 
-The navigation center is intentionally informational. It does not duplicate the write paths or bypass existing authorization. Use the individual command to make a change; those commands retain their existing Manage Server checks and interaction flow. The `/serversetup` wizard stages its choices and only writes them when its Save action is selected.
+The guided wizard stages its choices and only writes them when **Save and show summary** is selected. It reads the saved settings back before showing the confirmation. The wizard is bound to the administrator who opened it. All other configuration commands retain their original Manage Server checks.
 
 ## Validation
 
