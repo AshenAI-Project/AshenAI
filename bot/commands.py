@@ -2755,11 +2755,6 @@ class AshenCog(commands.Cog):
             log.warning("setup event record failed: %s", type(exc).__name__)
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
-            status = await _setup_connection_status(interaction.user.id)
-        except Exception as exc:  # noqa: BLE001 - setup must remain available
-            log.warning("setup status lookup failed: %s", type(exc).__name__)
-            status = {}
-        try:
             connected = await _setup_connected_providers(interaction.user.id, "ai")
         except Exception as exc:  # noqa: BLE001 - provider setup must remain available
             log.warning("setup provider status lookup failed: %s", type(exc).__name__)
@@ -2774,7 +2769,7 @@ class AshenCog(commands.Cog):
         name="settings", description="Open your private AshenAI settings and connections hub"
     )
     async def settings_cmd(self, interaction: discord.Interaction):
-        """Friendly entry point for account setup; existing focused commands remain available."""
+        """Open the broader private hub for AI, image, and Great Sage connections."""
         try:
             await insights.record_event(interaction.user.id, "settings_opened")
         except Exception as exc:  # noqa: BLE001 - analytics must not block settings
