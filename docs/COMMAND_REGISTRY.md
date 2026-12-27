@@ -6,7 +6,7 @@ AshenAI's command catalog is generated from the commands registered by the runni
 
 - `bot.command_registry.build_command_registry(bot)` reads the active Discord application-command tree, including nested groups and subcommands.
 - It also discovers visible, enabled prefix commands from the bot's command walker.
-- Discord `/help` uses the same registry for category command pages. Personal notes and recurring reminders are exposed through the single `/memory` center rather than four separate root commands. Moderation actions and the private panel are nested under the `/mod` group, with the panel available at `/mod panel`. Connection, model, billing-consent, budget, retention and key-management shortcuts are being grouped under `/settings`; the hub is available at `/settings panel`. Server configuration is grouped under `/server`, with the private center at `/server panel` and guided setup available from that panel.
+- Discord `/help` uses the same registry for category command pages. Personal notes and recurring reminders are exposed through the single `/memory` center rather than four separate root commands. Moderation actions and the private panel are nested under the `/mod` group, with the panel available at `/mod panel`. Connection, model, billing-consent, budget, retention and key-management actions are nested under `/settings`, with the private hub at `/settings panel`. Server configuration is grouped under `/server`, with the private center at `/server panel` and guided setup available from that panel.
 - The public website loads `GET /api/v1/commands` and builds its command reference from the same payload.
 - If the website API is unavailable, the existing static command reference remains as a fallback.
 
