@@ -18,7 +18,7 @@ CATEGORY_META = OrderedDict([
 
 _COMMAND_CATEGORY = {
     "chat": "ai", "ask": "ai", "compare": "ai", "arena": "games",
-    "media": "media", "imagine": "media", "speak": "media", "mediareset": "media",
+    "media": "media", "imagine": "media", "speak": "media", "voice": "media", "mediareset": "media",
     "toolbox": "media", "explain-error": "media", "review": "media", "regex": "media", "sql": "media",
     "settings": "settings", "setup": "settings", "keys": "settings", "provider": "settings",
     "model": "settings", "consent": "settings", "budget": "settings", "retention": "settings",
