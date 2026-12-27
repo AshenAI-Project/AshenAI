@@ -67,7 +67,7 @@ def _route_fallback_notice(route_state: dict) -> str:
     reason = _ROUTE_FAILURE_HINTS.get(status, "the route could not complete the request")
     label = provider_branding.provider_label(failed_provider)
     return (
-        f"\\n-# Automatic fallback: {label} / {failed_model} failed because {reason}. "
+        f"\n-# Automatic fallback: {label} / {failed_model} failed because {reason}. "
         "AshenAI switched to another authorized route. Review /setup → AI Provider "
         "if this keeps happening."
     )
