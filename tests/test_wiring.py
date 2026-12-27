@@ -128,6 +128,25 @@ class ExtensionTests(unittest.TestCase):
         self.assertNotIn("remind", names)
         self.assertNotIn("reminders", names)
 
+    def test_memory_center_has_private_note_and_reminder_actions(self):
+        from bot.memory_center import MemoryCenterView, parse_days
+
+        view = MemoryCenterView(12345)
+        custom_ids = {item.custom_id for item in view.children}
+        self.assertEqual(
+            custom_ids,
+            {
+                "ashen:memory:save-note",
+                "ashen:memory:view-notes",
+                "ashen:memory:add-reminder",
+                "ashen:memory:view-reminders",
+            },
+        )
+        self.assertEqual(parse_days("30", minimum=1, maximum=365), 30)
+        self.assertIsNone(parse_days("0", minimum=1, maximum=365))
+        self.assertIsNone(parse_days("366", minimum=1, maximum=365))
+        self.assertIsNone(parse_days("not-a-number", minimum=1, maximum=365))
+
     def test_retired_serversetup_is_replaced_by_server_center(self):
         async def run():
             bot = commands.Bot(command_prefix="!", intents=discord.Intents.default())
