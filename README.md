@@ -17,7 +17,7 @@ Thanks to everyone who contributes to AshenAI.
 
 **Chat**
 
-- **`/setup`** — private key window: pick a provider, paste your key and model. The key is tested before it is saved, then stored encrypted (AES-256-GCM). Add up to five keys per provider without overwriting backups; use `/keys` to promote a primary key or remove a retired credential.
+- **`/setup`** — open directly to AI chat provider selection, choose a model, and connect a personal key through a private tested-and-encrypted flow.\n- **`/settings`** — manage AI chat, image generation, and Great Sage voice provider connections and review saved-connection status. Use `/keys` to promote a primary key or remove a retired credential.
 - **`/chat`, `/ask`, @mention, reply, DMs** — streaming replies that grow live, remembered per channel, split cleanly across messages (code blocks stay intact).
 - **Buttons** — Regenerate, Shorter, Continue, Delete under every answer.
 - **`/compare`** — ask two models the same question side by side.
@@ -39,7 +39,7 @@ Thanks to everyone who contributes to AshenAI.
 - **`/remember` `/notes`** — personal notes, optionally folded into your system prompt.
 - **`/arena` `/leaderboard` `/toolbox` `/qotd`** — side-by-side model battles the server votes on, points, one-shot fun prompts and a daily question.
 
-**Media** — `/imagine` generates images through fal.ai FLUX Schnell, Cloudflare Workers AI, Zhipu CogView, or the AI Horde community queue. `/speak` uses one fixed masculine Great Sage identity: Deepgram Flux Cliff (`flux-cliff-en`) only. The voice engine and model remain pinned so users never hear a different identity after changing delivery speed; speech uses normalized loudness and speech-text pause normalization. The default speed is 1.00x; users can privately choose a supported speed with `/voice` without changing the Great Sage identity. Use `/setup` → **Great Sage Voice** to test and save your own encrypted Deepgram API key, or use the owner-only shared-default option. Personal keys take priority and shared use remains capped per user/day. Environment-configured Deepgram keys remain supported as a fallback. Video generation is intentionally out of scope.
+**Media** — `/imagine` generates images through fal.ai FLUX Schnell, Cloudflare Workers AI, Zhipu CogView, or the AI Horde community queue. `/speak` uses one fixed masculine Great Sage identity: Deepgram Flux Cliff (`flux-cliff-en`) only. The voice engine and model remain pinned so users never hear a different identity after changing delivery speed; speech uses normalized loudness and speech-text pause normalization. The default speed is 1.00x; users can privately choose a supported speed with `/voice` without changing the Great Sage identity. Use `/settings` → **Great Sage Voice** to test and save your own encrypted Deepgram API key, or use the owner-only shared-default option. Personal keys take priority and shared use remains capped per user/day. Environment-configured Deepgram keys remain supported as a fallback. Video generation is intentionally out of scope.
 
 **Code help** — `/explain-error`, `/review`, `/regex`, `/sql` open a modal and answer with the coder personality.
 
@@ -187,7 +187,7 @@ Automated CI runs the Python unit suite and TypeScript checks. A green CI run do
 
 ## Provider guides
 
-AshenAI works with personal provider API keys and a limited operator-managed OpenRouter free-only fallback for eligible Discord requests. The separate shared starter backend is disabled by default and is not currently offered. These selected guides explain how to create a key and connect it with `/setup`. Provider and model discovery refreshes automatically in the background; Discord `/setup` shows only supported integrations and marks saved connections as **Already set up**. The Dashboard is the full discovery catalog. Models are labelled individually as FREE, CONDITIONAL FREE, PAID or UNVERIFIED. Conditional Free routes require account-tier confirmation; paid and unverified routes require consent for the exact model. AshenAI never silently falls back to a paid model. Personal free routing uses OpenRouter's explicit `openrouter/free` route and `:free` variants. Provider prices and limits change; verify current terms with each provider.
+AshenAI works with personal provider API keys and a limited operator-managed OpenRouter free-only fallback for eligible Discord requests. The separate shared starter backend is disabled by default and is not currently offered. These selected guides explain how to create a key and connect it with `/setup`. Provider and model discovery refreshes automatically in the background; Discord `/setup` shows supported AI chat integrations and marks saved connections as **Already set up**; `/settings` provides the broader AI, image, and voice connection hub. The Dashboard is the full discovery catalog. Models are labelled individually as FREE, CONDITIONAL FREE, PAID or UNVERIFIED. Conditional Free routes require account-tier confirmation; paid and unverified routes require consent for the exact model. AshenAI never silently falls back to a paid model. Personal free routing uses OpenRouter's explicit `openrouter/free` route and `:free` variants. Provider prices and limits change; verify current terms with each provider.
 
 | Provider                                     | Quick start                               |
 | -------------------------------------------- | ----------------------------------------- |
@@ -212,7 +212,7 @@ AshenAI uses the official ember logo from `website/brand/` (mirrored to `assets/
 ## Known gaps, tracked rather than hidden:
 
 - The built-in gateway requires provider API credentials but no separate gateway host or service. Set `GATEWAY_AUTH_SECRET` only if enabling the local OpenRouter OAuth route.
-- Image generation and text-to-speech are implemented as optional commands. Users can connect their own image/voice credentials in `/setup`; the operator can configure shared Cloudflare image and Deepgram voice defaults. Live provider generation still requires a production smoke test, and provider free quotas/prices can change. Video generation is intentionally out of scope.
+- Image generation and text-to-speech are implemented as optional commands. Users can connect their own image/voice credentials in `/settings`; the operator can configure shared Cloudflare image and Deepgram voice defaults. Live provider generation still requires a production smoke test, and provider free quotas/prices can change. Video generation is intentionally out of scope.
 - The Docker image is immutable and starts `python main.py` directly. Rebuild and redeploy the image to update code; mount `/data` persistently for SQLite.
 - Hosting/domain for og:image absolutization, `#welcome`/#`faq` lines, legal second-person review remain with the user.
 
