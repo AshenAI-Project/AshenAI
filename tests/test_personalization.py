@@ -3,19 +3,21 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from bot import chat, profile_center, style_cog
+from bot import chat, profile_center
+import bot.commands as command_module
+from bot.commands import AshenCog
 
 
 class PersonalizationCenterTests(unittest.TestCase):
     def test_center_registers_private_navigation(self):
-        names = {command.name for command in profile_center.PersonalizationCenterCog.__cog_app_commands__}
+        names = {command.name for command in AshenCog.settings.commands}
         self.assertIn("personalize", names)
         self.assertEqual(
             {option.value for option in profile_center.PersonalizationSectionSelect().options},
             {"profiles", "personality", "style", "language"},
         )
-        self.assertIn("/profile create", profile_center.personalization_embed("profiles").description)
-        self.assertIn("/language", profile_center.personalization_embed("language").description)
+        self.assertIn("/settings profile create", profile_center.personalization_embed("profiles").description)
+        self.assertIn("/settings language", profile_center.personalization_embed("language").description)
 
 
 class PreferenceCommandTests(unittest.IsolatedAsyncioTestCase):
@@ -24,9 +26,9 @@ class PreferenceCommandTests(unittest.IsolatedAsyncioTestCase):
             user=SimpleNamespace(id=123),
             response=SimpleNamespace(send_message=AsyncMock()),
         )
-        with patch.object(style_cog.db, "execute", new=AsyncMock()) as execute:
-            await style_cog.StyleCog.style_cmd.callback(
-                style_cog.StyleCog(SimpleNamespace()),
+        with patch.object(command_module.db, "execute", new=AsyncMock()) as execute:
+            await AshenCog.style_cmd.callback(
+                object.__new__(AshenCog),
                 interaction,
                 SimpleNamespace(value="detailed"),
             )
@@ -39,9 +41,9 @@ class PreferenceCommandTests(unittest.IsolatedAsyncioTestCase):
             user=SimpleNamespace(id=456),
             response=SimpleNamespace(send_message=AsyncMock()),
         )
-        with patch.object(style_cog.db, "execute", new=AsyncMock()) as execute:
-            await style_cog.StyleCog.language_cmd.callback(
-                style_cog.StyleCog(SimpleNamespace()), interaction, "Filipino"
+        with patch.object(command_module.db, "execute", new=AsyncMock()) as execute:
+            await AshenCog.language_cmd.callback(
+                object.__new__(AshenCog), interaction, "Filipino"
             )
         self.assertIn("reply_language", execute.await_args.args[0])
         self.assertEqual(execute.await_args.args[1][:2], (456, "Filipino"))
@@ -51,9 +53,9 @@ class PreferenceCommandTests(unittest.IsolatedAsyncioTestCase):
             user=SimpleNamespace(id=456),
             response=SimpleNamespace(send_message=AsyncMock()),
         )
-        with patch.object(style_cog.db, "execute", new=AsyncMock()) as execute:
-            await style_cog.StyleCog.language_cmd.callback(
-                style_cog.StyleCog(SimpleNamespace()), interaction, "bad\\nvalue"
+        with patch.object(command_module.db, "execute", new=AsyncMock()) as execute:
+            await AshenCog.language_cmd.callback(
+                object.__new__(AshenCog), interaction, "bad\\nvalue"
             )
         execute.assert_not_awaited()
         self.assertTrue(interaction.response.send_message.await_args.kwargs["ephemeral"])
