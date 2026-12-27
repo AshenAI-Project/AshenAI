@@ -4,7 +4,7 @@
 **Canonical repository:** AshenAI-Project/AshenAI  
 **Production host:** Wispbyte only  
 **Latest `main` commit:** `ee34234f3dc216769be2cb6fdbca29d5fd8194f3` (PR #194). PR-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed.
-**Latest Wispbyte deployment:** commit `ee34234` was automatically picked up; deployment was still running/restarting at the time of this update. Do not mark production acceptance complete until the server and live command API are rechecked.
+**Latest confirmed Wispbyte deployment:** commit `ee34234` (PR #194). Pull/install/restart completed successfully; server is running. Post-deploy console confirms 74 top-level global slash commands synced, Discord connected as AshenAI#1467, website/API listening on port 9002 and 114 application emojis available.
 
 This is the current source of truth. Dated audit reports and old roadmap snapshots are historical, not current acceptance evidence.
 
@@ -64,11 +64,13 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 ## Production deployment and runtime
 
 - [x] Wispbyte GitHub deployment follows AshenAI-Project/AshenAI, branch main, repository root, with pip install -r requirements.txt and restart.
-- [ ] Recheck Wispbyte AI Pass expiry before the next extended deployment session; the previous observed expiry was 06:01 UTC on 27 December 2026 and is now historical, not proof of current active status. Renewal requires the owner to complete Wispbyte's AI Connections flow.
+- [x] Wispbyte AI Pass rechecked on 27 December 2026: active with 35 minutes remaining at the time of check; expiry `2026-12-27T06:01:17Z`. The owner must renew through Wispbyte AI Connections before expiry; status is time-sensitive.
 - [x] Verified Wispbyte deployment for `162e10c` completed successfully before PR #193 and #194.
-- [ ] Verify automatic deployment of `ee34234` completes pull/install/restart and that Wispbyte's live commit matches `ee34234`.
-- [ ] Recheck `/healthz`, `/readyz`, `/api/v1/commands`, Discord gateway connection, synced top-level command count and application emoji count after `ee34234` is live.
-- [ ] Reconcile the post-PR #193/#194 live command counts; the last confirmed pre-consolidation baseline was 76 top-level entries and 89 flattened actions.
+- [x] Wispbyte automatic deployment of `ee34234` completed pull/install/restart successfully; server reports running.
+- [x] Post-deploy console confirms website/dashboard API on port 9002, Discord connected as AshenAI#1467, 74 top-level global slash commands synced and 114 application emojis available.
+- [x] Public `/healthz` returned `status=ok` with bot/gateway ready; `/readyz` returned `status=ready`.
+- [x] Public `/api/v1/commands` reports 87 flattened application-command actions across 8 categories. The 74 top-level startup count and 87 flattened action count are different counting layers.
+- [x] Reconciled post-PR #193/#194 counts: 74 top-level entries and 87 flattened actions; the pre-consolidation baseline was 76 and 89 respectively.
 - [x] After deployment a60b05dc (3142051), the homepage rendered, /healthz returned status=ok, /readyz returned status=ready, and both reported bot_ready=true and gateway_ready=true.
 - [x] Public smoke check on 26 December 2026: homepage and dashboard shell loaded; `/healthz` reported `status=ok`, bot/gateway ready, and `tracked_credentials=0`; `/readyz` reported `status=ready`. This verifies public availability, not current deployed SHA, saved provider keys or successful inference.
 - [x] Post-deploy public smoke test confirmed the Gemini guide no longer contains /aimode and explains exact provider/model billing labels and per-model consent.
