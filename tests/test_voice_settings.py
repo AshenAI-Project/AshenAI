@@ -7,6 +7,23 @@ from core import media
 from core.providers.universal import VoiceRequest
 
 
+class GreatSageIdentityTests(unittest.IsolatedAsyncioTestCase):
+    async def test_great_sage_is_the_default_identity_when_no_override_exists(self):
+        from types import SimpleNamespace
+        from bot import chat
+        from core import personalities
+
+        with patch.object(chat.db, "fetchone", new=AsyncMock(return_value=None)):
+            system, has_lore = await chat.build_system(
+                SimpleNamespace(get_channel=lambda _channel_id: None),
+                123,
+                "",
+                {"system": ""},
+            )
+        self.assertIn("You are Great Sage", system)
+        self.assertFalse(has_lore)
+        self.assertIn("great_sage", personalities.PRESETS)
+
 class GreatSageSettingsTests(unittest.IsolatedAsyncioTestCase):
     async def test_default_speed_is_one_x(self):
         with patch.object(voice.db, "fetchone", new=AsyncMock(return_value=None)):
