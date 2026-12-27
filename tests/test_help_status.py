@@ -87,13 +87,36 @@ class HelpStatusTests(unittest.TestCase):
         self.assertEqual([item.label for item in links.children], ['Website', 'Commands', 'Support'])
         self.assertTrue(all(item.style == discord.ButtonStyle.link for item in links.children))
 
+    def test_settings_command_opens_the_private_setup_hub(self):
+        from bot.commands import AshenCog, UnifiedSetupView
+
+        send = AsyncMock()
+        followup = AsyncMock()
+        interaction = SimpleNamespace(
+            user=SimpleNamespace(id=42),
+            response=SimpleNamespace(defer=AsyncMock()),
+            followup=SimpleNamespace(send=followup),
+        )
+        cog = object.__new__(AshenCog)
+        cog.bot = object()
+        with patch("bot.commands.insights.record_event", AsyncMock()), patch(
+            "bot.commands._setup_connection_status", AsyncMock(return_value={"ai": "connected"})
+        ):
+            asyncio.run(AshenCog.settings_cmd.callback(cog, interaction))
+
+        interaction.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
+        followup.assert_awaited_once()
+        self.assertTrue(followup.await_args.kwargs["ephemeral"])
+        self.assertIsInstance(followup.await_args.kwargs["view"], UnifiedSetupView)
+
     def test_help_overview_and_all_category_pages_keep_command_copy(self):
         from bot.commands import HelpLayoutView
         view = HelpLayoutView(42)
         overview = view.children[0].children[0].content
         self.assertIn('AI & Conversation', overview)
         self.assertIn('78 animated reaction GIFs', overview)
-        self.assertIn('/setup', overview)
+        self.assertIn('/settings', overview)
+        self.assertIn('/chat', overview)
         self.assertNotIn('🔥', overview)
         for key, (label, asset, description, body) in HelpLayoutView.CATEGORIES.items():
             page = HelpLayoutView(42, key)
