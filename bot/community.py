@@ -1015,9 +1015,9 @@ class SetupWizard(discord.ui.LayoutView):
             f"• **Default personality:** {pers} (for users who haven't chosen one)\n"
             f"• **Auto-thread for /chat:** {thread}\n"
             f"• **Server lore:** {lore_txt}\n"
-            f"• **Key guard:** {guard} (change with `/keyguard`)\n\n"
+            f"• **Key guard:** {guard} (change with `/server keyguard`)\n\n"
             "Users can override the personality with `/personality`. "
-            "Admins can lift channel restrictions with `/allowanywhere`."
+            "Admins can lift channel restrictions with `/server allowanywhere`."
         )
         result_view = discord.ui.LayoutView(timeout=300)
         result_view.add_item(discord.ui.Container(discord.ui.TextDisplay(content=summary)))
