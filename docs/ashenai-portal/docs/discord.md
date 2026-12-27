@@ -15,7 +15,7 @@ The repository loads extensions from `main.py`; the authoritative command regist
 | Core chat | `/ask`, `/chat`, mention/reply/DM | Ask AshenAI, continue channel-scoped conversations and stream responses. |
 | Provider setup | `/settings panel`, `/settings provider`, `/settings model`, `/settings keys` | `/settings panel` opens the private AI, image and Great Sage voice hub; provider, model and key actions are nested under the same settings group. |
 | Chat controls | `/reset`, `/compare`, `/settings personality set`, `/settings style`, `/settings language` | Clear context, compare models and personalize output. |
-| Community | `/character`, `/lore`, `/channelpersona`, `/qotd`, `/charmod` | Character creation/sharing, server context and moderation of shared content. |
+| Community | `/character`, `/character moderation list|approve|remove` | Character creation/sharing and owner-only moderation of shared characters. |
 | Server controls | `/server`, `/allowhere`, `/autothread` | Server configuration center, guided setup, and channel policy. |
 | Games | `/quiz`, `/arena`, `/leaderboard`, `/toolbox` | Quizzes, model battles, scoring and prompts. |
 | Reactions | `ash <action> [@target / text]` | GIF reaction action; use `ash help` in Discord for the current action list. |
