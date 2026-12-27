@@ -4,7 +4,7 @@
 **Canonical repository:** AshenAI-Project/AshenAI  
 **Production host:** Wispbyte only  
 **Latest `main` commit:** `c790d51835992b3e44acecd99ee170c0dbdc6618` (PR #203). PR #203 exact-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed.
-**Latest confirmed production:** PR #199 commit `723373e` is reflected by the public command API. `/healthz` returns `ok`, `/readyz` returns `ready`, and `/api/v1/commands` reports 84 flattened actions and 38 top-level application-command entries (36 slash roots plus 2 message context menus).
+**Last confirmed healthy production snapshot:** PR #199 commit `723373e` was reflected by the public command API, with 84 flattened actions and 38 top-level application-command entries (36 slash roots plus 2 message context menus). **Latest public check:** Wispbyte now serves its “Web server isn't running” page for `/api/v1/commands`, `/healthz` and `/readyz`; production is currently unavailable and PR #203 rollout cannot be verified.
 
 This is the current source of truth. Dated audit reports and old roadmap snapshots are historical, not current acceptance evidence.
 
@@ -80,9 +80,10 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 - [x] PR #199 auto-deploy is confirmed indirectly by the live public API reflecting its command tree; the Wispbyte AI Pass is expired, so direct deployment-console/log verification is unavailable.
 - [ ] Renew Wispbyte AI Pass to inspect Wispbyte deployment history, startup logs, Discord sync and server resource state.
 - [x] Verified Wispbyte deployment for `162e10c` completed successfully before PR #193 and #194.
-- [x] Public production after PR #199: `/healthz` returns `ok`, `/readyz` returns `ready`, and `/api/v1/commands` reports 84 flattened actions across 8 categories.
+- [x] Last successful public production snapshot after PR #199: `/healthz` returned `ok`, `/readyz` returned `ready`, and `/api/v1/commands` reported 84 flattened actions across 8 categories.
+- [ ] Current public checks now return Wispbyte's “Web server isn't running” page for the command API and both health endpoints; restore Wispbyte service and verify deployment before claiming production readiness.
 - [x] Counted 38 top-level application-command entries in production (36 slash roots plus the `Summarize` and `Translate` message context menus).
-- [ ] Verify PR #203 deployment: the latest public catalog still shows the PR #199 tree with 38 entries and `/charmod`; expected after PR #203 is 37 entries (35 slash roots plus 2 message context menus), with `/character moderation` present and `/charmod` absent.
+- [ ] Verify PR #203 deployment after Wispbyte service is restored: last successful catalog showed the PR #199 tree with 38 entries and `/charmod`; expected after PR #203 is 37 entries (35 slash roots plus 2 message context menus), with `/character moderation` present and `/charmod` absent.
 - [ ] Recheck Wispbyte deployment details and startup console for the 114 application emoji count after AI Pass renewal.
 - [x] After deployment a60b05dc (3142051), the homepage rendered, /healthz returned status=ok, /readyz returned status=ready, and both reported bot_ready=true and gateway_ready=true.
 - [x] Public smoke check on 26 December 2026: homepage and dashboard shell loaded; `/healthz` reported `status=ok`, bot/gateway ready, and `tracked_credentials=0`; `/readyz` reported `status=ready`. This verifies public availability, not current deployed SHA, saved provider keys or successful inference.
