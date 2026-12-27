@@ -116,7 +116,7 @@ class MediaCog(commands.Cog):
             if label == "personal":
                 message = (
                     "Your saved media API key could not be decrypted. Run "
-                    "`/mediareset` for this provider, then reconnect it in `/setup`."
+                    "`/mediareset` for this provider, then reconnect it in `/settings`."
                 )
             else:
                 # Shared credentials are optional: an unreadable stored shared
@@ -129,7 +129,7 @@ class MediaCog(commands.Cog):
         try:
             entries = await credentials.list_keys(user_id, provider)
         except credentials.CredentialDecryptionError as exc:
-            raise media.MediaError("Your saved media API key could not be decrypted. Run `/mediareset` for this provider, then reconnect it in `/setup`.") from exc
+            raise media.MediaError("Your saved media API key could not be decrypted. Run `/mediareset` for this provider, then reconnect it in `/settings`.") from exc
         return [entry["key"] for entry in entries] or None
 
     async def _run_with_credentials(self, provider: str, keys: list[str], operation):
@@ -405,19 +405,19 @@ class MediaCog(commands.Cog):
         reserved_day = None
         model = await self._selected_model(uid, "image", provider)
         if provider not in providers.catalog.IMAGE_PROVIDERS:
-            await interaction.followup.send("That image provider is not enabled. Run /setup again.", ephemeral=True)
+            await interaction.followup.send("That image provider is not enabled. Run /settings again.", ephemeral=True)
             return
         if personal and not await ai_policy.media_provider_allowed_for_user(uid, "image", provider):
             await interaction.followup.send(
                 f"{provider} is not verified as a no-charge image route for this account. "
-                "Approve this provider in /setup → Imagine before using its personal key. "
+                "Approve this provider in /settings → Image Generation before using its personal key. "
                 "Shared operator keys remain separate and subject to the shared daily limit.",
                 ephemeral=True,
             )
             return
         if provider == "cloudflare" and not personal and not shared:
             if not config.CLOUDFLARE_ACCOUNT_ID or not config.CLOUDFLARE_API_TOKEN:
-                await interaction.followup.send("Connect your own Cloudflare key in /setup → Imagine, or ask the operator to set a shared default.", ephemeral=True)
+                await interaction.followup.send("Connect your own Cloudflare key in /settings → Image Generation, or ask the operator to set a shared default.", ephemeral=True)
                 return
         elif provider == "zhipu" and not personal and not shared:
             await interaction.followup.send("Connect a Z.AI key in /setup → Imagine, or ask the operator to set a shared default.", ephemeral=True)
@@ -495,7 +495,7 @@ class MediaCog(commands.Cog):
         if personal and not await ai_policy.media_provider_allowed_for_user(uid, "voice", provider):
             await interaction.followup.send(
                 f"{provider} is not verified as a no-charge voice route for this account. "
-                "Approve this provider in /setup → Great Sage Voice before using its personal key. "
+                "Approve this provider in /settings → Great Sage Voice before using its personal key. "
                 "Shared Great Sage Voice keys remain separate and subject to the shared daily limit.",
                 ephemeral=True,
             )
@@ -504,7 +504,7 @@ class MediaCog(commands.Cog):
         if not personal and not shared and not environment_key:
             provider_name = providers.catalog.VOICE_PROVIDERS[provider].name
             await interaction.followup.send(
-                f"Connect your {provider_name} key in /setup under Great Sage Voice, or ask the operator to set a shared default.",
+                f"Connect your {provider_name} key in /settings under Great Sage Voice, or ask the operator to set a shared default.",
                 ephemeral=True,
             )
             return
