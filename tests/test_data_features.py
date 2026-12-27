@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 from core import db
 from bot.reminders import add_reminder, get_due_reminders, list_reminders, reminder_loop
-from bot.profiles_cog import ProfilesCog
+from bot.commands import AshenCog
 from bot.privacy_cog import (
     DeleteConfirmView,
     PrivacyCenterCog,
@@ -88,8 +88,8 @@ class DataFeatureTests(unittest.IsolatedAsyncioTestCase):
         interaction = SimpleNamespace(
             user=SimpleNamespace(id=202), response=Response()
         )
-        await ProfilesCog.profile_use.callback(
-            object.__new__(ProfilesCog), interaction, "Work"
+        await AshenCog.profile_use.callback(
+            object.__new__(AshenCog), interaction, "Work"
         )
         row = await db.fetchone(
             "SELECT provider, model, personality, custom_prompt FROM users WHERE user_id=?",
