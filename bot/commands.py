@@ -1450,6 +1450,39 @@ class ConsentManagementView(discord.ui.View):
         )
 
 
+async def _remove_personal_media_connection(owner_id: int, service: str, provider: str):
+    uid = int(owner_id)
+    storage_provider = f"media_{service}_{provider}"
+    await db.execute(
+        "DELETE FROM user_keys WHERE user_id=? AND provider=?",
+        (uid, storage_provider),
+    )
+    await db.execute(
+        "DELETE FROM provider_credentials WHERE user_id=? AND provider=?",
+        (uid, storage_provider),
+    )
+    await db.execute(
+        "DELETE FROM meta WHERE key IN (?, ?)",
+        (f"media_provider:{service}:{uid}", f"media_model:{service}:{uid}"),
+    )
+
+
+async def _revoke_shared_media_connection(owner_id: int, service: str):
+    uid = int(owner_id)
+    await db.execute(
+        "DELETE FROM user_keys WHERE user_id=? AND provider GLOB ?",
+        (uid, f"global_media_{service}_*"),
+    )
+    await db.execute(
+        "DELETE FROM provider_credentials WHERE user_id=? AND provider GLOB ?",
+        (uid, f"global_media_{service}_*"),
+    )
+    await db.execute(
+        "DELETE FROM meta WHERE key IN (?, ?)",
+        (f"media_global_provider:{service}", f"media_global_model:{service}"),
+    )
+
+
 class PersonalMediaRevokeConfirmView(discord.ui.View):
     """Confirm removal of the current user's saved image or voice connection."""
 
@@ -1469,20 +1502,7 @@ class PersonalMediaRevokeConfirmView(discord.ui.View):
 
     @discord.ui.button(label="Remove connection", style=discord.ButtonStyle.danger)
     async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button):
-        uid = self.owner_id
-        storage_provider = f"media_{self.service}_{self.provider}"
-        await db.execute(
-            "DELETE FROM user_keys WHERE user_id=? AND provider=?",
-            (uid, storage_provider),
-        )
-        await db.execute(
-            "DELETE FROM provider_credentials WHERE user_id=? AND provider=?",
-            (uid, storage_provider),
-        )
-        await db.execute(
-            "DELETE FROM meta WHERE key IN (?, ?)",
-            (f"media_provider:{self.service}:{uid}", f"media_model:{self.service}:{uid}"),
-        )
+        await _remove_personal_media_connection(self.owner_id, self.service, self.provider)
         await interaction.response.edit_message(
             content="Your saved media connection and its provider/model selection were removed. Shared defaults may be used if available.",
             view=None,
@@ -2302,18 +2322,7 @@ class SharedMediaRevokeConfirmView(discord.ui.View):
     @discord.ui.button(label="Confirm revoke", style=discord.ButtonStyle.danger)
     async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button):
         owner_id = int(config.OWNER_ID)
-        await db.execute(
-            "DELETE FROM user_keys WHERE user_id=? AND provider GLOB ?",
-            (owner_id, f"global_media_{self.service}_*"),
-        )
-        await db.execute(
-            "DELETE FROM provider_credentials WHERE user_id=? AND provider GLOB ?",
-            (owner_id, f"global_media_{self.service}_*"),
-        )
-        await db.execute(
-            "DELETE FROM meta WHERE key IN (?, ?)",
-            (f"media_global_provider:{self.service}", f"media_global_model:{self.service}"),
-        )
+        await _revoke_shared_media_connection(owner_id, self.service)
         await interaction.response.edit_message(
             content=(
                 f"Stored shared {self.service} credentials and the shared default selection have been revoked. "
