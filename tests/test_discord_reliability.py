@@ -261,35 +261,11 @@ class ProviderLogoRenderingTests(unittest.TestCase):
 
 
 class NamedPrivateCommandTests(unittest.TestCase):
-    def test_setup_and_settings_have_distinct_entry_flows(self):
+    def test_settings_is_the_single_provider_configuration_entrypoint(self):
         from bot.commands import UnifiedSetupView
 
-        for name in ("setup", "settings", "status", "help", "usage", "provider"):
-            self.assertTrue(hasattr(AshenCog, name + "_cmd"))
-
-        async def run_setup():
-            send = AsyncMock()
-            interaction = SimpleNamespace(
-                user=SimpleNamespace(id=42),
-                response=SimpleNamespace(defer=AsyncMock()),
-                followup=SimpleNamespace(send=send),
-            )
-            cog = object.__new__(AshenCog)
-            cog.bot = object()
-            with (
-                patch("bot.commands.insights.record_event", AsyncMock()),
-                patch(
-                    "bot.commands._setup_connected_providers",
-                    AsyncMock(return_value={"openai"}),
-                ),
-            ):
-                await AshenCog.setup_cmd.callback(cog, interaction)
-            view = send.await_args.kwargs["view"]
-            self.assertIsInstance(view, UnifiedSetupView)
-            self.assertEqual(view.mode, "provider")
-            self.assertEqual(view.category, "ai")
-            self.assertEqual(view.connected_providers, {"openai"})
-            self.assertTrue(send.await_args.kwargs["ephemeral"])
+        self.assertFalse(hasattr(AshenCog, "setup_cmd"))
+        self.assertTrue(hasattr(AshenCog, "settings_cmd"))
 
         async def run_settings():
             send = AsyncMock()
@@ -304,26 +280,25 @@ class NamedPrivateCommandTests(unittest.TestCase):
                 patch("bot.commands.insights.record_event", AsyncMock()),
                 patch(
                     "bot.commands._setup_connection_status",
-                    AsyncMock(return_value={"ai": "Connected"}),
+                    AsyncMock(return_value={"ai": "Already set up", "image": "Not set up", "voice": "Not set up"}),
                 ),
             ):
                 await AshenCog.settings_cmd.callback(cog, interaction)
             view = send.await_args.kwargs["view"]
             self.assertIsInstance(view, UnifiedSetupView)
             self.assertEqual(view.mode, "overview")
-            self.assertEqual(view.setup_status["ai"], "Connected")
+            self.assertEqual(view.setup_status["ai"], "Already set up")
             self.assertTrue(send.await_args.kwargs["ephemeral"])
 
-        asyncio.run(run_setup())
         asyncio.run(run_settings())
 
-    def test_media_center_points_media_provider_setup_to_settings(self):
+    def test_media_guidance_is_available_without_a_media_slash_command(self):
         from bot.media_center import media_embed
 
         description = media_embed("setup").description
         self.assertIn("`/settings` → **Image Generation**", description)
         self.assertIn("`/settings` → **Great Sage Voice**", description)
-        self.assertNotIn("`/setup` →", description)
+        self.assertNotIn("`/media`", description)
 
 
 class SetupViewErrorTests(unittest.TestCase):
