@@ -60,7 +60,7 @@ Command-count convention: the startup log counts top-level global slash-command 
 ### 2. Image generation and Great Sage TTS
 - Run live image generation against each configured provider, including invalid credentials and quota exhaustion.
 - Verify image payload decoding, size/type checks and Discord attachment delivery.
-- Run live Great Sage voice generation with the configured Deepgram Flux Cliff identity at default speed 1.00x with per-user /voice controls.
+- Run live Great Sage voice generation with the configured Deepgram Flux Cliff identity at default speed 1.00x with per-user /settings voice controls.
 - Have the owner listen for intelligibility, pacing and voice identity before changing the fixed voice.
 - Verify the 10 image + 10 voice shared daily per-user UTC limits, aggregate safety ceilings and personal-key quota isolation.
 

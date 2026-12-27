@@ -16,7 +16,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from bot import chat, dashboard_auth
+from bot import chat, dashboard_auth, voice as voice_settings
 from bot.style_cog import STYLE_CHOICES, _LANGUAGE_PATTERN
 from bot.command_registry import build_command_registry
 from core.discord_invite import DISCORD_INVITE_PERMISSIONS, discord_invite_url
@@ -136,8 +136,9 @@ def _failure_hint(status: int | None, provider: str | None) -> str:
 
 
 PERSONA_CHOICES = [
-    app_commands.Choice(name=k, value=k) for k in personalities.PRESETS
-] + [app_commands.Choice(name="custom", value="custom")]
+    app_commands.Choice(name=k.replace("_", " ").title(), value=k)
+    for k in personalities.PRESETS
+] + [app_commands.Choice(name="Custom", value="custom")]
 RETENTION_CHOICES = [
     app_commands.Choice(name="7 days", value=7),
     app_commands.Choice(name="30 days", value=30),
@@ -1298,6 +1299,17 @@ async def _setup_connection_status(user_id: int) -> dict[str, str]:
             if ai_providers else "Not set up · add an AI provider key"
         )
     }
+    identity_row = await db.fetchone(
+        "SELECT personality, custom_prompt FROM users WHERE user_id=?",
+        (int(user_id),),
+    )
+    selected_identity = str(identity_row["personality"]) if identity_row and identity_row["personality"] else "great_sage"
+    if selected_identity == "custom" and identity_row and identity_row["custom_prompt"]:
+        identity_label = str(identity_row["custom_prompt"]).splitlines()[0].removeprefix("You are ").rstrip(".")
+    else:
+        identity_label = "Great Sage (default)" if selected_identity == "great_sage" else selected_identity.replace("_", " ").title()
+    result["identity"] = f"Configured · {identity_label}"
+
     for service in ("image", "voice"):
         prefix = f"media_{service}_"
         rows = await db.fetchall(
@@ -1583,6 +1595,54 @@ class PersonalMediaRevokeConfirmView(discord.ui.View):
         )
 
 
+class CustomIdentityModal(discord.ui.Modal, title="Create custom AshenAI identity"):
+    """Create a named, user-scoped identity without changing route settings."""
+
+    identity_name = discord.ui.TextInput(
+        label="Identity name", placeholder="e.g. Study Partner or Great Sage",
+        min_length=1, max_length=50,
+    )
+    instructions = discord.ui.TextInput(
+        label="Identity instructions", placeholder="Describe its personality, behavior and response style",
+        style=discord.TextStyle.paragraph, min_length=1, max_length=900,
+    )
+
+    def __init__(self, bot, owner_id: int):
+        super().__init__(timeout=300)
+        self.bot = bot
+        self.owner_id = int(owner_id)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message(
+                "This identity form belongs to the person who opened it.",
+                ephemeral=True,
+            )
+            return
+        name = self.identity_name.value.strip()
+        instructions = self.instructions.value.strip()
+        if not name or not instructions:
+            await interaction.response.send_message(
+                "Provide both an identity name and instructions.",
+                ephemeral=True,
+            )
+            return
+        prompt = f"You are {name}.\n\n{instructions}"[:1000]
+        await db.execute(
+            "INSERT INTO users(user_id, personality, custom_prompt, personality_custom, created_at) "
+            "VALUES(?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET "
+            "personality='custom', custom_prompt=excluded.custom_prompt, personality_custom=1",
+            (self.owner_id, "custom", prompt, 1, int(time.time())),
+        )
+        await interaction.response.send_message(
+            view=UnifiedSetupView(
+                self.bot, self.owner_id, mode="identity", category="identity",
+                selected_model="custom", identity_label=name,
+            ),
+            ephemeral=True,
+        )
+
+
 # ---------------- /settings panel: unified category-driven setup ----------------
 
 
@@ -1590,6 +1650,11 @@ class UnifiedSetupView(discord.ui.LayoutView):
     """One owner-scoped Components V2 card for the complete private setup journey."""
 
     CATEGORY_META = {
+        "identity": {
+            "label": "AI Identity", "icon": "spark",
+            "description": "Choose Great Sage as your default identity, switch to another built-in identity, or create your own named identity.",
+            "placeholder": "Choose an AI identity",
+        },
         "ai": {
             "label": "AI Chat Providers", "icon": "chat",
             "description": "Connect OpenRouter, Gemini, Groq, DeepSeek, OpenAI, and other chat providers.",
@@ -1615,6 +1680,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
         notice: str | None = None, credential_saved: bool = True,
         provider_page: int = 0, setup_status: dict[str, str] | None = None,
         connected_providers: set[str] | None = None,
+        identity_label: str | None = None,
     ):
         super().__init__(timeout=300)
         self.bot, self.owner_id = bot, owner_id
@@ -1629,6 +1695,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
         )
         self.notice = notice
         self.credential_saved = credential_saved
+        self.identity_label = identity_label
         self.provider_page = max(0, int(provider_page))
         self._custom_prefix = f"ashenai:setup:{owner_id}:{uuid.uuid4().hex[:12]}"
         self._build()
@@ -1645,6 +1712,9 @@ class UnifiedSetupView(discord.ui.LayoutView):
 
     def _category_options(self):
         return [
+            discord.SelectOption(label="AI Identity", value="identity",
+                                 description="Choose Great Sage or create a custom identity",
+                                 emoji=icons.emoji("spark")),
             discord.SelectOption(label="AI Chat Providers", value="ai",
                                  description="OpenRouter, Gemini, Groq, DeepSeek, OpenAI, and more",
                                  emoji=icons.emoji("chat")),
@@ -1763,13 +1833,15 @@ class UnifiedSetupView(discord.ui.LayoutView):
             )
             body = (
                 f"### {icons.custom('spark', '')} AshenAI · Settings & Connections\n"
-                "Review and manage your AI, image, and Great Sage voice connections.\n"
-                "Choose a category below to configure or update a provider.\n\n"
+                "Manage your AI identity, provider/model, image generation, and Great Sage voice in one place.\n"
+                "Choose a category below to configure your experience.\n\n"
+                f"{icons.custom('spark', '')} **AI Identity**, Choose Great Sage by default or create a custom identity.\n"
                 f"{icons.custom('chat', '')} **AI Chat Providers**, Connect OpenRouter, Gemini, Groq, DeepSeek, OpenAI, and more.\n"
                 f"{icons.custom('image', '')} **Image Generation**, Create images with Cloudflare Workers AI, Zhipu, or AI Horde.\n"
                 f"{icons.custom('spark', '')} **Great Sage Voice**, Set up Deepgram Flux Cliff for /speak.\n"
                 f"{icons.custom('lock', '')} **Encrypted & Private**, Keys are tested before saving and stored encrypted at rest.\n\n"
                 "**Your setup status**\n"
+                f"- **AI Identity:** {self.setup_status.get('identity', 'Great Sage · Default')}\n"
                 f"- **AI Chat:** {self.setup_status.get('ai', 'Checking saved connections…')}\n"
                 f"- **Imagine:** {self.setup_status.get('image', 'Checking saved connections…')}\n"
                 f"- **Great Sage Voice:** {self.setup_status.get('voice', 'Checking saved connections…')}\n"
@@ -1799,6 +1871,49 @@ class UnifiedSetupView(discord.ui.LayoutView):
             raise ValueError(f"Unsupported setup category: {self.category}")
 
         meta = self.CATEGORY_META[self.category]
+        if self.category == "identity":
+            selected = self.selected_model or "great_sage"
+            label = self.identity_label or (
+                "Great Sage (default)" if selected == "great_sage"
+                else selected.replace("_", " ").title()
+            )
+            body = (
+                f"### {icons.custom('spark', '')} AI Identity\n"
+                f"**Current identity:** {label}\n\n"
+                "Your identity controls AshenAI's personality, behavior, and response instructions. "
+                "It is independent of your AI provider, model, saved API keys, and voice. "
+                "Changing identity will not overwrite those settings."
+            )
+            options = [
+                discord.SelectOption(
+                    label=item.name[:100], value=item.value,
+                    default=item.value == selected,
+                )
+                for item in PERSONA_CHOICES
+            ]
+            select = discord.ui.Select(
+                custom_id=self._custom_id("identity-select"),
+                placeholder="Choose an AI identity",
+                min_values=1, max_values=1, options=options,
+            )
+            select.callback = self.on_identity_select
+            create = self._button(
+                "Create custom identity", discord.ButtonStyle.primary,
+                "identity-create", self.on_custom_identity,
+                emoji=icons.emoji("plus"),
+            )
+            back = self._button(
+                "← Back", discord.ButtonStyle.secondary,
+                "identity-back", self.on_back,
+            )
+            children = [discord.ui.TextDisplay(content=body)]
+            if notice:
+                children.append(notice)
+            children.append(discord.ui.ActionRow(select))
+            self.add_item(discord.ui.Container(*children))
+            self.add_item(discord.ui.ActionRow(create, back))
+            return
+
         if self.mode == "category":
             body = (
                 f"### {icons.custom(meta['icon'], '')} {meta['label']}\n"
@@ -2042,6 +2157,34 @@ class UnifiedSetupView(discord.ui.LayoutView):
             ephemeral=True,
         )
 
+    async def on_identity_select(self, interaction):
+        if not await self._owner(interaction):
+            return
+        chosen = interaction.data["values"][0]
+        if chosen == "custom":
+            await interaction.response.send_modal(
+                CustomIdentityModal(self.bot, self.owner_id)
+            )
+            return
+        await db.execute(
+            "INSERT INTO users(user_id, personality, custom_prompt, personality_custom, created_at) "
+            "VALUES(?,?,NULL,1,?) ON CONFLICT(user_id) DO UPDATE SET "
+            "personality=excluded.personality, custom_prompt=NULL, personality_custom=1",
+            (self.owner_id, chosen, int(time.time())),
+        )
+        label = "Great Sage (default)" if chosen == "great_sage" else chosen.replace("_", " ").title()
+        await interaction.response.edit_message(view=UnifiedSetupView(
+            self.bot, self.owner_id, mode="identity", category="identity",
+            selected_model=chosen, identity_label=label,
+        ))
+
+    async def on_custom_identity(self, interaction):
+        if not await self._owner(interaction):
+            return
+        await interaction.response.send_modal(
+            CustomIdentityModal(self.bot, self.owner_id)
+        )
+
     async def on_voice_connect(self, interaction):
         if not await self._owner(interaction):
             return
@@ -2100,6 +2243,20 @@ class UnifiedSetupView(discord.ui.LayoutView):
         if not await self._owner(interaction):
             return
         category = interaction.data["values"][0]
+        if category == "identity":
+            row = await db.fetchone(
+                "SELECT personality, custom_prompt FROM users WHERE user_id=?",
+                (self.owner_id,),
+            )
+            selected = str(row["personality"]) if row and row["personality"] else "great_sage"
+            label = None
+            if selected == "custom" and row and row["custom_prompt"]:
+                label = str(row["custom_prompt"]).splitlines()[0].removeprefix("You are ").rstrip(".")
+            await interaction.response.edit_message(view=UnifiedSetupView(
+                self.bot, self.owner_id, mode="identity", category="identity",
+                selected_model=selected, identity_label=label,
+            ))
+            return
         connected = await _setup_connected_providers(self.owner_id, category)
         await interaction.response.edit_message(view=UnifiedSetupView(
             self.bot, self.owner_id, mode="provider", category=category,
@@ -2802,6 +2959,159 @@ class AboutLayoutView(discord.ui.LayoutView):
         )
 
 
+# ---------------- /ask controls ----------------
+
+
+class AskCompareModal(discord.ui.Modal, title="Compare AI models"):
+    """Collect a comparison prompt without exposing a separate slash command."""
+
+    def __init__(self, cog, owner_id: int):
+        super().__init__(timeout=300)
+        self.cog = cog
+        self.owner_id = int(owner_id)
+        self.question = discord.ui.TextInput(
+            label="Question", placeholder="Ask both models the same question",
+            min_length=1, max_length=2000,
+        )
+        self.other_model = discord.ui.TextInput(
+            label="Second model", placeholder="Exact provider model ID",
+            min_length=1, max_length=100,
+        )
+        self.other_provider = discord.ui.TextInput(
+            label="Second provider (optional)",
+            placeholder="Leave blank to use your current provider",
+            required=False, max_length=32,
+        )
+        self.add_item(self.question)
+        self.add_item(self.other_model)
+        self.add_item(self.other_provider)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message(
+                "This comparison form belongs to the person who opened it.",
+                ephemeral=True,
+            )
+            return
+        provider = self.other_provider.value.strip().lower() or None
+        await self.cog.run_compare(
+            interaction, self.question.value.strip(),
+            self.other_model.value.strip(), provider,
+        )
+
+
+class AskPanelView(discord.ui.View):
+    """Top-level /ask navigation: controls and options are kept separate."""
+
+    def __init__(self, cog, owner_id: int):
+        super().__init__(timeout=300)
+        self.cog = cog
+        self.owner_id = int(owner_id)
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message(
+                "These /ask options belong to the person who opened them.",
+                ephemeral=True,
+            )
+            return False
+        return True
+
+    @discord.ui.button(
+        label="Controls", style=discord.ButtonStyle.secondary,
+        custom_id="ashen:ask:controls",
+    )
+    async def controls(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.edit_message(
+            content="**/ask · Controls**\nManage your current channel conversation.",
+            embed=None, view=AskControlsView(self.cog, self.owner_id),
+        )
+
+    @discord.ui.button(
+        label="Options", style=discord.ButtonStyle.primary,
+        custom_id="ashen:ask:options",
+    )
+    async def options(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.edit_message(
+            content="**/ask · Options**\nCompare answers across your authorized AI models.",
+            embed=None, view=AskOptionsView(self.cog, self.owner_id),
+        )
+
+
+class AskControlsView(discord.ui.View):
+    """Conversation controls nested under /ask → Controls."""
+
+    def __init__(self, cog, owner_id: int):
+        super().__init__(timeout=300)
+        self.cog = cog
+        self.owner_id = int(owner_id)
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message(
+                "These conversation controls belong to the person who opened them.",
+                ephemeral=True,
+            )
+            return False
+        return True
+
+    @discord.ui.button(
+        label="Reset conversation", style=discord.ButtonStyle.danger,
+        custom_id="ashen:ask:reset",
+    )
+    async def reset_conversation(self, interaction: discord.Interaction, button: discord.ui.Button):
+        removed = await history.clear(self.owner_id, scope_for(interaction.channel_id))
+        await interaction.response.edit_message(
+            content=f"Conversation reset. Removed {removed} stored message(s) from this channel.",
+            embed=None, view=AskPanelView(self.cog, self.owner_id),
+        )
+
+    @discord.ui.button(
+        label="Back", style=discord.ButtonStyle.secondary,
+        custom_id="ashen:ask:controls:back",
+    )
+    async def back(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.edit_message(
+            content="**Ask AshenAI**\nChoose Controls to manage your conversation or Options to compare models.",
+            view=AskPanelView(self.cog, self.owner_id),
+        )
+
+
+class AskOptionsView(discord.ui.View):
+    """Model and response options nested under /ask → Options."""
+
+    def __init__(self, cog, owner_id: int):
+        super().__init__(timeout=300)
+        self.cog = cog
+        self.owner_id = int(owner_id)
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message(
+                "These /ask options belong to the person who opened them.",
+                ephemeral=True,
+            )
+            return False
+        return True
+
+    @discord.ui.button(
+        label="Compare models", style=discord.ButtonStyle.primary,
+        custom_id="ashen:ask:compare",
+    )
+    async def compare_models(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.send_modal(AskCompareModal(self.cog, self.owner_id))
+
+    @discord.ui.button(
+        label="Back", style=discord.ButtonStyle.secondary,
+        custom_id="ashen:ask:options:back",
+    )
+    async def back(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.edit_message(
+            content="**Ask AshenAI**\nChoose Controls to manage your conversation or Options to compare models.",
+            view=AskPanelView(self.cog, self.owner_id),
+        )
+
+
 # ---------------- the cog ----------------
 
 
@@ -3114,6 +3424,77 @@ class AshenCog(commands.Cog):
             self.bot, interaction.user.id, mode="overview", setup_status=status
         )
         await interaction.followup.send(view=view, ephemeral=True)
+
+    @settings.command(
+        name="voice", description="Configure your personal Great Sage speaking voice"
+    )
+    async def settings_voice_cmd(self, interaction: discord.Interaction):
+        speed = await voice_settings.get_voice_speed(interaction.user.id)
+        await interaction.response.send_message(
+            embed=voice_settings.voice_settings_embed(speed),
+            view=voice_settings.VoiceSettingsView(interaction.user.id, speed),
+            ephemeral=True,
+        )
+
+    @settings.command(
+        name="identity",
+        description="Choose or customize AshenAI identity independently of provider and model",
+    )
+    @app_commands.choices(identity=PERSONA_CHOICES)
+    @app_commands.describe(
+        identity="Great Sage is the default; choose another built-in or custom identity",
+        custom_name="Name for your custom identity; required for custom",
+        custom_text="Custom identity instructions; required for custom",
+    )
+    async def identity_cmd(
+        self,
+        interaction: discord.Interaction,
+        identity: Optional[app_commands.Choice[str]] = None,
+        custom_name: Optional[app_commands.Range[str, 1, 50]] = None,
+        custom_text: Optional[app_commands.Range[str, 1, 1000]] = None,
+    ):
+        uid = interaction.user.id
+        if identity is None:
+            row = await db.fetchone(
+                "SELECT personality, custom_prompt FROM users WHERE user_id=?", (uid,)
+            )
+            selected = str(row["personality"]) if row and row["personality"] else "great_sage"
+            if selected == "custom" and row and row["custom_prompt"]:
+                label = str(row["custom_prompt"]).splitlines()[0].removeprefix("You are ").rstrip(".")
+            else:
+                label = "Great Sage (default)" if selected == "great_sage" else selected.replace("_", " ").title()
+            embed = _brand_embed(
+                "Your AshenAI identity",
+                f"**Current identity:** {label}\n\n"
+                "**Available identities:** " + ", ".join(item.name for item in PERSONA_CHOICES)
+                + "\n\nChoose an identity with /settings identity. For custom, provide a name "
+                "and your own instructions. Identity is independent of your AI provider, model, and voice.",
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            return
+        if identity.value == "custom" and (not custom_name or not custom_text):
+            await interaction.response.send_message(
+                "For a custom identity, provide both custom_name and custom_text.",
+                ephemeral=True,
+            )
+            return
+        chosen = identity.value
+        if chosen == "custom":
+            clean_name = custom_name.strip()
+            prompt = f"You are {clean_name}.\n\n{custom_text.strip()}"[:1000]
+        else:
+            prompt = None
+        await db.execute(
+            "INSERT INTO users(user_id, personality, custom_prompt, personality_custom, created_at) "
+            "VALUES(?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET "
+            "personality=excluded.personality, custom_prompt=excluded.custom_prompt, personality_custom=1",
+            (uid, chosen, prompt, 1, int(time.time())),
+        )
+        label = custom_name.strip() if chosen == "custom" and custom_name else chosen.replace("_", " ").title()
+        await interaction.response.send_message(
+            f"AshenAI identity set to **{label}**. Your provider, model, and voice settings were left unchanged.",
+            ephemeral=True,
+        )
 
     @settings.command(
         name="keys", description="Manage, rotate or remove your saved provider API keys"
@@ -3524,22 +3905,33 @@ class AshenCog(commands.Cog):
 
     # ----- chatting -----
 
-    @app_commands.command(name="ask", description="One-shot question (no memory)")
+    @app_commands.command(
+        name="ask", description="Ask AshenAI or open conversation controls and model options"
+    )
+    @app_commands.describe(
+        question="Your question. Leave blank to open reset and model-comparison controls."
+    )
     async def ask_cmd(
         self,
         interaction: discord.Interaction,
-        question: app_commands.Range[str, 1, 4000],
+        question: Optional[app_commands.Range[str, 1, 4000]] = None,
     ):
+        if question is None:
+            embed = _brand_embed(
+                "Ask AshenAI",
+                "Send a question with /ask for a one-shot answer. Use the controls below "
+                "to reset this channel's conversation or compare two AI models.",
+            )
+            await interaction.response.send_message(
+                embed=embed, view=AskPanelView(self, interaction.user.id), ephemeral=True,
+            )
+            return
         if not await self.allowed_here(interaction):
             return
         await interaction.response.defer()
         await chat.answer(
-            self.bot,
-            interaction.user.id,
-            "",
-            chat.followup_sender(interaction),
-            user_text=question,
-            one_shot=True,
+            self.bot, interaction.user.id, "", chat.followup_sender(interaction),
+            user_text=question, one_shot=True,
         )
 
     @app_commands.command(
@@ -3596,31 +3988,16 @@ class AshenCog(commands.Cog):
         )
         return bool(row and row["auto_thread"])
 
-    @app_commands.command(
-        name="reset", description="Forget the conversation in this channel"
-    )
-    async def reset_cmd(self, interaction: discord.Interaction):
-        await history.clear(interaction.user.id, scope_for(interaction.channel_id))
-        await interaction.response.send_message(
-            icons.custom("trash", "🧹") + " Conversation cleared for this channel.",
-            ephemeral=True,
-        )
-
-    @app_commands.command(
-        name="compare", description="Ask two models the same question"
-    )
-    @app_commands.choices(other_provider=PROVIDER_CHOICES)
-    @app_commands.describe(
-        other_model="Second model to compare against your current one",
-        other_provider="Provider of the second model (default: your current provider)",
-    )
-    async def compare_cmd(
-        self,
-        interaction: discord.Interaction,
-        question: app_commands.Range[str, 1, 2000],
-        other_model: app_commands.Range[str, 1, 100],
-        other_provider: Optional[app_commands.Choice[str]] = None,
+    async def run_compare(
+        self, interaction: discord.Interaction, question: str,
+        other_model: str, other_provider: str | None = None,
     ):
+        if other_provider and other_provider not in gateway.PROVIDERS:
+            await interaction.response.send_message(
+                "That provider is not in AshenAI's supported provider catalog.",
+                ephemeral=True,
+            )
+            return
         if not await self.allowed_here(interaction):
             return
         await interaction.response.defer()
@@ -3630,12 +4007,12 @@ class AshenCog(commands.Cog):
             if blocked:
                 raise chat.UserError(blocked)
             a = await chat.load_setup(uid)
-            prov_b = other_provider.value if other_provider else a["provider"]
+            prov_b = (other_provider or a["provider"]).strip().lower()
             from core import ai_policy
             if not await ai_policy.model_allowed_for_user(uid, prov_b, other_model.strip()):
                 raise chat.UserError(
                     f"{prov_b} / {other_model.strip()} is not authorized for this account. "
-                    "Approve this exact model in /settings panel before using /compare."
+                    "Approve this exact model in /settings panel before comparing models."
                 )
             key_b = (
                 a["key"]
@@ -3647,8 +4024,11 @@ class AshenCog(commands.Cog):
                 icons.custom("warn", "⚠️") + f" {e}", ephemeral=True
             )
             return
+        system_prompt, _has_lore = await chat.build_system(
+            self.bot, uid, scope_for(interaction.channel_id), a
+        )
         msgs = [
-            {"role": "system", "content": a["system"]},
+            {"role": "system", "content": system_prompt},
             {"role": "user", "content": question},
         ]
         compare_output_cap, compare_reservation = await limits.reserve_personal_budget(
@@ -4535,11 +4915,11 @@ class HelpLayoutView(discord.ui.LayoutView):
     BANNER_URL = "https://ashenai.freesrv.com/brand/ashenai-social-preview-1200x630.png"
     CATEGORIES = {
         "ai": ("AI & Conversation", "chat", "Chat, questions, model comparisons, and battles.",
-            "`/chat` remembered channel chat\n`/ask` one-shot question\n`/compare` compare two models\n`/arena` anonymous model face-off\nMention AshenAI or message it directly in DMs."),
+            "`/chat` remembered channel chat\n`/ask` one-shot question and private controls (reset or compare models)\n`/arena` anonymous model face-off\nMention AshenAI or message it directly in DMs."),
         "media": ("Media & Creativity", "image", "Image generation, Great Sage voice, and creative tools.",
-            "`/imagine` generate an image\n`/speak` Great Sage voice\n`/voice` change speaking speed\nShared image and voice keys allow 10 generations per user, per service, per UTC day; personal keys use the provider account quota. Configure or manage connections in `/settings panel`. Video generation is not offered.\n`/toolbox`, `/explain-error`, `/review`, `/regex`, and `/sql` developer tools."),
-        "settings": ("Settings & Profiles", "gear", "Providers, per-model billing labels and consent, models, personalities, and budgets.",
-            "`/settings panel` configure and manage AI, image, and voice connections\n`/settings keys` manage up to five keys per provider\n`/settings provider` switch provider  |  `/settings model` choose model\nBilling labels and consent are handled per model and media provider; use `/settings consent` to review approvals\n`/settings personalize` private profile and preferences center\n`/settings personality set`, `/settings personality build`, `/settings personality list`\n`/settings style` reply length  |  `/settings language` reply language\n`/settings budget` monthly token budget  |  `/settings retention` history retention\n`/settings profile create`, `/settings profile list`, `/settings profile use` saved presets\n`/settings starter` and `/settings mode` show optional starter availability and setup options."),
+            "`/imagine` generate an image\n`/speak` Great Sage voice\n`/settings voice` change speaking speed\nShared image and voice keys allow 10 generations per user, per service, per UTC day; personal keys use the provider account quota. Configure or manage connections in `/settings panel`. Video generation is not offered.\n`/toolbox`, `/explain-error`, `/review`, `/regex`, and `/sql` developer tools."),
+        "settings": ("Settings & Profiles", "gear", "Providers, per-model billing labels and consent, identity, voice, models, and budgets.",
+            "`/settings panel` configure and manage AI, image, and voice connections\n`/settings identity` choose Great Sage or create a named custom AI identity\n`/settings voice` adjust your personal Great Sage speaking speed\n`/settings keys` manage up to five keys per provider\n`/settings provider` switch provider  |  `/settings model` choose model\nBilling labels and consent are handled per model and media provider; use `/settings consent` to review approvals\n`/settings personalize` private profile and preferences center\n`/settings personality set`, `/settings personality build`, `/settings personality list`\n`/settings style` reply length  |  `/settings language` reply language\n`/settings budget` monthly token budget  |  `/settings retention` history retention\n`/settings profile create`, `/settings profile list`, `/settings profile use` saved presets\n`/settings starter` and `/settings mode` show optional starter availability and setup options."),
         "games": ("Games & Challenges", "star", "Quizzes, trivia, arena battles, and prefix games.",
             "`/quiz` timed quizzes (the former `/trivia` shortcut is consolidated here)\n`/arena` model battle  |  `/leaderboard` server scores\nPrefix games: `ash mine`, `ash battle`, `ash lottery`, `ash hunt`, `ash slots`."),
         "actions": ("Ash Actions", "heart", "78 animated reactions, including hug, dance, and wave.",
@@ -4547,7 +4927,7 @@ class HelpLayoutView(discord.ui.LayoutView):
         "moderation": ("Server & Moderation", "shield", "Warnings, timeouts, bans, message cleanup, slowmode and case history.",
             "`/server panel` private server settings center and guided setup\n`/server allowhere` and `/server allowanywhere` channel restrictions\n`/server autothread` create chat threads automatically\n`/server keyguard` detect and remove pasted API keys\n`/server lore set/clear`, `/server channelpersona set/clear`, `/server qotd set/off`\n`/mod panel` private moderation command center\n`/mod warn` record a member warning\n`/mod timeout` and `/mod untimeout` manage timeouts\n`/mod kick`, `/mod ban`, and `/mod unban` manage membership\n`/mod purge` remove recent messages  |  `/mod slowmode` adjust channel slowmode\n`/mod history` member cases  |  `/mod logs` recent server cases"),
         "privacy": ("Memory & Privacy", "bookmark", "Notes, reminders, chat resets, and data controls.",
-            "`/memory` save and review personal notes and reminders\n`/reset` clear this channel's AI conversation\n`/privacy` data controls  |  `/export` export chat\n`/settings revoke` remove a saved provider key  |  `/deletedata` delete your data."),
+            "`/memory` save and review personal notes and reminders\n`/ask` controls → reset this channel's AI conversation\n`/privacy` data controls  |  `/export` export chat\n`/settings revoke` remove a saved provider key  |  `/deletedata` delete your data."),
         "insights": ("Status & Insights", "chart", "Bot status, provider health, usage, and top models.",
             "`/about` AshenAI information and credits\n`/status` bot and provider status  |  `/usage` usage and limits\n`/insights` usage insights  |  `/topmodels` your top models."),
         "support": ("Support & Feedback", "help", "Bug reports, suggestions, and community support.",

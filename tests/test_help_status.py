@@ -12,8 +12,8 @@ class CompareProviderLabelTests(unittest.TestCase):
     def test_compare_titles_use_provider_labels(self):
         from bot.commands import AshenCog
 
-        async def fake_complete(session, provider, model, key, messages, billing_mode="free"):
-            return f"answer from {provider}", None
+        async def fake_complete_route(session, route, messages, route_state):
+            return f"answer from {route['provider']}", {"total_tokens": 2}
 
         send = AsyncMock()
         interaction = SimpleNamespace(
@@ -26,42 +26,78 @@ class CompareProviderLabelTests(unittest.TestCase):
         cog.bot = SimpleNamespace(sem=asyncio.Semaphore(1), http_session=object())
         cog.allowed_here = AsyncMock(return_value=True)
         setup = {"provider": "openai", "model": "gpt-4o", "key": "k", "system": ""}
+        complete_route = AsyncMock(side_effect=fake_complete_route)
         with (
             patch("core.ai_policy.model_allowed_for_user", AsyncMock(return_value=True)),
             patch("bot.commands.chat.load_setup", AsyncMock(return_value=setup)),
             patch("bot.commands.chat.load_key", AsyncMock(return_value="k")),
             patch("bot.commands.limits.check", AsyncMock(return_value=None)),
-            patch("bot.commands.limits.today", AsyncMock(return_value=(0, 0))),
             patch("bot.commands.limits.reserve_personal_budget", AsyncMock(return_value=(1024, "compare-reservation"))),
-            patch(
-                "bot.commands.gateway.complete", AsyncMock(side_effect=fake_complete)
-            ),
+            patch("bot.commands.chat.build_system", AsyncMock(return_value=("SYSTEM PROMPT", False))),
+            patch("bot.commands.limits.complete_usage", side_effect=lambda usage, messages, text: usage),
+            patch("bot.commands.gateway.complete_route", complete_route),
             patch("bot.commands.chat.record_usage_batch", AsyncMock()),
             patch(
                 "bot.commands.provider_branding.provider_label",
                 side_effect=lambda p: f"LOGO {p}",
             ),
         ):
-            asyncio.run(
-                AshenCog.compare_cmd.callback(
-                    cog,
-                    interaction,
-                    "question",
-                    other_model="claude-sonnet-4-5",
-                    other_provider=SimpleNamespace(value="anthropic"),
-                )
+            awaitable = AshenCog.run_compare(
+                cog, interaction, "question", "claude-sonnet-4-5", "anthropic"
             )
+            asyncio.run(awaitable)
 
         kw = send.await_args.kwargs
+        self.assertEqual(len(complete_route.await_args_list), 2)
+        self.assertTrue(all(
+            call.args[2][0]["content"] == "SYSTEM PROMPT"
+            for call in complete_route.await_args_list
+        ))
         titles = [e.title for e in kw["embeds"]]
         self.assertIn("LOGO openai", titles[0])
         self.assertIn("LOGO anthropic", titles[1])
 
-    def test_compare_cmd_exists(self):
+    def test_compare_is_an_ask_option_not_a_standalone_command(self):
         from bot.commands import AshenCog
 
-        self.assertTrue(hasattr(AshenCog, "compare_cmd"))
+        self.assertFalse(hasattr(AshenCog, "compare_cmd"))
+        self.assertTrue(hasattr(AshenCog, "run_compare"))
 
+
+class IdentityConfigurationTests(unittest.TestCase):
+    def test_custom_identity_name_and_prompt_do_not_change_provider_or_model(self):
+        from discord import app_commands
+        from bot.commands import AshenCog
+
+        execute = AsyncMock()
+        interaction = SimpleNamespace(
+            user=SimpleNamespace(id=42),
+            response=SimpleNamespace(send_message=AsyncMock()),
+        )
+        cog = object.__new__(AshenCog)
+        with patch("bot.commands.db.execute", execute):
+            asyncio.run(
+                AshenCog.identity_cmd.callback(
+                    cog,
+                    interaction,
+                    app_commands.Choice(name="custom", value="custom"),
+                    custom_name="Study Partner",
+                    custom_text="Teach patiently and use examples.",
+                )
+            )
+
+        sql, params = execute.await_args.args
+        self.assertIn("personality", sql)
+        self.assertIn("custom_prompt", sql)
+        self.assertNotIn("provider=excluded.provider", sql)
+        self.assertNotIn("model=excluded.model", sql)
+        self.assertEqual(params[0:3], (
+            42,
+            "custom",
+            "You are Study Partner.\n\nTeach patiently and use examples.",
+        ))
+        interaction.response.send_message.assert_awaited_once()
+        self.assertIn("Study Partner", interaction.response.send_message.await_args.args[0])
 
 class HelpStatusTests(unittest.TestCase):
     def test_help_uses_components_v2_and_preserves_link_buttons(self):
@@ -204,8 +240,8 @@ class SetupComponentsV2Tests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(container.children[1].children), 1)
         select = container.children[1].children[0]
         self.assertEqual(select.placeholder, "Choose a setup category...")
-        self.assertEqual([o.value for o in select.options], ["ai", "image", "voice"])
-        self.assertEqual([o.label for o in select.options], ["AI Chat Providers", "Image Generation", "Great Sage Voice"])
+        self.assertEqual([o.value for o in select.options], ["identity", "ai", "image", "voice"])
+        self.assertEqual([o.label for o in select.options], ["AI Identity", "AI Chat Providers", "Image Generation", "Great Sage Voice"])
         self.assertEqual([button.label for button in actions.children], ["Open dashboard setup"])
         self.assertIn("Encrypted & Private", container.children[0].content)
         self.assertTrue(select.custom_id)
@@ -244,6 +280,28 @@ class SetupComponentsV2Tests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([b.label for b in back_row.children], ["← Back"])
         self.assertIn("Deepgram Flux Cliff", voice_section.children[0].content)
         self.assertIn("there is no voice picker", voice_section.children[0].content)
+
+    def test_identity_category_offers_default_presets_and_custom_identity(self):
+        import discord
+        from bot.commands import UnifiedSetupView
+
+        view = UnifiedSetupView(
+            object(), 123, mode="identity", category="identity"
+        )
+        self.assertEqual(len(view.children), 2)
+        container, actions = view.children
+        self.assertIsInstance(container, discord.ui.Container)
+        select = container.children[1].children[0]
+        self.assertEqual(select.placeholder, "Choose an AI identity")
+        self.assertEqual(
+            [option.value for option in select.options],
+            ["great_sage", "friendly", "coder", "teacher", "sarcastic", "custom"],
+        )
+        self.assertTrue(next(option for option in select.options if option.value == "great_sage").default)
+        self.assertEqual([button.label for button in actions.children], ["Create custom identity", "← Back"])
+        body = container.children[0].content
+        self.assertIn("Great Sage (default)", body)
+        self.assertIn("independent of your AI provider, model", body)
 
     def test_selected_provider_picker_shows_only_its_api_key_link(self):
         import discord
@@ -336,6 +394,7 @@ class SetupComponentsV2Tests(unittest.IsolatedAsyncioTestCase):
             UnifiedSetupView(object(), 123, mode="category", category="ai"),
             UnifiedSetupView(object(), 123, mode="category", category="image"),
             UnifiedSetupView(object(), 123, mode="category", category="voice"),
+            UnifiedSetupView(object(), 123, mode="identity", category="identity"),
         ]
         for view in views:
             content = view.children[0].children[0].content

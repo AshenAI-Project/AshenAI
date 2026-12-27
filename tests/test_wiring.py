@@ -41,7 +41,6 @@ EXTENSIONS = [
     "bot.privacy",
     "bot.nekos",
     "bot.media",
-    "bot.voice",
 ]
 
 # Commands that must be reachable for the README's feature list to be true.
@@ -49,7 +48,6 @@ REQUIRED_COMMANDS = {
     "settings",
     "chat",
     "ask",
-    "compare",
     "insights",
     "usage",
     "privacy",
@@ -102,7 +100,48 @@ class ExtensionTests(unittest.TestCase):
         self.assertEqual(
             problems, [], "extensions that failed to load:\n" + "\n".join(problems)
         )
-        self.assertGreaterEqual(len(bot.tree.get_commands()), 35)
+        self.assertGreaterEqual(len(bot.tree.get_commands()), 34)
+
+    def test_ask_controls_and_settings_own_voice_and_identity(self):
+        async def run():
+            bot = commands.Bot(command_prefix="!", intents=discord.Intents.default())
+            for ext in EXTENSIONS:
+                await bot.load_extension(ext)
+            return bot.tree.get_commands()
+
+        roots = asyncio.run(run())
+        root_names = {command.name for command in roots}
+        self.assertIn("ask", root_names)
+        self.assertIn("chat", root_names)
+        self.assertNotIn("reset", root_names)
+        self.assertNotIn("compare", root_names)
+        self.assertNotIn("voice", root_names)
+        settings = next(command for command in roots if command.name == "settings")
+        settings_names = {command.name for command in settings.commands}
+        self.assertIn("voice", settings_names)
+        self.assertIn("identity", settings_names)
+        identity_command = next(command for command in settings.commands if command.name == "identity")
+        self.assertTrue({"identity", "custom_name", "custom_text"}.issubset(
+            {parameter.name for parameter in identity_command.parameters}
+        ))
+
+        from bot.commands import AskCompareModal, AskControlsView, AskOptionsView, AskPanelView
+        panel = AskPanelView(None, 12345)
+        controls = AskControlsView(None, 12345)
+        options = AskOptionsView(None, 12345)
+        self.assertEqual(
+            {item.custom_id for item in panel.children},
+            {"ashen:ask:controls", "ashen:ask:options"},
+        )
+        self.assertEqual(
+            {item.custom_id for item in controls.children},
+            {"ashen:ask:reset", "ashen:ask:controls:back"},
+        )
+        self.assertEqual(
+            {item.custom_id for item in options.children},
+            {"ashen:ask:compare", "ashen:ask:options:back"},
+        )
+        self.assertEqual(len(AskCompareModal(None, 12345).children), 3)
 
     def test_settings_group_replaces_connection_and_account_shortcuts(self):
         from bot.commands import AshenCog
@@ -110,7 +149,7 @@ class ExtensionTests(unittest.TestCase):
         names = {command.name for command in AshenCog.settings.commands}
         self.assertTrue({
             "panel", "consent", "keys", "provider", "model", "revoke",
-            "personality", "profile", "personalize", "style", "language", "retention", "budget", "starter", "mode",
+            "personality", "profile", "personalize", "style", "language", "retention", "budget", "starter", "mode", "voice", "identity",
         }.issubset(names))
         personality_names = {command.name for command in AshenCog.personality_group.commands}
         self.assertEqual(personality_names, {"set", "build", "list"})
@@ -248,12 +287,13 @@ class ModalTests(unittest.TestCase):
             ReviewModal,
             SQLModal,
         )
-        from bot.commands import FeedbackModal, SetupModal
+        from bot.commands import CustomIdentityModal, FeedbackModal, SetupModal
         from bot.community import WizardLoreModal
         from bot.personality_cog import PersonalityBuilderModal
 
         modals = {
             "SetupModal": SetupModal(None, "openai"),
+            "CustomIdentityModal": CustomIdentityModal(None, 123),
             "FeedbackModal": FeedbackModal(),
             "WizardLoreModal": WizardLoreModal(None),
             "PersonalityBuilderModal": PersonalityBuilderModal(),

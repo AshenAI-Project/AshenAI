@@ -775,7 +775,7 @@ async def build_system(bot, user_id: int, scope: str, setup: dict) -> tuple[str,
     lore are appended as context, then the user's response preferences are
     applied last. Each section is initialized before it is used.
     """
-    system = str(setup.get("system") or "")
+    system = str(setup.get("system") or personalities.get("great_sage"))
     channel_id = int(scope.split(":", 1)[1]) if scope.startswith("ch:") else None
     guild_id = None
     if channel_id is not None:

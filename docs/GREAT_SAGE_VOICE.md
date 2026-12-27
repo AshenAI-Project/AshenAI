@@ -4,7 +4,7 @@
 
 - Great Sage is the default voice identity for every user: Deepgram Flux Cliff (flux-cliff-en).
 - Users may personalize delivery speed without changing the voice identity or affecting another account.
-- Default speed is **1.00x**. The private /voice menu supports 0.75x, 0.85x, 1.00x, 1.15x and 1.25x.
+- Default speed is **1.00x**. The private /settings voice menu supports 0.75x, 0.85x, 1.00x, 1.15x and 1.25x.
 - /speak reads the saved per-user speed and sends it to the existing Deepgram Flux TTS adapter.
 - The speed is validated again at the provider boundary (0.5x–1.5x); corrupt or unsupported saved values fall back to 1.00x.
 - No voice identity picker, cross-provider voice failover, or video generation is added.
@@ -19,7 +19,7 @@ The preference is stored as a non-secret value in the existing meta table under 
 
 ## Acceptance
 
-- Confirm /voice is private and rejects interactions from another user.
+- Confirm /settings voice is private and rejects interactions from another user.
 - Verify each speed option changes the Deepgram request's speed parameter.
 - Verify reset and a fresh bot process return to 1.00x.
 - Listen to real Discord output at the default and slower/faster settings before claiming voice-quality improvement.

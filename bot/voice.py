@@ -4,8 +4,6 @@ from __future__ import annotations
 import logging
 
 import discord
-from discord import app_commands
-from discord.ext import commands
 
 from core import db
 
@@ -157,23 +155,3 @@ class VoiceSettingsView(discord.ui.View):
             return False
         return True
 
-
-class VoiceSettingsCog(commands.Cog):
-    def __init__(self, bot: commands.Bot):
-        self.bot = bot
-
-    @app_commands.command(
-        name="voice",
-        description="Customize your personal Great Sage speaking speed",
-    )
-    async def voice_cmd(self, interaction: discord.Interaction) -> None:
-        speed = await get_voice_speed(interaction.user.id)
-        await interaction.response.send_message(
-            embed=voice_settings_embed(speed),
-            view=VoiceSettingsView(interaction.user.id, speed),
-            ephemeral=True,
-        )
-
-
-async def setup(bot: commands.Bot) -> None:
-    await bot.add_cog(VoiceSettingsCog(bot))

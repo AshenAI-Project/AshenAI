@@ -10,7 +10,7 @@ _last_status_thought: str | None = None
 FAN_FACTS: tuple[str, ...] = (
     "AshenAI has 78 shared `ash` reaction-GIF actions, including `dance`, `hug`, `pat`, `wave`, `wink`, and `laugh`.",
     "AshenAI uses `/quiz` as its single multiple-choice quiz entry point.",
-    "AshenAI `/compare` can ask two models the same question side by side.",
+    "AshenAI `/ask` → Options can compare two authorized models side by side.",
     "AshenAI `/settings panel` manages providers, models, and encrypted private keys.",
     "AshenAI `/settings provider`, `/settings model`, `/usage`, `/topmodels`, and `/insights` share provider branding + usage data.",
     "AshenAI reusable webhooks reuse one `AshenAI` webhook per channel when permitted, with normal reply/channel fallback.",
@@ -18,11 +18,11 @@ FAN_FACTS: tuple[str, ...] = (
     "AshenAI `/ask`, `/chat`, `@mention`, and DMs can reach the same AI helpers; slash commands don’t require `MESSAGE_CONTENT`.",
     "AshenAI provider logos use real custom Discord emoji when synced + ready, with visible fallback icons.",
     "AshenAI `/quiz` supports topic + `count` 1–5, auto-advance, scoring, timeout, + 300-second auto-delete.",
-    "AshenAI `/help`, `/settings panel`, `/status`, `/usage`, `/settings provider`, `/settings model`, `/quiz`, `/compare`, + `/global_status` are slash commands.",
+    "AshenAI `/help`, `/settings panel`, `/status`, `/usage`, `/settings provider`, `/settings model`, `/settings identity`, `/settings voice`, `/quiz`, `/global_status` are slash commands.",
     "AshenAI supports OpenAI, Groq, DeepSeek, OpenRouter, Mistral, Together, Cerebras, Gemini, + Anthropic providers.",
     "AshenAI Free-mode BYOK uses OpenRouter's explicit `openrouter/free` route and `:free` variants; account-tier-dependent provider plans require Paid mode.",
     "AshenAI saved provider keys are encrypted + never shown again.",
-    "AshenAI `/settings revoke`, `/privacy`, `/deletedata`, `/settings retention`, `/export`, `/reset`, `/settings budget`, `/feedback`, + `/insights` are available where listed in `/help`.",
+    "AshenAI `/settings revoke`, `/privacy`, `/deletedata`, `/settings retention`, `/export`, `/ask` Controls, `/settings budget`, `/feedback`, + `/insights` are available where listed in `/help`.",
     "AshenAI can generate GIF reactions from `nekos.best` + includes safe error handling + reusable webhook output.",
 )
 

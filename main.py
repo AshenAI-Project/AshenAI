@@ -305,7 +305,6 @@ class AshenBot(commands.Bot):
         await self.load_extension("bot.privacy")
         await self.load_extension("bot.nekos")
         await self.load_extension("bot.media")
-        await self.load_extension("bot.voice")
         log.info(
             "slash commands loaded=%s oauth_scope=applications.commands message_content=%s",
             len(self.tree.get_commands()),
