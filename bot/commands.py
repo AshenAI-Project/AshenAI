@@ -3581,40 +3581,6 @@ class AshenCog(commands.Cog):
         return bool(row and row["auto_thread"])
 
     @app_commands.command(
-        name="autothread",
-        description="Admins: open a thread for each /chat so channels stay tidy",
-    )
-    @app_commands.guild_only()
-    @app_commands.default_permissions(manage_guild=True)
-    @app_commands.choices(
-        mode=[
-            app_commands.Choice(name="on", value=1),
-            app_commands.Choice(name="off", value=0),
-        ]
-    )
-    async def autothread_cmd(
-        self, interaction: discord.Interaction, mode: app_commands.Choice[int]
-    ):
-        if not interaction.user.guild_permissions.manage_guild:
-            await interaction.response.send_message(
-                "You need the Manage Server permission.", ephemeral=True
-            )
-            return
-        await db.execute(
-            "INSERT INTO guild_settings(guild_id, auto_thread) VALUES(?,?) "
-            "ON CONFLICT(guild_id) DO UPDATE SET auto_thread=excluded.auto_thread",
-            (interaction.guild_id, mode.value),
-        )
-        note = (
-            icons.custom_prefix("check_circle", "✅")
-            + "Each `/chat` in a normal channel now opens a thread named after your message. "
-            "I need the Create Public Threads permission."
-            if mode.value
-            else "Threads are off; `/chat` answers directly in the channel."
-        )
-        await interaction.response.send_message(note, ephemeral=True)
-
-    @app_commands.command(
         name="reset", description="Forget the conversation in this channel"
     )
     async def reset_cmd(self, interaction: discord.Interaction):
@@ -3844,83 +3810,6 @@ class AshenCog(commands.Cog):
         )
 
     # ----- server settings -----
-
-    @app_commands.command(
-        name="allowhere", description="Admins: only answer in this channel"
-    )
-    @app_commands.guild_only()
-    @app_commands.default_permissions(manage_guild=True)
-    async def allowhere_cmd(self, interaction: discord.Interaction):
-        if not interaction.user.guild_permissions.manage_guild:
-            await interaction.response.send_message(
-                "You need the Manage Server permission.", ephemeral=True
-            )
-            return
-        await db.execute(
-            "INSERT INTO guild_settings(guild_id, allowed_channel_id) VALUES(?,?) "
-            "ON CONFLICT(guild_id) DO UPDATE SET allowed_channel_id=excluded.allowed_channel_id",
-            (interaction.guild_id, interaction.channel_id),
-        )
-        await interaction.response.send_message(
-            icons.custom("check_circle", "✅")
-            + " I will only answer in this channel (and its threads).",
-            ephemeral=True,
-        )
-
-    @app_commands.command(
-        name="allowanywhere", description="Admins: answer in every channel again"
-    )
-    @app_commands.guild_only()
-    @app_commands.default_permissions(manage_guild=True)
-    async def allowanywhere_cmd(self, interaction: discord.Interaction):
-        if not interaction.user.guild_permissions.manage_guild:
-            await interaction.response.send_message(
-                "You need the Manage Server permission.", ephemeral=True
-            )
-            return
-        await db.execute(
-            "UPDATE guild_settings SET allowed_channel_id=NULL WHERE guild_id=?",
-            (interaction.guild_id,),
-        )
-        await interaction.response.send_message(
-            icons.custom("check_circle", "✅") + " Channel restriction removed.",
-            ephemeral=True,
-        )
-
-    @app_commands.command(
-        name="keyguard",
-        description="Admins: remove messages that look like secret API keys",
-    )
-    @app_commands.guild_only()
-    @app_commands.default_permissions(manage_guild=True)
-    @app_commands.choices(
-        mode=[
-            app_commands.Choice(name="on", value=1),
-            app_commands.Choice(name="off", value=0),
-        ]
-    )
-    async def keyguard_cmd(
-        self, interaction: discord.Interaction, mode: app_commands.Choice[int]
-    ):
-        if not interaction.user.guild_permissions.manage_guild:
-            await interaction.response.send_message(
-                "You need the Manage Server permission.", ephemeral=True
-            )
-            return
-        await db.execute(
-            "INSERT INTO guild_settings(guild_id, keyguard) VALUES(?,?) "
-            "ON CONFLICT(guild_id) DO UPDATE SET keyguard=excluded.keyguard",
-            (interaction.guild_id, mode.value),
-        )
-        note = (
-            "I will delete messages that look like API keys or bot tokens (needs the Manage Messages "
-            "permission) and warn the sender. I only pattern-check; nothing is stored."
-            if mode.value
-            else "Key guard is off."
-        )
-        await interaction.response.send_message(
-            icons.custom("lock", "🔒") + f" {note}", ephemeral=True
-        )
 
     # ----- insights -----
 
