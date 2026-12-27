@@ -69,6 +69,7 @@ class VoiceRequest:
     model: str
     credential: str
     text: str
+    speed: float = 1.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,7 +204,7 @@ async def invoke_voice(session, provider: str, request: VoiceRequest) -> MediaRe
     if get_provider(provider, ProviderService.VOICE) is None:
         raise ValueError("Voice provider is not registered for this service.")
     from core.providers import voice
-    content = await voice.synthesize(session, provider, request.model, request.text, request.credential)
+    content = await voice.synthesize(session, provider, request.model, request.text, request.credential, speed=request.speed)
     if not isinstance(content, bytes) or not content:
         raise ValueError("Voice adapter returned an empty or invalid payload.")
     return MediaResult(content=content, content_type=_detect_audio_type(content))
