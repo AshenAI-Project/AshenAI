@@ -1,9 +1,7 @@
-"""Private navigation center for AshenAI image and Great Sage voice features."""
+"""Reusable media guidance shown inside the /help Media & Creativity category."""
 from __future__ import annotations
 
 import discord
-from discord import app_commands
-from discord.ext import commands
 
 BRAND_ORANGE = 0xE8590C
 
@@ -65,51 +63,3 @@ def media_embed(section: str = "generate") -> discord.Embed:
     embed.set_footer(text="Private media guide · Provider setup and credential checks remain in /settings")
     return embed
 
-
-class MediaSectionSelect(discord.ui.Select):
-    def __init__(self) -> None:
-        super().__init__(
-            placeholder="Choose a media topic",
-            min_values=1,
-            max_values=1,
-            options=[
-                discord.SelectOption(label=value["label"], value=key)
-                for key, value in SECTIONS.items()
-            ],
-            custom_id="ashen:media-center:section",
-        )
-
-    async def callback(self, interaction: discord.Interaction) -> None:
-        await interaction.response.edit_message(
-            embed=media_embed(self.values[0]), view=self.view
-        )
-
-
-class MediaCenterView(discord.ui.View):
-    def __init__(self) -> None:
-        super().__init__(timeout=180)
-        self.add_item(MediaSectionSelect())
-
-    async def on_timeout(self) -> None:
-        for item in self.children:
-            item.disabled = True
-
-
-class MediaCenterCog(commands.Cog):
-    def __init__(self, bot: commands.Bot) -> None:
-        self.bot = bot
-
-    @app_commands.command(
-        name="media",
-        description="Open your private image and Great Sage voice center",
-    )
-    async def media(self, interaction: discord.Interaction) -> None:
-        await interaction.response.send_message(
-            embed=media_embed(),
-            view=MediaCenterView(),
-            ephemeral=True,
-        )
-
-
-async def setup(bot: commands.Bot) -> None:
-    await bot.add_cog(MediaCenterCog(bot))
