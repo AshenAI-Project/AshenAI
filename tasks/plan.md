@@ -53,6 +53,7 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 - [x] PR #197 — grouped moderation actions under `/mod`, preserved the private panel and existing authorization/audit behavior. Exact-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed. Merge: `b4dcce7`.
 - [x] PR #198 — grouped server configuration under `/server`, nested lore/persona/QOTD, retained guided setup and permission checks. Exact-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed. Merge: `8b05a80`.
 - [x] PR #199 — grouped provider, key, model, consent, budget, retention, personality, profiles, reply style, language, starter and mode actions under `/settings`; the private hub is `/settings panel`. Exact-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed. Merge: `723373e`.
+- [x] PR #201 — synchronized README, portal and public command references with the nested `/settings`, `/server` and `/mod` command architecture; corrected the latest deployment snapshot. Exact-head unit tests, TypeScript tests, Docker build and CodeQL passed. Merge: `7bdf7c0`.
 - [x] Exact-head Python/TypeScript tests, Docker image build and CodeQL passed for PRs #157–#163 and #166.
 - [x] PR #173 merged as `c9978e7`; PR #174 merged as `40943d9`; PR #175 merged as `5557c00`.
 - [x] PR-head tests, Python/TypeScript analysis, Docker builds and CodeQL passed for PRs #173, #174 and #175.
