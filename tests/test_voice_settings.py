@@ -41,7 +41,7 @@ class GreatSageSettingsTests(unittest.IsolatedAsyncioTestCase):
 class ImaginePromptTests(unittest.TestCase):
     def test_default_prompt_is_preserved_except_whitespace_normalization(self):
         self.assertEqual(
-            media.compose_image_prompt("  a quiet forest\\n at dawn  "),
+            media.compose_image_prompt("  a quiet forest\n at dawn  "),
             "a quiet forest at dawn",
         )
 
