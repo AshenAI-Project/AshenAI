@@ -28,7 +28,7 @@ Run the bot's help command and inspect the deployed command tree for the exact l
 
 ## 3. Personal provider setup
 
-1. Run `/settings panel` in Discord to open AI chat provider setup directly. Use `/settings panel` for the broader AI, image, and Great Sage voice connection hub.
+1. Run `/settings panel` in Discord to open the category-driven hub for AI chat, image, and Great Sage voice connections.
 2. Choose an AI provider and model.
 3. Obtain an API key from the provider's official console.
 4. Paste it only into the private modal/ephemeral flow. Never post a key in a public channel or DM to another person.
