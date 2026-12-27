@@ -120,18 +120,18 @@ def _failure_hint(status: int | None, provider: str | None) -> str:
     """Concise next step for the most common recent failure status."""
     who = provider_branding.provider_label(provider) if provider else "The provider"
     if status == 503:
-        return f"{who} is overloaded (503). Try `/model` for a free model or wait a moment."
+        return f"{who} is overloaded (503). Try `/settings model` for a free model or wait a moment."
     if status == 429:
-        return f"{who} rate limit/quota (429). Switch to a free model with `/model`."
+        return f"{who} rate limit/quota (429). Switch to a free model with `/settings model`."
     if status == 402:
-        return f"{who} has no credit (402). Switch to a free model with `/model`."
+        return f"{who} has no credit (402). Switch to a free model with `/settings model`."
     if status in (401, 403):
         return "Your API key was rejected. Run `/settings panel` to reconnect it."
     if status == 404:
-        return "That model was not found. Pick another with `/model`."
+        return "That model was not found. Pick another with `/settings model`."
     if status in (502, 504):
         return f"The {who} gateway is unavailable ({status}). Try again shortly."
-    return "Check your key with `/settings panel` and your model with `/model`."
+    return "Check your key with `/settings panel` and your model with `/settings model`."
 
 
 PERSONA_CHOICES = [
@@ -159,13 +159,13 @@ _PROVIDER_KEY_URLS = {
     "gemini": "https://aistudio.google.com/apikey",
     "groq": "https://console.groq.com/keys",
     "openai": "https://platform.openai.com/api-keys",
-    "anthropic": "https://console.anthropic.com/settings panel/keys",
+    "anthropic": "https://console.anthropic.com/settings/keys",
     "deepseek": "https://platform.deepseek.com/api_keys",
     "mistral": "https://console.mistral.ai/api-keys/",
     "cohere": "https://dashboard.cohere.com/api-keys",
     "cloudflare": "https://dash.cloudflare.com/profile/api-tokens",
     "xai": "https://console.x.ai/",
-    "together": "https://api.together.ai/settings panel/api-keys",
+    "together": "https://api.together.ai/settings/api-keys",
     "cerebras": "https://cloud.cerebras.ai/platform/",
     "meta": "https://llama.developer.meta.com/",
     "zhipu": "https://z.ai/manage-apikey/apikey-list",
@@ -3173,7 +3173,7 @@ class AshenCog(commands.Cog):
             if selected_default:
                 extra = (
                     f"{models.billing_label(chosen, selected_default)} model set to **{selected_default}**. "
-                    "You can change it anytime with `/model`."
+                    "You can change it anytime with `/settings model`."
                 )
             else:
                 extra = (
@@ -3254,7 +3254,7 @@ class AshenCog(commands.Cog):
                     "### 🤖 Active AI Configuration\n"
                     f"**Provider:** {provider_mark}`{provider_branding.provider_label(provider)}`\n"
                     f"**Model:** `{_normalize_model_id(model)}`\n\n"
-                    "*Use `/settings panel` to change providers or `/model <name>` to switch models.*"
+                    "*Use `/settings panel` to change providers or `/settings model <name>` to switch models.*"
                 ))))
                 await interaction.followup.send(view=view, ephemeral=True)
                 return
@@ -3262,7 +3262,7 @@ class AshenCog(commands.Cog):
             clean = name.strip()
             if not clean:
                 await interaction.followup.send(
-                    "Give me a model name, or run `/model` with no argument to view yours.",
+                    "Give me a model name, or run `/settings model` with no argument to view yours.",
                     ephemeral=True,
                 )
                 return
@@ -3296,7 +3296,7 @@ class AshenCog(commands.Cog):
                 "### 🤖 Active AI Configuration\n"
                 f"**Provider:** {provider_mark}`{provider_label}`\n"
                 f"**Model:** `{_normalize_model_id(clean)}`\n\n"
-                "*Use `/settings panel` to change providers or `/model <name>` to switch models.*"
+                "*Use `/settings panel` to change providers or `/settings model <name>` to switch models.*"
             ))))
             await interaction.followup.send(view=view, ephemeral=True)
         except Exception as exc:  # noqa: BLE001 - user-facing lookup failure
@@ -3893,7 +3893,7 @@ class AshenCog(commands.Cog):
         if failure_rate > 0.20:
             breakdown += (
                 "\n\nMore than 1 in 5 requests failed. Check your key and model "
-                "name with `/settings panel` and `/model`."
+                "name with `/settings panel` and `/settings model`."
             )
 
         gallery = discord.ui.MediaGallery(
@@ -4231,7 +4231,7 @@ class AshenCog(commands.Cog):
                 "eligible Discord requests may use the operator-managed OpenRouter free-only fallback "
                 "when available and within its caps. The starter backend is separate and only used "
                 "when enabled and accepted.\n\n"
-                "Use /settings panel to connect providers. Billing labels and exact consent are per model; `/consent` reviews or revokes approvals."
+                "Use /settings panel to connect providers. Billing labels and exact consent are per model; `/settings consent` reviews or revokes approvals."
             ),
         )
         await interaction.response.send_message(
@@ -4356,7 +4356,7 @@ class HelpLayoutView(discord.ui.LayoutView):
         "media": ("Media & Creativity", "image", "Image generation, Great Sage voice, and creative tools.",
             "`/imagine` generate an image\n`/speak` Great Sage voice\n`/voice` change speaking speed\nShared image and voice keys allow 10 generations per user, per service, per UTC day; personal keys use the provider account quota. Configure or manage connections in `/settings panel`. Video generation is not offered.\n`/toolbox`, `/explain-error`, `/review`, `/regex`, and `/sql` developer tools."),
         "settings": ("Settings & Profiles", "gear", "Providers, per-model billing labels and consent, models, personalities, and budgets.",
-            "`/settings panel` configure and manage AI, image, and voice connections\n`/keys` manage up to five keys per provider\n`/provider` switch provider  |  `/model` choose model\nBilling labels and consent are handled per model and media provider\n`/personalize` private profile and preferences center\n`/personality`, `/build-personality`, `/list-personalities`\n`/style` reply length  |  `/language` reply language\n`/budget` monthly token budget  |  `/retention` history retention\n`/profile create`, `/profile list`, `/profile use` saved presets\n`/starter` and `/mode` show optional starter availability and setup options."),
+            "`/settings panel` configure and manage AI, image, and voice connections\n`/settings keys` manage up to five keys per provider\n`/settings provider` switch provider  |  `/settings model` choose model\nBilling labels and consent are handled per model and media provider\n`/personalize` private profile and preferences center\n`/settings personality`, `/build-personality`, `/list-personalities`\n`/style` reply length  |  `/language` reply language\n`/settings budget` monthly token budget  |  `/settings retention` history retention\n`/profile create`, `/profile list`, `/profile use` saved presets\n`/settings starter` and `/settings mode` show optional starter availability and setup options."),
         "games": ("Games & Challenges", "star", "Quizzes, trivia, arena battles, and prefix games.",
             "`/quiz` timed quizzes (the former `/trivia` shortcut is consolidated here)\n`/arena` model battle  |  `/leaderboard` server scores\nPrefix games: `ash mine`, `ash battle`, `ash lottery`, `ash hunt`, `ash slots`."),
         "actions": ("Ash Actions", "heart", "78 animated reactions, including hug, dance, and wave.",
@@ -4364,7 +4364,7 @@ class HelpLayoutView(discord.ui.LayoutView):
         "moderation": ("Server & Moderation", "shield", "Warnings, timeouts, bans, message cleanup, slowmode and case history.",
             "`/server panel` private server settings center and guided setup\n`/server allowhere` and `/server allowanywhere` channel restrictions\n`/server autothread` create chat threads automatically\n`/server keyguard` detect and remove pasted API keys\n`/server lore set/clear`, `/server channelpersona set/clear`, `/server qotd set/off`\n`/mod panel` private moderation command center\n`/mod warn` record a member warning\n`/mod timeout` and `/mod untimeout` manage timeouts\n`/mod kick`, `/mod ban`, and `/mod unban` manage membership\n`/mod purge` remove recent messages  |  `/mod slowmode` adjust channel slowmode\n`/mod history` member cases  |  `/mod logs` recent server cases"),
         "privacy": ("Memory & Privacy", "bookmark", "Notes, reminders, chat resets, and data controls.",
-            "`/memory` save and review personal notes and reminders\n`/reset` clear this channel's AI conversation\n`/privacy` data controls  |  `/export` export chat\n`/revoke` remove a saved provider key  |  `/deletedata` delete your data."),
+            "`/memory` save and review personal notes and reminders\n`/reset` clear this channel's AI conversation\n`/privacy` data controls  |  `/export` export chat\n`/settings revoke` remove a saved provider key  |  `/deletedata` delete your data."),
         "insights": ("Status & Insights", "chart", "Bot status, provider health, usage, and top models.",
             "`/about` AshenAI information and credits\n`/status` bot and provider status  |  `/usage` usage and limits\n`/insights` usage insights  |  `/topmodels` your top models."),
         "support": ("Support & Feedback", "help", "Bug reports, suggestions, and community support.",
