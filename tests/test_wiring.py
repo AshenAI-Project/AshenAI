@@ -113,6 +113,15 @@ class ExtensionTests(unittest.TestCase):
         )
         self.assertGreaterEqual(len(bot.tree.get_commands()), 40)
 
+    def test_settings_group_replaces_connection_and_account_shortcuts(self):
+        from bot.commands import AshenCog
+
+        names = {command.name for command in AshenCog.settings.commands}
+        self.assertTrue({
+            "panel", "consent", "keys", "provider", "model", "revoke",
+            "personality", "retention", "budget", "starter", "mode",
+        }.issubset(names))
+
     def test_memory_center_replaces_standalone_note_and_reminder_commands(self):
         async def run():
             bot = commands.Bot(command_prefix="!", intents=discord.Intents.default())
