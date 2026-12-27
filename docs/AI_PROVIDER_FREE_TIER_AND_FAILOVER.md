@@ -22,20 +22,21 @@ These are separate systems and must not be described as one daily starter allowa
 - **Optional starter backend:** a separate OpenAI-compatible backend controlled by `STARTER_ENABLED`, `STARTER_URL`, and `STARTER_KEY`. It is disabled by default and is not currently offered. Do not present it as an available free trial unless the owner explicitly configures it, confirms provider terms, and enables it.
 - **Personal BYOK:** uses the requesting user's own provider credentials. Dashboard inference is personal-key-only.
 
-The `/starter` command reports whether the optional starter backend is available. `/setup` summarizes saved connections and supported integrations. Per-model billing labels and consent do not enable the starter backend or alter the operator-global route.
+The `/starter` command reports whether the optional starter backend is available. `/setup` opens AI chat provider selection; `/settings` summarizes saved AI, image, and Great Sage voice connections. Per-model billing labels and consent do not enable the starter backend or alter the operator-global route.
 
 ## User experience
 
 ### Discord
 
-- `/setup` opens a private setup-status hub for AI Chat, Imagine and Great Sage Voice. Each category shows **Already set up** with the number of saved providers, or **Not set up** when no connection is saved. Every provider choice is marked **Already set up** when a saved connection exists or **Not set up** when it does not. This is a saved-configuration indicator, not a live provider health check; use the provider test to confirm current access. It never displays API keys.
-- Provider/model discovery is automatic and does not require a Search providers or View discovered providers action in Discord setup. `/setup` lists only integrations AshenAI can currently connect to; the Dashboard remains the place to browse the full discovery catalog and model metadata.
-- `/setup` → AI Chat Providers: connect a provider and choose a model. Every model option displays its billing label.
+- `/settings` opens the private connections hub for AI Chat, Image Generation and Great Sage Voice. Each category shows **Already set up** with the number of saved providers, or **Not set up** when no connection is saved. Every provider choice is marked **Already set up** when a saved connection exists or **Not set up** when it does not. This is a saved-configuration indicator, not a live provider health check; use the provider test to confirm current access. It never displays API keys.
+- `/setup` opens directly to AI Chat Providers and shows the same per-provider saved-connection indicators for that category.
+- Provider/model discovery is automatic and does not require a Search providers or View discovered providers action in Discord setup. `/setup` lists only connectable AI chat integrations; `/settings` lists connectable AI, image, and voice integrations; the Dashboard remains the place to browse the full discovery catalog and model metadata.
+- `/setup` → AI Chat Providers: connect a chat provider and choose a model. Every model option displays its billing label.
 - FREE models are eligible under their reviewed conditions. CONDITIONAL FREE requires typing `FREE` only when the provider dashboard confirms the eligible tier.
 - PAID and UNVERIFIED models require typing `I AGREE` to authorize charges for that exact provider/model before the connection test. A newly supplied consent grant is persisted only after the provider test and encrypted credential save succeed; failed setup does not leave a new authorization behind.
 - `/consent` privately lists paid-model, paid-media and conditional-Free authorizations. Users can revoke an individual record; revocation affects future AshenAI requests and does not reverse charges already incurred with the provider.
 - A CONDITIONAL FREE model can be used as paid when the user types `I AGREE` instead of attesting to the Free tier.
-- `/model` can select only a model already eligible or explicitly authorized. To grant consent for another model, use `/setup`.
+- `/model` can select only a model already eligible or explicitly authorized. To grant consent for another chat model, use `/setup`.
 - Provider-priority selection and automatic failover include only providers with at least one model already authorized for the user. Within each provider, fallback models are ranked for coding, reasoning or long-context prompts without changing billing eligibility.
 - Model capability metadata is read conservatively from the discovery snapshot. Vision/audio/video/context support is used only when explicitly described for that exact model; tool-calling and structured-output support remain unknown unless a source supplies those fields. A requested capability that is unknown is not considered supported for automatic fallback.
 - The global `/aimode` command has been removed.
@@ -178,6 +179,6 @@ Official evidence:
 
 ## Runtime failover visibility
 
-When a chat request succeeds on a later authorized provider/model route, the Discord response footer identifies the route that actually answered and now adds a concise automatic-fallback notice for the previous failed route. The notice maps common provider failures (invalid credential, billing/quota, permission, unavailable model, rate limit, and upstream outage) to a plain-language reason and points the user to `/setup → AI Provider` for review.
+When a chat request succeeds on a later authorized provider/model route, the Discord response footer identifies the route that actually answered and now adds a concise automatic-fallback notice for the previous failed route. The notice maps common provider failures (invalid credential, billing/quota, permission, unavailable model, rate limit, and upstream outage) to a plain-language reason and points the user to `/setup → AI Chat Providers` for review.
 
 This is informational only: it does not expose credentials, automatically authorize a model, or change the routing policy. The gateway still switches routes only before the first response token is emitted. Paid or unverified fallback remains disabled unless the user separately enables paid auto-failover and has authorized the exact fallback model. Free-tier attestations and exact model consent are checked again at execution time.
