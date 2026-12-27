@@ -1299,6 +1299,17 @@ async def _setup_connection_status(user_id: int) -> dict[str, str]:
             if ai_providers else "Not set up · add an AI provider key"
         )
     }
+    identity_row = await db.fetchone(
+        "SELECT personality, custom_prompt FROM users WHERE user_id=?",
+        (int(user_id),),
+    )
+    selected_identity = str(identity_row["personality"]) if identity_row and identity_row["personality"] else "great_sage"
+    if selected_identity == "custom" and identity_row and identity_row["custom_prompt"]:
+        identity_label = str(identity_row["custom_prompt"]).splitlines()[0].removeprefix("You are ").rstrip(".")
+    else:
+        identity_label = "Great Sage (default)" if selected_identity == "great_sage" else selected_identity.replace("_", " ").title()
+    result["identity"] = f"Configured · {identity_label}"
+
     for service in ("image", "voice"):
         prefix = f"media_{service}_"
         rows = await db.fetchall(
@@ -1584,6 +1595,55 @@ class PersonalMediaRevokeConfirmView(discord.ui.View):
         )
 
 
+class CustomIdentityModal(discord.ui.Modal, title="Create custom AshenAI identity"):
+    """Create a named, user-scoped identity without changing route settings."""
+
+    identity_name = discord.ui.TextInput(
+        label="Identity name", placeholder="e.g. Study Partner or Great Sage",
+        min_length=1, max_length=50,
+    )
+    instructions = discord.ui.TextInput(
+        label="Identity instructions", placeholder="Describe its personality, behavior and response style",
+        style=discord.TextStyle.paragraph, min_length=1, max_length=900,
+    )
+
+    def __init__(self, bot, owner_id: int):
+        super().__init__(timeout=300)
+        self.bot = bot
+        self.owner_id = int(owner_id)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message(
+                "This identity form belongs to the person who opened it.",
+                ephemeral=True,
+            )
+            return
+        name = self.identity_name.value.strip()
+        instructions = self.instructions.value.strip()
+        if not name or not instructions:
+            await interaction.response.send_message(
+                "Provide both an identity name and instructions.",
+                ephemeral=True,
+            )
+            return
+        prompt = f"You are {name}.\n\n{instructions}"[:1000]
+        await db.execute(
+            "INSERT INTO users(user_id, personality, custom_prompt, personality_custom, created_at) "
+            "VALUES(?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET "
+            "personality='custom', custom_prompt=excluded.custom_prompt, personality_custom=1",
+            (self.owner_id, "custom", prompt, 1, int(time.time())),
+        )
+        await _replace_setup_card(
+            interaction,
+            UnifiedSetupView(
+                self.bot, self.owner_id, mode="identity", category="identity",
+                selected_model="custom", identity_label=name,
+                notice="Custom identity saved. Your provider, model, API keys, and voice settings were not changed.",
+            ),
+        )
+
+
 # ---------------- /settings panel: unified category-driven setup ----------------
 
 
@@ -1591,6 +1651,11 @@ class UnifiedSetupView(discord.ui.LayoutView):
     """One owner-scoped Components V2 card for the complete private setup journey."""
 
     CATEGORY_META = {
+        "identity": {
+            "label": "AI Identity", "icon": "spark",
+            "description": "Choose Great Sage as your default identity, switch to another built-in identity, or create your own named identity.",
+            "placeholder": "Choose an AI identity",
+        },
         "ai": {
             "label": "AI Chat Providers", "icon": "chat",
             "description": "Connect OpenRouter, Gemini, Groq, DeepSeek, OpenAI, and other chat providers.",
@@ -1616,6 +1681,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
         notice: str | None = None, credential_saved: bool = True,
         provider_page: int = 0, setup_status: dict[str, str] | None = None,
         connected_providers: set[str] | None = None,
+        identity_label: str | None = None,
     ):
         super().__init__(timeout=300)
         self.bot, self.owner_id = bot, owner_id
@@ -1630,6 +1696,7 @@ class UnifiedSetupView(discord.ui.LayoutView):
         )
         self.notice = notice
         self.credential_saved = credential_saved
+        self.identity_label = identity_label
         self.provider_page = max(0, int(provider_page))
         self._custom_prefix = f"ashenai:setup:{owner_id}:{uuid.uuid4().hex[:12]}"
         self._build()
@@ -1646,6 +1713,9 @@ class UnifiedSetupView(discord.ui.LayoutView):
 
     def _category_options(self):
         return [
+            discord.SelectOption(label="AI Identity", value="identity",
+                                 description="Choose Great Sage or create a custom identity",
+                                 emoji=icons.emoji("spark")),
             discord.SelectOption(label="AI Chat Providers", value="ai",
                                  description="OpenRouter, Gemini, Groq, DeepSeek, OpenAI, and more",
                                  emoji=icons.emoji("chat")),
@@ -1764,13 +1834,15 @@ class UnifiedSetupView(discord.ui.LayoutView):
             )
             body = (
                 f"### {icons.custom('spark', '')} AshenAI · Settings & Connections\n"
-                "Review and manage your AI, image, and Great Sage voice connections.\n"
-                "Choose a category below to configure or update a provider.\n\n"
+                "Manage your AI identity, provider/model, image generation, and Great Sage voice in one place.\n"
+                "Choose a category below to configure your experience.\n\n"
+                f"{icons.custom('spark', '')} **AI Identity**, Choose Great Sage by default or create a custom identity.\n"
                 f"{icons.custom('chat', '')} **AI Chat Providers**, Connect OpenRouter, Gemini, Groq, DeepSeek, OpenAI, and more.\n"
                 f"{icons.custom('image', '')} **Image Generation**, Create images with Cloudflare Workers AI, Zhipu, or AI Horde.\n"
                 f"{icons.custom('spark', '')} **Great Sage Voice**, Set up Deepgram Flux Cliff for /speak.\n"
                 f"{icons.custom('lock', '')} **Encrypted & Private**, Keys are tested before saving and stored encrypted at rest.\n\n"
                 "**Your setup status**\n"
+                f"- **AI Identity:** {self.setup_status.get('identity', 'Great Sage · Default')}\n"
                 f"- **AI Chat:** {self.setup_status.get('ai', 'Checking saved connections…')}\n"
                 f"- **Imagine:** {self.setup_status.get('image', 'Checking saved connections…')}\n"
                 f"- **Great Sage Voice:** {self.setup_status.get('voice', 'Checking saved connections…')}\n"
@@ -1800,6 +1872,49 @@ class UnifiedSetupView(discord.ui.LayoutView):
             raise ValueError(f"Unsupported setup category: {self.category}")
 
         meta = self.CATEGORY_META[self.category]
+        if self.category == "identity":
+            selected = self.selected_model or "great_sage"
+            label = self.identity_label or (
+                "Great Sage (default)" if selected == "great_sage"
+                else selected.replace("_", " ").title()
+            )
+            body = (
+                f"### {icons.custom('spark', '')} AI Identity\n"
+                f"**Current identity:** {label}\n\n"
+                "Your identity controls AshenAI's personality, behavior, and response instructions. "
+                "It is independent of your AI provider, model, saved API keys, and voice. "
+                "Changing identity will not overwrite those settings."
+            )
+            options = [
+                discord.SelectOption(
+                    label=item.name[:100], value=item.value,
+                    default=item.value == selected,
+                )
+                for item in PERSONA_CHOICES
+            ]
+            select = discord.ui.Select(
+                custom_id=self._custom_id("identity-select"),
+                placeholder="Choose an AI identity",
+                min_values=1, max_values=1, options=options,
+            )
+            select.callback = self.on_identity_select
+            create = self._button(
+                "Create custom identity", discord.ButtonStyle.primary,
+                "identity-create", self.on_custom_identity,
+                emoji=icons.emoji("plus"),
+            )
+            back = self._button(
+                "← Back", discord.ButtonStyle.secondary,
+                "identity-back", self.on_back,
+            )
+            children = [discord.ui.TextDisplay(content=body)]
+            if notice:
+                children.append(notice)
+            children.append(discord.ui.ActionRow(select))
+            self.add_item(discord.ui.Container(*children))
+            self.add_item(discord.ui.ActionRow(create, back))
+            return
+
         if self.mode == "category":
             body = (
                 f"### {icons.custom(meta['icon'], '')} {meta['label']}\n"
@@ -2043,6 +2158,35 @@ class UnifiedSetupView(discord.ui.LayoutView):
             ephemeral=True,
         )
 
+    async def on_identity_select(self, interaction):
+        if not await self._owner(interaction):
+            return
+        chosen = interaction.data["values"][0]
+        if chosen == "custom":
+            await interaction.response.send_modal(
+                CustomIdentityModal(self.bot, self.owner_id)
+            )
+            return
+        await db.execute(
+            "INSERT INTO users(user_id, personality, custom_prompt, personality_custom, created_at) "
+            "VALUES(?,?,NULL,1,?) ON CONFLICT(user_id) DO UPDATE SET "
+            "personality=excluded.personality, custom_prompt=NULL, personality_custom=1",
+            (self.owner_id, chosen, int(time.time())),
+        )
+        label = "Great Sage (default)" if chosen == "great_sage" else chosen.replace("_", " ").title()
+        await interaction.response.edit_message(view=UnifiedSetupView(
+            self.bot, self.owner_id, mode="identity", category="identity",
+            selected_model=chosen, identity_label=label,
+            notice=f"Identity changed to {label}. Provider, model, API keys, and voice settings were left unchanged.",
+        ))
+
+    async def on_custom_identity(self, interaction):
+        if not await self._owner(interaction):
+            return
+        await interaction.response.send_modal(
+            CustomIdentityModal(self.bot, self.owner_id)
+        )
+
     async def on_voice_connect(self, interaction):
         if not await self._owner(interaction):
             return
@@ -2101,6 +2245,20 @@ class UnifiedSetupView(discord.ui.LayoutView):
         if not await self._owner(interaction):
             return
         category = interaction.data["values"][0]
+        if category == "identity":
+            row = await db.fetchone(
+                "SELECT personality, custom_prompt FROM users WHERE user_id=?",
+                (self.owner_id,),
+            )
+            selected = str(row["personality"]) if row and row["personality"] else "great_sage"
+            label = None
+            if selected == "custom" and row and row["custom_prompt"]:
+                label = str(row["custom_prompt"]).splitlines()[0].removeprefix("You are ").rstrip(".")
+            await interaction.response.edit_message(view=UnifiedSetupView(
+                self.bot, self.owner_id, mode="identity", category="identity",
+                selected_model=selected, identity_label=label,
+            ))
+            return
         connected = await _setup_connected_providers(self.owner_id, category)
         await interaction.response.edit_message(view=UnifiedSetupView(
             self.bot, self.owner_id, mode="provider", category=category,
