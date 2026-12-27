@@ -154,12 +154,12 @@ def scope_for(channel_id: int) -> str:
 
 # Official key-creation pages. Only the currently selected provider is shown.
 _PROVIDER_KEY_URLS = {
-    "openrouter": "https://openrouter.ai/settings keys",
+    "openrouter": "https://openrouter.ai/keys",
     "google": "https://aistudio.google.com/apikey",
     "gemini": "https://aistudio.google.com/apikey",
-    "groq": "https://console.groq.com/settings keys",
+    "groq": "https://console.groq.com/keys",
     "openai": "https://platform.openai.com/api-keys",
-    "anthropic": "https://console.anthropic.com/settings/settings keys",
+    "anthropic": "https://console.anthropic.com/settings/keys",
     "deepseek": "https://platform.deepseek.com/api_keys",
     "mistral": "https://console.mistral.ai/api-keys/",
     "cohere": "https://dashboard.cohere.com/api-keys",
