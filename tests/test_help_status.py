@@ -115,7 +115,7 @@ class HelpStatusTests(unittest.TestCase):
         overview = view.children[0].children[0].content
         self.assertIn('AI & Conversation', overview)
         self.assertIn('78 animated reaction GIFs', overview)
-        self.assertIn('/settings', overview)
+        self.assertIn('/settings panel', overview)
         self.assertIn('/chat', overview)
         self.assertNotIn('🔥', overview)
         for key, (label, asset, description, body) in HelpLayoutView.CATEGORIES.items():
@@ -127,7 +127,7 @@ class HelpStatusTests(unittest.TestCase):
             self.assertEqual(container.children[0].content.split('\n', 1)[1], body)
         settings = HelpLayoutView(42, "settings").children[0].children[0].content
         self.assertNotIn("/aimode", settings)
-        self.assertIn("/settings", settings)
+        self.assertIn("/settings panel", settings)
         self.assertNotIn("/setup", settings)
         self.assertIn("/keys", settings)
         self.assertIn("optional starter availability", settings)
