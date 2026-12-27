@@ -470,7 +470,7 @@ class SetupModelListTests(unittest.TestCase):
         finally:
             provider_branding.PROVIDER_BRANDING["openai"]["emoji_id"] = original
 
-    def test_setup_command_defers_before_recording_event(self):
+    def test_settings_command_defers_before_recording_event(self):
         from bot.commands import AshenCog
 
         defer = AsyncMock()
@@ -482,8 +482,11 @@ class SetupModelListTests(unittest.TestCase):
         )
         cog = object.__new__(AshenCog)
         cog.bot = object()
-        with patch("bot.commands.insights.record_event", AsyncMock()) as record_event:
-            asyncio.run(AshenCog.setup_cmd.callback(cog, interaction))
+        with (
+            patch("bot.commands.insights.record_event", AsyncMock()) as record_event,
+            patch("bot.commands._setup_connection_status", AsyncMock(return_value={})) ,
+        ):
+            asyncio.run(AshenCog.settings_cmd.callback(cog, interaction))
 
         defer.assert_awaited_once()
         record_event.assert_awaited_once()
