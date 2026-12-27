@@ -38,17 +38,17 @@ PR #173 head `a31bfab` passed Python/TypeScript analysis, unit tests, TypeScript
 
 ## Production status
 
-Public production last confirmed PR #198 (`8b05a80`): website/API and gateway readiness checks were green, and the live command API reported 84 flattened actions across 8 categories with 54 top-level application-command entries (52 slash roots plus 2 context menus). PR #199 (`723373e`) is merged but not yet verified in production. These counts are different counting layers. The current verified runtime snapshot is:
+Public production now reflects PR #199 (`723373e`): `/healthz` is `ok`, `/readyz` is `ready`, and the live command API reports 84 flattened actions across 8 categories with 38 top-level application-command entries (36 slash roots plus 2 context menus). These counts are different counting layers. The current verified runtime snapshot is:
 - Single-host website/dashboard API startup.
 - Discord connected as AshenAI#1467.
-- After PR #198, the last confirmed live flattened command API reported 84 application actions, including nested subcommands and two message context-menu actions; the 54 unique first-segment names represented 52 slash roots plus 2 context menus. PR #199 is expected to reduce this to 42 slash roots plus 2 context menus while retaining 84 actions.
+- After PR #199, the live flattened command API reports 84 application actions, including nested subcommands and two message context-menu actions; the 38 unique first-segment names represent 36 slash roots plus 2 context menus. PR #203 is expected to reduce this to 35 slash roots plus 2 context menus while retaining 84 actions.
 - 114 application emojis available.
 
 After deployment a60b05dc (3142051), the homepage rendered, /healthz returned status=ok, /readyz returned status=ready, and both reported bot_ready=true and gateway_ready=true. The Gemini guide also passed a live public check: no /aimode command remains and the per-model billing-consent instructions are present. Service health is not proof that a provider inference or authenticated OAuth journey has succeeded.
 
 ## Remaining delivery phases
 
-Command-count convention: the startup log counts top-level global slash-command entries; the live registry flattens nested subcommands and includes message context-menu actions. The pre-consolidation baseline was 76 top-level entries and 89 flattened actions. After PRs #193–#198, the last confirmed deployed catalog reported 54 top-level application-command entries (52 slash roots plus 2 context menus) and 84 flattened actions. PR #199 is expected to reduce the top-level entries to 44 (42 slash roots plus 2 context menus). The command-consolidation design target remains approximately 35 top-level entries, with existing functionality retained as nested actions.
+Command-count convention: the startup log counts top-level global slash-command entries; the live registry flattens nested subcommands and includes message context-menu actions. The pre-consolidation baseline was 76 top-level entries and 89 flattened actions. After PR #199, the confirmed deployed catalog reports 38 top-level application-command entries (36 slash roots plus 2 context menus) and 84 flattened actions. PR #203 is expected to reduce the top-level entries to 37 (35 slash roots plus 2 context menus). The command-consolidation design target remains approximately 35 top-level entries, with existing functionality retained as nested actions.
 
 ### 1. Live provider and model acceptance
 - Test one user-owned provider key and one shared Discord route without exposing credentials.
@@ -65,7 +65,7 @@ Command-count convention: the startup log counts top-level global slash-command 
 - Verify the 10 image + 10 voice shared daily per-user UTC limits, aggregate safety ceilings and personal-key quota isolation.
 
 ### 3. Discord command and interaction acceptance
-- Exercise all 42 top-level slash-command roots, 2 message context menus and 84 flattened application-command actions after PR #199 is deployed, including nested subcommands in an owner-controlled test guild.
+- Exercise all 36 top-level slash-command roots, 2 message context menus and 84 flattened application-command actions after PR #199, then verify the PR #203 reduction to 35 slash roots after its deployment, including nested subcommands in an owner-controlled test guild.
 - Verify permissions, ephemeral responses, mobile layouts, interaction timeouts and rate limits.
 - Confirm Regenerate/Shorter replace the existing response, Stop halts generation and Thinking indicators clear on all outcomes.
 - Verify all 78 Ash actions and their GIF display behavior.
