@@ -16,7 +16,7 @@ The repository loads extensions from `main.py`; the authoritative command regist
 | Provider setup | `/settings`, `/settings`, `/provider`, `/model` | `/settings` opens directly to AI chat provider selection; `/settings` opens the broader private hub for AI, image, and Great Sage voice connections. Both are private and use the same underlying setup flow. |
 | Chat controls | `/reset`, `/compare`, `/personality`, `/style`, `/language` | Clear context, compare models and personalize output. |
 | Community | `/character`, `/lore`, `/channelpersona`, `/qotd`, `/charmod` | Character creation/sharing, server context and moderation of shared content. |
-| Server controls | `/allowhere`, `/autothread`, `/serversetup` | Channel policy and server onboarding/configuration. |
+| Server controls | `/server`, `/allowhere`, `/autothread` | Server configuration center, guided setup, and channel policy. |
 | Games | `/quiz`, `/arena`, `/leaderboard`, `/toolbox` | Quizzes, model battles, scoring and prompts. |
 | Reactions | `ash <action> [@target / text]` | GIF reaction action; use `ash help` in Discord for the current action list. |
 | Media | `/imagine`, `/speak`, `/voice` | Image generation with optional art direction, Great Sage speech and private speed settings, and private speed settings; configure or remove provider connections in `/settings`. |
