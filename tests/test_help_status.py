@@ -233,8 +233,8 @@ class SetupComponentsV2Tests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(container.children[1].children), 1)
         select = container.children[1].children[0]
         self.assertEqual(select.placeholder, "Choose a setup category...")
-        self.assertEqual([o.value for o in select.options], ["ai", "image", "voice"])
-        self.assertEqual([o.label for o in select.options], ["AI Chat Providers", "Image Generation", "Great Sage Voice"])
+        self.assertEqual([o.value for o in select.options], ["identity", "ai", "image", "voice"])
+        self.assertEqual([o.label for o in select.options], ["AI Identity", "AI Chat Providers", "Image Generation", "Great Sage Voice"])
         self.assertEqual([button.label for button in actions.children], ["Open dashboard setup"])
         self.assertIn("Encrypted & Private", container.children[0].content)
         self.assertTrue(select.custom_id)
@@ -273,6 +273,28 @@ class SetupComponentsV2Tests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([b.label for b in back_row.children], ["← Back"])
         self.assertIn("Deepgram Flux Cliff", voice_section.children[0].content)
         self.assertIn("there is no voice picker", voice_section.children[0].content)
+
+    def test_identity_category_offers_default_presets_and_custom_identity(self):
+        import discord
+        from bot.commands import UnifiedSetupView
+
+        view = UnifiedSetupView(
+            object(), 123, mode="identity", category="identity"
+        )
+        self.assertEqual(len(view.children), 2)
+        container, actions = view.children
+        self.assertIsInstance(container, discord.ui.Container)
+        select = container.children[1].children[0]
+        self.assertEqual(select.placeholder, "Choose an AI identity")
+        self.assertEqual(
+            [option.value for option in select.options],
+            ["great_sage", "friendly", "coder", "teacher", "sarcastic", "custom"],
+        )
+        self.assertTrue(next(option for option in select.options if option.value == "great_sage").default)
+        self.assertEqual([button.label for button in actions.children], ["Create custom identity", "← Back"])
+        body = container.children[0].content
+        self.assertIn("Great Sage (default)", body)
+        self.assertIn("independent of your AI provider, model", body)
 
     def test_selected_provider_picker_shows_only_its_api_key_link(self):
         import discord
@@ -365,6 +387,7 @@ class SetupComponentsV2Tests(unittest.IsolatedAsyncioTestCase):
             UnifiedSetupView(object(), 123, mode="category", category="ai"),
             UnifiedSetupView(object(), 123, mode="category", category="image"),
             UnifiedSetupView(object(), 123, mode="category", category="voice"),
+            UnifiedSetupView(object(), 123, mode="identity", category="identity"),
         ]
         for view in views:
             content = view.children[0].children[0].content
