@@ -1639,7 +1639,6 @@ class CustomIdentityModal(discord.ui.Modal, title="Create custom AshenAI identit
             UnifiedSetupView(
                 self.bot, self.owner_id, mode="identity", category="identity",
                 selected_model="custom", identity_label=name,
-                notice="Custom identity saved. Your provider, model, API keys, and voice settings were not changed.",
             ),
         )
 
@@ -2177,7 +2176,6 @@ class UnifiedSetupView(discord.ui.LayoutView):
         await interaction.response.edit_message(view=UnifiedSetupView(
             self.bot, self.owner_id, mode="identity", category="identity",
             selected_model=chosen, identity_label=label,
-            notice=f"Identity changed to {label}. Provider, model, API keys, and voice settings were left unchanged.",
         ))
 
     async def on_custom_identity(self, interaction):
