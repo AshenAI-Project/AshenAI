@@ -3,8 +3,8 @@
 **Updated:** 27 December 2026  
 **Canonical repository:** AshenAI-Project/AshenAI  
 **Production host:** Wispbyte single-host deployment only  
-**Latest `main` commit:** `aaaf24552af7f0b851b55b1e130b7e98d49c5747` (PR #190). PR #190 exact-head Tests, Docker build and CodeQL passed; main-branch checks are running.
-**Latest confirmed Wispbyte deployment:** commit `be0c593` (PR #187). Wispbyte queued `aaaf245` for 2026-12-27 04:22:31 UTC; the latest commit is not live yet.
+**Latest `main` commit:** `162e10cbceba5281376cadbcb225943337a35c78` (PR #192). Main-branch unit tests, TypeScript tests, Docker build and CodeQL all passed.
+**Latest confirmed Wispbyte deployment:** commit `162e10c` (PR #192). Wispbyte completed the automatic pull/install/restart successfully; server is running.
 
 The authoritative checklist is [tasks/plan.md](../tasks/plan.md). This roadmap summarizes the current architecture, verified releases and the remaining release gates. Older dated audits are historical snapshots and must not be treated as current status.
 
@@ -38,7 +38,7 @@ PR #173 head `a31bfab` passed Python/TypeScript analysis, unit tests, TypeScript
 
 ## Production status
 
-Wispbyte's last successful automatic deployment from `main` completed for commit `be0c593`; the latest `aaaf245` deploy is queued for the next free-server deployment window. The console confirms the website/API started, 79 global slash commands synced, Discord connected as AshenAI#1467, and 114 application emojis available. The `/healthz` and `/readyz` endpoints both return ready with bot and gateway ready. Its live status is:
+Wispbyte's latest successful automatic deployment from `main` completed for commit `162e10c`. The console confirms the website/API started, 79 global slash commands synced, Discord connected as AshenAI#1467, and 114 application emojis available. The `/healthz` and `/readyz` endpoints both return ready with bot and gateway ready. Its live status is:
 - Single-host website/dashboard API startup.
 - Discord connected as AshenAI#1467.
 - 79 global slash commands synced; the live command registry reports 92 application-command entries including subcommands and context-menu commands.
@@ -47,6 +47,8 @@ Wispbyte's last successful automatic deployment from `main` completed for commit
 After deployment a60b05dc (3142051), the homepage rendered, /healthz returned status=ok, /readyz returned status=ready, and both reported bot_ready=true and gateway_ready=true. The Gemini guide also passed a live public check: no /aimode command remains and the per-model billing-consent instructions are present. Service health is not proof that a provider inference or authenticated OAuth journey has succeeded.
 
 ## Remaining delivery phases
+
+Command-count convention: the startup log counts top-level global slash-command entries; the live registry flattens nested subcommands and includes message context-menu actions. The current baseline is 76 top-level entries and 89 flattened actions. The command-consolidation design target is approximately 35 top-level entries, with existing functionality retained as nested actions.
 
 ### 1. Live provider and model acceptance
 - Test one user-owned provider key and one shared Discord route without exposing credentials.
@@ -63,7 +65,7 @@ After deployment a60b05dc (3142051), the homepage rendered, /healthz returned st
 - Verify the 10 image + 10 voice shared daily per-user UTC limits, aggregate safety ceilings and personal-key quota isolation.
 
 ### 3. Discord command and interaction acceptance
-- Exercise all 79 synced global slash commands (92 live registry entries including nested subcommands and context-menu commands) in an owner-controlled test guild.
+- Exercise all 76 top-level synced global slash command entries and 89 flattened application-command actions, including nested subcommands and two message context-menu actions in an owner-controlled test guild.
 - Verify permissions, ephemeral responses, mobile layouts, interaction timeouts and rate limits.
 - Confirm Regenerate/Shorter replace the existing response, Stop halts generation and Thinking indicators clear on all outcomes.
 - Verify all 78 Ash actions and their GIF display behavior.
