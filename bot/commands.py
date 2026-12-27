@@ -4477,78 +4477,6 @@ class HelpLayoutView(discord.ui.LayoutView):
             log.exception("help layout error reply failed")
 
 
-class CatchupView(discord.ui.View):
-    """View for /catchup estimate confirmation."""
-
-    def __init__(self, channel_id: int, count: int, estimated_chars: int):
-        """__init__ command."""
-        super().__init__(timeout=60)
-        self.channel_id = channel_id
-        self.count = count
-        self.estimated_chars = estimated_chars
-        self.confirmed = False
-
-    @discord.ui.button(label="Confirm", style=discord.ButtonStyle.primary)
-    async def confirm(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ):
-        self.confirmed = True
-        # Read the actual messages
-        messages = []
-        async for msg in interaction.channel.history(limit=self.count):
-            if msg.author.bot:
-                continue
-            # Format as "name: text"
-            name = msg.author.display_name
-            text = (msg.content or "").strip().replace("\n", " ")
-            if text:
-                messages.append(f"{name}: {text[:500]}")
-        # Budget check
-        total_chars = sum(
-            len(m.split(": ", 1)[1] if ": " in m else m)
-            for m in messages
-            if ": " in m or m
-        )
-        # Build summary
-        summary_lines = messages[:20]  # show first 20
-        summary = "\n".join(summary_lines)
-        if len(messages) > 20:
-            summary += f"\n... and {len(messages) - 20} more messages."
-        # Send summary
-        try:
-            await interaction.response.edit_message(
-                content=(
-                    icons.custom("doc", "📜")
-                    + f" **Catch-up summary** (of {total_chars} chars)\n\n"
-                    f"{summary}\n\n"
-                    f"_Summarized from {self.count} messages (excluding bots)._"
-                ),
-                view=None,
-            )
-        except discord.HTTPException:
-            # If edit failed (e.g., already deleted), try followup
-            try:
-                await interaction.followup.send(
-                    icons.custom("doc", "📜")
-                    + f" **Catch-up summary** (of {total_chars} chars)\n\n{summary}",
-                    ephemeral=True,
-                )
-            except discord.HTTPException:
-                pass
-        self.stop()
-
-    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
-    async def cancel(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.edit_message(
-            content=icons.custom("x_circle", "❌") + " Catch-up summary cancelled.",
-            view=None,
-        )
-        self.stop()
-
-
-# --- Model Selector View ---
-
-
     # ---------------- nested profile and preference controls ----------------
 
     @settings.command(name="personalize", description="Open your private profile and preferences center")
@@ -4719,6 +4647,80 @@ class CatchupView(discord.ui.View):
         for row in rows:
             lines.append(f"{bullet} **{row['name']}** (saved <t:{row['created_at']}:R>)")
         await interaction.response.send_message("\n".join(lines), ephemeral=True)
+
+
+class CatchupView(discord.ui.View):
+    """View for /catchup estimate confirmation."""
+
+    def __init__(self, channel_id: int, count: int, estimated_chars: int):
+        """__init__ command."""
+        super().__init__(timeout=60)
+        self.channel_id = channel_id
+        self.count = count
+        self.estimated_chars = estimated_chars
+        self.confirmed = False
+
+    @discord.ui.button(label="Confirm", style=discord.ButtonStyle.primary)
+    async def confirm(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ):
+        self.confirmed = True
+        # Read the actual messages
+        messages = []
+        async for msg in interaction.channel.history(limit=self.count):
+            if msg.author.bot:
+                continue
+            # Format as "name: text"
+            name = msg.author.display_name
+            text = (msg.content or "").strip().replace("\n", " ")
+            if text:
+                messages.append(f"{name}: {text[:500]}")
+        # Budget check
+        total_chars = sum(
+            len(m.split(": ", 1)[1] if ": " in m else m)
+            for m in messages
+            if ": " in m or m
+        )
+        # Build summary
+        summary_lines = messages[:20]  # show first 20
+        summary = "\n".join(summary_lines)
+        if len(messages) > 20:
+            summary += f"\n... and {len(messages) - 20} more messages."
+        # Send summary
+        try:
+            await interaction.response.edit_message(
+                content=(
+                    icons.custom("doc", "📜")
+                    + f" **Catch-up summary** (of {total_chars} chars)\n\n"
+                    f"{summary}\n\n"
+                    f"_Summarized from {self.count} messages (excluding bots)._"
+                ),
+                view=None,
+            )
+        except discord.HTTPException:
+            # If edit failed (e.g., already deleted), try followup
+            try:
+                await interaction.followup.send(
+                    icons.custom("doc", "📜")
+                    + f" **Catch-up summary** (of {total_chars} chars)\n\n{summary}",
+                    ephemeral=True,
+                )
+            except discord.HTTPException:
+                pass
+        self.stop()
+
+    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
+    async def cancel(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.edit_message(
+            content=icons.custom("x_circle", "❌") + " Catch-up summary cancelled.",
+            view=None,
+        )
+        self.stop()
+
+
+# --- Model Selector View ---
+
+
 
 
 class ModelSelectorView(discord.ui.View):
