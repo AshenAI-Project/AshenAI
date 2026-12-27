@@ -120,6 +120,10 @@ class ExtensionTests(unittest.TestCase):
         settings_names = {command.name for command in settings.commands}
         self.assertIn("voice", settings_names)
         self.assertIn("identity", settings_names)
+        identity_command = next(command for command in settings.commands if command.name == "identity")
+        self.assertTrue({"identity", "custom_name", "custom_text"}.issubset(
+            {parameter.name for parameter in identity_command.parameters}
+        ))
 
         from bot.commands import AskCompareModal, AskControlsView, AskOptionsView, AskPanelView
         panel = AskPanelView(None, 12345)
