@@ -62,6 +62,7 @@ REQUIRED_COMMANDS = {
     "usage",
     "privacy",
     "server",
+    "mod",
     "memory",
     "quiz",
     "build-personality",
