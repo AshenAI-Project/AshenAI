@@ -48,7 +48,7 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 - [x] PR-head tests, Python/TypeScript analysis, Docker builds and CodeQL passed for PRs #173, #174 and #175.
 - [x] Main-branch Tests, Docker build and CodeQL all passed for merge commit `be0c593`.
 - [x] Superseded the stale documentation-only PR #178 with a refreshed deployment-status PR.
-- [x] Saved and verified ACTIVE `Protect main branch` ruleset targeting the default branch. It requires PRs, conversation resolution, `unit-tests`, `typescript-tests`, `build-and-push`, and `Analyze Python and TypeScript`; blocks force pushes and deletion; has zero required approvals and an empty bypass list. Follow-up refinement remains: strict up-to-date status checks are currently OFF (`strict_required_status_checks_policy=false`).
+- [x] Saved and verified ACTIVE `Protect main branch` ruleset targeting the default branch. It requires PRs, conversation resolution, `unit-tests`, `typescript-tests`, `build-and-push`, and `Analyze Python and TypeScript`; blocks force pushes and deletion; has zero required approvals and an empty bypass list. Strict up-to-date required status checks are ON (`strict_required_status_checks_policy=true`); bypass list is empty and the current connection cannot bypass.
 - [ ] Verify CodeRabbit, SonarQube Cloud, GitGuardian, Snyk, Imgbot and All Contributors are enabled for this repository and actively running. Config files alone are not evidence of active scans.
 - [ ] CodeRabbit automatic review is disabled for this repository because it has fewer than 10 stars. Manual review is possible but currently rate-limited; CodeRabbit Verify also reports that a billing admin must review Agent access. Do not claim automatic review is operational.
 
