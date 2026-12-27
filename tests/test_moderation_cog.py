@@ -309,8 +309,8 @@ class ModerationCasePersistenceTests(unittest.IsolatedAsyncioTestCase):
 
 
     def test_moderation_center_registers_private_navigation_command(self):
-        names = {command.name for command in mod_center.ModerationCenterCog.__cog_app_commands__}
-        self.assertIn("mod", names)
+        names = {command.name for command in moderation.ModerationCog.mod.commands}
+        self.assertIn("panel", names)
         self.assertEqual(
             {command.value for command in mod_center.ModerationSectionSelect().options},
             {"actions", "channel", "history", "permissions"},
@@ -333,8 +333,8 @@ class ModerationCasePersistenceTests(unittest.IsolatedAsyncioTestCase):
     def test_moderation_cog_registers_all_public_commands(self):
         names = {command.name for command in moderation.ModerationCog.__cog_app_commands__}
         self.assertTrue({
-            "warn", "timeout", "untimeout", "kick", "ban", "unban",
-            "purge", "slowmode", "modhistory", "modlogs",
+            "panel", "warn", "timeout", "untimeout", "kick", "ban", "unban",
+            "purge", "slowmode", "history", "logs",
         }.issubset(names))
 
     async def test_expired_cases_are_deleted_using_configured_retention(self):
