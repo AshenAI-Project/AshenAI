@@ -1602,16 +1602,24 @@ class UnifiedSetupView(discord.ui.LayoutView):
             else:
                 registry = providers.catalog.IMAGE_PROVIDERS if self.category == "image" else providers.catalog.VOICE_PROVIDERS
                 name = registry[self.provider].name
-            body = (
-                f"### ✅ {name} Connected\n"
-                f"**Model:** {self.selected_model or 'Default'}\n"
-                + (
-                    "Your API key was tested and saved encrypted at rest.\n\n"
-                    if self.credential_saved
-                    else "The provider was tested using its anonymous/free access mode; no API key was stored.\n\n"
+            if self.notice and self.notice.startswith("Model updated."):
+                body = (
+                    f"### {name} · Model updated\n"
+                    f"**Model:** {self.selected_model or 'Default'}\n"
+                    f"{self.notice}\n"
+                    "Your existing provider connection remains selected."
                 )
-                + "AshenAI is ready to use your connected provider."
-            )
+            else:
+                body = (
+                    f"### ✅ {name} Connected\n"
+                    f"**Model:** {self.selected_model or 'Default'}\n"
+                    + (
+                        "Your API key was tested and saved encrypted at rest.\n\n"
+                        if self.credential_saved
+                        else "The provider was tested using its anonymous/free access mode; no API key was stored.\n\n"
+                    )
+                    + "AshenAI is ready to use your connected provider."
+                )
             self.add_item(discord.ui.Container(discord.ui.TextDisplay(content=body)))
             return
 
