@@ -109,3 +109,8 @@ edits to the wrong turn. The Shorter instruction is
 transient and is not stored as a separate user turn.
 Continue intentionally remains a new reply. Regression coverage lives in
  tests/test_discord_reliability.py and tests/test_core.py.
+
+
+## Setup model selection UX
+
+Discord setup uses the provider's normal model dropdown and no longer exposes a separate model-search modal or button for chat, image, or voice setup. The picker shows up to Discord's 25-option limit; the Dashboard Provider & model discovery page remains the full searchable catalog. Removing setup search does not change model billing labels, Free/Paid consent checks, credential testing, encryption, or custom-model server-side policy.
