@@ -2805,6 +2805,11 @@ class AboutLayoutView(discord.ui.LayoutView):
 
 
 class AshenCog(commands.Cog):
+    settings = app_commands.Group(
+        name="settings",
+        description="AI connections, credentials, model consent, and personal limits",
+    )
+
     def __init__(self, bot):
         """__init__ command."""
         self.bot = bot
@@ -3068,7 +3073,7 @@ class AshenCog(commands.Cog):
 
     # ----- setup & account -----
 
-    @app_commands.command(
+    @settings.command(
         name="consent", description="Review or revoke your AI model and media billing authorizations"
     )
     async def consent_cmd(self, interaction: discord.Interaction):
@@ -3079,8 +3084,8 @@ class AshenCog(commands.Cog):
             embed=view.build_embed(), view=view, ephemeral=True
         )
 
-    @app_commands.command(
-        name="settings", description="Open your private AshenAI settings and connections hub"
+    @settings.command(
+        name="panel", description="Open your private AshenAI settings and connections hub"
     )
     async def settings_cmd(self, interaction: discord.Interaction):
         """Open the broader private hub for AI, image, and Great Sage connections."""
@@ -3099,7 +3104,7 @@ class AshenCog(commands.Cog):
         )
         await interaction.followup.send(view=view, ephemeral=True)
 
-    @app_commands.command(
+    @settings.command(
         name="keys", description="Manage, rotate or remove your saved provider API keys"
     )
     @app_commands.choices(provider=PROVIDER_CHOICES)
@@ -3132,7 +3137,7 @@ class AshenCog(commands.Cog):
             embed=view.build_embed(), view=view, ephemeral=True
         )
 
-    @app_commands.command(
+    @settings.command(
         name="provider", description="Switch to a provider you already added a key for"
     )
     @app_commands.choices(name=PROVIDER_CHOICES)
@@ -3213,7 +3218,7 @@ class AshenCog(commands.Cog):
             ephemeral=True,
         )
 
-    @app_commands.command(name="model", description="View or set your current model")
+    @settings.command(name="model", description="View or set your current model")
     @app_commands.describe(
         name="Optional: model name exactly as in your provider's docs"
     )
@@ -3325,7 +3330,7 @@ class AshenCog(commands.Cog):
         # the catalog does, and typed names are always accepted by /model.
         return [app_commands.Choice(name=n[:100], value=n[:100]) for n in names[:25]]
 
-    @app_commands.command(name="revoke", description="Delete a saved API key")
+    @settings.command(name="revoke", description="Delete a saved API key")
     @app_commands.choices(provider=PROVIDER_CHOICES)
     async def revoke_cmd(
         self, interaction: discord.Interaction, provider: app_commands.Choice[str]
@@ -3377,7 +3382,7 @@ class AshenCog(commands.Cog):
             ephemeral=True,
         )
 
-    @app_commands.command(
+    @settings.command(
         name="personality", description="Change how the AI talks to you"
     )
     @app_commands.choices(preset=PERSONA_CHOICES)
@@ -3408,7 +3413,7 @@ class AshenCog(commands.Cog):
             ephemeral=True,
         )
 
-    @app_commands.command(
+    @settings.command(
         name="retention",
         description="How long to keep your chat history (auto-deleted daily)",
     )
@@ -3437,7 +3442,7 @@ class AshenCog(commands.Cog):
             ephemeral=True,
         )
 
-    @app_commands.command(
+    @settings.command(
         name="budget",
         description="Monthly token budget (an estimate) that stops runaway spending",
     )
@@ -4178,7 +4183,7 @@ class AshenCog(commands.Cog):
 
     # ----- starter allowance (disabled by default) -----
 
-    @app_commands.command(
+    @settings.command(
         name="starter", description="Check whether the optional shared starter service is available"
     )
     async def starter_cmd(self, interaction: discord.Interaction):
@@ -4206,7 +4211,7 @@ class AshenCog(commands.Cog):
                 embed=embed, ephemeral=True, view=StarterView(self.bot)
             )
 
-    @app_commands.command(
+    @settings.command(
         name="mode", description="View starter availability and provider setup options"
     )
     async def mode_cmd(self, interaction: discord.Interaction):
