@@ -8,18 +8,18 @@ from bot.command_registry import build_command_registry
 class CommandRegistryTests(unittest.TestCase):
     def test_application_groups_are_flattened_and_categorized(self):
         child = SimpleNamespace(
-            name="create", qualified_name="profile create",
+            name="create", qualified_name="settings profile create",
             description="Create a saved profile", commands=[],
             guild_only=True, default_permissions=None, checks=[],
         )
         group = SimpleNamespace(
-            name="profile", qualified_name="profile", commands=[child],
+            name="settings", qualified_name="settings", commands=[child],
         )
         tree = SimpleNamespace(get_commands=lambda: [group])
         bot = SimpleNamespace(tree=tree, walk_commands=lambda: [])
         payload = build_command_registry(bot)
         self.assertEqual(payload["counts"]["application"], 1)
-        self.assertEqual(payload["commands"][0]["name"], "profile create")
+        self.assertEqual(payload["commands"][0]["name"], "settings profile create")
         self.assertEqual(payload["commands"][0]["category"], "settings")
         self.assertTrue(payload["commands"][0]["guild_only"])
 
