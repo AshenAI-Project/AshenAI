@@ -38,10 +38,6 @@ EXTENSIONS = [
     "bot.quiz",
     "bot.code_helper",
     "bot.memory_center",
-    "bot.style",
-    "bot.personality",
-    "bot.profiles",
-    "bot.profile_center",
     "bot.privacy",
     "bot.nekos",
     "bot.media",
@@ -61,8 +57,6 @@ REQUIRED_COMMANDS = {
     "mod",
     "memory",
     "quiz",
-    "build-personality",
-    "profile",
     "imagine",
     "speak",
 }
@@ -108,7 +102,7 @@ class ExtensionTests(unittest.TestCase):
         self.assertEqual(
             problems, [], "extensions that failed to load:\n" + "\n".join(problems)
         )
-        self.assertGreaterEqual(len(bot.tree.get_commands()), 40)
+        self.assertGreaterEqual(len(bot.tree.get_commands()), 35)
 
     def test_settings_group_replaces_connection_and_account_shortcuts(self):
         from bot.commands import AshenCog
@@ -116,8 +110,12 @@ class ExtensionTests(unittest.TestCase):
         names = {command.name for command in AshenCog.settings.commands}
         self.assertTrue({
             "panel", "consent", "keys", "provider", "model", "revoke",
-            "personality", "retention", "budget", "starter", "mode",
+            "personality", "profile", "personalize", "style", "language", "retention", "budget", "starter", "mode",
         }.issubset(names))
+        personality_names = {command.name for command in AshenCog.personality_group.commands}
+        self.assertEqual(personality_names, {"set", "build", "list"})
+        profile_names = {command.name for command in AshenCog.profile.commands}
+        self.assertEqual(profile_names, {"create", "list", "use"})
 
     def test_memory_center_replaces_standalone_note_and_reminder_commands(self):
         async def run():
@@ -172,6 +170,12 @@ class ExtensionTests(unittest.TestCase):
         self.assertNotIn("budget", names)
         self.assertNotIn("starter", names)
         self.assertNotIn("mode", names)
+        self.assertNotIn("style", names)
+        self.assertNotIn("language", names)
+        self.assertNotIn("personalize", names)
+        self.assertNotIn("profile", names)
+        self.assertNotIn("build-personality", names)
+        self.assertNotIn("list-personalities", names)
         self.assertNotIn("allowhere", names)
         self.assertNotIn("allowanywhere", names)
         self.assertNotIn("autothread", names)
@@ -192,7 +196,8 @@ class ExtensionTests(unittest.TestCase):
             bot = commands.Bot(command_prefix="!", intents=discord.Intents.default())
             for ext in EXTENSIONS:
                 await bot.load_extension(ext)
-            profile = next(c for c in bot.tree.get_commands() if c.name == "profile")
+            settings = next(c for c in bot.tree.get_commands() if c.name == "settings")
+            profile = next(c for c in settings.commands if c.name == "profile")
             return {command.name for command in profile.commands}
 
         names = asyncio.run(run())

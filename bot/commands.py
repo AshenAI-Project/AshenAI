@@ -17,6 +17,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from bot import chat, dashboard_auth
+from bot.style_cog import STYLE_CHOICES, _LANGUAGE_PATTERN
 from bot.command_registry import build_command_registry
 from core.discord_invite import DISCORD_INVITE_PERMISSIONS, discord_invite_url
 from core import (
@@ -2807,7 +2808,17 @@ class AboutLayoutView(discord.ui.LayoutView):
 class AshenCog(commands.Cog):
     settings = app_commands.Group(
         name="settings",
-        description="AI connections, credentials, model consent, and personal limits",
+        description="AI connections, credentials, model consent, and personal preferences",
+    )
+    profile = app_commands.Group(
+        name="profile",
+        description="Create, list, and switch saved profiles",
+        parent=settings,
+    )
+    personality_group = app_commands.Group(
+        name="personality",
+        description="Choose, build, and list saved personalities",
+        parent=settings,
     )
 
     def __init__(self, bot):
@@ -3382,8 +3393,8 @@ class AshenCog(commands.Cog):
             ephemeral=True,
         )
 
-    @settings.command(
-        name="personality", description="Change how the AI talks to you"
+    @personality_group.command(
+        name="set", description="Change how the AI talks to you"
     )
     @app_commands.choices(preset=PERSONA_CHOICES)
     @app_commands.describe(
@@ -4343,6 +4354,178 @@ class AshenCog(commands.Cog):
         )
 
 
+    # ---------------- nested profile and preference controls ----------------
+
+    @settings.command(name="personalize", description="Open your private profile and preferences center")
+    async def personalize_cmd(self, interaction: discord.Interaction):
+        from bot.profile_center import PersonalizationCenterView, personalization_embed
+
+        await interaction.response.send_message(
+            embed=personalization_embed(),
+            view=PersonalizationCenterView(),
+            ephemeral=True,
+        )
+
+    @settings.command(name="style", description="Set your preferred reply length")
+    @app_commands.choices(length=STYLE_CHOICES)
+    @app_commands.describe(length="Short, normal, or detailed replies")
+    async def style_cmd(
+        self, interaction: discord.Interaction, length: app_commands.Choice[str]
+    ):
+        value = length.value
+        if value not in {"short", "normal", "detailed"}:
+            await interaction.response.send_message(
+                "Choose short, normal, or detailed.",
+                ephemeral=True,
+            )
+            return
+        await db.execute(
+            "INSERT INTO users(user_id, reply_length, created_at) VALUES(?,?,?) "
+            "ON CONFLICT(user_id) DO UPDATE SET reply_length=excluded.reply_length",
+            (interaction.user.id, value, int(time.time())),
+        )
+        await interaction.response.send_message(
+            f"Reply style saved as **{value}** and will apply to future chats.",
+            ephemeral=True,
+        )
+
+    @settings.command(name="language", description="Set your preferred reply language")
+    @app_commands.describe(language="Language name or code, e.g. Filipino, English, en, or es")
+    async def language_cmd(self, interaction: discord.Interaction, language: str):
+        value = language.strip()
+        if not _LANGUAGE_PATTERN.fullmatch(value):
+            await interaction.response.send_message(
+                "Enter a language name or code using up to 35 letters, numbers, spaces, or hyphens.",
+                ephemeral=True,
+            )
+            return
+        await db.execute(
+            "INSERT INTO users(user_id, reply_language, created_at) VALUES(?,?,?) "
+            "ON CONFLICT(user_id) DO UPDATE SET reply_language=excluded.reply_language",
+            (interaction.user.id, value, int(time.time())),
+        )
+        await interaction.response.send_message(
+            f"Reply language saved as **{value}** and will apply to future chats.",
+            ephemeral=True,
+        )
+
+    @profile.command(name="list", description="List your saved profiles")
+    async def profile_list(self, interaction: discord.Interaction):
+        rows = await db.fetchall(
+            "SELECT name, provider, model, personality, created_at "
+            "FROM profiles WHERE user_id=? ORDER BY name COLLATE NOCASE",
+            (interaction.user.id,),
+        )
+        if not rows:
+            await interaction.response.send_message(
+                "You have no saved profiles. Create one with /settings profile create.",
+                ephemeral=True,
+            )
+            return
+        bullet = icons.custom("bullet", "•")
+        lines = ["**Your profiles:**"]
+        for row in rows:
+            created = time.strftime("%Y-%m-%d", time.gmtime(row["created_at"]))
+            lines.append(
+                f"{bullet} **{row['name']}** — {row['provider']}/{row['model']} "
+                f"({row['personality']}) · saved {created}"
+            )
+        await interaction.response.send_message("\n".join(lines), ephemeral=True)
+
+    @profile.command(name="use", description="Switch to one of your saved profiles")
+    @app_commands.describe(name="The profile to activate")
+    async def profile_use(self, interaction: discord.Interaction, name: str):
+        uid = interaction.user.id
+        row = await db.fetchone(
+            "SELECT provider, model, personality, custom_prompt FROM profiles "
+            "WHERE user_id=? AND name=?",
+            (uid, name.strip()),
+        )
+        if not row:
+            await interaction.response.send_message(
+                f"No profile named {name}. Use /settings profile list to see your profiles.",
+                ephemeral=True,
+            )
+            return
+        await db.execute(
+            "INSERT INTO users(user_id, provider, model, personality, custom_prompt, created_at) "
+            "VALUES(?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET "
+            "provider=excluded.provider, model=excluded.model, "
+            "personality=excluded.personality, custom_prompt=excluded.custom_prompt",
+            (
+                uid,
+                row["provider"],
+                row["model"],
+                row["personality"],
+                row["custom_prompt"],
+                int(time.time()),
+            ),
+        )
+        await interaction.response.send_message(
+            f"Switched to {name} ({row['provider']}/{row['model']}).",
+            ephemeral=True,
+        )
+
+    @profile.command(name="create", description="Save a provider, model, and personality")
+    @app_commands.describe(
+        name="Profile name",
+        provider="Provider name",
+        model="Model name",
+        personality="Personality preset",
+        custom_prompt="Optional custom prompt",
+    )
+    async def profile_create(
+        self,
+        interaction: discord.Interaction,
+        name: app_commands.Range[str, 1, 40],
+        provider: app_commands.Range[str, 1, 40],
+        model: app_commands.Range[str, 1, 100],
+        personality: str = "friendly",
+        custom_prompt: app_commands.Range[str, 1, 1000] | None = None,
+    ):
+        await db.execute(
+            "INSERT OR REPLACE INTO profiles(user_id, name, provider, model, "
+            "personality, custom_prompt, created_at) VALUES(?,?,?,?,?,?,?)",
+            (
+                interaction.user.id,
+                name.strip(),
+                provider.strip().lower(),
+                model.strip(),
+                personality.strip(),
+                custom_prompt.strip() if custom_prompt else None,
+                int(time.time()),
+            ),
+        )
+        await interaction.response.send_message(
+            f"Profile {name.strip()} created. Use /settings profile use to activate it.",
+            ephemeral=True,
+        )
+
+    @personality_group.command(name="build", description="Build a custom AI personality")
+    async def build_personality_cmd(self, interaction: discord.Interaction):
+        from bot.personality_cog import PersonalityBuilderModal
+
+        await interaction.response.send_modal(PersonalityBuilderModal())
+
+    @personality_group.command(name="list", description="List your saved personalities")
+    async def list_personalities_cmd(self, interaction: discord.Interaction):
+        rows = await db.fetchall(
+            "SELECT name, created_at FROM user_personalities WHERE user_id=?",
+            (interaction.user.id,),
+        )
+        if not rows:
+            await interaction.response.send_message(
+                "You have no saved personalities.",
+                ephemeral=True,
+            )
+            return
+        lines = ["**Your personalities:**"]
+        bullet = icons.custom("bullet", "•")
+        for row in rows:
+            lines.append(f"{bullet} **{row['name']}** (saved <t:{row['created_at']}:R>)")
+        await interaction.response.send_message("\n".join(lines), ephemeral=True)
+
+
 class HelpLayoutView(discord.ui.LayoutView):
     """Interactive Components V2 command center."""
     WEBSITE_URL = "https://ashenai.freesrv.com"
@@ -4356,7 +4539,7 @@ class HelpLayoutView(discord.ui.LayoutView):
         "media": ("Media & Creativity", "image", "Image generation, Great Sage voice, and creative tools.",
             "`/imagine` generate an image\n`/speak` Great Sage voice\n`/voice` change speaking speed\nShared image and voice keys allow 10 generations per user, per service, per UTC day; personal keys use the provider account quota. Configure or manage connections in `/settings panel`. Video generation is not offered.\n`/toolbox`, `/explain-error`, `/review`, `/regex`, and `/sql` developer tools."),
         "settings": ("Settings & Profiles", "gear", "Providers, per-model billing labels and consent, models, personalities, and budgets.",
-            "`/settings panel` configure and manage AI, image, and voice connections\n`/settings keys` manage up to five keys per provider\n`/settings provider` switch provider  |  `/settings model` choose model\nBilling labels and consent are handled per model and media provider; use `/settings consent` to review approvals\n`/personalize` private profile and preferences center\n`/settings personality`, `/build-personality`, `/list-personalities`\n`/style` reply length  |  `/language` reply language\n`/settings budget` monthly token budget  |  `/settings retention` history retention\n`/profile create`, `/profile list`, `/profile use` saved presets\n`/settings starter` and `/settings mode` show optional starter availability and setup options."),
+            "`/settings panel` configure and manage AI, image, and voice connections\n`/settings keys` manage up to five keys per provider\n`/settings provider` switch provider  |  `/settings model` choose model\nBilling labels and consent are handled per model and media provider; use `/settings consent` to review approvals\n`/settings personalize` private profile and preferences center\n`/settings personality set`, `/settings personality build`, `/settings personality list`\n`/settings style` reply length  |  `/settings language` reply language\n`/settings budget` monthly token budget  |  `/settings retention` history retention\n`/settings profile create`, `/settings profile list`, `/settings profile use` saved presets\n`/settings starter` and `/settings mode` show optional starter availability and setup options."),
         "games": ("Games & Challenges", "star", "Quizzes, trivia, arena battles, and prefix games.",
             "`/quiz` timed quizzes (the former `/trivia` shortcut is consolidated here)\n`/arena` model battle  |  `/leaderboard` server scores\nPrefix games: `ash mine`, `ash battle`, `ash lottery`, `ash hunt`, `ash slots`."),
         "actions": ("Ash Actions", "heart", "78 animated reactions, including hug, dance, and wave.",
@@ -4406,7 +4589,7 @@ class HelpLayoutView(discord.ui.LayoutView):
                 "Quick start: `/settings panel` to get connected, `/chat` to start talking, or `/help` to browse.", "",
                 f"{icons.custom('chat', '')} **AI & Conversation**, Chat, ask questions, compare models, and run model battles.",
                 f"{icons.custom('image', '')} **Media & Creativity**, the Media & Creativity category for images, Great Sage voice, setup, and usage limits.",
-                f"{icons.custom('gear', '')} **Settings & Profiles**, `/settings panel` for providers and keys, `/personalize` for profiles and reply preferences.",
+                f"{icons.custom('gear', '')} **Settings & Profiles**, `/settings panel` for providers and keys, `/settings personalize` for profiles and reply preferences.",
                 f"{icons.custom('star', '')} **Games & Challenges**, Quizzes, trivia, arena battles, and prefix minigames.",
                 f"{icons.custom('heart', '')} **Ash Actions**, 78 animated reaction GIFs (`ash hug`, `ash dance`, `ash wave`).",
                 f"{icons.custom('shield', '')} **Server & Moderation**, Guided server setup, channel locks, auto-threads, and keyguard.",
@@ -4464,6 +4647,8 @@ class HelpLayoutView(discord.ui.LayoutView):
                 await interaction.response.send_message("The help menu encountered an error. Run /help again.", ephemeral=True)
         except discord.HTTPException:
             log.exception("help layout error reply failed")
+
+
 
 
 class CatchupView(discord.ui.View):
@@ -4536,6 +4721,8 @@ class CatchupView(discord.ui.View):
 
 
 # --- Model Selector View ---
+
+
 
 
 class ModelSelectorView(discord.ui.View):
@@ -4709,6 +4896,8 @@ class ModelSelectorView(discord.ui.View):
             await interaction.response.send_message(
                 "No model selected.", ephemeral=True
             )
+
+
 
 
 async def setup(bot):

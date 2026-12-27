@@ -3,17 +3,12 @@
 Stores in user_personalities table so users can keep several and switch.
 See guide §3: E1 Personality builder."""
 
-import logging
 import time
 
 import discord
-from discord import app_commands, ui
-from discord.ext import commands
+from discord import ui
 
 from core import db, icons
-
-log = logging.getLogger("ashen.personality")
-
 
 class PersonalityBuilderModal(ui.Modal, title="Build Your Personality"):
     """Modal with short fields that assemble into a system prompt template.
@@ -86,40 +81,3 @@ def preview(prompt: str) -> str:
     if len(prompt) <= 200:
         return prompt
     return prompt[:200] + "..."
-
-
-class PersonalityCog(commands.Cog):
-    """E1: Personality builder commands."""
-
-    def __init__(self, bot):
-        """__init__ command."""
-        self.bot = bot
-
-    @app_commands.command(
-        name="build-personality", description="Build a custom AI personality"
-    )
-    async def build_personality(self, interaction: discord.Interaction):
-        await interaction.response.send_modal(PersonalityBuilderModal())
-
-    @app_commands.command(
-        name="list-personalities", description="List your saved personalities"
-    )
-    async def list_personalities(self, interaction: discord.Interaction):
-        rows = await db.fetchall(
-            "SELECT name, created_at FROM user_personalities WHERE user_id=?",
-            (interaction.user.id,),
-        )
-        if not rows:
-            await interaction.response.send_message(
-                "You have no saved personalities.", ephemeral=True
-            )
-            return
-        lines = ["**Your personalities:**"]
-        bullet = icons.custom("bullet", "•")
-        for r in rows:
-            lines.append(f"{bullet} **{r['name']}** (saved <t:{r['created_at']}:R>)")
-        await interaction.response.send_message("\n".join(lines), ephemeral=True)
-
-
-async def setup(bot):
-    await bot.add_cog(PersonalityCog(bot))
