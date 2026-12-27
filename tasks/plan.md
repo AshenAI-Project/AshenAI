@@ -41,7 +41,7 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 ## CI and repository state
 
 - [x] PRs #156 through #166 were merged; main application release 3142051 passed Python/TypeScript tests, Docker image build and CodeQL.
-- [x] PR #179 removed model search from Discord setup; PR #180 unified settings entry; PR #182 added moderation/server centers; PR #183 added personalization center and persisted response preferences; PR #184 added media center; PR #185 added the live command registry; PR #186 added visible provider-failover notices.
+- [x] PR #179 removed model search from Discord setup; PR #180 unified settings entry; follow-up command UX fix keeps `/settings` as the connections hub and makes `/setup` open directly to AI provider selection; PR #182 added moderation/server centers; PR #183 added personalization center and persisted response preferences; PR #184 added media center; PR #185 added the live command registry; PR #186 added visible provider-failover notices.
 - [x] PR #187 added private Great Sage speed controls, optional Imagine art direction and repaired chat system-prompt composition; exact-head Tests, Docker build and CodeQL passed. Merge: `be0c593`.
 - [x] PR #188 refreshed the authoritative delivery checklist and roadmap with verified deployment, health and command-registry evidence. Merge: `acc13b6`.
 - [x] PR #190 made `/voice` preference reads/writes resilient, validates saved speed choices and returns private errors on failed writes; exact-head Tests, Docker build and CodeQL passed. Merge: `aaaf245`.
