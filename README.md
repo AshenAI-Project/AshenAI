@@ -17,7 +17,8 @@ Thanks to everyone who contributes to AshenAI.
 
 **Chat**
 
-- **`/setup`** — open directly to AI chat provider selection, choose a model, and connect a personal key through a private tested-and-encrypted flow.\n- **`/settings`** — manage AI chat, image generation, and Great Sage voice provider connections and review saved-connection status. Use `/keys` to promote a primary key or remove a retired credential.
+- **`/setup`** — open directly to AI chat provider selection, choose a model, and connect a personal key through a private tested-and-encrypted flow.
+- **`/settings`** — manage AI chat, image generation, and Great Sage voice provider connections and review saved-connection status. Use `/keys` to promote a primary key or remove a retired credential.
 - **`/chat`, `/ask`, @mention, reply, DMs** — streaming replies that grow live, remembered per channel, split cleanly across messages (code blocks stay intact).
 - **Buttons** — Regenerate, Shorter, Continue, Delete under every answer.
 - **`/compare`** — ask two models the same question side by side.
