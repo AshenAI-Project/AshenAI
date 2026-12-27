@@ -1450,6 +1450,51 @@ class ConsentManagementView(discord.ui.View):
         )
 
 
+class PersonalMediaRevokeConfirmView(discord.ui.View):
+    """Confirm removal of the current user's saved image or voice connection."""
+
+    def __init__(self, owner_id: int, service: str, provider: str):
+        super().__init__(timeout=60)
+        self.owner_id = int(owner_id)
+        self.service = service
+        self.provider = provider
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id == self.owner_id:
+            return True
+        await interaction.response.send_message(
+            "These connection controls belong to another user.", ephemeral=True
+        )
+        return False
+
+    @discord.ui.button(label="Remove connection", style=discord.ButtonStyle.danger)
+    async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button):
+        uid = self.owner_id
+        storage_provider = f"media_{self.service}_{self.provider}"
+        await db.execute(
+            "DELETE FROM user_keys WHERE user_id=? AND provider=?",
+            (uid, storage_provider),
+        )
+        await db.execute(
+            "DELETE FROM provider_credentials WHERE user_id=? AND provider=?",
+            (uid, storage_provider),
+        )
+        await db.execute(
+            "DELETE FROM meta WHERE key IN (?, ?)",
+            (f"media_provider:{self.service}:{uid}", f"media_model:{self.service}:{uid}"),
+        )
+        await interaction.response.edit_message(
+            content="Your saved media connection and its provider/model selection were removed. Shared defaults may be used if available.",
+            view=None,
+        )
+
+    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
+    async def cancel(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.edit_message(
+            content="Connection removal cancelled.", view=None
+        )
+
+
 # ---------------- /setup: unified category-driven setup ----------------
 
 
@@ -1836,12 +1881,17 @@ class UnifiedSetupView(discord.ui.LayoutView):
                     "Manage saved keys", discord.ButtonStyle.secondary,
                     "manage-keys", self.on_manage_keys, emoji=icons.emoji("lock"),
                 ))
+            else:
+                credential_actions.append(self._button(
+                    "Remove connection", discord.ButtonStyle.danger,
+                    "remove-media-connection", self.on_remove_media_connection,
+                    emoji=icons.emoji("trash"),
+                ))
             children.append(discord.ui.ActionRow(*credential_actions))
-            children.append(discord.ui.TextDisplay(
-                content=("Use `/mediareset` to remove this saved image or voice connection."
-                         if self.category in {"image", "voice"}
-                         else "Use the key manager to promote or remove saved keys. Model changes never replace your credentials.")
-            ))
+            if self.category == "ai":
+                children.append(discord.ui.TextDisplay(
+                    content="Manage, promote, or remove saved keys here. Model changes never replace your credentials."
+                ))
         self.add_item(discord.ui.Container(*children))
 
         back = self._button("← Back", discord.ButtonStyle.secondary, "back-provider", self.on_back_provider)
@@ -2075,6 +2125,17 @@ class UnifiedSetupView(discord.ui.LayoutView):
             provider=self.provider, selected_model=model, credential_saved=False,
             notice="Model updated. Your existing encrypted credential was kept unchanged.",
         ))
+
+    async def on_remove_media_connection(self, interaction):
+        if not await self._owner(interaction):
+            return
+        await interaction.response.send_message(
+            f"Remove your saved {self.category} connection for **{self.provider}**? This clears its stored credential and selected model.",
+            view=PersonalMediaRevokeConfirmView(
+                self.owner_id, self.category, self.provider
+            ),
+            ephemeral=True,
+        )
 
     async def on_manage_keys(self, interaction):
         if not await self._owner(interaction):
