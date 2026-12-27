@@ -1,10 +1,10 @@
 # AshenAI — end-to-end implementation roadmap
 
-**Updated:** 26 December 2026  
+**Updated:** 27 December 2026  
 **Canonical repository:** AshenAI-Project/AshenAI  
 **Production host:** Wispbyte single-host deployment only  
-**Latest `main` commit:** `5557c00f77b447c1c61116d80ed4e3e4728fb104` (PR #175). PRs #173, #174 and #175 all passed their PR-head test, analysis, Docker and CodeQL checks. Main-branch CI for `5557c00` was queued at the last check.
-**Latest confirmed Wispbyte deployment:** commit `3142051`; the AI Pass is confirmed active, but Wispbyte reports its daily limit of 300 AI tool calls has been reached (reset in approximately 11 hours). The live deployed SHA and health therefore cannot yet be rechecked.
+**Latest `main` commit:** `be0c593fafa85067d5284504c9a187b758fcb7b0` (PR #187). Main-branch Tests, Docker build and CodeQL all passed. PR #187's exact-head checks passed.
+**Latest confirmed Wispbyte deployment:** commit `be0c593` (PR #187). Wispbyte's automatic deployment succeeded, reports `live_commit=be0c593`, and the Ashenai server is running.
 
 The authoritative checklist is [tasks/plan.md](../tasks/plan.md). This roadmap summarizes the current architecture, verified releases and the remaining release gates. Older dated audits are historical snapshots and must not be treated as current status.
 
@@ -34,14 +34,14 @@ The authoritative checklist is [tasks/plan.md](../tasks/plan.md). This roadmap s
 | #164 | Refresh the current roadmap, historical review labels and Wispbyte recovery guidance | Merged; main tests, Docker and CodeQL passed |
 | #166 | Remove retired global `/aimode` instructions from the Gemini guide and align consent copy/tests | Merged; exact-head tests, Docker and CodeQL passed |
 
-PR #173 head `a31bfab` passed Python/TypeScript analysis, unit tests, TypeScript tests and Docker build, then merged as `c9978e7`. Main-branch tests, Docker build and CodeQL for the merge commit were queued at the last inspection. PR #166's exact-head tests, Docker and CodeQL also passed.
+PR #173 head `a31bfab` passed Python/TypeScript analysis, unit tests, TypeScript tests and Docker build, then merged as `c9978e7`. Subsequent UX releases #179, #180, #182, #183, #184, #185 and #186 were merged. PR #187 added private Great Sage speed controls, optional Imagine art direction and chat prompt assembly fixes; exact-head Tests, Docker build and CodeQL passed, and it merged as `be0c593`. Main-branch Tests, Docker build and CodeQL for `be0c593` all passed.
 
 ## Production status
 
-The latest successful Wispbyte deployment record that has been independently confirmed is commit 3142051. The repository has since advanced to `5557c00`; the current Wispbyte connector reports the AI Pass inactive and blocks a fresh deployed-SHA check. Renew access before claiming the latest `main` commit is live. Its console confirmed:
+Wispbyte's latest automatic deployment from `main` completed successfully for commit `be0c593`. The console confirms the website/API started, 79 global slash commands synced, Discord connected as AshenAI#1467, and 114 application emojis available. The `/healthz` and `/readyz` endpoints both return ready with bot and gateway ready. Its live status is:
 - Single-host website/dashboard API startup.
 - Discord connected as AshenAI#1467.
-- 73 global slash commands synced.
+- 79 global slash commands synced; the live command registry reports 92 application-command entries including subcommands and context-menu commands.
 - 114 application emojis available.
 
 After deployment a60b05dc (3142051), the homepage rendered, /healthz returned status=ok, /readyz returned status=ready, and both reported bot_ready=true and gateway_ready=true. The Gemini guide also passed a live public check: no /aimode command remains and the per-model billing-consent instructions are present. Service health is not proof that a provider inference or authenticated OAuth journey has succeeded.
@@ -63,7 +63,7 @@ After deployment a60b05dc (3142051), the homepage rendered, /healthz returned st
 - Verify the 10 image + 10 voice shared daily per-user UTC limits, aggregate safety ceilings and personal-key quota isolation.
 
 ### 3. Discord command and interaction acceptance
-- Exercise all 73 slash commands in an owner-controlled test guild.
+- Exercise all 79 synced global slash commands (92 live registry entries including nested subcommands and context-menu commands) in an owner-controlled test guild.
 - Verify permissions, ephemeral responses, mobile layouts, interaction timeouts and rate limits.
 - Confirm Regenerate/Shorter replace the existing response, Stop halts generation and Thinking indicators clear on all outcomes.
 - Verify all 78 Ash actions and their GIF display behavior.
@@ -78,7 +78,7 @@ After deployment a60b05dc (3142051), the homepage rendered, /healthz returned st
 - Configure an ACTIVE main branch ruleset requiring PRs and passing unit-tests, typescript-tests, build-and-push and CodeQL checks; block force-pushes and deletion.
 - Verify CodeRabbit, SonarQube Cloud, GitGuardian, Snyk, Imgbot and All Contributors are actually enabled and scanning. Configuration files are not operational evidence.
 - CodeRabbit auto-review is disabled for this repository because it has fewer than 10 stars; manual reviews are subject to its free review limit. CodeRabbit Verify also needs a billing-admin update.
-- Verify the latest CodeQL push run on final main.
+- Latest main CodeQL push run for `be0c593` passed.
 - Confirm Wispbyte's current off-node snapshot, download a protected copy, choose encrypted off-host backup storage and perform backup/restore drills on isolated copies only.
 - Preserve the exact existing MASTER_KEY separately. Never rotate it or restore over production as part of ordinary deployment.
 
