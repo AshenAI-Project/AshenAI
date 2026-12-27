@@ -3286,45 +3286,54 @@ class AshenCog(commands.Cog):
     @app_commands.choices(identity=PERSONA_CHOICES)
     @app_commands.describe(
         identity="Great Sage is the default; choose another built-in or custom identity",
+        custom_name="Name for your custom identity; required for custom",
         custom_text="Custom identity instructions; required for custom",
     )
     async def identity_cmd(
         self,
         interaction: discord.Interaction,
         identity: Optional[app_commands.Choice[str]] = None,
+        custom_name: Optional[app_commands.Range[str, 1, 50]] = None,
         custom_text: Optional[app_commands.Range[str, 1, 1000]] = None,
     ):
         uid = interaction.user.id
         if identity is None:
             row = await db.fetchone(
-                "SELECT personality FROM users WHERE user_id=?", (uid,)
+                "SELECT personality, custom_prompt FROM users WHERE user_id=?", (uid,)
             )
             selected = str(row["personality"]) if row and row["personality"] else "great_sage"
-            label = "Great Sage (default)" if selected == "great_sage" else selected.replace("_", " ").title()
+            if selected == "custom" and row and row["custom_prompt"]:
+                label = str(row["custom_prompt"]).splitlines()[0].removeprefix("You are ").rstrip(".")
+            else:
+                label = "Great Sage (default)" if selected == "great_sage" else selected.replace("_", " ").title()
             embed = _brand_embed(
                 "Your AshenAI identity",
                 f"**Current identity:** {label}\n\n"
                 "**Available identities:** " + ", ".join(item.name for item in PERSONA_CHOICES)
-                + "\n\nChoose an identity with /settings identity. For custom, provide your own "
-                "instructions. Identity is independent of your AI provider, model, and voice.",
+                + "\n\nChoose an identity with /settings identity. For custom, provide a name "
+                "and your own instructions. Identity is independent of your AI provider, model, and voice.",
             )
             await interaction.response.send_message(embed=embed, ephemeral=True)
             return
-        if identity.value == "custom" and not custom_text:
+        if identity.value == "custom" and (not custom_name or not custom_text):
             await interaction.response.send_message(
-                "For the custom identity, provide custom_text with your instructions.",
+                "For a custom identity, provide both custom_name and custom_text.",
                 ephemeral=True,
             )
             return
         chosen = identity.value
-        prompt = custom_text.strip() if chosen == "custom" and custom_text else None
+        if chosen == "custom":
+            clean_name = custom_name.strip()
+            prompt = f"You are {clean_name}.\n\n{custom_text.strip()}"[:1000]
+        else:
+            prompt = None
         await db.execute(
             "INSERT INTO users(user_id, personality, custom_prompt, personality_custom, created_at) "
             "VALUES(?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET "
             "personality=excluded.personality, custom_prompt=excluded.custom_prompt, personality_custom=1",
             (uid, chosen, prompt, 1, int(time.time())),
         )
-        label = "Custom identity" if chosen == "custom" else chosen.replace("_", " ").title()
+        label = custom_name.strip() if chosen == "custom" and custom_name else chosen.replace("_", " ").title()
         await interaction.response.send_message(
             f"AshenAI identity set to **{label}**. Your provider, model, and voice settings were left unchanged.",
             ephemeral=True,
