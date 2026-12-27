@@ -136,8 +136,9 @@ def _failure_hint(status: int | None, provider: str | None) -> str:
 
 
 PERSONA_CHOICES = [
-    app_commands.Choice(name=k, value=k) for k in personalities.PRESETS
-] + [app_commands.Choice(name="custom", value="custom")]
+    app_commands.Choice(name=k.replace("_", " ").title(), value=k)
+    for k in personalities.PRESETS
+] + [app_commands.Choice(name="Custom", value="custom")]
 RETENTION_CHOICES = [
     app_commands.Choice(name="7 days", value=7),
     app_commands.Choice(name="30 days", value=30),
