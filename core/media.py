@@ -41,7 +41,7 @@ class MediaError(RuntimeError):
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 MAX_AUDIO_BYTES = 8 * 1024 * 1024
 MIN_AUDIO_BYTES = 512
-GREAT_SAGE_SPEED = 0.65  # Slower, deliberate pacing for clearer Great Sage diction.
+GREAT_SAGE_SPEED = 1.0  # Neutral default; per-user speed is validated at synthesis time.
 
 
 def _parse_safe_https_url(raw_url: str, allowed_domains: tuple[str, ...] | None = None):
@@ -466,7 +466,7 @@ async def generate_fal_image(
         raise MediaError("AshenAI could not complete the fal.ai image request. Check the connection and provider status.") from exc
 
 
-async def synthesize_speech(session, text: str, api_key: str, model: str = "flux-cliff-en") -> bytes:
+async def synthesize_speech(session, text: str, api_key: str, model: str = "flux-cliff-en", speed: float = GREAT_SAGE_SPEED) -> bytes:
     """Speak with the single fixed Great Sage voice: Deepgram Flux Cliff.
 
     The model and delivery controls are pinned here so old saved preferences
@@ -477,12 +477,18 @@ async def synthesize_speech(session, text: str, api_key: str, model: str = "flux
         raise MediaError("Text-to-speech is not configured by the bot operator.")
     speech_text = normalize_speech_text(text)
     fixed_model = "flux-cliff-en"
-    # Flux batch supports speed from 0.5 to 1.5 in 0.05 increments. 0.65 is
-    # deliberately measured for clearer Great Sage diction. Keep expressivity
-    # at Deepgram's production-tuned default (0), and normalize loudness.
+    try:
+        speed = float(speed)
+    except (TypeError, ValueError):
+        raise MediaError("Great Sage speed must be a number between 0.5x and 1.5x.") from None
+    if not 0.5 <= speed <= 1.5:
+        raise MediaError("Great Sage speed must be between 0.5x and 1.5x.")
+    speed = round(speed, 2)
+    # Flux batch accepts speed from 0.5 to 1.5. Keep expressivity at
+    # Deepgram's production-tuned default and normalize loudness.
     url = (
         "https://api.deepgram.com/v2/speak?"
-        f"model={fixed_model}&encoding=mp3&speed={GREAT_SAGE_SPEED:.2f}&expressivity=0"
+        f"model={fixed_model}&encoding=mp3&speed={speed:.2f}&expressivity=0"
         "&normalize_volume=true"
     )
     try:
