@@ -3,8 +3,8 @@
 **Updated:** 27 December 2026  
 **Canonical repository:** AshenAI-Project/AshenAI  
 **Production host:** Wispbyte single-host deployment only  
-**Latest `main` commit:** `162e10cbceba5281376cadbcb225943337a35c78` (PR #192). Main-branch unit tests, TypeScript tests, Docker build and CodeQL all passed.
-**Latest confirmed Wispbyte deployment:** commit `162e10c` (PR #192). Wispbyte completed the automatic pull/install/restart successfully; server is running.
+**Latest `main` commit:** `ee34234f3dc216769be2cb6fdbca29d5fd8194f3` (PR #194). PR-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed.
+**Latest Wispbyte deployment:** automatic deployment for `ee34234` was still running/restarting when this document was refreshed; live production verification remains open.
 
 The authoritative checklist is [tasks/plan.md](../tasks/plan.md). This roadmap summarizes the current architecture, verified releases and the remaining release gates. Older dated audits are historical snapshots and must not be treated as current status.
 
@@ -34,11 +34,11 @@ The authoritative checklist is [tasks/plan.md](../tasks/plan.md). This roadmap s
 | #164 | Refresh the current roadmap, historical review labels and Wispbyte recovery guidance | Merged; main tests, Docker and CodeQL passed |
 | #166 | Remove retired global `/aimode` instructions from the Gemini guide and align consent copy/tests | Merged; exact-head tests, Docker and CodeQL passed |
 
-PR #173 head `a31bfab` passed Python/TypeScript analysis, unit tests, TypeScript tests and Docker build, then merged as `c9978e7`. Subsequent UX releases #179, #180, #182, #183, #184, #185 and #186 were merged. PR #187 added private Great Sage speed controls, optional Imagine art direction and chat prompt assembly fixes; exact-head checks passed and it merged as `be0c593`. PR #188 refreshed delivery documentation and merged as `acc13b6`. PR #190 hardened Great Sage preference-store failure handling; exact-head Tests, Docker build and CodeQL passed, and it merged as `aaaf245`. PR #192 unified provider/media management under `/settings`, reused saved credentials for model changes, and passed main-branch checks before its successful Wispbyte deployment as `162e10c`. PR #193 removes the duplicate `/trivia` alias, updates help/docs, and adds regression coverage; its current head is awaiting CI.
+PR #173 head `a31bfab` passed Python/TypeScript analysis, unit tests, TypeScript tests and Docker build, then merged as `c9978e7`. Subsequent UX releases #179, #180, #182, #183, #184, #185 and #186 were merged. PR #187 added private Great Sage speed controls, optional Imagine art direction and chat prompt assembly fixes; exact-head checks passed and it merged as `be0c593`. PR #188 refreshed delivery documentation and merged as `acc13b6`. PR #190 hardened Great Sage preference-store failure handling; exact-head Tests, Docker build and CodeQL passed, and it merged as `aaaf245`. PR #192 unified provider/media management under `/settings`, reused saved credentials for model changes, and deployed as `162e10c`. PR #193 removed the duplicate `/trivia` alias in favor of `/quiz` and merged as `12007eb` after passing CI. PR #194 moved guided server setup into `/server`, retired `/serversetup`, expanded production-cog wiring tests and refreshed help/website/docs; exact-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed before merge `ee34234`.
 
 ## Production status
 
-Wispbyte's latest successful automatic deployment from `main` completed for commit `162e10c`. The console confirms the website/API started, 76 top-level global slash commands synced, Discord connected as AshenAI#1467, and 114 application emojis available. The `/healthz` and `/readyz` endpoints both return ready with bot and gateway ready. Its live status is:
+Wispbyte's last confirmed successful deployment before PR #194 was `12007eb`. Deployment for `ee34234` was in progress at the time of this refresh, so the previous startup snapshot must not be presented as current production evidence. Recheck the deployment, health endpoints and live command API before calling this release live. The last verified runtime snapshot was:
 - Single-host website/dashboard API startup.
 - Discord connected as AshenAI#1467.
 - 76 top-level global slash command entries synced; the live command registry reports 89 flattened application-command actions, including nested subcommands and two message context-menu actions.
@@ -48,7 +48,7 @@ After deployment a60b05dc (3142051), the homepage rendered, /healthz returned st
 
 ## Remaining delivery phases
 
-Command-count convention: the startup log counts top-level global slash-command entries; the live registry flattens nested subcommands and includes message context-menu actions. The current baseline is 76 top-level entries and 89 flattened actions. The command-consolidation design target is approximately 35 top-level entries, with existing functionality retained as nested actions.
+Command-count convention: the startup log counts top-level global slash-command entries; the live registry flattens nested subcommands and includes message context-menu actions. The last confirmed pre-consolidation baseline was 76 top-level entries and 89 flattened actions. PR #193 and PR #194 each retire one root entry. The exact post-PR #194 count must be read from the deployed runtime. The command-consolidation design target remains approximately 35 top-level entries, with existing functionality retained as nested actions.
 
 ### 1. Live provider and model acceptance
 - Test one user-owned provider key and one shared Discord route without exposing credentials.
