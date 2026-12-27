@@ -566,7 +566,7 @@ class ManageKeysView(discord.ui.View):
 
 
 class SetupModelSelectView(discord.ui.View):
-    """Model dropdown plus private text search for the full provider catalogue."""
+    """Model dropdown for the selected provider catalogue."""
 
     def __init__(self, bot, provider: str, owner_id: int, selected_model: str | None = None, model_names: list[str] | None = None):
         super().__init__(timeout=180)
@@ -580,18 +580,9 @@ class SetupModelSelectView(discord.ui.View):
         )
         self.select.callback = self.on_select
         self.add_item(self.select)
-        search_button = discord.ui.Button(label="Search models", style=discord.ButtonStyle.secondary, row=1)
-        search_button.callback = self.on_search
-        self.add_item(search_button)
         key_link = _provider_key_link(provider)
         if key_link is not None:
             self.add_item(key_link)
-
-    async def on_search(self, interaction: discord.Interaction):
-        if interaction.user.id != self.owner_id:
-            await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
-            return
-        await interaction.response.send_modal(SetupModelSearchModal(self.bot, self.provider, self.owner_id))
 
     @staticmethod
     def model_options(provider: str, selected_model: str | None = None, model_names: list[str] | None = None) -> list[discord.SelectOption]:
@@ -616,35 +607,6 @@ class SetupModelSelectView(discord.ui.View):
             return
         selected = self.select.values[0] if self.select.values else self.selected_model
         await interaction.response.send_modal(SetupModal(self.bot, self.provider, model=selected))
-
-
-class SetupModelSearchModal(discord.ui.Modal):
-    def __init__(self, bot, provider: str, owner_id: int):
-        super().__init__(title="Search chat models")
-        self.bot, self.provider, self.owner_id = bot, provider, owner_id
-        self.query = discord.ui.TextInput(label="Model name or keyword", min_length=1, max_length=80)
-        self.add_item(self.query)
-
-    async def on_submit(self, interaction: discord.Interaction):
-        matches = models.search(self.provider, self.query.value.strip(), limit=25)
-        # Show all catalog matches and label each model with its own billing status.
-        if not matches:
-            await interaction.response.send_message(
-                "No matching models in the catalogue. You can still enter a custom model name in the private credential form.",
-                ephemeral=True,
-            )
-            return
-        result_embeds = []
-        for model in matches[:10]:
-            label = models.billing_label(self.provider, model)
-            embed = _brand_embed(model, f"[{label}] {models.model_description(self.provider, model)}")
-            embed.set_thumbnail(url=provider_branding.model_logo_url(model, self.provider) or BRAND_ICON_URL)
-            result_embeds.append(embed)
-        await interaction.response.send_message(
-            embeds=result_embeds,
-            view=SetupModelSelectView(self.bot, self.provider, self.owner_id, selected_model=matches[0], model_names=matches),
-            ephemeral=True,
-        )
 
 
 # The provider catalogue is the single source of truth for media providers and models.
@@ -886,7 +848,7 @@ class MediaCredentialModal(discord.ui.Modal):
 
 
 class MediaModelSelectView(discord.ui.View):
-    """Model picker with a private search step and provider branding."""
+    """Compact model picker with provider branding."""
 
     def __init__(self, service: str, provider: str, owner_id: int, bot, model_names: list[str] | None = None, *, global_default: bool = False):
         super().__init__(timeout=180)
@@ -904,21 +866,9 @@ class MediaModelSelectView(discord.ui.View):
         )
         self.select.callback = self.on_select
         self.add_item(self.select)
-        search_button = discord.ui.Button(label="Search models", style=discord.ButtonStyle.secondary, row=1)
-        search_button.callback = self.on_search
-        self.add_item(search_button)
         key_link = _provider_key_link(provider)
         if key_link is not None:
             self.add_item(key_link)
-
-    async def on_search(self, interaction: discord.Interaction):
-        if interaction.user.id != self.owner_id:
-            await interaction.response.send_message("Please use your own /setup menu.", ephemeral=True)
-            return
-        await interaction.response.send_modal(MediaModelSearchModal(
-            self.service, self.provider, self.owner_id, self.bot,
-            global_default=self.global_default,
-        ))
 
     async def on_select(self, interaction: discord.Interaction):
         if interaction.user.id != self.owner_id:
@@ -929,36 +879,6 @@ class MediaModelSelectView(discord.ui.View):
             self.service, self.provider, model, self.bot,
             global_default=self.global_default,
         ))
-
-
-class MediaModelSearchModal(discord.ui.Modal):
-    def __init__(self, service: str, provider: str, owner_id: int, bot, *, global_default: bool = False):
-        super().__init__(title="Search image or voice models")
-        self.service, self.provider, self.owner_id, self.bot = service, provider, owner_id, bot
-        self.global_default = bool(global_default and _is_configured_owner(owner_id))
-        self.query = discord.ui.TextInput(label="Model or voice name", min_length=1, max_length=80)
-        self.add_item(self.query)
-
-    async def on_submit(self, interaction: discord.Interaction):
-        choices = MEDIA_MODELS[self.service][self.provider]
-        query = self.query.value.strip().lower()
-        matches = [(model, description) for model, description in choices if query in model.lower() or query in description.lower()]
-        if not matches:
-            await interaction.response.send_message("No matching model is listed for this provider. Check its current model availability and try again.", ephemeral=True)
-            return
-        result_embeds = []
-        for model, description in matches[:10]:
-            embed = _brand_embed(model, description)
-            embed.set_thumbnail(url=provider_branding.model_logo_url(model, self.provider) or BRAND_ICON_URL)
-            result_embeds.append(embed)
-        await interaction.response.send_message(
-            embeds=result_embeds,
-            view=MediaModelSelectView(
-                self.service, self.provider, self.owner_id, self.bot,
-                [model for model, _ in matches], global_default=self.global_default,
-            ),
-            ephemeral=True,
-        )
 
 
 class MediaProviderPicker(discord.ui.View):
@@ -1894,12 +1814,8 @@ class UnifiedSetupView(discord.ui.LayoutView):
         self.add_item(discord.ui.Container(*children))
 
         back = self._button("← Back", discord.ButtonStyle.secondary, "back-provider", self.on_back_provider)
-        search = self._button(
-            "Search models", discord.ButtonStyle.secondary, "search-models",
-            self.on_search_models, emoji=icons.emoji("search"),
-        )
         key_link = _provider_key_link(self.provider)
-        actions = [back, search]
+        actions = [back]
         if key_link is not None:
             actions.append(key_link)
         if self.category == "ai" and self.provider == "openrouter":
@@ -2103,19 +2019,6 @@ class UnifiedSetupView(discord.ui.LayoutView):
                     global_default=self.global_default,
                 )
             )
-
-    async def on_search_models(self, interaction):
-        if not await self._owner(interaction):
-            return
-        if self.category == "ai":
-            await interaction.response.send_modal(SetupModelSearchModal(
-                self.bot, self.provider, self.owner_id
-            ))
-        else:
-            await interaction.response.send_modal(MediaModelSearchModal(
-                self.category, self.provider, self.owner_id, self.bot,
-                global_default=self.global_default,
-            ))
 
     async def on_error(self, interaction, error, item):
         log.exception("single-card setup failed error=%s", type(error).__name__)
