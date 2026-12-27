@@ -20,8 +20,8 @@ Thanks to everyone who contributes to AshenAI.
 - **`/settings panel`** — one private hub for AI chat, image generation, and Great Sage voice connections; choose models, connect/test keys, reuse saved credentials for model changes, and explicitly replace or remove keys. Use `/settings keys` for primary/backup credential management.
 - **`/chat`, `/ask`, @mention, reply, DMs** — streaming replies that grow live, remembered per channel, split cleanly across messages (code blocks stay intact).
 - **Buttons** — Regenerate, Shorter, Continue, Delete under every answer.
-- **`/compare`** — ask two models the same question side by side.
-- **`/settings model` `/settings provider` `/settings keys` `/settings personality set` `/settings style` `/settings language` `/settings profile` `/settings personalize` `/reset`** — switch models and providers, privately manage and rotate saved keys, four personality presets plus your own custom prompt, reply length and reply language.
+- **`/ask`** — ask a one-shot question; invoke without a question to open private controls for resetting the current channel conversation or comparing two models side by side.
+- **`/settings model` `/settings provider` `/settings keys` `/settings identity` `/settings voice` `/settings personality set` `/settings style` `/settings language` `/settings profile` `/settings personalize`** — switch models and providers, privately manage and rotate saved keys, selectable Great Sage-default or custom identity instructions, reply length and reply language. Identity is independent of provider, model and voice.
 - **Automatic billing-safe routing** — FREE, CONDITIONAL FREE, PAID and UNVERIFIED labels with exact per-model consent. Automatic fallback to paid/unverified models is off by default and requires a separate `/settings budget paid_auto_failover:true` opt-in plus approval of the exact model through `/settings consent`.
 
 **People and servers**
@@ -38,7 +38,7 @@ Thanks to everyone who contributes to AshenAI.
 
 - **`/arena` `/leaderboard` `/toolbox` `/server qotd`** — side-by-side model battles the server votes on, points, one-shot fun prompts and a daily question.
 
-**Media** — `/imagine` generates images through fal.ai FLUX Schnell, Cloudflare Workers AI, Zhipu CogView, or the AI Horde community queue. `/speak` uses one fixed masculine Great Sage identity: Deepgram Flux Cliff (`flux-cliff-en`) only. The voice engine and model remain pinned so users never hear a different identity after changing delivery speed; speech uses normalized loudness and speech-text pause normalization. The default speed is 1.00x; users can privately choose a supported speed with `/voice` without changing the Great Sage identity. Use `/settings panel` → **Image Generation** for image keys and `/settings panel` → **Great Sage Voice** to test and save your own encrypted Deepgram API key, or use the owner-only shared-default option. Personal keys take priority and shared use remains capped per user/day. Environment-configured Deepgram keys remain supported as a fallback. Video generation is intentionally out of scope.
+**Media** — `/imagine` generates images through fal.ai FLUX Schnell, Cloudflare Workers AI, Zhipu CogView, or the AI Horde community queue. `/speak` uses one fixed masculine Great Sage identity: Deepgram Flux Cliff (`flux-cliff-en`) only. The voice engine and model remain pinned so users never hear a different identity after changing delivery speed; speech uses normalized loudness and speech-text pause normalization. The default speed is 1.00x; users can privately choose a supported speed with `/settings voice` without changing their AI identity or provider/model selection. Use `/settings panel` → **Image Generation** for image keys and `/settings panel` → **Great Sage Voice** to test and save your own encrypted Deepgram API key, or use the owner-only shared-default option. Personal keys take priority and shared use remains capped per user/day. Environment-configured Deepgram keys remain supported as a fallback. Video generation is intentionally out of scope.
 
 **Code help** — `/explain-error`, `/review`, `/regex`, `/sql` open a modal and answer with the coder personality.
 
@@ -212,7 +212,7 @@ AshenAI uses the official ember logo from `website/brand/` (mirrored to `assets/
 ## Known gaps, tracked rather than hidden:
 
 - The built-in gateway requires provider API credentials but no separate gateway host or service. Set `GATEWAY_AUTH_SECRET` only if enabling the local OpenRouter OAuth route.
-- Image generation and text-to-speech are implemented as optional commands. Users can connect their own image/voice credentials in `/settings panel`; the operator can configure shared Cloudflare image and Deepgram voice defaults. Live provider generation still requires a production smoke test, and provider free quotas/prices can change. Video generation is intentionally out of scope.
+- Image generation and text-to-speech are implemented as optional commands. Users can connect their own image/voice credentials in `/settings panel` and manage speaking speed in `/settings voice`; the operator can configure shared Cloudflare image and Deepgram voice defaults. Live provider generation still requires a production smoke test, and provider free quotas/prices can change. Video generation is intentionally out of scope.
 - The Docker image is immutable and starts `python main.py` directly. Rebuild and redeploy the image to update code; mount `/data` persistently for SQLite.
 - Hosting/domain for og:image absolutization, `#welcome`/#`faq` lines, legal second-person review remain with the user.
 
