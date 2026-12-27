@@ -178,13 +178,13 @@
       (category.commands || []).forEach(command => {
         const article = document.createElement("article");
         const title = document.createElement("h3");
-        title.textContent = (command.kind === "application" ? "/" : "ash ") + command.name;
+        title.textContent = (command.kind === "application" ? "/" : "ash ") + (command.kind === "prefix" ? command.name.replace(/^ash\s+/, "") : command.name);
         const detail = document.createElement("p");
         const tags = [];
         if (command.owner_only) tags.push("Bot owner only");
         if (command.guild_only) tags.push("Server only");
         if (command.default_permissions !== null && command.default_permissions !== undefined) {
-          tags.push("Discord default permission bits: " + command.default_permissions);
+          tags.push("Discord permissions: " + ((command.default_permission_names || []).join(", ") || ("bits " + command.default_permissions)));
         }
         if (command.checks) tags.push("Additional command checks");
         detail.textContent = [command.description, ...tags].filter(Boolean).join(" · ");
