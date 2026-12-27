@@ -287,12 +287,13 @@ class ModalTests(unittest.TestCase):
             ReviewModal,
             SQLModal,
         )
-        from bot.commands import FeedbackModal, SetupModal
+        from bot.commands import CustomIdentityModal, FeedbackModal, SetupModal
         from bot.community import WizardLoreModal
         from bot.personality_cog import PersonalityBuilderModal
 
         modals = {
             "SetupModal": SetupModal(None, "openai"),
+            "CustomIdentityModal": CustomIdentityModal(None, 123),
             "FeedbackModal": FeedbackModal(),
             "WizardLoreModal": WizardLoreModal(None),
             "PersonalityBuilderModal": PersonalityBuilderModal(),
