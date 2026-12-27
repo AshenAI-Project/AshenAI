@@ -3750,6 +3750,12 @@ class AshenCog(commands.Cog):
         self, interaction: discord.Interaction, question: str,
         other_model: str, other_provider: str | None = None,
     ):
+        if other_provider and other_provider not in gateway.PROVIDERS:
+            await interaction.response.send_message(
+                "That provider is not in AshenAI's supported provider catalog.",
+                ephemeral=True,
+            )
+            return
         if not await self.allowed_here(interaction):
             return
         await interaction.response.defer()
@@ -4664,9 +4670,9 @@ class HelpLayoutView(discord.ui.LayoutView):
     BANNER_URL = "https://ashenai.freesrv.com/brand/ashenai-social-preview-1200x630.png"
     CATEGORIES = {
         "ai": ("AI & Conversation", "chat", "Chat, questions, model comparisons, and battles.",
-            "`/chat` remembered channel chat\n`/ask` one-shot question\n`/compare` compare two models\n`/arena` anonymous model face-off\nMention AshenAI or message it directly in DMs."),
+            "`/chat` remembered channel chat\n`/ask` one-shot question and private controls (reset or compare models)\n`/arena` anonymous model face-off\nMention AshenAI or message it directly in DMs."),
         "media": ("Media & Creativity", "image", "Image generation, Great Sage voice, and creative tools.",
-            "`/imagine` generate an image\n`/speak` Great Sage voice\n`/voice` change speaking speed\nShared image and voice keys allow 10 generations per user, per service, per UTC day; personal keys use the provider account quota. Configure or manage connections in `/settings panel`. Video generation is not offered.\n`/toolbox`, `/explain-error`, `/review`, `/regex`, and `/sql` developer tools."),
+            "`/imagine` generate an image\n`/speak` Great Sage voice\n`/settings voice` change speaking speed\nShared image and voice keys allow 10 generations per user, per service, per UTC day; personal keys use the provider account quota. Configure or manage connections in `/settings panel`. Video generation is not offered.\n`/toolbox`, `/explain-error`, `/review`, `/regex`, and `/sql` developer tools."),
         "settings": ("Settings & Profiles", "gear", "Providers, per-model billing labels and consent, models, personalities, and budgets.",
             "`/settings panel` configure and manage AI, image, and voice connections\n`/settings keys` manage up to five keys per provider\n`/settings provider` switch provider  |  `/settings model` choose model\nBilling labels and consent are handled per model and media provider; use `/settings consent` to review approvals\n`/settings personalize` private profile and preferences center\n`/settings personality set`, `/settings personality build`, `/settings personality list`\n`/settings style` reply length  |  `/settings language` reply language\n`/settings budget` monthly token budget  |  `/settings retention` history retention\n`/settings profile create`, `/settings profile list`, `/settings profile use` saved presets\n`/settings starter` and `/settings mode` show optional starter availability and setup options."),
         "games": ("Games & Challenges", "star", "Quizzes, trivia, arena battles, and prefix games.",
@@ -4676,7 +4682,7 @@ class HelpLayoutView(discord.ui.LayoutView):
         "moderation": ("Server & Moderation", "shield", "Warnings, timeouts, bans, message cleanup, slowmode and case history.",
             "`/server panel` private server settings center and guided setup\n`/server allowhere` and `/server allowanywhere` channel restrictions\n`/server autothread` create chat threads automatically\n`/server keyguard` detect and remove pasted API keys\n`/server lore set/clear`, `/server channelpersona set/clear`, `/server qotd set/off`\n`/mod panel` private moderation command center\n`/mod warn` record a member warning\n`/mod timeout` and `/mod untimeout` manage timeouts\n`/mod kick`, `/mod ban`, and `/mod unban` manage membership\n`/mod purge` remove recent messages  |  `/mod slowmode` adjust channel slowmode\n`/mod history` member cases  |  `/mod logs` recent server cases"),
         "privacy": ("Memory & Privacy", "bookmark", "Notes, reminders, chat resets, and data controls.",
-            "`/memory` save and review personal notes and reminders\n`/reset` clear this channel's AI conversation\n`/privacy` data controls  |  `/export` export chat\n`/settings revoke` remove a saved provider key  |  `/deletedata` delete your data."),
+            "`/memory` save and review personal notes and reminders\n`/ask` controls → reset this channel's AI conversation\n`/privacy` data controls  |  `/export` export chat\n`/settings revoke` remove a saved provider key  |  `/deletedata` delete your data."),
         "insights": ("Status & Insights", "chart", "Bot status, provider health, usage, and top models.",
             "`/about` AshenAI information and credits\n`/status` bot and provider status  |  `/usage` usage and limits\n`/insights` usage insights  |  `/topmodels` your top models."),
         "support": ("Support & Feedback", "help", "Bug reports, suggestions, and community support.",
