@@ -1,20 +1,17 @@
-"""Unified `/quiz` + `/trivia`: five-minute multiple-choice questions with A-D buttons."""
+"""Five-minute multiple-choice quizzes with A-D buttons."""
 
 import asyncio
 import json
 import logging
-import re
 
 import discord
 from discord import app_commands
 from discord.ext import commands
 
-import core.trivia as trivia
-
-from core import db, gateway, icons, personalities, limits
+from core import db, gateway, icons, limits
 from bot.commands import scope_for
 from bot import chat
-from core.trivia import parse_question, PROMPT as TRIAL_PROMPT
+from core.trivia import parse_question
 
 log = logging.getLogger("ashen.quiz")
 
@@ -97,7 +94,7 @@ async def _generate_question(
 
 
 class QuizCog(commands.Cog):
-    """`/quiz` + `/trivia` - start a unified multiple-choice quiz"""
+    """Start a multiple-choice quiz."""
 
     def __init__(self, bot):
         """__init__ command."""
@@ -112,22 +109,10 @@ class QuizCog(commands.Cog):
     ):
         await self.start_quiz(interaction, topic, count)
 
-    @app_commands.command(
-        name="trivia", description="Start a 5-minute quiz (same as /quiz)"
-    )
-    @app_commands.describe(topic="Quiz topic", count="Number of questions (default 3)")
-    async def trivia_cmd(
-        self,
-        interaction: discord.Interaction,
-        topic: str = "General knowledge",
-        count: int = 3,
-    ):
-        await self.start_quiz(interaction, topic, count)
-
     async def start_quiz(
         self, interaction: discord.Interaction, topic: str, count: int = 3
     ):
-        """Shared `/quiz` + `/trivia` entry point; five-minute prompts."""
+        """Shared five-minute quiz implementation."""
         if interaction.guild_id is None:
             await interaction.response.send_message(
                 icons.custom("x_circle", "❌") + " /quiz cannot be used in DMs.",

@@ -135,7 +135,7 @@ class GamesCog(commands.Cog):
             if not await ai_policy.model_allowed_for_user(uid, prov_b, other_model.strip()):
                 raise chat.UserError(
                     f"{prov_b} / {other_model.strip()} is not authorized for this account. "
-                    "Approve this exact model in /setup before entering it in the arena."
+                    "Approve this exact model in /settings before entering it in the arena."
                 )
             key_b = (
                 setup["key"]
@@ -242,7 +242,7 @@ class GamesCog(commands.Cog):
                 f"{i}. <@{r['user_id']}> • **{r['points']}** point(s)"
                 for i, r in enumerate(points, 1)
             )
-            if points else "No trivia points yet. Play `/trivia` to get on the board."
+            if points else "No trivia points yet. Play `/quiz` to get on the board."
         )
         arena_lines = (
             "\n".join(
@@ -317,13 +317,13 @@ class TriviaBtn(
                 pass
             await interaction.response.send_message(
                 icons.custom("clock", "⏰")
-                + " That round expired. Start a new `/trivia`.",
+                + " That round expired. Start a new `/quiz`.",
                 ephemeral=True,
             )
             return
         if state.get("answered_by"):
             await interaction.response.send_message(
-                f"Already answered by <@{state['answered_by']}> {icons.custom('bullet', '—')} try `/trivia` for another round!",
+                f"Already answered by <@{state['answered_by']}> {icons.custom('bullet', '—')} try `/quiz` for another round!",
                 ephemeral=True,
             )
             return

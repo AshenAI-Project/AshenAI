@@ -1,4 +1,4 @@
-"""Unified `/quiz` + `/trivia`: five-minute multiple-choice questions with A-D buttons."""
+"""Five-minute multiple-choice questions with A-D buttons."""
 
 import logging
 

@@ -10,7 +10,7 @@ from core import config
 
 
 class UnifiedQuizTests(unittest.TestCase):
-    def test_quiz_and_trivia_use_the_same_starter(self):
+    def test_quiz_is_the_single_quiz_entry_point(self):
         from bot.quiz_cog import QuizCog
 
         async def run():
@@ -20,13 +20,17 @@ class UnifiedQuizTests(unittest.TestCase):
             cog.start_quiz = start
             interaction = SimpleNamespace(user=SimpleNamespace(id=42), guild_id=5)
             await QuizCog.quiz_cmd.callback(cog, interaction, "Space", 3)
-            await QuizCog.trivia_cmd.callback(cog, interaction, "Space", 3)
             return start
 
         start = asyncio.run(run())
-        self.assertEqual(start.await_count, 2)
-        self.assertEqual(start.await_args_list[0].args[1:], ("Space", 3))
-        self.assertEqual(start.await_args_list[1].args[1:], ("Space", 3))
+        self.assertEqual(start.await_count, 1)
+        self.assertEqual(start.await_args.args[1:], ("Space", 3))
+
+    def test_legacy_trivia_alias_is_not_registered(self):
+        from bot.quiz_cog import QuizCog
+
+        self.assertTrue(hasattr(QuizCog, "quiz_cmd"))
+        self.assertFalse(hasattr(QuizCog, "trivia_cmd"))
 
     def test_quiz_view_has_five_minute_timeout(self):
         from bot.quiz_cog import QuizView

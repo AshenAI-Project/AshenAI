@@ -3,8 +3,8 @@
 **Updated:** 27 December 2026  
 **Canonical repository:** AshenAI-Project/AshenAI  
 **Production host:** Wispbyte only  
-**Latest `main` commit:** `aaaf24552af7f0b851b55b1e130b7e98d49c5747` (PR #190). PR #190's exact-head Tests, Docker build and CodeQL all passed; main-branch checks are running.
-**Latest confirmed Wispbyte deployment:** commit `be0c593` (PR #187). Wispbyte has queued the latest `aaaf245` deploy for 2026-12-27 04:22:31 UTC; it is not live yet. The Ashenai server remains running on the last verified deployment.
+**Latest `main` commit:** `162e10cbceba5281376cadbcb225943337a35c78` (PR #192). Main-branch unit tests, TypeScript tests, Docker build and CodeQL all passed.
+**Latest confirmed Wispbyte deployment:** commit `162e10c` (PR #192). Wispbyte reports the automatic pull/install/restart completed successfully and the server is running.
 
 This is the current source of truth. Dated audit reports and old roadmap snapshots are historical, not current acceptance evidence.
 
@@ -45,12 +45,14 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 - [x] PR #187 added private Great Sage speed controls, optional Imagine art direction and repaired chat system-prompt composition; exact-head Tests, Docker build and CodeQL passed. Merge: `be0c593`.
 - [x] PR #188 refreshed the authoritative delivery checklist and roadmap with verified deployment, health and command-registry evidence. Merge: `acc13b6`.
 - [x] PR #190 made `/voice` preference reads/writes resilient, validates saved speed choices and returns private errors on failed writes; exact-head Tests, Docker build and CodeQL passed. Merge: `aaaf245`.
+- [x] PR #192 unified provider and media connection management under `/settings`, retired the standalone `/setup` and `/media` entry points, and made saved-connection model changes reuse existing credentials. Merge: `162e10c`.
+- [ ] PR #193 consolidates the duplicate `/trivia` alias into `/quiz`; CI is running on `phase-1-command-surface-dedupe`.
 - [x] Exact-head Python/TypeScript tests, Docker image build and CodeQL passed for PRs #157–#163 and #166.
 - [x] PR #173 merged as `c9978e7`; PR #174 merged as `40943d9`; PR #175 merged as `5557c00`.
 - [x] PR-head tests, Python/TypeScript analysis, Docker builds and CodeQL passed for PRs #173, #174 and #175.
 - [x] Main-branch Tests, Docker build and CodeQL all passed for merge commit `be0c593`.
 - [x] Main-branch Tests, Docker build and CodeQL all passed for docs merge `acc13b6`.
-- [ ] Main-branch Tests, Docker build and CodeQL for merge `aaaf245` are running; verify before final release acceptance.
+- [x] Main-branch unit tests, TypeScript tests, Docker build and CodeQL for merge `162e10c` passed.
 - [x] Superseded the stale documentation-only PR #178 with a refreshed deployment-status PR.
 - [x] Saved and verified ACTIVE `Protect main branch` ruleset targeting the default branch. It requires PRs, conversation resolution, `unit-tests`, `typescript-tests`, `build-and-push`, and `Analyze Python and TypeScript`; blocks force pushes and deletion; has zero required approvals and an empty bypass list. Strict up-to-date required status checks are ON (`strict_required_status_checks_policy=true`); bypass list is empty and the current connection cannot bypass.
 - [ ] Verify CodeRabbit, SonarQube Cloud, GitGuardian, Snyk, Imgbot and All Contributors are enabled for this repository and actively running. Config files alone are not evidence of active scans.
@@ -59,12 +61,12 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 ## Production deployment and runtime
 
 - [x] Wispbyte GitHub deployment follows AshenAI-Project/AshenAI, branch main, repository root, with pip install -r requirements.txt and restart.
-- [x] Wispbyte AI Pass renewed and active on 27 December 2026; deployment inspection completed.  
-- [x] Rechecked Wispbyte deployment: automatic GitHub deploy from `main` succeeded for `be0c593`; Wispbyte reports `live_commit=be0c593`.
-- [ ] Latest deploy for `aaaf245` is queued until 04:22:31 UTC (free-server hourly deployment window); recheck its success and `live_commit` after the queue releases.
-- [x] Last confirmed Wispbyte deployment record for commit 3142051 reports success; its console confirmed the website/dashboard API started, Discord connected as AshenAI#1467, 73 slash commands synced and 114 application emojis available.  
-- [x] Verified deployed SHA after merge commit `be0c593`; Wispbyte reports `live_commit=be0c593`.
-- [ ] Verify `aaaf245` becomes the live commit after its queued deployment.
+- [x] Wispbyte AI Pass was active when checked on 27 December 2026; the latest check showed approximately 50 minutes remaining. The owner must top it up on Wispbyte's AI Connections page; the ChatGPT connection exposes no in-chat renewal action.  
+- [x] Rechecked Wispbyte deployment: automatic GitHub deploy from `main` succeeded for `162e10c`; Wispbyte reports `live_commit=162e10c`.
+- [x] Latest deploy for `162e10c` completed successfully; pull, dependency install and restart steps all finished.
+- [x] Latest Wispbyte console confirms the website/dashboard API started on port 9002, Discord connected as AshenAI#1467, 76 top-level global slash commands synced and 114 application emojis available.  
+- [x] Verified deployed SHA after PR #192; Wispbyte reports `live_commit=162e10c`.
+- [x] Verified `162e10c` is the live commit after its automatic deployment.
 - [x] After deployment a60b05dc (3142051), the homepage rendered, /healthz returned status=ok, /readyz returned status=ready, and both reported bot_ready=true and gateway_ready=true.
 - [x] Public smoke check on 26 December 2026: homepage and dashboard shell loaded; `/healthz` reported `status=ok`, bot/gateway ready, and `tracked_credentials=0`; `/readyz` reported `status=ready`. This verifies public availability, not current deployed SHA, saved provider keys or successful inference.
 - [x] Post-deploy public smoke test confirmed the Gemini guide no longer contains /aimode and explains exact provider/model billing labels and per-model consent.
@@ -97,7 +99,9 @@ This is the current source of truth. Dated audit reports and old roadmap snapsho
 
 ## Priority 2 — Discord and media quality
 
-- [ ] Owner-controlled acceptance for all 79 synced global slash commands (92 live registry entries), permission checks, ephemeral/private responses, rate limits and mobile layouts.
+Command-count convention: Wispbyte startup reports 76 top-level global slash-command entries. The public live registry flattens nested subcommands and includes two message context-menu actions, so it reports 89 application-command actions. These are different counting layers, not a mismatch. The command-consolidation design target is approximately 35 top-level entries; nested actions remain available inside command centers.
+
+- [ ] Owner-controlled acceptance for all 76 top-level synced global slash command entries (89 flattened application-command actions, including nested subcommands and two message context-menu actions), permission checks, ephemeral/private responses, rate limits and mobile layouts.
 - [ ] Confirm Regenerate and Shorter edit the existing response instead of posting duplicate messages.
 - [ ] Confirm Thinking indicators clear on success, failure, cancellation and timeout.
 - [ ] Confirm Stop halts generation and cleans up the status message.

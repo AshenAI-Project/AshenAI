@@ -25,7 +25,7 @@ _COMMAND_CATEGORY = {
     "starter": "settings", "mode": "settings", "personalize": "settings", "personality": "settings",
     "build-personality": "settings", "list-personalities": "settings", "style": "settings",
     "language": "settings", "profile": "settings", "revoke": "settings",
-    "quiz": "games", "trivia": "games", "leaderboard": "games", "character": "games",
+    "quiz": "games", "leaderboard": "games", "character": "games",
     "charmod": "games", "ash": "actions",
     "mod": "moderation", "server": "moderation", "serversetup": "moderation",
     "allowhere": "moderation", "allowanywhere": "moderation", "autothread": "moderation",

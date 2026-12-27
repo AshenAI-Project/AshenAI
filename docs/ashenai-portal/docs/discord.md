@@ -17,7 +17,7 @@ The repository loads extensions from `main.py`; the authoritative command regist
 | Chat controls | `/reset`, `/compare`, `/personality`, `/style`, `/language` | Clear context, compare models and personalize output. |
 | Community | `/character`, `/lore`, `/channelpersona`, `/qotd`, `/charmod` | Character creation/sharing, server context and moderation of shared content. |
 | Server controls | `/allowhere`, `/autothread`, `/serversetup` | Channel policy and server onboarding/configuration. |
-| Games | `/quiz`, `/trivia`, `/arena`, `/leaderboard`, `/toolbox` | Quizzes, model battles, scoring and prompts. |
+| Games | `/quiz`, `/arena`, `/leaderboard`, `/toolbox` | Quizzes, model battles, scoring and prompts. |
 | Reactions | `ash <action> [@target / text]` | GIF reaction action; use `ash help` in Discord for the current action list. |
 | Media | `/imagine`, `/speak`, `/voice` | Image generation with optional art direction, Great Sage speech and private speed settings, and private speed settings; configure or remove provider connections in `/settings`. |
 | Productivity | `/remind`, `/reminders`, `/remember`, `/notes` | Persistent reminders and personal notes/memory features. |
