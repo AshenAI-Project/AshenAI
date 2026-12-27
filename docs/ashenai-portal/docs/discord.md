@@ -22,7 +22,7 @@ The repository loads extensions from `main.py`; the authoritative command regist
 | Media | `/imagine`, `/speak`, `/voice` | Image generation with optional art direction, Great Sage speech and private speed settings; configure or remove provider connections in `/settings panel`. |
 | Memory & productivity | `/memory` | Save and review personal notes and recurring reminders in one private command center. |
 | Code assistance | `/explain-error`, `/review`, `/regex`, `/sql` | Coder-focused help workflows. |
-| Usage/privacy | `/usage`, `/insights`, `/settings budget`, `/settings retention`, `/privacy`, `/settings revoke`, `/deletedata`, `/export`, `/keyguard` | Limits, metrics, retention, credential and personal-data controls. |
+| Usage/privacy | `/usage`, `/insights`, `/settings budget`, `/settings retention`, `/settings consent`, `/privacy`, `/settings revoke`, `/deletedata`, `/export`, `/keyguard` | Limits, metrics, retention, credential and personal-data controls. |
 
 Run the bot's help command and inspect the deployed command tree for the exact live registration. Command descriptions, options and choices can change between releases.
 
