@@ -37,10 +37,9 @@ EXTENSIONS = [
     "bot.server_center",
     "bot.community",
     "bot.games",
-    "bot.reminders",
     "bot.quiz",
     "bot.code_helper",
-    "bot.notes",
+    "bot.memory_center",
     "bot.style",
     "bot.personality",
     "bot.profiles",
@@ -64,9 +63,8 @@ REQUIRED_COMMANDS = {
     "usage",
     "privacy",
     "server",
-    "reminders",
+    "memory",
     "quiz",
-    "remember",
     "build-personality",
     "profile",
     "imagine",
@@ -115,6 +113,20 @@ class ExtensionTests(unittest.TestCase):
             problems, [], "extensions that failed to load:\n" + "\n".join(problems)
         )
         self.assertGreaterEqual(len(bot.tree.get_commands()), 40)
+
+    def test_memory_center_replaces_standalone_note_and_reminder_commands(self):
+        async def run():
+            bot = commands.Bot(command_prefix="!", intents=discord.Intents.default())
+            for ext in EXTENSIONS:
+                await bot.load_extension(ext)
+            return {command.name for command in bot.tree.get_commands()}
+
+        names = asyncio.run(run())
+        self.assertIn("memory", names)
+        self.assertNotIn("remember", names)
+        self.assertNotIn("notes", names)
+        self.assertNotIn("remind", names)
+        self.assertNotIn("reminders", names)
 
     def test_retired_serversetup_is_replaced_by_server_center(self):
         async def run():
