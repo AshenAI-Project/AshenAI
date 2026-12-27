@@ -4464,7 +4464,7 @@ class HelpLayoutView(discord.ui.LayoutView):
         "settings": ("Settings & Profiles", "gear", "Providers, per-model billing labels and consent, models, personalities, and budgets.",
             "`/settings` configure and manage AI, image, and voice connections\n`/keys` manage up to five keys per provider\n`/provider` switch provider  |  `/model` choose model\nBilling labels and consent are handled per model and media provider\n`/personalize` private profile and preferences center\n`/personality`, `/build-personality`, `/list-personalities`\n`/style` reply length  |  `/language` reply language\n`/budget` monthly token budget  |  `/retention` history retention\n`/profile create`, `/profile list`, `/profile use` saved presets\n`/starter` and `/mode` show optional starter availability and setup options."),
         "games": ("Games & Challenges", "star", "Quizzes, trivia, arena battles, and prefix games.",
-            "`/quiz` and `/trivia` timed quizzes\n`/arena` model battle  |  `/leaderboard` server scores\nPrefix games: `ash mine`, `ash battle`, `ash lottery`, `ash hunt`, `ash slots`."),
+            "`/quiz` timed quizzes\n`/arena` model battle  |  `/leaderboard` server scores\nPrefix games: `ash mine`, `ash battle`, `ash lottery`, `ash hunt`, `ash slots`."),
         "actions": ("Ash Actions", "heart", "78 animated reactions, including hug, dance, and wave.",
             "Use `ash hug @member`, `ash dance`, or `ash wave`.\n78 reaction actions with animated GIFs, including hugs, pats, cuddles, dances, greetings, expressions, and playful reactions.\nRun `ash help` for the full action directory."),
         "moderation": ("Server & Moderation", "shield", "Warnings, timeouts, bans, message cleanup, slowmode and case history.",
