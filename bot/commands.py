@@ -2764,6 +2764,26 @@ class AshenCog(commands.Cog):
         await interaction.followup.send(view=view, ephemeral=True)
 
     @app_commands.command(
+        name="settings", description="Open your private AshenAI settings and setup hub"
+    )
+    async def settings_cmd(self, interaction: discord.Interaction):
+        """Friendly entry point for account setup; existing focused commands remain available."""
+        try:
+            await insights.record_event(interaction.user.id, "settings_opened")
+        except Exception as exc:  # noqa: BLE001 - analytics must not block settings
+            log.warning("settings event record failed: %s", type(exc).__name__)
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            status = await _setup_connection_status(interaction.user.id)
+        except Exception as exc:  # noqa: BLE001 - settings must remain available
+            log.warning("settings status lookup failed: %s", type(exc).__name__)
+            status = {}
+        view = UnifiedSetupView(
+            self.bot, interaction.user.id, mode="overview", setup_status=status
+        )
+        await interaction.followup.send(view=view, ephemeral=True)
+
+    @app_commands.command(
         name="keys", description="Manage, rotate or remove your saved provider API keys"
     )
     @app_commands.choices(provider=PROVIDER_CHOICES)
@@ -4126,7 +4146,7 @@ class HelpLayoutView(discord.ui.LayoutView):
         "media": ("Media & Creativity", "image", "Image generation, Great Sage voice, and developer tools.",
             "`/imagine` generate an image\n`/speak` Great Sage voice\n`/toolbox` rewrites, explanations, ideas, and more\n`/explain-error`, `/review`, `/regex`, `/sql` developer tools."),
         "settings": ("Settings & Profiles", "gear", "Providers, per-model billing labels and consent, models, personalities, and budgets.",
-            "`/setup` connect a provider and API key  |  `/keys` manage up to five keys per provider\n`/provider` switch provider  |  `/model` choose model\nBilling labels and consent are handled per model and media provider\n`/personality`, `/build-personality`, `/list-personalities`\n`/style` reply length  |  `/language` reply language\n`/budget` monthly token budget  |  `/retention` history retention\n`/profile create`, `/profile list`, `/profile use` saved presets\n`/starter` and `/mode` show optional starter availability and setup options."),
+            "`/settings` private settings hub  |  `/setup` guided provider setup\n`/keys` manage up to five keys per provider\n`/provider` switch provider  |  `/model` choose model\nBilling labels and consent are handled per model and media provider\n`/personality`, `/build-personality`, `/list-personalities`\n`/style` reply length  |  `/language` reply language\n`/budget` monthly token budget  |  `/retention` history retention\n`/profile create`, `/profile list`, `/profile use` saved presets\n`/starter` and `/mode` show optional starter availability and setup options."),
         "games": ("Games & Challenges", "star", "Quizzes, trivia, arena battles, and prefix games.",
             "`/quiz` and `/trivia` timed quizzes\n`/arena` model battle  |  `/leaderboard` server scores\nPrefix games: `ash mine`, `ash battle`, `ash lottery`, `ash hunt`, `ash slots`."),
         "actions": ("Ash Actions", "heart", "78 animated reactions, including hug, dance, and wave.",
@@ -4152,7 +4172,7 @@ class HelpLayoutView(discord.ui.LayoutView):
             lines = [
                 f"### {icons.custom('logo_flame', '')} AshenAI, Help",
                 "Hi! I'm **AshenAI**, your AI companion, creative studio, games, and server toolkit.",
-                "Quick start: `/setup` • `/chat` • `/settings`", "",
+                "Quick start: `/settings` to get connected, `/chat` to start talking, or `/help` to browse.", "",
                 f"{icons.custom('chat', '')} **AI & Conversation**, Chat, ask questions, compare models, and run model battles.",
                 f"{icons.custom('image', '')} **Media & Creativity**, Generate images, Great Sage voice, and developer tools.",
                 f"{icons.custom('gear', '')} **Settings & Profiles**, Connect API keys, review per-model billing labels and consent, choose models, personalities, and budgets.",
