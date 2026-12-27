@@ -44,7 +44,8 @@ class PublicProductCopyTests(unittest.TestCase):
     def test_public_command_reference_omits_retired_aimode_and_documents_setup(self):
         commands = self.read("website/commands.html")
         self.assertNotIn("/aimode", commands)
-        self.assertIn("/setup", commands)
+        self.assertIn("/settings", commands)
+        self.assertNotIn("/setup", commands)
         self.assertIn("disabled by default", commands)
 
     def test_provider_guides_explain_current_billing_policy(self):
@@ -97,7 +98,8 @@ class DashboardProviderIconRegistryTests(unittest.TestCase):
         self.assertIn("rollback snapshots are scrubbed", privacy)
         self.assertIn("does not revoke provider-side", privacy)
         self.assertIn("locally stored credentials", privacy)
-        self.assertIn("/mediareset", privacy)
+        self.assertIn("/settings", privacy)
+        self.assertNotIn("/mediareset", privacy)
 
     def test_status_page_does_not_imply_media_is_live_monitored(self):
         status = (ROOT / "website/status.html").read_text(encoding="utf-8").lower()
