@@ -17,6 +17,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from bot import chat, dashboard_auth
+from bot.style_cog import STYLE_CHOICES, _LANGUAGE_PATTERN
 from bot.command_registry import build_command_registry
 from core.discord_invite import DISCORD_INVITE_PERMISSIONS, discord_invite_url
 from core import (
@@ -2807,7 +2808,17 @@ class AboutLayoutView(discord.ui.LayoutView):
 class AshenCog(commands.Cog):
     settings = app_commands.Group(
         name="settings",
-        description="AI connections, credentials, model consent, and personal limits",
+        description="AI connections, credentials, model consent, and personal preferences",
+    )
+    profile = app_commands.Group(
+        name="profile",
+        description="Create, list, and switch saved profiles",
+        parent=settings,
+    )
+    personality_group = app_commands.Group(
+        name="personality",
+        description="Choose, build, and list saved personalities",
+        parent=settings,
     )
 
     def __init__(self, bot):
@@ -3382,8 +3393,8 @@ class AshenCog(commands.Cog):
             ephemeral=True,
         )
 
-    @settings.command(
-        name="personality", description="Change how the AI talks to you"
+    @personality_group.command(
+        name="set", description="Change how the AI talks to you"
     )
     @app_commands.choices(preset=PERSONA_CHOICES)
     @app_commands.describe(
@@ -4709,6 +4720,179 @@ class ModelSelectorView(discord.ui.View):
             await interaction.response.send_message(
                 "No model selected.", ephemeral=True
             )
+
+
+    # ---------------- nested profile and preference controls ----------------
+
+    @settings.command(name="personalize", description="Open your private profile and preferences center")
+    async def personalize_cmd(self, interaction: discord.Interaction):
+        from bot.profile_center import PersonalizationCenterView, personalization_embed
+
+        await interaction.response.send_message(
+            embed=personalization_embed(),
+            view=PersonalizationCenterView(),
+            ephemeral=True,
+        )
+
+    @settings.command(name="style", description="Set your preferred reply length")
+    @app_commands.choices(length=STYLE_CHOICES)
+    @app_commands.describe(length="Short, normal, or detailed replies")
+    async def style_cmd(
+        self, interaction: discord.Interaction, length: app_commands.Choice[str]
+    ):
+        value = length.value
+        if value not in {"short", "normal", "detailed"}:
+            await interaction.response.send_message(
+                "Choose short, normal, or detailed.",
+                ephemeral=True,
+            )
+            return
+        await db.execute(
+            "INSERT INTO users(user_id, reply_length, created_at) VALUES(?,?,?) "
+            "ON CONFLICT(user_id) DO UPDATE SET reply_length=excluded.reply_length",
+            (interaction.user.id, value, int(time.time())),
+        )
+        await interaction.response.send_message(
+            f"Reply style saved as **{value}** and will apply to future chats.",
+            ephemeral=True,
+        )
+
+    @settings.command(name="language", description="Set your preferred reply language")
+    @app_commands.describe(language="Language name or code, e.g. Filipino, English, en, or es")
+    async def language_cmd(self, interaction: discord.Interaction, language: str):
+        value = language.strip()
+        if not _LANGUAGE_PATTERN.fullmatch(value):
+            await interaction.response.send_message(
+                "Enter a language name or code using up to 35 letters, numbers, spaces, or hyphens.",
+                ephemeral=True,
+            )
+            return
+        await db.execute(
+            "INSERT INTO users(user_id, reply_language, created_at) VALUES(?,?,?) "
+            "ON CONFLICT(user_id) DO UPDATE SET reply_language=excluded.reply_language",
+            (interaction.user.id, value, int(time.time())),
+        )
+        await interaction.response.send_message(
+            f"Reply language saved as **{value}** and will apply to future chats.",
+            ephemeral=True,
+        )
+
+    @profile.command(name="list", description="List your saved profiles")
+    async def profile_list(self, interaction: discord.Interaction):
+        rows = await db.fetchall(
+            "SELECT name, provider, model, personality, created_at "
+            "FROM profiles WHERE user_id=? ORDER BY name COLLATE NOCASE",
+            (interaction.user.id,),
+        )
+        if not rows:
+            await interaction.response.send_message(
+                "You have no saved profiles. Create one with /settings profile create.",
+                ephemeral=True,
+            )
+            return
+        bullet = icons.custom("bullet", "•")
+        lines = ["**Your profiles:**"]
+        for row in rows:
+            created = time.strftime("%Y-%m-%d", time.gmtime(row["created_at"]))
+            lines.append(
+                f"{bullet} **{row['name']}** — {row['provider']}/{row['model']} "
+                f"({row['personality']}) · saved {created}"
+            )
+        await interaction.response.send_message("\n".join(lines), ephemeral=True)
+
+    @profile.command(name="use", description="Switch to one of your saved profiles")
+    @app_commands.describe(name="The profile to activate")
+    async def profile_use(self, interaction: discord.Interaction, name: str):
+        uid = interaction.user.id
+        row = await db.fetchone(
+            "SELECT provider, model, personality, custom_prompt FROM profiles "
+            "WHERE user_id=? AND name=?",
+            (uid, name.strip()),
+        )
+        if not row:
+            await interaction.response.send_message(
+                f"No profile named {name}. Use /settings profile list to see your profiles.",
+                ephemeral=True,
+            )
+            return
+        await db.execute(
+            "INSERT INTO users(user_id, provider, model, personality, custom_prompt, created_at) "
+            "VALUES(?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET "
+            "provider=excluded.provider, model=excluded.model, "
+            "personality=excluded.personality, custom_prompt=excluded.custom_prompt",
+            (
+                uid,
+                row["provider"],
+                row["model"],
+                row["personality"],
+                row["custom_prompt"],
+                int(time.time()),
+            ),
+        )
+        await interaction.response.send_message(
+            f"Switched to {name} ({row['provider']}/{row['model']}).",
+            ephemeral=True,
+        )
+
+    @profile.command(name="create", description="Save a provider, model, and personality")
+    @app_commands.describe(
+        name="Profile name",
+        provider="Provider name",
+        model="Model name",
+        personality="Personality preset",
+        custom_prompt="Optional custom prompt",
+    )
+    async def profile_create(
+        self,
+        interaction: discord.Interaction,
+        name: app_commands.Range[str, 1, 40],
+        provider: app_commands.Range[str, 1, 40],
+        model: app_commands.Range[str, 1, 100],
+        personality: str = "friendly",
+        custom_prompt: app_commands.Range[str, 1, 1000] | None = None,
+    ):
+        await db.execute(
+            "INSERT OR REPLACE INTO profiles(user_id, name, provider, model, "
+            "personality, custom_prompt, created_at) VALUES(?,?,?,?,?,?,?)",
+            (
+                interaction.user.id,
+                name.strip(),
+                provider.strip().lower(),
+                model.strip(),
+                personality.strip(),
+                custom_prompt.strip() if custom_prompt else None,
+                int(time.time()),
+            ),
+        )
+        await interaction.response.send_message(
+            f"Profile {name.strip()} created. Use /settings profile use to activate it.",
+            ephemeral=True,
+        )
+
+    @personality_group.command(name="build", description="Build a custom AI personality")
+    async def build_personality_cmd(self, interaction: discord.Interaction):
+        from bot.personality_cog import PersonalityBuilderModal
+
+        await interaction.response.send_modal(PersonalityBuilderModal())
+
+    @personality_group.command(name="list", description="List your saved personalities")
+    async def list_personalities_cmd(self, interaction: discord.Interaction):
+        rows = await db.fetchall(
+            "SELECT name, created_at FROM user_personalities WHERE user_id=?",
+            (interaction.user.id,),
+        )
+        if not rows:
+            await interaction.response.send_message(
+                "You have no saved personalities.",
+                ephemeral=True,
+            )
+            return
+        lines = ["**Your personalities:**"]
+        bullet = icons.custom("bullet", "•")
+        for row in rows:
+            lines.append(f"{bullet} **{row['name']}** (saved <t:{row['created_at']}:R>)")
+        await interaction.response.send_message("\n".join(lines), ephemeral=True)
+
 
 
 async def setup(bot):
