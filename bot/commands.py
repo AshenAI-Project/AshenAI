@@ -2746,7 +2746,7 @@ class AshenCog(commands.Cog):
         )
 
     @app_commands.command(
-        name="setup", description="Choose a provider, add your API key and pick a model"
+        name="setup", description="Open AI chat provider setup to choose a model and connect your key"
     )
     async def setup_cmd(self, interaction: discord.Interaction):
         try:
