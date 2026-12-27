@@ -3,8 +3,8 @@
 **Updated:** 27 December 2026  
 **Canonical repository:** AshenAI-Project/AshenAI  
 **Production host:** Wispbyte single-host deployment only  
-**Latest `main` commit:** `ee34234f3dc216769be2cb6fdbca29d5fd8194f3` (PR #194). PR-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed.
-**Latest confirmed Wispbyte deployment:** `ee34234` (PR #194). Pull/install/restart completed successfully; post-deploy health checks are ready.
+**Latest `main` commit:** `713a7c2020ae466117f529cbb9ae4be5df907645` (PR #196). PR-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed.
+**Latest confirmed Wispbyte deployment:** `713a7c2` (PR #196). Pull/install/restart completed successfully; post-deploy health checks are ready.
 
 The authoritative checklist is [tasks/plan.md](../tasks/plan.md). This roadmap summarizes the current architecture, verified releases and the remaining release gates. Older dated audits are historical snapshots and must not be treated as current status.
 
@@ -34,21 +34,21 @@ The authoritative checklist is [tasks/plan.md](../tasks/plan.md). This roadmap s
 | #164 | Refresh the current roadmap, historical review labels and Wispbyte recovery guidance | Merged; main tests, Docker and CodeQL passed |
 | #166 | Remove retired global `/aimode` instructions from the Gemini guide and align consent copy/tests | Merged; exact-head tests, Docker and CodeQL passed |
 
-PR #173 head `a31bfab` passed Python/TypeScript analysis, unit tests, TypeScript tests and Docker build, then merged as `c9978e7`. Subsequent UX releases #179, #180, #182, #183, #184, #185 and #186 were merged. PR #187 added private Great Sage speed controls, optional Imagine art direction and chat prompt assembly fixes; exact-head checks passed and it merged as `be0c593`. PR #188 refreshed delivery documentation and merged as `acc13b6`. PR #190 hardened Great Sage preference-store failure handling; exact-head Tests, Docker build and CodeQL passed, and it merged as `aaaf245`. PR #192 unified provider/media management under `/settings`, reused saved credentials for model changes, and deployed as `162e10c`. PR #193 removed the duplicate `/trivia` alias in favor of `/quiz` and merged as `12007eb` after passing CI. PR #194 moved guided server setup into `/server`, retired `/serversetup`, expanded production-cog wiring tests and refreshed help/website/docs; exact-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed before merge `ee34234`.
+PR #173 head `a31bfab` passed Python/TypeScript analysis, unit tests, TypeScript tests and Docker build, then merged as `c9978e7`. Subsequent UX releases #179, #180, #182, #183, #184, #185 and #186 were merged. PR #187 added private Great Sage speed controls, optional Imagine art direction and chat prompt assembly fixes; exact-head checks passed and it merged as `be0c593`. PR #188 refreshed delivery documentation and merged as `acc13b6`. PR #190 hardened Great Sage preference-store failure handling; exact-head Tests, Docker build and CodeQL passed, and it merged as `aaaf245`. PR #192 unified provider/media management under `/settings`, reused saved credentials for model changes, and deployed as `162e10c`. PR #193 removed the duplicate `/trivia` alias in favor of `/quiz` and merged as `12007eb` after passing CI. PR #194 moved guided server setup into `/server`, retired `/serversetup`, expanded production-cog wiring tests and refreshed help/website/docs; exact-head checks passed before merge `ee34234`. PR #195 refreshed the authoritative roadmap, command-count and credential lifecycle documentation and dashboard privacy copy; exact-head CI passed before merge `588223e`. PR #196 consolidated notes and reminders into `/memory`, preserved the reminder scheduler, added daily note-expiry cleanup and removed four standalone commands; exact-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed before merge `713a7c2`.
 
 ## Production status
 
-Wispbyte successfully deployed `ee34234` from `main`. Post-deploy console confirms the website/API started, Discord connected as AshenAI#1467, 74 top-level global slash commands synced and 114 application emojis available. Public `/healthz` and `/readyz` both report ready. The live command API reports 87 flattened application-command actions across 8 categories. These counts are different counting layers. The current verified runtime snapshot is:
+Wispbyte successfully deployed `713a7c2` from `main`. Post-deploy console confirms the website/API started, Discord connected as AshenAI#1467, 71 top-level global slash commands synced and 114 application emojis available. Public `/healthz` and `/readyz` both report ready. The live command API reports 84 flattened application-command actions across 8 categories. These counts are different counting layers. The current verified runtime snapshot is:
 - Single-host website/dashboard API startup.
 - Discord connected as AshenAI#1467.
-- 76 top-level global slash command entries synced; the live command registry reports 89 flattened application-command actions, including nested subcommands and two message context-menu actions.
+- 71 top-level global slash command entries synced; the live command registry reports 84 flattened application-command actions, including nested subcommands and two message context-menu actions.
 - 114 application emojis available.
 
 After deployment a60b05dc (3142051), the homepage rendered, /healthz returned status=ok, /readyz returned status=ready, and both reported bot_ready=true and gateway_ready=true. The Gemini guide also passed a live public check: no /aimode command remains and the per-model billing-consent instructions are present. Service health is not proof that a provider inference or authenticated OAuth journey has succeeded.
 
 ## Remaining delivery phases
 
-Command-count convention: the startup log counts top-level global slash-command entries; the live registry flattens nested subcommands and includes message context-menu actions. The last confirmed pre-consolidation baseline was 76 top-level entries and 89 flattened actions. After PR #193 and PR #194, the live deployed count is 74 top-level entries and 87 flattened actions. The command-consolidation design target remains approximately 35 top-level entries, with existing functionality retained as nested actions.
+Command-count convention: the startup log counts top-level global slash-command entries; the live registry flattens nested subcommands and includes message context-menu actions. The pre-consolidation baseline was 76 top-level entries and 89 flattened actions. After PRs #193, #194 and #196, the live deployed count is 71 top-level entries and 84 flattened actions. The command-consolidation design target remains approximately 35 top-level entries, with existing functionality retained as nested actions.
 
 ### 1. Live provider and model acceptance
 - Test one user-owned provider key and one shared Discord route without exposing credentials.
@@ -65,7 +65,7 @@ Command-count convention: the startup log counts top-level global slash-command 
 - Verify the 10 image + 10 voice shared daily per-user UTC limits, aggregate safety ceilings and personal-key quota isolation.
 
 ### 3. Discord command and interaction acceptance
-- Exercise all 76 top-level synced global slash command entries and 89 flattened application-command actions, including nested subcommands and two message context-menu actions in an owner-controlled test guild.
+- Exercise all 71 top-level synced global slash command entries and 84 flattened application-command actions, including nested subcommands and two message context-menu actions in an owner-controlled test guild.
 - Verify permissions, ephemeral responses, mobile layouts, interaction timeouts and rate limits.
 - Confirm Regenerate/Shorter replace the existing response, Stop halts generation and Thinking indicators clear on all outcomes.
 - Verify all 78 Ash actions and their GIF display behavior.
