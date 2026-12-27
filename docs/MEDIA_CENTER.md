@@ -1,6 +1,6 @@
 # Media center
 
-Use `/media` to open a private guide for image generation, Great Sage voice, provider setup, shared-key usage limits, and credential management.
+Use `/help` → **Media & Creativity** for image generation, Great Sage voice, provider setup, shared-key usage limits, and credential management. Use `/settings` to configure or manage provider connections.
 
 ## Generate
 - `/imagine` generates an image with the configured image provider.
