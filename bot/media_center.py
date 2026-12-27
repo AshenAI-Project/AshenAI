@@ -43,8 +43,8 @@ SECTIONS = {
         "label": "Manage connections",
         "description": (
             "**Remove a saved media connection**\n"
-            "`/mediareset` — remove your personal image or voice key and clear its "
-            "provider/model selection. Shared defaults may then be used if available.\n\n"
+            "`/settings` → select the connected Image Generation or Great Sage Voice provider, "
+            "then choose **Remove connection**. Shared defaults may then be used if available.\n\n"
             "Only the configured bot owner can use the owner-only choices to revoke "
             "shared media credentials. Resetting a key does not cancel billing with "
             "the external provider."
