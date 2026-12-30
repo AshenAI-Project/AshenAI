@@ -20,7 +20,9 @@ Thanks to everyone who contributes to AshenAI.
 - **`/settings panel`** — one private hub for AI identity, chat providers/models, image generation, and Great Sage voice settings; choose models, connect/test keys, reuse saved credentials for model changes, and explicitly replace or remove keys. Use `/settings keys` for primary/backup credential management.
 - **`/chat`, `/ask`, @mention, reply, DMs** — streaming replies that grow live, remembered per channel, split cleanly across messages (code blocks stay intact).
 - **Buttons** — Regenerate, Shorter, Continue, Delete under every answer.
-- **`/ask`** — ask a one-shot question; invoke without a question to open private controls for resetting the current channel conversation or comparing two models side by side.
+- **`/ask`** — ask a one-shot question; invoke without a question to open private conversation controls and model options.
+- **`/reset`** — privately clear your conversation history for the current channel.
+- **`/compare`** — compare your current model with a second exact provider/model. Both routes use the existing billing-consent and token-budget safeguards; paid or unverified models require exact-model approval.
 - **`/settings model` `/settings provider` `/settings keys` `/settings identity` `/settings voice` `/settings personality set` `/settings style` `/settings language` `/settings profile` `/settings personalize`** — switch models and providers, privately manage and rotate saved keys, selectable Great Sage-default or named custom identities with editable instructions, reply length and reply language. Identity is independent of provider, model and voice.
 - **Automatic billing-safe routing** — FREE, CONDITIONAL FREE, PAID and UNVERIFIED labels with exact per-model consent. Automatic fallback to paid/unverified models is off by default and requires a separate `/settings budget paid_auto_failover:true` opt-in plus approval of the exact model through `/settings consent`.
 
