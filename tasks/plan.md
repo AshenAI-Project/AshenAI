@@ -1,10 +1,10 @@
 # AshenAI — complete end-to-end delivery checklist
 
-**Updated:** 27 December 2026  
-**Canonical repository:** AshenAI-Project/AshenAI  
+**Updated:** 30 December 2026  
+**Canonical repository:** AshenAI-Project/AshenAI (supplied `resheeruu/AshenAI` URL redirects here)  
 **Production host:** Wispbyte only  
-**Latest `main` commit:** `7bdf7c06c5bc81fb969e5475bd1cedbf94d30d1b` (PR #201, documentation refresh). Latest feature release PR #199 is `723373e296dd410fb5451419ba5cab831f92beea`; exact-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed.
-**Latest confirmed production:** PR #199 commit `723373e` is reflected by the public command API. `/healthz` returns `ok`, `/readyz` returns `ready`, and `/api/v1/commands` reports 84 flattened actions and 38 top-level application-command entries (36 slash roots plus 2 message context menus).
+**Latest verified `main` commit:** `f2517b55a8afc7b90f36869416c8ba87eb7de3d4`. Main Tests, Docker and CodeQL passed on this exact SHA.  
+**Live public catalog:** 83 flattened actions; standalone `/reset` and `/compare` are missing. Wispbyte AI Pass is inactive, so deployed commit and deployment history are unverified.
 
 This is the current source of truth. Dated audit reports and old roadmap snapshots are historical, not current acceptance evidence.
 
@@ -168,3 +168,15 @@ These require account-owner interaction or a legal/provider decision; do not fab
 - Never rotate MASTER_KEY, change the production DB path, delete production data or run a production restore without a separately reviewed recovery plan and explicit owner approval.
 - Do not install local models, reintroduce Bifrost, enable video generation or move production off Wispbyte without an explicit architecture decision.
 - Keep offline tests, CI checks, public HTTP health, live provider acceptance and authenticated user journeys clearly distinguished.
+
+
+## P0 compatibility regression — 30 December 2026
+
+- [ ] Restore standalone `/reset` and `/compare` while retaining their convenient `/ask` panel controls.
+- [ ] `/reset` must clear only the requesting user's current-channel history and confirm privately.
+- [ ] `/compare` must delegate to the existing comparison implementation and preserve provider authorization, exact-model paid/unverified consent, per-user request limits and atomic token-budget reservations.
+- [ ] Add production-cog wiring assertions for both root commands and `/compare` parameters.
+- [ ] Keep README, website static fallback and live command-registry documentation aligned with the runtime-generated catalog.
+- [ ] Require Python/unit tests, TypeScript tests, Docker build and CodeQL to pass on the exact latest PR head. Do not merge or deploy without explicit release approval.
+
+Evidence: main SHA `f2517b55a8afc7b90f36869416c8ba87eb7de3d4`; live catalog 83 actions; PR #204 is the only pre-existing open PR and its base is stale. See the 30 December engineering run entry in the implementation roadmap.
