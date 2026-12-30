@@ -3982,6 +3982,40 @@ class AshenCog(commands.Cog):
             thinking=thinking,
         )
 
+    @app_commands.command(
+        name="reset", description="Clear your conversation history in this channel"
+    )
+    async def reset_cmd(self, interaction: discord.Interaction):
+        """Clear only this user's history for the current channel."""
+        removed = await history.clear(
+            interaction.user.id, scope_for(interaction.channel_id)
+        )
+        await interaction.response.send_message(
+            f"Conversation reset. Removed {removed} stored message(s) from this channel.",
+            ephemeral=True,
+        )
+
+    @app_commands.command(
+        name="compare", description="Compare two authorized AI models side by side"
+    )
+    @app_commands.describe(
+        question="The same question to send to both models",
+        other_model="Exact model ID for the second model",
+        other_provider="Provider for the second model (defaults to your current provider)",
+    )
+    async def compare_cmd(
+        self,
+        interaction: discord.Interaction,
+        question: app_commands.Range[str, 1, 2000],
+        other_model: app_commands.Range[str, 1, 100],
+        other_provider: Optional[str] = None,
+    ):
+        """Compare the active model with another explicitly authorized model."""
+        await self.run_compare(
+            interaction, question.strip(), other_model.strip(),
+            other_provider.strip().lower() if other_provider else None,
+        )
+
     async def auto_thread_on(self, guild_id: int) -> bool:
         row = await db.fetchone(
             "SELECT auto_thread FROM guild_settings WHERE guild_id=?", (guild_id,)
