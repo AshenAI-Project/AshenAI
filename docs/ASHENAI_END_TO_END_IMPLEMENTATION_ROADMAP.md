@@ -1,10 +1,10 @@
 # AshenAI — end-to-end implementation roadmap
 
-**Updated:** 27 December 2026  
-**Canonical repository:** AshenAI-Project/AshenAI  
+**Updated:** 30 December 2026  
+**Canonical repository:** AshenAI-Project/AshenAI (the supplied `resheeruu/AshenAI` URL redirects here)  
 **Production host:** Wispbyte single-host deployment only  
-**Latest `main` commit:** `7bdf7c06c5bc81fb969e5475bd1cedbf94d30d1b` (PR #201, documentation refresh). Latest feature release PR #199 (`723373e`) passed exact-head Python/unit tests, TypeScript tests, Docker build and CodeQL.
-**Latest confirmed production:** PR #199 commit `723373e` is reflected by the public command API. `/healthz` returns `ok`, `/readyz` returns `ready`, and `/api/v1/commands` reports 84 flattened actions and 38 top-level application-command entries (36 slash roots plus 2 message context menus).
+**Latest verified `main` commit:** `f2517b55a8afc7b90f36869416c8ba87eb7de3d4` (27 December 2026). Main Tests, Docker build and CodeQL runs completed successfully on this exact SHA on 29 December 2026.  
+**Production verification:** the public homepage, `/healthz`, `/readyz` and `/api/v1/commands` returned HTTP 200 on 30 December 2026. The live command catalog reports 83 flattened actions and does not include standalone `/reset` or `/compare`. Wispbyte AI Pass is inactive, so deployment history and live commit cannot be verified; do not claim that current `main` is deployed.
 
 The authoritative checklist is [tasks/plan.md](../tasks/plan.md). This roadmap summarizes the current architecture, verified releases and the remaining release gates. Older dated audits are historical snapshots and must not be treated as current status.
 
@@ -97,3 +97,14 @@ Command-count convention: the startup log counts top-level global slash-command 
 - Keep production SQLite and the exact MASTER_KEY safe. Never delete, relocate, replace or restore the live database without a separately reviewed recovery plan and explicit owner approval.
 - Do not expose secrets, tokens, database contents, server addresses or internal account identifiers.
 - Keep offline tests, GitHub CI, public HTTP health, provider inference, OAuth login and owner-controlled Discord acceptance as separate evidence categories.
+
+
+## Engineering run — 30 December 2026
+
+- Confirmed current main SHA `f2517b55a8afc7b90f36869416c8ba87eb7de3d4`; recursive tree contains 583 entries and is not truncated. Re-read README, documentation index, system map, roadmap, task checklist, command registry, test wiring and the Tests/Docker/CodeQL workflow definitions.
+- Main exact-SHA workflows passed: Tests run `52100106272`, Docker build run `52100106121`, and CodeQL run `52100106197`.
+- Open PR inventory contains PR #204 only. Its exact head `965178f5c20b36d55b6cb4791a03f94a6c6e5f34` has successful Tests (`52092015879`), Docker (`52092015872`) and CodeQL (`52092015921`) runs, but its base SHA is stale (`c790d51835992b3e44acecd99ee170c0dbdc6618`). It remains open and is not merged.
+- The live public command catalog returns 83 flattened application actions. `/ask` and `/chat` exist, while `/reset` and `/compare` are absent. The source confirms their previous reset and comparison implementations survive only as `/ask` controls. This violates the standing requirement to keep all four as independent roots.
+- A focused compatibility PR restores `/reset` and `/compare`, reuses the existing history and comparison logic, and adds command-wiring regression coverage plus README, website and registry documentation. Existing `/ask` controls remain available. `/compare` delegates to `run_compare`, preserving current provider authorization, exact-model consent and token-budget reservation checks.
+- Public homepage and health/readiness endpoints returned HTTP 200. Do not interpret health payload internals as evidence of provider inference. Wispbyte AI Pass is inactive; deployment history and deployed SHA remain unverified. No production actions were performed.
+- Acceptance gates: exact-head Python/TypeScript tests, Docker build and CodeQL must pass; review command sync/permission behavior; only after explicit release approval may a main merge trigger Wispbyte auto-deploy. Keep fixed Deepgram Flux Cliff voice and no video generation unchanged.
