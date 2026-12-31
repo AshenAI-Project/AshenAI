@@ -57,10 +57,10 @@ class CompareProviderLabelTests(unittest.TestCase):
         self.assertIn("LOGO openai", titles[0])
         self.assertIn("LOGO anthropic", titles[1])
 
-    def test_compare_is_an_ask_option_not_a_standalone_command(self):
+    def test_compare_remains_available_as_standalone_and_ask_option(self):
         from bot.commands import AshenCog
 
-        self.assertFalse(hasattr(AshenCog, "compare_cmd"))
+        self.assertTrue(hasattr(AshenCog, "compare_cmd"))
         self.assertTrue(hasattr(AshenCog, "run_compare"))
 
 
