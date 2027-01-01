@@ -1,10 +1,10 @@
 # AshenAI — complete end-to-end delivery checklist
 
-**Updated:** 27 December 2026  
-**Canonical repository:** AshenAI-Project/AshenAI  
+**Updated:** 30 December 2026  
+**Canonical repository:** AshenAI-Project/AshenAI (supplied `resheeruu/AshenAI` URL redirects here)  
 **Production host:** Wispbyte only  
-**Latest `main` commit:** `7bdf7c06c5bc81fb969e5475bd1cedbf94d30d1b` (PR #201, documentation refresh). Latest feature release PR #199 is `723373e296dd410fb5451419ba5cab831f92beea`; exact-head Python/unit tests, TypeScript tests, Docker build and CodeQL passed.
-**Latest confirmed production:** PR #199 commit `723373e` is reflected by the public command API. `/healthz` returns `ok`, `/readyz` returns `ready`, and `/api/v1/commands` reports 84 flattened actions and 38 top-level application-command entries (36 slash roots plus 2 message context menus).
+**Latest verified `main` commit:** `f2517b55a8afc7b90f36869416c8ba87eb7de3d4`. Main Tests, Docker and CodeQL passed on this exact SHA.  
+**Live public catalog:** 83 flattened actions; standalone `/reset` and `/compare` are missing. Wispbyte AI Pass is inactive, so deployed commit and deployment history are unverified.
 
 This is the current source of truth. Dated audit reports and old roadmap snapshots are historical, not current acceptance evidence.
 
@@ -168,3 +168,41 @@ These require account-owner interaction or a legal/provider decision; do not fab
 - Never rotate MASTER_KEY, change the production DB path, delete production data or run a production restore without a separately reviewed recovery plan and explicit owner approval.
 - Do not install local models, reintroduce Bifrost, enable video generation or move production off Wispbyte without an explicit architecture decision.
 - Keep offline tests, CI checks, public HTTP health, live provider acceptance and authenticated user journeys clearly distinguished.
+
+
+## P0 compatibility regression — 30 December 2026
+
+- [ ] Restore standalone `/reset` and `/compare` while retaining their convenient `/ask` panel controls.
+- [ ] `/reset` must clear only the requesting user's current-channel history and confirm privately.
+- [ ] `/compare` must delegate to the existing comparison implementation and preserve provider authorization, exact-model paid/unverified consent, per-user request limits and atomic token-budget reservations.
+- [ ] Add production-cog wiring assertions for both root commands and `/compare` parameters.
+- [ ] Keep README, website static fallback and live command-registry documentation aligned with the runtime-generated catalog.
+- [ ] Require Python/unit tests, TypeScript tests, Docker build and CodeQL to pass on the exact latest PR head. Do not merge or deploy without explicit release approval.
+
+Evidence: main SHA `f2517b55a8afc7b90f36869416c8ba87eb7de3d4`; live catalog 83 actions; PR #204 is the only pre-existing open PR and its base is stale. See the 30 December engineering run entry in the implementation roadmap.
+
+
+## Engineering run — 31 December 2026
+
+- Fresh GitHub inspection reconfirmed main SHA `f2517b55a8afc7b90f36869416c8ba87eb7de3d4`, signed commit dated 27 December 2026. Recursive tree: 583 entries, not truncated; 7 workflow files. Re-read README, `docs/INDEX.md`, `docs/PROJECT_MAP.md`, this roadmap, `tasks/plan.md`, command registry, tests and CI workflow definitions.
+- Main exact-SHA workflows passed: Tests run 52100106272, Docker build run 52100106121, CodeQL run 52100106197. Open PR inventory: #204 and #206. PR #204 head `965178f5c20b36d55b6cb4791a03f94a6c6e5f34` has Tests, Docker and CodeQL successful but retains stale base `c790d51835992b3e44acecd99ee170c0dbdc6618` and is not mergeable; leave open pending owner/review decision.
+- Fresh Firecrawl checks on 31 December: homepage, `/healthz`, `/readyz`, and `/api/v1/commands` all returned HTTP 200. The live catalog still reports 83 flattened actions and lacks standalone `/reset` and `/compare`. Do not expose operational details from health payloads or infer deployed SHA from HTTP health.
+- PR #206 initially failed its Python suite on exact head `01d90e415baf6790c9362f010e1f6f723f7a8409`: 1,041 tests ran, with one stale negative assertion in `tests/test_help_status.py` requiring `compare_cmd` not to exist. TypeScript tests, Docker build and CodeQL passed on that same head. The failure was a test-contract contradiction, not a command implementation failure.
+- Updated that regression test to require both `compare_cmd` and the shared `run_compare` path. New exact head: `319f68cc3b95f64564399d56bb5f6a75adc327a4`. The PR-head workflow query returned no runs at the time of this check; exact-head CI must be rechecked and must pass before this phase is accepted.
+- Reviewed PR #206 diff: `/reset` clears only the invoking user's current-channel history and responds privately; `/compare` delegates to `run_compare`, retaining existing provider authorization, exact-model consent and token-budget protections. Existing `/ask` controls remain. No schema or database migration, credential, production setting or deployment change.
+- Wispbyte AI Pass remains inactive; deployment history and deployed commit cannot be verified. No console output read; no production action, merge or deployment performed. Keep Deepgram Flux Cliff as the sole Great Sage voice; no video generation.
+
+Acceptance gates: run Python/TypeScript tests, Docker build and CodeQL on exact PR #206 head `319f68cc3b95f64564399d56bb5f6a75adc327a4`; review the resulting diff and command permission/scope semantics; retain draft status until all required checks pass. Release still requires separate explicit owner approval.
+
+
+## Engineering run — 1 January 2027
+
+- Fresh GitHub inspection: canonical repository `AshenAI-Project/AshenAI`; `main` remains `f2517b55a8afc7b90f36869416c8ba87eb7de3d4` (signed commit dated 27 December 2026). Full recursive tree contains 583 entries, `truncated=false`, with 45 top-level paths and 7 workflow files. Re-read README, `docs/INDEX.md`, `docs/PROJECT_MAP.md`, roadmap, task checklist, command registry and the active Tests, Docker and CodeQL workflow definitions.
+- Main exact-SHA workflow runs remain successful: Tests `52100106272`, Docker build `52100106121`, CodeQL `52100106197`.
+- Open PR inventory: #206 and #204. PR #206 head `2b92adeeeec6d20dbc606bd0e7ce74fd061c1523` is mergeable and remains draft. Its exact-head Tests run `52872059100` passed both Python unit tests and TypeScript tests; Docker build `52872059090` passed (the Docker Hub login/push step was skipped for the pull request); CodeQL `52872059081` passed. All required jobs completed successfully.
+- PR #206 review confirms `/reset` clears only the invoking user's current-channel scope and replies privately. `/compare` delegates to the existing `run_compare` implementation, retaining supported-provider validation, allowed-channel checks, exact-model authorization, personal request limits and a two-request token-budget reservation. Existing `/ask` controls remain. Eight files changed: README, `bot/commands.py`, roadmap, command registry, task checklist, two regression-test files and website command reference. No database schema, credentials, secrets or production settings changed.
+- PR #204 head `965178f5c20b36d55b6cb4791a03f94a6c6e5f34` still has successful Tests `52092015879`, Docker `52092015872` and CodeQL `52092015921`, but its base is stale and GitHub reports it not mergeable. Leave it open; do not merge.
+- Fresh public Firecrawl checks on 1 January: homepage, `/healthz`, `/readyz` and `/api/v1/commands` returned HTTP 200. The live command registry still reports 83 actions and does not contain standalone `/reset` or `/compare`, confirming that PR #206 is not yet reflected in the live runtime. Do not disclose health-response internals or infer the deployed commit from HTTP health.
+- Wispbyte deployment history and deployed commit remain unverified. No console output was read, and no production configuration, database, deployment or restart was changed.
+
+Acceptance gates: retain PR #206 as draft until owner review of Discord command registration/sync and live behavior. Its current exact-head CI is green, but this does not prove deployment or authenticated Discord acceptance. Release still requires separate explicit owner approval. Keep Wispbyte as the only production host, Deepgram Flux Cliff as the sole Great Sage voice, no voice picker, and no video generation.

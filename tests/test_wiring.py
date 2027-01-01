@@ -48,6 +48,8 @@ REQUIRED_COMMANDS = {
     "settings",
     "chat",
     "ask",
+    "reset",
+    "compare",
     "insights",
     "usage",
     "privacy",
@@ -113,8 +115,15 @@ class ExtensionTests(unittest.TestCase):
         root_names = {command.name for command in roots}
         self.assertIn("ask", root_names)
         self.assertIn("chat", root_names)
-        self.assertNotIn("reset", root_names)
-        self.assertNotIn("compare", root_names)
+        self.assertIn("reset", root_names)
+        self.assertIn("compare", root_names)
+        reset = next(command for command in roots if command.name == "reset")
+        compare = next(command for command in roots if command.name == "compare")
+        self.assertEqual(reset.parameters, [])
+        self.assertEqual(
+            {parameter.name for parameter in compare.parameters},
+            {"question", "other_model", "other_provider"},
+        )
         self.assertNotIn("voice", root_names)
         settings = next(command for command in roots if command.name == "settings")
         settings_names = {command.name for command in settings.commands}
