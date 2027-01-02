@@ -99,6 +99,7 @@ The CI workflow also validates bundled Discord assets and runs the static websit
 - Keep the runtime small: the single-host deployment is designed for constrained hosting.
 - Do not add mandatory provider sidecars or heavyweight model runtimes without a demonstrated need and explicit approval.
 - Never log or return API keys, authorization headers, raw credential material, prompts, or private responses from provider diagnostics.
+- Public `/healthz` and `/readyz` responses expose only service and readiness booleans. Provider-level request counters, latency, status, cooldowns and tracked-credential counts are internal diagnostics and must not be returned from unauthenticated health endpoints.
 - Do not infer quota or billing from missing provider headers.
 - Do not label dashboard-only usage as total bot usage.
 - Do not claim a successful deployment from a passing build; deployment is a separate operation.

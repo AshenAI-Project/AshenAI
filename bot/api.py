@@ -70,34 +70,34 @@ async def _gateway_ready() -> bool:
     return bool(gateway.health_snapshot().get("ready"))
 
 async def healthz(request: web.Request) -> web.Response:
+    """Expose process readiness only; provider telemetry is private diagnostics."""
     bot = request.app["bot"]
     gateway_ready = await _gateway_ready()
     return web.json_response({
         "status": "ok",
         "service": "ashenai-api",
-        "gateway_engine": "ashenai",
         "bot_ready": bool(bot.is_ready()),
         "gateway_ready": gateway_ready,
-        "gateway": gateway.health_snapshot(),
     })
 
 
 async def readyz(request: web.Request) -> web.Response:
+    """Expose readiness booleans without provider or credential telemetry."""
     bot = request.app["bot"]
     gateway_ready = await _gateway_ready()
-    if bot.is_closed() or not bot.is_ready() or gateway_ready is not True:
+    bot_ready = bool(bot.is_ready()) and not bot.is_closed()
+    if not bot_ready or gateway_ready is not True:
         return web.json_response({
             "status": "not_ready",
             "service": "ashenai-api",
-            "bot_ready": bool(bot.is_ready()),
+            "bot_ready": bot_ready,
             "gateway_ready": gateway_ready,
         }, status=503)
     return web.json_response({
         "status": "ready",
         "service": "ashenai-api",
         "bot_ready": True,
-        "gateway_ready": gateway_ready,
-        "gateway": gateway.health_snapshot(),
+        "gateway_ready": True,
     })
 
 
