@@ -57,20 +57,31 @@ class BackendApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Provider guides", body)
         self.assertNotIn("Index of /guides", body)
 
-    async def test_healthz_reports_service_without_private_data(self):
+    async def test_healthz_reports_readiness_without_provider_telemetry(self):
         response = await self.client.get("/healthz")
         self.assertEqual(response.status, 200)
         payload = await response.json()
         self.assertEqual(payload["service"], "ashenai-api")
         self.assertEqual(payload["status"], "ok")
+        self.assertTrue(payload["bot_ready"])
+        self.assertTrue(payload["gateway_ready"])
+        self.assertNotIn("gateway", payload)
+        self.assertNotIn("providers", payload)
+        self.assertNotIn("tracked_credentials", payload)
         self.assertNotIn("user_id", payload)
         self.assertEqual(response.headers["Cache-Control"], "no-store")
         self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
 
-    async def test_readiness_reports_bot_state(self):
+    async def test_readiness_reports_bot_state_without_provider_telemetry(self):
         response = await self.client.get("/readyz")
         self.assertEqual(response.status, 200)
-        self.assertEqual((await response.json())["status"], "ready")
+        payload = await response.json()
+        self.assertEqual(payload["status"], "ready")
+        self.assertTrue(payload["bot_ready"])
+        self.assertTrue(payload["gateway_ready"])
+        self.assertNotIn("gateway", payload)
+        self.assertNotIn("providers", payload)
+        self.assertNotIn("tracked_credentials", payload)
 
     async def test_live_command_catalog_returns_registered_commands_only(self):
         class FakeCommand:

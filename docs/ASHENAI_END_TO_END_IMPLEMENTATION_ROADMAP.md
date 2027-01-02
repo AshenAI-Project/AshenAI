@@ -97,3 +97,18 @@ Command-count convention: the startup log counts top-level global slash-command 
 - Keep production SQLite and the exact MASTER_KEY safe. Never delete, relocate, replace or restore the live database without a separately reviewed recovery plan and explicit owner approval.
 - Do not expose secrets, tokens, database contents, server addresses or internal account identifiers.
 - Keep offline tests, GitHub CI, public HTTP health, provider inference, OAuth login and owner-controlled Discord acceptance as separate evidence categories.
+
+
+
+## Engineering run — 2 January 2027
+
+- Fresh GitHub inspection reconfirmed canonical repository redirect to `AshenAI-Project/AshenAI`, main SHA `f2517b55a8afc7b90f36869416c8ba87eb7de3d4`, and full recursive tree of 583 entries (`truncated=false)); 7 workflow files and 100 test files. Re-read README, docs index, system map, this roadmap, task checklist, recent commits and active CI definitions.
+- Open PR inventory: #204, #206, #207, #208 and #209. Exact-head Tests, Docker build and CodeQL runs completed successfully for #206 head `cccd9307c7e09926c314383c1487d24978c85046`; #207 head `912b74ef6dbb697896c5593cd784dee00ca769d6`; #208 head `4964814d02597feb013350abfede6f5d3a1995cb`; #209 head `ff38887300f0e2d99c6bef9be7c8c1da4b34fcb1`. PR #204 remains stale-base/non-mergeable despite green checks. No PR was merged.
+- PR #206 remains draft and mergeable. It restores standalone `/reset` and `/compare`, retaining `/ask` convenience controls. The current live public command registry still lacks both commands, so this behavior is not deployed. Owner release approval is still required.
+- Fresh live Firecrawl checks on 2 January: homepage and health/readiness/command-catalog endpoints returned HTTP 200. The homepage tour still illustrates legacy `/setup` while the current README and registry describe the unified `/settings panel`; public onboarding copy needs a later focused consistency pass. The live command catalog reports 83 application actions and does not include standalone `/reset` or `/compare`.
+- Security finding: unauthenticated `/healthz` and `/readyz` were returning detailed gateway provider counters, latency, last status, cooldown counts and tracked-credential totals. This is operational telemetry, not needed for uptime/readiness probes. A focused draft PR #210 removes the gateway snapshot from both public responses, retains service and readiness booleans, adds regression assertions and documents the boundary in `docs/PROJECT_MAP.md`.
+- PR #210 initial head: `f1dba62c787b3ede62f44fb0d59f77103c26cc61`. Source diff reviewed. Exact-head Python/TypeScript tests, Docker build and CodeQL runs have not yet appeared; do not accept the fix until all required checks pass on the latest head.
+- Wispbyte MCP read-only discovery confirms the AI Pass is inactive. Server status and deployment history are therefore unavailable; do not access console output or infer the deployed SHA. No production action was taken.
+- The Cloudflare OAuth Worker workflow remains manual-only. No external host deployment, database/MASTER_KEY change, merge or restart was performed. Great Sage remains fixed to Deepgram Flux Cliff; no voice picker or video generation.
+
+Acceptance gates: verify all three CI workflows on the final PR #210 head; review endpoint behavior and compatibility with Wispbyte health probes; retain PR #210 as draft pending exact-head checks. Keep PR #206 draft pending Discord command-registration/permission acceptance and explicit release approval. Renew Wispbyte AI Pass before attempting read-only deployment verification.
